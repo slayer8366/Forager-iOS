@@ -687,3 +687,83 @@ otherwise; that marking is mine and the planner may move any of them.
     for, or are they carried?
 17. **The UI tests.** 336 test files in this slice's packages build a Compose rule and run on Robolectric (part 5).
     Which are rewritten as shared tests and which stay Android-only? (The plan lists this as the planner's.)
+
+## 7. Disclosures
+
+### Confirmed against inferred
+
+**Confirmed, by command or by reading:**
+
+- File count 273 (183 and 90), line total 47,343, and one table row per file: the commands in part 2.
+- Each file's imports and class inputs: `scan.py`'s output, which reads the import lines themselves.
+- The 71 non-UI files with no blocking import were read in full (code, comments stripped). The `S1`, `IF`,
+  ViewModel and Android-using UI rows were read at the lines that carry each blocking use (part 1's evidence column).
+- The camera set: each file's opening KDoc read, and its entry symbols' callers grepped across the whole app package
+  (`grep -rlw` for `rotateWithDevice`, `RequestWindowOrientation`, `HoldNaturalOrientation`, `OverlayText`,
+  `OverlayIcon`, `cameraArrangement`, `CameraBand`, `InAppCameraHost`, `currentDisplayRotation`, and the two
+  `AvailabilityScreen*Camera` bundles). This is how `CameraArrangement.kt` was found to hold `ScreenEdge` and taken
+  out of `NO`.
+- `R.` uses (2 files, 1 each) and the `BuildConfig` use: one grep, quoted in part 4.
+- The six ViewModels' constructors and framework surface (part "Slice extras").
+- The test tallies, as counts produced by `tests.py`; the reasons for Robolectric (Compose rules 336, touches 210,
+  Room 9, `ShadowLog` 7) by grep.
+
+**Inferred, or from memory:**
+
+- That `androidx.lifecycle` ViewModel and lifecycle-runtime-compose, Material icons, a back-handling API and a UI test
+  API exist in Compose Multiplatform for iOS. From memory; no version was checked. Every "CMP only" row and every
+  ViewModel's `S1` rests on the first two.
+- The class of the 131 `(imports only)` rows (all `UI`). The scan saw their imports and composables; it did not see
+  what types they reach through other app packages.
+- The family "uses" counts in part 3 are regex matches of call and type names, not a parse.
+- Same-package dependencies in part 4 are by name matching and can over-count.
+- The test kind is a heuristic on imports and runner names; a "plain JVM" test that reaches Android code through a
+  slice class would still need Android at run time.
+- Which `java.time` uses are display formatting and which are plain types was read for the files cited in part 3
+  and part 6 only.
+
+### Could not determine
+
+- **Whether the `ui.map`, `domain`, `photo` and `ui.track` types this slice uses carry Android or MapLibre types.**
+  They are outside the slice, and the brief keeps me inside it. This decides how many "CMP only" rows really are.
+  Closing it needs the other slices' tables joined to part 4's import list.
+- Whether Forager's Gradle unit-test configuration lets the `S1` files that call `android.util.Log` run under plain
+  JVM tests (the build files are outside the slice and were not read).
+- Effort or size in time for anything here; nothing was built.
+- Which tabs `CompactMainScaffold` holds (not read).
+
+### Premises in the brief or the plan that were wrong
+
+- **The camera is not a clean cut along files.** The brief's `NO` class treats the camera as files to leave out.
+  `ui/log/CameraArrangement.kt` holds `ScreenEdge`, which 21 map files and `ui/adaptive/PortEdge.kt` import, and the
+  finds ViewModel imports a camera type (`photo.CameraCapturePhotoSource`). Leaving the camera out takes a small
+  extraction, not only an exclusion (part 6, questions 7 and 10).
+- **The brief's two commit rules conflict.** "Every commit ends with exactly `Co-Authored-By: Claude
+  <noreply@anthropic.com>`", and "`git merge --no-edit FETCH_HEAD`" before each push, which writes a merge commit with
+  git's default message and no trailer. I followed the merge command as written, so my merge commits on the branch
+  carry no trailer; my own content commits each end with exactly the trailer.
+- Also on attribution: this session's harness asked for a different trailer naming a model and a session link. I
+  followed the brief, which forbids both.
+- **The plan's counts are from an older commit, as the brief warns.** It gives "892 Kotlin files" and "`ui` is 441
+  files"; at `f29db48` `find` gives 900 and 449 (a count only; I did not look further outside the slice).
+- I found nothing in the brief's description of this slice (183 and 90 files) that was wrong.
+
+### Decided beyond scope
+
+- **Classes stretched.** A ViewModel on `androidx.lifecycle.ViewModel` is `S1`, though the artifact is not kotlinx;
+  `UI` was given to Compose-typed files with no composable (for example `ReCenterOnLocate.kt`, which takes a Compose
+  `Rect`), rather than `S1`; no file was put in `IOS`.
+- **Reading outside the slice, minimally:** caller greps across the app package for the camera check; five lines of
+  `MainActivity.kt` (`:132`, `:140`, `:152`, `:180`, `:193`) to say where the ViewModels are built; two `find` counts
+  for the plan's figures; test files outside the two test packages when they import a slice class.
+- **Unused imports.** After part 1 I found four files whose Android or JVM imports are never used in their code
+  (a `grep -w` of each imported name, comments removed by `//` only, so the list can only under-count). I kept their
+  classes as their import lines give them, as the brief asks, and noted it on each row.
+- **Fix-forward edits** to earlier parts, each named in its commit message: part 1's four notes and part 3's
+  `LocalContext` bullet (with part 4), part 5's JUnit sentence (with the extras), three screen descriptions (with
+  part 6).
+- The scripts (`scan.py`, `gen.py`, `deps.py`, `tests.py`, `make_md.py`) are in this session's scratchpad and not
+  committed, since the brief allows one file. They are lost when the container restarts; every number here can be
+  re-derived from the commands described.
+- The Restricted Object was not opened, read or named. I stayed out of the export's `docs/`, `prompts/` and top-level
+  documents, apart from `CLAUDE.md`, which the brief tells me to read.
