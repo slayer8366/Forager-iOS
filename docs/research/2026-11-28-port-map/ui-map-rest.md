@@ -363,7 +363,7 @@ same-package use is not in these counts).
 
 **Leaf directories: none.** Every directory in the slice imports something else from the app. The two closest:
 - `ui/format` imports only `domain` (one file, `format/SeaLevelConverterLocal.kt`).
-- `ui/map/fanout` imports only `domain`, `ui/motion` (2 files, both for `BackHandler` wrappers) and `ui/map/layers`.
+- `ui/map/fanout` imports only `domain`, `ui/motion` (2 files, both for `LocalReduceMotion`) and `ui/map/layers`. (Corrected in part 5: part 4 said the two `ui/motion` imports were for `BackHandler` wrappers; `map/fanout/CrowdedStackBack.kt:5` and `map/fanout/MarkerFanOutState.kt:15` import `ui.motion.LocalReduceMotion`.)
 
 **Cycles between directories** (each edge read from an import line):
 - `ui/theme` and `ui/motion`: `theme/Theme.kt:9` imports `ui.motion.ProvideReduceMotion`, `theme/ColorSchemeFade.kt:19-20`
@@ -381,3 +381,39 @@ its package; a heuristic, since a common word can match) found 7 of the 20 namin
 `map/layers/TrackWidthByZoom.kt`, `theme/MapPalette.kt`, `track/TrackRecordingConstants.kt`. Those are the files
 that could move first, by this reading. The other 13 lean on neighbours in their own package
 (for example `map/Basemap.kt`, `map/MapMode.kt` and `map/MapTypes.kt` name each other), so they move as groups.
+
+## 5. Tests
+
+`tests.py` (scratchpad) read every `.kt` file under `app/src/test`, `app/src/testDebug` and `app/src/androidTest`
+(1,026, 4 and 1 files). A file counts as **covering the slice** if its `package` is one of the slice's packages; files
+in other packages that import a slice package are counted separately. A file is **Robolectric** if it names
+`RobolectricTestRunner`, `AndroidJUnit4`, `org.robolectric` or `@Config(`; **Android classes** if it is not that but
+uses Compose's UI test API or imports `android.*`, `androidx.test`/`activity`/`core`/`lifecycle`/`navigationevent` or
+`org.maplibre`; **plain** otherwise. `@Test` counts are occurrences of `@Test` in the file.
+
+| | Files | `@Test` |
+|---|---|---|
+| In the slice's packages (all under `app/src/test`) | **181** (14 of them helpers with no `@Test`) | 1,308 |
+| of which Robolectric | 59 | 359 |
+| of which Android classes, no Robolectric | 23 | 254 |
+| of which plain JVM | 99 | 695 |
+| In other packages, importing the slice | 301 (277 Robolectric) | not counted |
+
+By directory (in the slice's packages): `ui/map` 147 (82 plain, 46 Robolectric, 19 Android classes), `ui/track` 12
+(8, 2, 2), `ui/motion` 6 (1, 5, 0), `ui/theme` 6 (5, 1, 0), `ui/credits` 3 (0, 3, 0), `ui/backup` 3 (1, 1, 1),
+`ui/route` 2 (2, 0, 0), `ui/adaptive` 2 (0, 1, 1). `ui/format` has none of its own.
+
+**What could move with the code.** Of the 99 plain files, 70 import nothing from `java.*`; 29 do, 19 of them `java.io`
+(18 of the 99 read a file by path, for example a style JSON or the night sprite sheets, which a simulator test would
+have to reach another way). 89 of the 99 use `org.junit`, which a common test source set replaces with `kotlin.test`.
+So about 70 plain files are candidates to move once their subject does, after the `org.junit` to `kotlin.test` change;
+that each one's subject is itself shareable is per row of section 1, not checked file by file here.
+
+**What does not move as it is:** the 59 Robolectric files and the 23 that use Android classes, 82 files with 613 tests,
+are Android tests. The 301 files in other packages that import this slice are mostly `ui/availability` screen tests
+(277 Robolectric) and belong to that slice's count; they are listed here only because they exercise this slice's
+code, and most of what `CLAUDE.md` asks of map tests (a real coordinate touch over the map, live window insets) is
+done there.
+
+`ui/NoDropDownChevronsTest.kt`, in package `ui` itself, imports no slice package and is not counted; it reads
+source files with `java.io.File`.
