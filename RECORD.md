@@ -8201,3 +8201,21 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **State.** Nothing is merged. Forager's part waits on the owner handing the request (`docs/requests/2026-11-19-forager-kotlin-move-request.md`) to Forager's planner. A2 waits on the one merge word.
 
 **Notes:** Written by the planner session by hand. Next free ID -216.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-216
+**Timestamp:** 2026-11-28T13:06Z
+**Continues:** 2026-10-28-215, 2026-10-28-152
+**Title:** The owner's word to begin port preparations for the whole Forager repository; the planner's reading of it; a whole-repository port map dispatched, read-only
+
+**The owner, verbatim:** "Go ahead and begin port preparations for the entire Forager repo".
+
+**State found first, verified by the planner from the remotes on 2026-11-28.** Forager-iOS: `main` `d127d66`, `app` `820224b`, `app-kotlin` `e427d84`, `brouter-port` `382204f`, the record branch `0e0c591`; nothing has moved since -215. Forager: `pre-main` is still `f29db48` and its Kotlin pin is unchanged (`gradle/libs.versions.toml:7`), so Forager's half of the Kotlin move has not landed and the one merge word has not been given. At `f29db48` the app's main source set holds 900 Kotlin files; the survey (-152) counted 892 on an older export, so its counts are stale by at least eight files.
+
+**The planner's reading, labelled as the planner's.** "Preparations" is read as work that changes nothing in Forager and builds nothing: a port map of every file in Forager at `f29db48`, saying for each where it goes on iOS (shared unchanged, shared after named replacements, iOS-only behind an interface the project owns, or not ported), what blocks it, what it depends on, and which Android tests cover it. It refreshes the survey's counts and gives phases B to F a worklist. It is not read as a word to write into slayer8366/Forager, to merge anything, to change the order the owner ruled ("Map first (Recommended)", "Share the domain now (Recommended)", -153), or to bring the camera back into the first release. Each of those stays the owner's.
+
+**Dispatched.** Four read-only sessions over a fixed export of `f29db48`, one slice each: `domain`; the non-interface packages with the build files, manifest, resources and scripts; `ui/availability` with `ui/log`; `ui/map` with the rest of `ui`. Each writes its own file under `docs/research/2026-11-28-port-map/` on the record branch. No results yet.
+
+**Notes:** Written by the planner session by hand. Next free ID -217.
