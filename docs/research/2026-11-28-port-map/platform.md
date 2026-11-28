@@ -377,8 +377,10 @@ Android (IOS rows).
 **What the slice imports from the app's other top-level packages.** Each cell counts the files in that row's
 directory that have at least one `import com.zynergylabs.forager.app.<package>...` line. The counts come from the
 `inv.py` scan. Same-package references need no import line, so they are not counted. "root" means the package's own
-classes: `AppContainer`, `ForagerApplication`, `MainActivity` and `BuildConfig`. `R` is used from three directories
-without an import (part 1, body column).
+classes: `AppContainer`, `ForagerApplication`, `MainActivity`, `BuildConfig` and the generated `R`. Outside the root
+files, `R` is imported by 3 files (`alert/AndroidAlertDelivery.kt`, `data/backup/AndroidBackupNotifier.kt`,
+`service/TrackRecordingService.kt`), `MainActivity` by 3, `ForagerApplication` by 3, `AppContainer` by 2 and
+`BuildConfig` by 2 (`grep -rhoE '^import com\.zynergylabs\.forager\.app\.[A-Z][A-Za-z]*$'`).
 
 | Directory (files) | domain | data | ui | root | other slice packages |
 |---|---|---|---|---|---|
@@ -429,3 +431,48 @@ soon as the `domain` types it uses are shared", which is the domain slice's ques
 
 Of the 163 files, 54 have no app import line at all, though many use same-package classes. The script lists them; I
 did not reproduce the list here because it says nothing about same-package use.
+
+## 5. Tests
+
+**Which tests count.** A test file counts for the slice when its path, under `app/src/test`, `app/src/testDebug` or
+`app/src/androidTest`, mirrors a slice directory or the package root. That rule misses tests in other directories
+that drive slice code, for example `ui` tests that go through a slice class. Those are not counted here. A script
+(`tests.py`) read each file and recorded three things. **Robolectric** means the file names `RobolectricTestRunner`,
+`ParameterizedRobolectricTestRunner`, `org.robolectric` or `AndroidJUnit4`. **Android import** means it imports any
+`android.*` or `androidx.*` other than `androidx.compose.runtime`. **Tests** is its number of `@Test` annotations.
+
+| Directory | Test files | Robolectric | Android import, no Robolectric | Plain JVM | `@Test` count |
+|---|---|---|---|---|---|
+| root | 8 | 8 | 0 | 0 | 19 |
+| `alert` | 9 | 9 | 0 | 0 | 40 |
+| `data` | 76 | 50 | 1 | 25 | 492 |
+| `export` | 1 | 0 | 0 | 1 | 6 |
+| `importgpx` | 2 | 2 | 0 | 0 | 10 |
+| `location` | 5 | 5 | 0 | 0 | 27 |
+| `map` | 21 | 8 | 2 | 11 | 122 |
+| `photo` | 17 | 14 | 2 | 1 | 105 |
+| `routing` | 24 | 2 | 0 | 22 | 109 |
+| `sensor` | 5 | 4 | 0 | 1 | 22 |
+| `service` | 14 | 14 | 0 | 0 | 46 |
+| **all** | **182** | **116** | **5** | **61** | **998** |
+
+- Of the 182 files, 178 are in `app/src/test`, 3 in `app/src/testDebug` (`alert/SkippedVibrationRecordTest.kt` and two
+  `service/TrackRecordingService*Test.kt`, all Robolectric) and 1 in `app/src/androidTest`
+  (`photo/CameraXTorchInstrumentedTest.kt`, an instrumented camera test, NO with the camera).
+- 17 of the 182 are support files with no `@Test`: fakes, fixtures, synthetic data. All 5 files in the "Android
+  import, no Robolectric" column are among them. For example `map/MapLibreStoreFixtures.kt` and
+  `data/backup/JournalBackupTestSupport.kt` build SQLite fixtures through Android's classes.
+- **Need an Android framework class: 121** (116 Robolectric and those 5 support files). As they are, they cannot run
+  on iOS.
+- **Plain JVM: 61 files with 371 `@Test`.** Only 16 of them import nothing but `kotlin.*`, `kotlinx.*`, `org.junit`
+  and the app's own packages. The other 45 import JVM types: `java.io` (36 files), `java.time` (7), `java.util` (5),
+  OkHttp's `Response`/`ResponseBody`/`MediaType`/`Interceptor` (up to 5), `okio` (2) and `btools.router` (2). All 61
+  use JUnit 4 (`org.junit`), which is not common. So "could move with the code" holds for these 61 only after the code
+  under test moves, and then after `org.junit` becomes `kotlin.test` and the same file and HTTP replacements part 3
+  names. As written today, the number that could move into `commonTest` is 0. The number that are plain JVM and could
+  run in a `jvmTest` source set beside shared code unchanged is 61 (my reading, not tried).
+- `routing` is the most portable test directory: 22 of its 24 files are plain JVM. The two Robolectric ones are
+  `routing/RoutingProfileTest.kt` and `routing/FindWayToWaypointStoreRefusalTest.kt`.
+- Outside the slice's mirror paths, three helper areas sit in the test tree: `testing/` (2 files), `tools/` (1:
+  `GenerateFungiIndexDbAsset.kt`, the Robolectric generator for the fungi index asset, which `app/build.gradle.kts`
+  wires in) and `org/maplibre/android/maps/` (2 fixtures). They are not counted above.
