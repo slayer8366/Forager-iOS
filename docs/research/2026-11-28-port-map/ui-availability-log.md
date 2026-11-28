@@ -311,3 +311,36 @@ this slice only wraps an Android API; the Android pieces sit inside composables 
 | `ui/log/TrackThumbnail.kt` | 260 | UI | none | not in CMP: java.lang.Math (JVM) | (imports only) |
 | `ui/log/TwoStageSwipe.kt` | 369 | UI | none | CMP only | (imports only) |
 | `ui/log/WindowOrientation.kt` | 160 | NO | `android.app.Activity`, `android.content.pm.ActivityInfo`, `android.content.Context`, `android.content.ContextWrapper`, `android.util.Log`, `androidx.compose.ui.platform.LocalContext` | camera, out of the first release (RECORD -153); android window/view/Activity, android.content.Context, android.util.Log, LocalContext | read (header, callers) |
+
+## 2. Totals
+
+| Class | Files | Lines |
+|---|---:|---:|
+| S0 | 69 | 6118 |
+| S1 | 26 | 5359 |
+| IF | 4 | 539 |
+| IOS | 0 | 0 |
+| UI | 149 | 32269 |
+| NO | 25 | 3058 |
+| **All** | **273** | **47343** |
+
+Of the 149 UI files, 104 use only what Compose Multiplatform has (counting lifecycle-runtime-compose and material icons as available) and 45 name at least one piece that is not in it.
+
+| Directory | S0 | S1 | IF | IOS | UI | NO | Files | Lines |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `ui/availability` | 58 (5315) | 12 (2573) | 3 (381) | 0 (0) | 108 (21480) | 2 (101) | 183 | 29850 |
+| `ui/log` | 11 (803) | 14 (2786) | 1 (158) | 0 (0) | 41 (10789) | 23 (2957) | 90 | 17493 |
+
+Cells are files (lines).
+
+Evidence column tally: (imports only) 131, read 75, read (Android uses) 20, read (blocking uses) 18, read (constructor, framework uses) 6, read (header, callers) 20, read (java.time uses) 3.
+
+**Row count check.** `find ui/availability ui/log -name '*.kt' -type f | wc -l` in the export's app package prints
+273 (183 and 90). `grep -c '^| \`ui/' ui-availability-log.md` on this file prints 273. The line total, 47,343, is
+`cat` of the same 273 files piped to `wc -l`. The two directories have no subdirectories (`find -mindepth 1 -type d`
+prints nothing for either).
+
+**What the totals mean for the work.** About two thirds of the slice's lines (32,269 of 47,343) are `UI`. Of the
+non-UI lines, `S0` (6,118) is plain Kotlin today; `S1` (5,359) needs mainly `java.time`, `android.util.Log` and the
+ViewModel artifact. `NO` is almost all of `ui/log`'s camera (2,957 of `ui/log`'s 17,493 lines). These are counts of
+what the files import and call, not estimates of effort; nothing was built to measure effort.
