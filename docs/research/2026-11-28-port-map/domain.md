@@ -314,3 +314,109 @@ in part 3's source data, not in this table.
 | 286 | `wayto/WayToStray.kt` | 49 | S0 | - | - | (imports only) |
 | 287 | `wayto/WayToTripNotes.kt` | 19 | S0 | - | - | (imports only) |
 | 288 | `wayto/WayToWaypoint.kt` | 95 | S1 | java.io | - | blocking lines read |
+
+## 2. Totals
+
+**The count check.** `find app/src/main/java/com/zynergylabs/forager/app/domain -name '*.kt' | wc -l` in the export
+printed **288**. The table in part 1 has **288** rows (`grep -c '^| [0-9]'` on part 1 alone printed 288). They match.
+The brief's figure of 288 matches too. Lines: 22,418 in all (`find ... | xargs cat | wc -l`).
+
+By class:
+
+| class | files | lines |
+|---|---|---|
+| S0 | 204 | 12450 |
+| S1 | 73 | 8444 |
+| IF | 5 | 674 |
+| IOS | 0 | 0 |
+| UI | 0 | 0 |
+| NO | 6 | 850 |
+| all | 288 | 22418 |
+
+`UI` does not occur: no file in the slice imports `android.*`, `androidx.*` or Compose (`grep -rlE '^import
+(android|androidx)\.'` over the slice printed nothing). `IOS` does not occur either: the slice wraps no Android API
+itself; every platform part (compass, location, pressure, alarms, alert audibility, backup files, the photo store) is
+already an interface declared in `domain/` with its Android implementation in another package (for example
+`AlertAudibility.kt:23` names `alert.AndroidAlertAudibility`; `OffTrackReminder.kt:52` names
+`alert.AndroidBackgroundRunCheck`). Those interface files are S0 here; their Android implementations are other slices'
+`IOS` rows.
+
+By directory (`(root)` is the `domain` package itself):
+
+| directory | files | lines | S0 | S1 | IF | IOS | UI | NO |
+|---|---|---|---|---|---|---|---|---|
+| `(root)` | 174 | 13825 | 132 | 33 | 4 | 0 | 0 | 5 |
+| `dropoff` | 4 | 410 | 3 | 1 | 0 | 0 | 0 | 0 |
+| `mapdata` | 12 | 929 | 9 | 2 | 1 | 0 | 0 | 0 |
+| `model` | 48 | 2264 | 34 | 14 | 0 | 0 | 0 | 0 |
+| `nextturn` | 14 | 1081 | 8 | 6 | 0 | 0 | 0 | 0 |
+| `raw` | 1 | 70 | 0 | 0 | 0 | 0 | 0 | 1 |
+| `referencetrails` | 1 | 176 | 1 | 0 | 0 | 0 | 0 | 0 |
+| `relief` | 1 | 227 | 0 | 1 | 0 | 0 | 0 | 0 |
+| `route` | 10 | 534 | 8 | 2 | 0 | 0 | 0 | 0 |
+| `routedata` | 3 | 322 | 0 | 3 | 0 | 0 | 0 | 0 |
+| `routing` | 4 | 187 | 1 | 3 | 0 | 0 | 0 | 0 |
+| `wayhome` | 9 | 1557 | 5 | 4 | 0 | 0 | 0 | 0 |
+| `wayto` | 7 | 836 | 3 | 4 | 0 | 0 | 0 | 0 |
+
+## 3. Blockers ranked
+
+Each family, the number of files in the slice that use it, and the three files that use it most. "Uses" counts the
+imported simple name (or the idiom's regex) in the file's body with comments removed; ties are in the script's order.
+`java.time` includes the two files that use it with no import (part 1, notes). Families from imports and idioms
+from the body scan are ranked together, because both stop a file from compiling in common code.
+
+| rank | family | files | the three files that use it most (uses) |
+|---|---|---|---|
+| 1 | java.time | 29 | `ForecastCells.kt` (14), `model/TripWindow.kt` (10), `ComputeTripWindowsUseCase.kt` (6) |
+| 2 | java.io | 21 | `wayto/WayToEnds.kt` (5), `BackupSchedule.kt` (3), `mapdata/StoredTiles.kt` (3) |
+| 3 | java.lang.Math | 12 | `GeoDistance.kt` (19), `routedata/RegionRouteData.kt` (4), `ForecastCells.kt` (2) |
+| 4 | java.util.UUID | 9 | `GpxCodec.kt` (2), `StartTrackUseCase.kt` (1), `CreateWaypointUseCase.kt` (1) |
+| 5 | String.format | 6 | `model/UnitSystem.kt` (4), `model/DistanceUnit.kt` (4), `MgrsConverter.kt` (2) |
+| 6 | javaClass | 6 | `route/PlotRouteUseCase.kt` (2), `wayto/FindWayToWaypointUseCase.kt` (2), `nextturn/RouteTurnsLog.kt` (2) |
+| 7 | java.util.Locale | 5 | `model/UnitSystem.kt` (4), `AutoWaypointName.kt` (2), `model/SpeedFormat.kt` (2) |
+| 8 | synchronized | 4 | `SundownWatch.kt` (12), `BackByWatch.kt` (10), `wayhome/WayHomeWatch.kt` (9) |
+| 9 | JDK XML | 2 | `GpxCodec.kt` (13), `GpxImportReader.kt` (11) |
+| 10 | java.util.PriorityQueue | 2 | `TrackSelfJoin.kt` (1), `dropoff/AccessWayMouths.kt` (1) |
+| 11 | java.util.concurrent | 2 | `OfflineRegionStaleness.kt` (1), `TileRetryPolicy.kt` (1) |
+| 12 | Charsets | 1 | `GpxImportReader.kt` (1) |
+| 13 | Dispatchers.IO | 1 | `relief/ReliefGroundHeightSource.kt` (1) |
+| 14 | LinkedHashMap.removeEldestEntry | 1 | `relief/ReliefGroundHeightSource.kt` (1) |
+| 15 | String.CASE_INSENSITIVE_ORDER | 1 | `GetPlannedTripsUseCase.kt` (1) |
+| 16 | System.currentTimeMillis | 1 | `CurrentTimeProvider.kt` (1) |
+| 17 | java.io.File (inline) | 1 | `raw/DngContract.kt` (1) |
+| 18 | java.lang.Float/Double bits | 1 | `mapdata/MvtDecoder.kt` (2) |
+| 19 | java.nio | 1 | `TrackPathCodec.kt` (2) |
+| 20 | java.text | 1 | `NormalizeSearchName.kt` (2) |
+| 21 | java.util.zip | 1 | `mapdata/StoredTiles.kt` (3) |
+| 22 | mil.nga MGRS | 1 | `MgrsConverter.kt` (3) |
+
+**What each needs, as far as it was read** (inferred from the code, not built or tried):
+
+- `java.time` (29): `LocalDate` arithmetic and comparison, `Instant` from and to epoch millis, `ZoneId.systemDefault()`
+  as default parameters (`LocalDayRange.kt:57`, `GetDerivedTripUseCase.kt:38`, `BackupSchedule.kt:87`, `:113`),
+  `ZonedDateTime.of` on a chosen clock time (`BackBy.kt:35`), ISO week start by `TemporalAdjusters.previousOrSame`
+  (`ForecastCells.kt:244`), ISO parse with fallbacks (`GpxImportReader.kt:132`-`:136`), and one `DateTimeFormatter`
+  with English month names (`AutoWaypointName.kt`). The model types carry `java.time` fields (10 files in `model/`: 9 `LocalDate`, 1 `Instant`), so
+  they and their readers change together.
+- `java.io` (21): 17 files use `java.io.File` only as an opaque handle for the route-data folder, passed through to
+  `TrailRouter`, `TrailSnapper` and `RouteWays` (`routing/`); a search for `File` methods (`exists`, `listFiles`,
+  `readBytes`, `path`, `name`, ...) in those 17 files found none called on a `File`. The other 4 are the backup
+  streams (`JournalBackup.kt`, `BackupSchedule.kt`), zlib (`mapdata/StoredTiles.kt`) and the GPX byte stream
+  (`GpxImportReader.kt`).
+- `java.lang.Math` (12): `toRadians`, `toDegrees`, `floorDiv`, `floorMod`, `hypot`, `round`, `floor`, `PI`. Each has
+  a common `kotlin.math` or stdlib form except `toRadians`/`toDegrees`, which are one-line functions.
+- `java.util.UUID` (9): `UUID.randomUUID().toString()` only.
+- `String.format` (6) and `java.util.Locale` (5): `%.1f`, `%05d` and similar with `Locale.US` or `Locale.ROOT`, in the
+  unit formatters (`model/UnitSystem.kt`, `model/DistanceUnit.kt`, `model/SpeedFormat.kt`,
+  `model/ApproximateDistance.kt`), `MgrsConverter.kt` and `wayto/WayToEndsRecord.kt`. `Locale` is used for nothing
+  else in the slice. Common Kotlin has no `String.format`.
+- `synchronized` (4): the four watches that hold recording state for the safety alerts (`SundownWatch.kt`,
+  `BackByWatch.kt`, `wayhome/WayHomeWatch.kt`, `ReturnWatch.kt`), each around a private `lock`.
+- `javaClass` (6): `.javaClass.simpleName` in log text; `::class.simpleName` is common.
+- The rest are one file each and are named in part 1's notes.
+
+**Logging is not a blocker in this slice.** No file in `domain/` imports `android.util.Log`. Logging goes through
+`fun interface ErrorLog` (`ErrorLog.kt:25`-`:27`), which the project owns and which is plain Kotlin; 18 files in the
+slice name it (`grep -rlw ErrorLog` printed 18). The plan's "the logging interface (98 files)" (plan section 3, B2) is
+an app-wide count; for the domain the interface already exists.
