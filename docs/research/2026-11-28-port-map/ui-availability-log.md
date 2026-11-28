@@ -1,0 +1,419 @@
+# Port map: `ui/availability` and `ui/log` (read-only), 2026-11-28
+
+Slice `ui-availability-log` of the whole-repository port map dispatched in `BRIEF.md` (this directory, commit
+`7074712`), under RECORD -216. The owner, verbatim: "Go ahead and begin port preparations for the entire Forager repo".
+Reading that as read-only work is the planner's reading, stated in the brief.
+
+**Source.** `/home/user/forager-export-f29db48`, the export of slayer8366/Forager `pre-main` at `f29db48`, read only.
+Paths below are relative to `app/src/main/java/com/zynergylabs/forager/app/` unless they say otherwise. Nothing in
+Forager was changed, built or run.
+
+**How the table was made.** A script (`scan.py`, kept in this session's scratchpad, not committed) read every `.kt`
+file under the two directories: its line count (`wc -l` semantics), its import lines, and a scan of its body with
+comments removed for `@Composable`, `LocalContext.current`, `R.` resource uses, fully qualified `android.` and `java.`
+names, and JVM-only calls that need no import (`String.format` and `"...".format`, `System.currentTimeMillis`,
+`Math.`, `toSortedMap`, `@Volatile`, `Dispatchers.IO`). A second script (`gen.py`) assigned a class from those facts
+and from a short list of overrides I made after reading files (the camera set, the four `IF` files, and notes). The
+table rows were then written out by script, one per file.
+
+**Evidence column.** `read` means I read the file's code (comments stripped) in full; `read (Android uses)`,
+`read (java.time uses)`, `read (constructor, framework uses)` and `read (blocking uses)` mean I read the lines that carry the named use, not
+the whole file; `read (header, callers)` means I read the file's opening documentation and grepped for the callers of
+its entry symbols. `(imports only)` is the brief's mark: the class comes from the import lines plus the mechanical
+body scan above, and I did not open the file. All 131 `(imports only)` rows are `UI`; the scan's `@Composable` count
+or Compose imports put them there, and what it cannot see is an Android type reached through another app package
+(see part 4).
+
+**Class rules as applied.** `S0`: imports only Kotlin and kotlinx, and the body scan found nothing JVM-only. `S1`:
+the blocking families are replaceable by name (`java.time`, `java.util.Locale`, `java.io`, `android.util.Log`, JVM
+calls), or the file is a ViewModel on `androidx.lifecycle.ViewModel`, which has a multiplatform artifact under the
+same package name (that artifact's iOS support is from memory, unverified here). `UI`: any `@Composable`, or Compose
+types in a file with no composable; "CMP only" means every non-Kotlin import is a Compose foundation, ui, runtime,
+animation, Material3 or material-icons package, or lifecycle-runtime-compose; "not in CMP" names what is not. A
+`java.time` import in a UI file is listed there although it is a JVM rather than an Android piece. `NO`: the in-app
+camera, by the owner's ruling "the camera out of the first release" (RECORD -153). No file was put in `IOS`: none in
+this slice only wraps an Android API; the Android pieces sit inside composables or behind the four `IF` seams.
+
+## 1. Every file
+
+| Path | Lines | Class | Blocking imports (from the file's import lines) | Note | Evidence |
+|---|---:|---|---|---|---|
+| `ui/availability/AddActionTile.kt` | 193 | UI | none | CMP only | (imports only) |
+| `ui/availability/ApproximatePositionHud.kt` | 115 | S0 | none |  | read |
+| `ui/availability/AvailabilityCompactMapUi.kt` | 782 | UI | `androidx.activity.compose.BackHandler`, `java.time.LocalDate` | not in CMP: androidx.activity (BackHandler), java.time | (imports only) |
+| `ui/availability/AvailabilityCompactScaffold.kt` | 1440 | UI | `androidx.activity.compose.BackHandler`, `java.time.LocalDate` | not in CMP: androidx.activity (BackHandler), java.time, android.net.Uri (full name in body); imports InAppCameraTarget, InAppCameraSlot, InAppCameraHost, CameraXInAppCamera (camera) | (imports only) |
+| `ui/availability/AvailabilityLiveLocation.kt` | 180 | S0 | none |  | read |
+| `ui/availability/AvailabilityLocateMe.kt` | 54 | S0 | none |  | read |
+| `ui/availability/AvailabilityMapControlsUi.kt` | 573 | UI | none | CMP only | (imports only) |
+| `ui/availability/AvailabilityMapDisplay.kt` | 268 | S1 | `java.time.LocalDate` | java.time | read (java.time uses) |
+| `ui/availability/AvailabilityMapIconCluster.kt` | 660 | UI | `androidx.activity.compose.BackHandler`, `java.time.LocalDate` | not in CMP: androidx.activity (BackHandler), java.time | (imports only) |
+| `ui/availability/AvailabilityMapOverlaysUi.kt` | 375 | UI | `java.time.Instant`, `java.time.LocalDate`, `java.time.ZoneOffset` | not in CMP: java.time | (imports only) |
+| `ui/availability/AvailabilityNavigationUi.kt` | 466 | UI | none | CMP only | (imports only) |
+| `ui/availability/AvailabilityOfflineDetail.kt` | 85 | S0 | none |  | read |
+| `ui/availability/AvailabilityOfflineMaps.kt` | 317 | S0 | none |  | read |
+| `ui/availability/AvailabilityOfflineMapsUi.kt` | 433 | UI | none | CMP only | (imports only) |
+| `ui/availability/AvailabilityOfflineRegionDeletes.kt` | 140 | S0 | none |  | read |
+| `ui/availability/AvailabilityOfflineRoutes.kt` | 116 | S0 | none |  | read |
+| `ui/availability/AvailabilityPlannedTrips.kt` | 73 | S1 | `java.time.LocalDate` | java.time | read (java.time uses) |
+| `ui/availability/AvailabilityPureFunctions.kt` | 303 | IF | `android.content.ActivityNotFoundException`, `android.content.Intent`, `android.net.Uri`, `android.content.Context`, `android.util.Log`, `android.widget.Toast`, `androidx.core.net.toUri` | pure labels and geometry shared; `launchDirections`, `launchINaturalistObservation` (Intent, Toast, PackageManager) behind an external-links interface; android Intent/Uri, android.content.Context, android.util.Log, android.widget.Toast, androidx.core, String.format / "...".format (JVM), java.lang.Math (JVM), java.util.Locale (full name in body) | read (Android uses) |
+| `ui/availability/AvailabilityResultsUi.kt` | 290 | UI | `androidx.compose.ui.platform.LocalConfiguration`, `java.time.Month`, `java.time.format.TextStyle` | not in CMP: LocalConfiguration, java.time | read (Android uses) |
+| `ui/availability/AvailabilityScreen.kt` | 763 | UI | `android.content.Intent`, `android.content.res.Configuration`, `android.widget.Toast`, `androidx.compose.ui.platform.LocalConfiguration`, `androidx.compose.ui.platform.LocalContext` | not in CMP: android Intent/Uri, android window/view/Activity, android.widget.Toast, LocalConfiguration, LocalContext; defaults construct photo.CameraCaptureFiles and sensor.AndroidCompassProvider/AndroidDeclinationProvider; uses the camera bundle files | read (Android uses) |
+| `ui/availability/AvailabilityScreenBackHandlers.kt` | 167 | UI | `android.app.Activity`, `android.content.Context`, `android.widget.Toast`, `androidx.activity.compose.BackHandler` | not in CMP: android window/view/Activity, android.content.Context, android.widget.Toast, androidx.activity (BackHandler) | read (Android uses) |
+| `ui/availability/AvailabilityScreenBackupAndImport.kt` | 35 | IF | none | callback bundle shared once its `android.net.Uri` parameter is a project-owned file handle; android.net.Uri (full name in body) | read |
+| `ui/availability/AvailabilityScreenCamera.kt` | 38 | NO | none | camera, out of the first release (RECORD -153) | read |
+| `ui/availability/AvailabilityScreenDeclarations.kt` | 47 | S0 | none |  | read |
+| `ui/availability/AvailabilityScreenDrawerHost.kt` | 158 | UI | none | CMP only | (imports only) |
+| `ui/availability/AvailabilityScreenEntryReportData.kt` | 45 | S0 | none |  | read |
+| `ui/availability/AvailabilityScreenFindsLog.kt` | 65 | S1 | `java.time.LocalDate` | java.time | read (blocking uses) |
+| `ui/availability/AvailabilityScreenFrameCall.kt` | 270 | UI | none | CMP only; uses AvailabilityScreenCamera (camera bundle) | (imports only) |
+| `ui/availability/AvailabilityScreenInAppCamera.kt` | 63 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/availability/AvailabilityScreenJournalEntries.kt` | 63 | S1 | `java.time.LocalDate` | java.time | read (blocking uses) |
+| `ui/availability/AvailabilityScreenJournalReturn.kt` | 111 | UI | `android.util.Log` | no @Composable; Compose types only. not in CMP: android.util.Log | read (Android uses) |
+| `ui/availability/AvailabilityScreenMapControls.kt` | 65 | S0 | none |  | read |
+| `ui/availability/AvailabilityScreenMapInputs.kt` | 152 | S0 | none |  | read |
+| `ui/availability/AvailabilityScreenNavigation.kt` | 71 | S0 | none |  | read |
+| `ui/availability/AvailabilityScreenNotices.kt` | 109 | UI | `androidx.compose.ui.platform.LocalContext` | not in CMP: LocalContext | read (Android uses) |
+| `ui/availability/AvailabilityScreenOfflineMaps.kt` | 27 | S0 | none |  | read |
+| `ui/availability/AvailabilityScreenRecording.kt` | 73 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/AvailabilityScreenRecords.kt` | 68 | S0 | none |  | read |
+| `ui/availability/AvailabilityScreenSearchInputs.kt` | 58 | S1 | `java.time.LocalDate` | java.time | read (blocking uses) |
+| `ui/availability/AvailabilityScreenSettings.kt` | 44 | S0 | none |  | read |
+| `ui/availability/AvailabilityScreenState.kt` | 58 | S0 | none |  | read |
+| `ui/availability/AvailabilityScreenWaypointNavigation.kt` | 85 | S0 | none |  | read |
+| `ui/availability/AvailabilitySearchRuns.kt` | 287 | S0 | none |  | read |
+| `ui/availability/AvailabilitySearchStates.kt` | 100 | S0 | none |  | read |
+| `ui/availability/AvailabilitySearchUi.kt` | 351 | UI | none | CMP only | (imports only) |
+| `ui/availability/AvailabilitySeasonalUi.kt` | 366 | UI | none | CMP only | (imports only) |
+| `ui/availability/AvailabilitySettingsPages.kt` | 216 | UI | `androidx.activity.compose.BackHandler` | not in CMP: androidx.activity (BackHandler) | (imports only) |
+| `ui/availability/AvailabilitySettingsPrefs.kt` | 363 | S0 | none |  | read |
+| `ui/availability/AvailabilitySettingsRows.kt` | 124 | UI | none | CMP only | (imports only) |
+| `ui/availability/AvailabilitySettingsUi.kt` | 304 | UI | `androidx.activity.compose.BackHandler` | not in CMP: androidx.activity (BackHandler) | (imports only) |
+| `ui/availability/AvailabilitySpeciesLookup.kt` | 107 | S0 | none |  | read |
+| `ui/availability/AvailabilitySundownSettings.kt` | 31 | S0 | none |  | read |
+| `ui/availability/AvailabilityTripWindowsUi.kt` | 132 | UI | none | CMP only | (imports only) |
+| `ui/availability/AvailabilityTripsWaypointsUi.kt` | 343 | UI | `androidx.compose.ui.platform.LocalContext`, `java.time.LocalDate` | not in CMP: LocalContext, java.time, String.format / "...".format (JVM) | read (Android uses) |
+| `ui/availability/AvailabilityUiState.kt` | 477 | S1 | `java.time.LocalDate` | java.time | read (java.time uses) |
+| `ui/availability/AvailabilityViewModel.kt` | 795 | S1 | `androidx.lifecycle.ViewModel`, `androidx.lifecycle.viewModelScope`, `java.time.LocalDate` | androidx.lifecycle ViewModel, java.time | read (constructor, framework uses) |
+| `ui/availability/AvailabilityViewModelDefaults.kt` | 72 | S0 | none |  | read |
+| `ui/availability/AvailabilityViewModelNewSearch.kt` | 21 | S0 | none |  | read |
+| `ui/availability/AvailabilityViewModelOfflineMaps.kt` | 174 | S1 | `androidx.lifecycle.viewModelScope` | androidx.lifecycle ViewModel | read (blocking uses) |
+| `ui/availability/AvailabilityViewModelSearchRetry.kt` | 52 | S0 | none |  | read |
+| `ui/availability/AvailabilityViewModelSettings.kt` | 57 | S0 | none |  | read |
+| `ui/availability/AvailabilityViewModelWaypointNavigation.kt` | 60 | S0 | none |  | read |
+| `ui/availability/AvailabilityWaypointLine.kt` | 68 | S0 | none |  | read |
+| `ui/availability/AvailabilityWaypointNavigationStore.kt` | 60 | S0 | none |  | read |
+| `ui/availability/AvailabilityWaypointRoute.kt` | 321 | S1 | `java.io.File` | java.io | read |
+| `ui/availability/BackgroundRunPrompt.kt` | 43 | IF | `android.content.ActivityNotFoundException`, `android.content.Intent`, `android.net.Uri`, `android.provider.Settings`, `android.content.Context`, `android.util.Log` | `TappableNoticeVisuals` shared; `launchAppDetailsSettings` (Settings intent) behind an app-settings interface; android Intent/Uri, android.content.Context, android.util.Log | read |
+| `ui/availability/CompactMapArrivedAt.kt` | 23 | S0 | none |  | read |
+| `ui/availability/CompactMapBottomChrome.kt` | 322 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompactMapBubble.kt` | 120 | UI | `androidx.compose.ui.platform.LocalContext` | not in CMP: LocalContext | read (Android uses) |
+| `ui/availability/CompactMapChips.kt` | 129 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompactMapCrowdedList.kt` | 137 | UI | `android.util.Log`, `androidx.activity.compose.BackHandler` | not in CMP: android.util.Log, androidx.activity (BackHandler) | read (Android uses) |
+| `ui/availability/CompactMapDisplayRegion.kt` | 23 | S0 | none |  | read |
+| `ui/availability/CompactMapFilteredSightings.kt` | 20 | S0 | none |  | read |
+| `ui/availability/CompactMapIconCluster.kt` | 143 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompactMapLandscapeNavigationCard.kt` | 293 | UI | `android.util.Log` | not in CMP: android.util.Log | read (Android uses) |
+| `ui/availability/CompactMapLayoutState.kt` | 110 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/CompactMapLocateFocus.kt` | 20 | S0 | none |  | read |
+| `ui/availability/CompactMapMapSlot.kt` | 158 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompactMapPickers.kt` | 173 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompactMapPortraitNavigationCard.kt` | 143 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompactMapRoutePlotting.kt` | 459 | UI | `android.util.Log`, `androidx.activity.compose.BackHandler`, `androidx.compose.ui.platform.LocalContext`, `java.time.LocalDate` | not in CMP: android.util.Log, androidx.activity (BackHandler), LocalContext, java.time | read (Android uses) |
+| `ui/availability/CompactMapRouteStops.kt` | 96 | S0 | none |  | read |
+| `ui/availability/CompactMapTabInputs.kt` | 140 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/CompactMapTaxonFilterLabel.kt` | 19 | S0 | none |  | read |
+| `ui/availability/CompactMapTopStrip.kt` | 204 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompactScaffoldLandscapePill.kt` | 68 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompactScaffoldMapInputs.kt` | 73 | S0 | none |  | read |
+| `ui/availability/CompactScaffoldSnackbar.kt` | 51 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompassElevationStrip.kt` | 150 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompassStripEveningLines.kt` | 139 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompassStripMeasurement.kt` | 202 | UI | none | CMP only | (imports only) |
+| `ui/availability/CompassStripWindows.kt` | 98 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/DrawnMapRecords.kt` | 30 | S0 | none |  | read |
+| `ui/availability/JournalSearchPillRoom.kt` | 66 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/LandscapeChromeWidth.kt` | 109 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/LandscapeLCluster.kt` | 83 | UI | none | CMP only | (imports only) |
+| `ui/availability/LocateMeStatus.kt` | 45 | S0 | none |  | read |
+| `ui/availability/MapChromeSnackbar.kt` | 223 | UI | none | CMP only | (imports only) |
+| `ui/availability/MapControlToasts.kt` | 34 | UI | `android.widget.Toast`, `androidx.compose.ui.platform.LocalContext` | not in CMP: android.widget.Toast, LocalContext | read (Android uses) |
+| `ui/availability/MapIconClusterPositionState.kt` | 124 | UI | none | CMP only | (imports only) |
+| `ui/availability/MapIconClusterState.kt` | 227 | UI | none | CMP only | (imports only) |
+| `ui/availability/MapLayersToolsSection.kt` | 305 | UI | none | CMP only | (imports only) |
+| `ui/availability/MapQuickSettings.kt` | 385 | UI | `android.text.format.DateFormat`, `androidx.compose.ui.platform.LocalContext`, `java.time.Instant`, `java.time.ZoneId` | not in CMP: android.text.format.DateFormat, LocalContext, java.time | read (Android uses) |
+| `ui/availability/MapSettingsSection.kt` | 51 | UI | none | CMP only | (imports only) |
+| `ui/availability/MapsSearchFailure.kt` | 298 | UI | `androidx.lifecycle.Lifecycle`, `androidx.lifecycle.compose.LocalLifecycleOwner`, `androidx.lifecycle.compose.currentStateAsState` | CMP only (lifecycle-runtime-compose (KMP artifact)) | read (Android uses) |
+| `ui/availability/NavigationArrival.kt` | 107 | S0 | none |  | read |
+| `ui/availability/NavigationCardEndBesideRailCorner.kt` | 97 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/NavigationCardEvening.kt` | 86 | S0 | none |  | read |
+| `ui/availability/NavigationCardLift.kt` | 74 | S0 | none |  | read |
+| `ui/availability/NavigationCardLines.kt` | 205 | UI | none | CMP only | (imports only) |
+| `ui/availability/NavigationCardNextTurnPlace.kt` | 123 | S0 | none |  | read |
+| `ui/availability/NavigationCardParts.kt` | 190 | UI | none | CMP only | (imports only) |
+| `ui/availability/NavigationCardRightPart.kt` | 131 | UI | none | CMP only | (imports only) |
+| `ui/availability/NavigationCardStatusPlace.kt` | 67 | S0 | none |  | read |
+| `ui/availability/NavigationCardTopLine.kt` | 178 | UI | none | not in CMP: android.util.Log (full name in body) | (imports only) |
+| `ui/availability/NavigationCardTopLineFit.kt` | 195 | S0 | none |  | read |
+| `ui/availability/NavigationDotAboveCard.kt` | 85 | UI | `android.util.Log` | not in CMP: android.util.Log | read (Android uses) |
+| `ui/availability/NavigationHud.kt` | 266 | UI | none | CMP only | (imports only) |
+| `ui/availability/NavigationHudFit.kt` | 169 | S0 | none |  | read |
+| `ui/availability/NavigationHudReadout.kt` | 169 | S0 | none |  | read |
+| `ui/availability/NavigationHudText.kt` | 118 | S0 | none |  | read |
+| `ui/availability/NavigationInfo.kt` | 425 | UI | `android.content.res.Configuration`, `androidx.compose.ui.platform.LocalConfiguration` | not in CMP: android window/view/Activity, LocalConfiguration, android.util.Log (full name in body) | read (Android uses) |
+| `ui/availability/NavigationReadout.kt` | 272 | S0 | none |  | read |
+| `ui/availability/NavigationReopen.kt` | 52 | S1 | `android.util.Log` | android.util.Log | read (blocking uses) |
+| `ui/availability/NavigationTargetReader.kt` | 28 | S0 | none |  | read |
+| `ui/availability/NextTurnCardStateOf.kt` | 34 | S0 | none |  | read |
+| `ui/availability/NextTurnSpace.kt` | 119 | UI | none | CMP only | (imports only) |
+| `ui/availability/NextTurnSpaceShown.kt` | 68 | S1 | none | android.util.Log (full name in body) | read (blocking uses) |
+| `ui/availability/OfflineDetailNote.kt` | 34 | UI | none | CMP only | (imports only) |
+| `ui/availability/OfflineMapStatus.kt` | 30 | S0 | none |  | read |
+| `ui/availability/OfflineMapsSideBySide.kt` | 193 | UI | none | CMP only | (imports only) |
+| `ui/availability/OfflineRegionDeleteButton.kt` | 67 | UI | none | CMP only | (imports only) |
+| `ui/availability/OfflineRegionRouteLine.kt` | 74 | UI | none | CMP only | (imports only) |
+| `ui/availability/OfflineRegionsList.kt` | 293 | UI | none | not in CMP: String.format / "...".format (JVM) | (imports only) |
+| `ui/availability/PlannedRouteRow.kt` | 73 | UI | none | CMP only | (imports only) |
+| `ui/availability/PositionLabel.kt` | 70 | UI | none | CMP only | (imports only) |
+| `ui/availability/ReCenterOnLocate.kt` | 39 | S0 | none |  | read |
+| `ui/availability/ReturnControlText.kt` | 52 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/ReturnToRoutePill.kt` | 151 | UI | none | CMP only | (imports only) |
+| `ui/availability/RoundedMapCard.kt` | 291 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/RoundedMapCardFit.kt` | 121 | S0 | none |  | read |
+| `ui/availability/RouteCardAttributionCover.kt` | 40 | UI | none | CMP only | (imports only) |
+| `ui/availability/RouteCardPlacement.kt` | 311 | UI | none | CMP only | (imports only) |
+| `ui/availability/RouteCardRailSide.kt` | 65 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/RouteCardReCenterRoom.kt` | 84 | UI | none | CMP only | (imports only) |
+| `ui/availability/RouteCardRestingTop.kt` | 67 | UI | none | CMP only | (imports only) |
+| `ui/availability/RouteCardTuck.kt` | 133 | UI | none | CMP only | (imports only) |
+| `ui/availability/RoutePlottingTrips.kt` | 56 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScaffoldHeaderSearch.kt` | 139 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScaffoldMapTabCall.kt` | 437 | UI | `java.time.LocalDate` | not in CMP: java.time, String.format / "...".format (JVM) | (imports only) |
+| `ui/availability/ScaffoldMeasurements.kt` | 64 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/ScaffoldSearchDropdown.kt` | 284 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScaffoldSearchDropdownState.kt` | 29 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/availability/ScaffoldSnackbarHost.kt` | 121 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScreenMapBundles.kt` | 61 | S0 | none |  | read |
+| `ui/availability/ScreenMapForecastFeed.kt` | 62 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScreenMapFullscreen.kt` | 58 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScreenMapIconClusterPlacement.kt` | 40 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScreenMapLocals.kt` | 50 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScreenNavigationViewRequests.kt` | 63 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScreenPendingJournalRequests.kt` | 56 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScreenTabSelections.kt` | 124 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScreenToolsDrawer.kt` | 180 | UI | none | CMP only | (imports only) |
+| `ui/availability/ScreenToolsOfflineMapsReturn.kt` | 80 | UI | none | CMP only | (imports only) |
+| `ui/availability/SearchAutoRetry.kt` | 142 | S0 | none |  | read |
+| `ui/availability/SearchBarFailure.kt` | 105 | UI | none | CMP only | (imports only) |
+| `ui/availability/SearchControls.kt` | 132 | UI | none | CMP only | (imports only) |
+| `ui/availability/SearchDropdown.kt` | 341 | UI | none | CMP only | (imports only) |
+| `ui/availability/SearchDropdownSections.kt` | 184 | UI | `androidx.compose.ui.platform.LocalConfiguration`, `java.time.Month`, `java.time.format.TextStyle` | not in CMP: LocalConfiguration, java.time, String.format / "...".format (JVM) | read (Android uses) |
+| `ui/availability/SearchNotice.kt` | 103 | UI | none | CMP only | (imports only) |
+| `ui/availability/SearchRetryOnSignal.kt` | 68 | UI | `androidx.lifecycle.Lifecycle`, `androidx.lifecycle.compose.LocalLifecycleOwner`, `androidx.lifecycle.compose.currentStateAsState` | CMP only (lifecycle-runtime-compose (KMP artifact)) | read (Android uses) |
+| `ui/availability/SearchRetryWiring.kt` | 56 | UI | none | CMP only | (imports only) |
+| `ui/availability/SearchSummaryText.kt` | 67 | UI | `java.time.Month`, `java.time.format.TextStyle`, `java.util.Locale` | not in CMP: java.time, java.util.Locale | (imports only) |
+| `ui/availability/SeasonalBarChart.kt` | 230 | UI | none | CMP only | (imports only) |
+| `ui/availability/SeasonalChartModels.kt` | 159 | S1 | `java.util.Locale` | java.util.Locale, String.format / "...".format (JVM) | read (blocking uses) |
+| `ui/availability/SignalReturns.kt` | 46 | S0 | none |  | read |
+| `ui/availability/SpeciesSearchField.kt` | 236 | UI | `androidx.activity.compose.BackHandler` | not in CMP: androidx.activity (BackHandler) | (imports only) |
+| `ui/availability/SundownLineText.kt` | 132 | UI | `android.content.Context`, `android.text.format.DateFormat`, `androidx.compose.ui.platform.LocalContext`, `java.text.SimpleDateFormat`, `java.util.Date`, `java.util.Locale` | not in CMP: android.content.Context, android.text.format.DateFormat, LocalContext, java.text, java.util.Date, java.util.Locale | read (Android uses) |
+| `ui/availability/ToolsDrawerEdge.kt` | 82 | UI | none | CMP only | (imports only) |
+| `ui/availability/TrailheadControls.kt` | 238 | UI | none | CMP only | (imports only) |
+| `ui/availability/TripDownloadMaps.kt` | 108 | S0 | none |  | read |
+| `ui/availability/TripDownloadMapsUi.kt` | 126 | UI | none | CMP only | (imports only) |
+| `ui/availability/WaypointNavigateControls.kt` | 30 | S0 | none |  | read |
+| `ui/log/CameraAbsence.kt` | 123 | NO | `android.os.SystemClock`, `androidx.lifecycle.Lifecycle`, `androidx.lifecycle.LifecycleEventObserver`, `androidx.lifecycle.compose.LocalLifecycleOwner` | camera, out of the first release (RECORD -153); android.os, androidx.lifecycle runtime/compose | read (header, callers) |
+| `ui/log/CameraArrangement.kt` | 204 | S0 | none | not camera-only: holds `ScreenEdge`, imported by 21 ui/availability files and by ui/adaptive/PortEdge.kt; the `CameraArrangement` enum, `portEdge`, `punchHoleEdge` are the camera's | read |
+| `ui/log/CameraBands.kt` | 185 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/log/CameraFormatViewModel.kt` | 47 | NO | `androidx.lifecycle.ViewModel`, `androidx.lifecycle.viewModelScope` | camera, out of the first release (RECORD -153); androidx.lifecycle ViewModel | read (constructor, framework uses) |
+| `ui/log/CameraGridModeViewModel.kt` | 57 | NO | `androidx.lifecycle.ViewModel`, `androidx.lifecycle.viewModelScope` | camera, out of the first release (RECORD -153); androidx.lifecycle ViewModel | read (constructor, framework uses) |
+| `ui/log/CameraOverlay.kt` | 141 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/log/CameraSettingsChip.kt` | 46 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/log/CameraSettingsPanel.kt` | 167 | NO | `androidx.activity.compose.BackHandler` | camera, out of the first release (RECORD -153); androidx.activity (BackHandler) | read (header, callers) |
+| `ui/log/CameraShutter.kt` | 158 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/log/CameraWindowChrome.kt` | 188 | NO | `android.view.View`, `android.view.Window`, `android.view.WindowManager`, `android.util.Log`, `androidx.core.view.WindowCompat`, `androidx.core.view.WindowInsetsCompat`, `androidx.core.view.WindowInsetsControllerCompat`, `androidx.compose.ui.platform.LocalView` | camera, out of the first release (RECORD -153); android window/view/Activity, android.util.Log, androidx.core, LocalView | read (header, callers) |
+| `ui/log/CartographyDecisionMappers.kt` | 68 | S0 | none |  | read |
+| `ui/log/CartographyEntriesPages.kt` | 73 | UI | none | CMP only | (imports only) |
+| `ui/log/CartographyEntryCard.kt` | 401 | UI | `java.time.LocalDate`, `java.time.YearMonth`, `java.time.format.DateTimeFormatter`, `java.time.format.TextStyle`, `java.util.Locale` | not in CMP: java.time, java.util.Locale | (imports only) |
+| `ui/log/CartographyEntryEditScreen.kt` | 530 | UI | `androidx.activity.compose.BackHandler`, `java.time.Instant`, `java.time.ZoneId` | not in CMP: androidx.activity (BackHandler), java.time | (imports only) |
+| `ui/log/CartographyEntryEdits.kt` | 182 | S1 | `android.util.Log` | android.util.Log | read (blocking uses) |
+| `ui/log/CartographyEntryExits.kt` | 248 | S1 | `android.util.Log` | android.util.Log | read (blocking uses) |
+| `ui/log/CartographyEntryListScreen.kt` | 285 | UI | `java.time.YearMonth` | not in CMP: java.time | (imports only) |
+| `ui/log/CartographyEntryOpening.kt` | 163 | S1 | `android.util.Log`, `java.time.LocalDate` | android.util.Log, java.time | read (blocking uses) |
+| `ui/log/CartographyEntryReportLayout.kt` | 126 | UI | none | CMP only | (imports only) |
+| `ui/log/CartographyEntryReportParts.kt` | 58 | S0 | none |  | read |
+| `ui/log/CartographyEntryReportScreen.kt` | 782 | UI | `android.Manifest`, `android.widget.Toast`, `androidx.activity.compose.BackHandler`, `androidx.activity.compose.rememberLauncherForActivityResult`, `androidx.activity.result.contract.ActivityResultContracts`, `androidx.compose.ui.platform.LocalContext`, `java.util.UUID` | not in CMP: android permissions, android.widget.Toast, androidx.activity (BackHandler), androidx.activity (result launchers), LocalContext, java.util.UUID | (imports only) |
+| `ui/log/CartographyPendingDeletes.kt` | 134 | S1 | `android.util.Log` | android.util.Log | read (blocking uses) |
+| `ui/log/CartographyScreen.kt` | 742 | UI | `androidx.activity.compose.BackHandler`, `java.time.LocalDate` | not in CMP: androidx.activity (BackHandler), java.time | (imports only) |
+| `ui/log/CartographyShownOnMap.kt` | 76 | S1 | `android.util.Log` | android.util.Log | read (blocking uses) |
+| `ui/log/CartographyUiState.kt` | 79 | S0 | none |  | read |
+| `ui/log/CartographyViewModel.kt` | 284 | S1 | `android.util.Log`, `androidx.lifecycle.ViewModel`, `androidx.lifecycle.viewModelScope`, `java.time.LocalDate` | android.util.Log, androidx.lifecycle ViewModel, java.time, System.currentTimeMillis (JVM) | read (constructor, framework uses) |
+| `ui/log/DecodedPhoto.kt` | 178 | UI | `android.graphics.Bitmap`, `android.graphics.BitmapFactory`, `android.util.Log`, `androidx.compose.ui.platform.LocalContext`, `java.io.File` | not in CMP: android.graphics, android.util.Log, LocalContext, java.io | (imports only) |
+| `ui/log/EntriesAlbum.kt` | 406 | UI | `java.time.Instant`, `java.time.ZoneId`, `java.time.LocalDate`, `java.time.format.DateTimeFormatter` | not in CMP: java.time | (imports only) |
+| `ui/log/EntriesAlbumModel.kt` | 37 | S1 | `java.time.Instant`, `java.time.LocalDate`, `java.time.ZoneId` | java.time, toSortedMap (JVM) | read (blocking uses) |
+| `ui/log/EntriesDrafts.kt` | 128 | UI | none | CMP only | (imports only) |
+| `ui/log/EntriesToolbar.kt` | 53 | UI | none | CMP only | (imports only) |
+| `ui/log/EntryContentsPanel.kt` | 309 | UI | none | CMP only | (imports only) |
+| `ui/log/EntryReportSummary.kt` | 206 | UI | `android.text.format.DateFormat`, `androidx.compose.ui.platform.LocalContext`, `java.util.Date`, `java.util.Locale` | not in CMP: android.text.format.DateFormat, LocalContext, java.util.Date, java.util.Locale | (imports only) |
+| `ui/log/FindLocationPickerRegion.kt` | 24 | S0 | none |  | read |
+| `ui/log/FindTitles.kt` | 36 | S1 | `java.time.Instant`, `java.time.ZoneId` | java.time | read (blocking uses) |
+| `ui/log/FindsGalleryScreen.kt` | 398 | UI | `java.time.LocalDate` | not in CMP: java.time | (imports only) |
+| `ui/log/FlashChip.kt` | 75 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/log/FormatChip.kt` | 179 | NO | `androidx.activity.compose.BackHandler` | camera, out of the first release (RECORD -153); androidx.activity (BackHandler) | read (header, callers) |
+| `ui/log/GridChip.kt` | 58 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/log/GridOverlay.kt` | 74 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/log/InAppCameraDialog.kt` | 466 | NO | `android.content.res.Configuration`, `androidx.activity.compose.BackHandler`, `androidx.lifecycle.compose.LocalLifecycleOwner`, `androidx.compose.ui.platform.LocalConfiguration`, `androidx.compose.ui.platform.LocalContext` | camera, out of the first release (RECORD -153); android window/view/Activity, androidx.activity (BackHandler), androidx.lifecycle runtime/compose, LocalConfiguration, LocalContext | read (header, callers) |
+| `ui/log/InAppCameraHost.kt` | 133 | NO | `androidx.compose.ui.platform.LocalContext` | camera, out of the first release (RECORD -153); LocalContext | read (header, callers) |
+| `ui/log/InAppCameraParts.kt` | 77 | NO | none | camera, out of the first release (RECORD -153) | read |
+| `ui/log/InAppCameraViewModel.kt` | 82 | NO | `androidx.lifecycle.ViewModel` | camera, out of the first release (RECORD -153); androidx.lifecycle ViewModel | read (constructor, framework uses) |
+| `ui/log/JournalDestinations.kt` | 55 | S0 | none |  | read |
+| `ui/log/JournalFindsPages.kt` | 75 | S0 | none |  | read |
+| `ui/log/JournalNewItemButton.kt` | 31 | UI | none | CMP only | (imports only) |
+| `ui/log/JournalScreenState.kt` | 119 | UI | none | CMP only | (imports only) |
+| `ui/log/JournalShortWindow.kt` | 243 | UI | none | CMP only | (imports only) |
+| `ui/log/JournalSwitch.kt` | 56 | UI | none | CMP only | (imports only) |
+| `ui/log/JournalTab.kt` | 919 | UI | `android.widget.Toast`, `androidx.activity.compose.BackHandler`, `androidx.compose.ui.platform.LocalContext`, `java.time.LocalDate` | not in CMP: android.widget.Toast, androidx.activity (BackHandler), LocalContext, java.time, android.net.Uri (full name in body) | (imports only) |
+| `ui/log/LevelLine.kt` | 100 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/log/LocationChip.kt` | 63 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/log/LogEntryDetailScreen.kt` | 390 | UI | `androidx.compose.ui.res.stringResource` | not in CMP: resources by R. (R.string x1), String.format / "...".format (JVM) | (imports only) |
+| `ui/log/LogEntryReportScreen.kt` | 406 | UI | `androidx.compose.ui.res.stringResource` | not in CMP: resources by R. (R.string x1), String.format / "...".format (JVM) | (imports only) |
+| `ui/log/LogFieldEditors.kt` | 29 | UI | none | CMP only | (imports only) |
+| `ui/log/MushroomLogCaptureLocation.kt` | 178 | S1 | `android.util.Log` | android.util.Log | read (blocking uses) |
+| `ui/log/MushroomLogEditRules.kt` | 36 | S0 | none |  | read |
+| `ui/log/MushroomLogEntryPhotos.kt` | 126 | S1 | `android.util.Log` | android.util.Log; imports photo.CameraCapturePhotoSource (camera package) | read (blocking uses) |
+| `ui/log/MushroomLogGallery.kt` | 217 | S1 | `android.util.Log` | android.util.Log; imports photo.CameraCapturePhotoSource (camera package) | read (blocking uses) |
+| `ui/log/MushroomLogPendingDeletes.kt` | 287 | S1 | `android.util.Log` | android.util.Log | read (blocking uses) |
+| `ui/log/MushroomLogUiState.kt` | 112 | S0 | none |  | read |
+| `ui/log/MushroomLogViewModel.kt` | 773 | S1 | `android.util.Log`, `androidx.lifecycle.ViewModel`, `androidx.lifecycle.viewModelScope`, `java.time.LocalDate` | android.util.Log, androidx.lifecycle ViewModel, java.time, System.currentTimeMillis (JVM); imports photo.CameraCapturePhotoSource (camera package) | read (constructor, framework uses) |
+| `ui/log/NaturalOrientationHold.kt` | 168 | NO | `android.view.Surface`, `androidx.compose.ui.platform.LocalConfiguration`, `androidx.compose.ui.platform.LocalContext` | camera, out of the first release (RECORD -153); android window/view/Activity, LocalConfiguration, LocalContext | read (header, callers) |
+| `ui/log/PendingDeleteSnackbar.kt` | 240 | UI | none | CMP only | (imports only) |
+| `ui/log/PhotoAcquisitionLaunchers.kt` | 158 | IF | `android.Manifest`, `android.content.pm.PackageManager`, `android.os.Build`, `androidx.activity.compose.rememberLauncherForActivityResult`, `androidx.activity.result.PickVisualMediaRequest`, `androidx.activity.result.contract.ActivityResultContracts`, `androidx.core.content.ContextCompat`, `androidx.compose.ui.platform.LocalContext` | the launcher pair is the seam; camera permission half is camera (out), gallery picker half needs an iOS photo picker behind the interface; android permissions, android.os, androidx.activity (result launchers), androidx.core, LocalContext | read (Android uses) |
+| `ui/log/PhotoDecodeDispatcher.kt` | 45 | S1 | none | @Volatile (kotlin.jvm), Dispatchers.IO (needs kotlinx.coroutines.IO import off JVM) | read |
+| `ui/log/PhotoViewerDialog.kt` | 549 | UI | `android.content.Intent`, `android.net.Uri`, `android.content.Context`, `android.graphics.Bitmap`, `android.graphics.BitmapFactory`, `android.os.Build`, `android.util.Log`, `android.widget.Toast`, `androidx.activity.compose.rememberLauncherForActivityResult`, `androidx.activity.result.contract.ActivityResultContract`, `androidx.compose.ui.platform.LocalConfiguration`, `androidx.compose.ui.platform.LocalContext`, `java.io.File` | not in CMP: android Intent/Uri, android.content.Context, android.graphics, android.os, android.util.Log, android.widget.Toast, androidx.activity (result launchers), LocalConfiguration, LocalContext, java.io, String.format / "...".format (JVM), android.app.Activity (full name in body) | (imports only) |
+| `ui/log/PullPhotoPickerScreen.kt` | 122 | UI | none | CMP only | (imports only) |
+| `ui/log/RecordDetailsContent.kt` | 212 | UI | `androidx.compose.ui.platform.LocalContext` | not in CMP: LocalContext | (imports only) |
+| `ui/log/RecordDetailsFormat.kt` | 136 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
+| `ui/log/RecordDetailsNavigateRow.kt` | 54 | UI | `androidx.compose.ui.platform.LocalContext` | not in CMP: LocalContext | (imports only) |
+| `ui/log/RecordDetailsParts.kt` | 130 | UI | none | CMP only | (imports only) |
+| `ui/log/RecordDetailsSheet.kt` | 222 | UI | none | CMP only | (imports only) |
+| `ui/log/RecordDetailsTarget.kt` | 106 | UI | none | CMP only | (imports only) |
+| `ui/log/RecordDetailsTripContent.kt` | 39 | UI | none | CMP only | (imports only) |
+| `ui/log/RecordTypeStyle.kt` | 52 | UI | none | CMP only | (imports only) |
+| `ui/log/RecordsFilterChips.kt` | 204 | UI | none | CMP only | (imports only) |
+| `ui/log/RecordsLogbook.kt` | 75 | S0 | none |  | read |
+| `ui/log/RecordsLogbookList.kt` | 350 | UI | none | CMP only | (imports only) |
+| `ui/log/RecordsTab.kt` | 481 | UI | `android.net.Uri`, `androidx.activity.compose.BackHandler` | not in CMP: android Intent/Uri, androidx.activity (BackHandler) | (imports only) |
+| `ui/log/ReturnPromptState.kt` | 83 | UI | `androidx.lifecycle.Lifecycle`, `androidx.lifecycle.LifecycleEventObserver`, `androidx.lifecycle.compose.LocalLifecycleOwner`, `androidx.compose.ui.platform.LocalContext` | not in CMP: LocalContext; lifecycle-runtime-compose (KMP artifact); uses `Context.findActivity` from WindowOrientation.kt (camera file) | (imports only) |
+| `ui/log/RotateWithDevice.kt` | 152 | NO | `android.view.Surface`, `androidx.compose.ui.platform.LocalConfiguration`, `androidx.compose.ui.platform.LocalView` | camera, out of the first release (RECORD -153); android window/view/Activity, LocalConfiguration, LocalView | read (header, callers) |
+| `ui/log/SidewaysEntryCard.kt` | 250 | UI | none | CMP only | (imports only) |
+| `ui/log/SwipeToDelete.kt` | 17 | S0 | none |  | read |
+| `ui/log/TileOptionsMenu.kt` | 120 | UI | none | CMP only | (imports only) |
+| `ui/log/TimerChip.kt` | 58 | NO | none | camera, out of the first release (RECORD -153) | read (header, callers) |
+| `ui/log/TrackThumbnail.kt` | 260 | UI | none | not in CMP: java.lang.Math (JVM) | (imports only) |
+| `ui/log/TwoStageSwipe.kt` | 369 | UI | none | CMP only | (imports only) |
+| `ui/log/WindowOrientation.kt` | 160 | NO | `android.app.Activity`, `android.content.pm.ActivityInfo`, `android.content.Context`, `android.content.ContextWrapper`, `android.util.Log`, `androidx.compose.ui.platform.LocalContext` | camera, out of the first release (RECORD -153); android window/view/Activity, android.content.Context, android.util.Log, LocalContext | read (header, callers) |
+
+## 2. Totals
+
+| Class | Files | Lines |
+|---|---:|---:|
+| S0 | 69 | 6118 |
+| S1 | 26 | 5359 |
+| IF | 4 | 539 |
+| IOS | 0 | 0 |
+| UI | 149 | 32269 |
+| NO | 25 | 3058 |
+| **All** | **273** | **47343** |
+
+Of the 149 UI files, 104 use only what Compose Multiplatform has (counting lifecycle-runtime-compose and material icons as available) and 45 name at least one piece that is not in it.
+
+| Directory | S0 | S1 | IF | IOS | UI | NO | Files | Lines |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `ui/availability` | 58 (5315) | 12 (2573) | 3 (381) | 0 (0) | 108 (21480) | 2 (101) | 183 | 29850 |
+| `ui/log` | 11 (803) | 14 (2786) | 1 (158) | 0 (0) | 41 (10789) | 23 (2957) | 90 | 17493 |
+
+Cells are files (lines).
+
+Evidence column tally: (imports only) 131, read 75, read (Android uses) 20, read (blocking uses) 18, read (constructor, framework uses) 6, read (header, callers) 20, read (java.time uses) 3.
+
+**Row count check.** `find ui/availability ui/log -name '*.kt' -type f | wc -l` in the export's app package prints
+273 (183 and 90). `grep -c '^| \`ui/' ui-availability-log.md` on this file prints 273. The line total, 47,343, is
+`cat` of the same 273 files piped to `wc -l`. The two directories have no subdirectories (`find -mindepth 1 -type d`
+prints nothing for either).
+
+**What the totals mean for the work.** About two thirds of the slice's lines (32,269 of 47,343) are `UI`. Of the
+non-UI lines, `S0` (6,118) is plain Kotlin today; `S1` (5,359) needs mainly `java.time`, `android.util.Log` and the
+ViewModel artifact. `NO` is almost all of `ui/log`'s camera (2,957 of `ui/log`'s 17,493 lines). These are counts of
+what the files import and call, not estimates of effort; nothing was built to measure effort.
+
+## 3. Blockers ranked
+
+Every family that is not Kotlin common, kotlinx, or a Compose Multiplatform package, ranked by the number of files
+outside the camera that use it, then by all files. "Uses" is a count of matches of the family's own call or type
+names (for example `Log.w(`, `LocalContext.current`, `BackHandler {`, `Toast.makeText`, `LocalDate`) in the file's
+code with comments removed, by the `uses_in` function of `make_md.py` (scratchpad). Where no such pattern was
+written, the three files are the longest that use the family, and the cell gives their lines instead. The top three
+are drawn from files outside the camera where there are any.
+
+| Rank | Family | Files (all) | Files outside the camera | Three files that use it most (uses) |
+|---:|---|---:|---:|---|
+| 1 | java.time | 30 | 30 | `CartographyEntryCard.kt` (15), `EntriesAlbum.kt` (12), `AvailabilityMapOverlaysUi.kt` (8) |
+| 2 | android.util.Log | 26 | 24 | `MushroomLogViewModel.kt` (11), `MushroomLogPendingDeletes.kt` (10), `CartographyEntryExits.kt` (6) |
+| 3 | LocalContext | 21 | 17 | `AvailabilityScreen.kt` (3), `PhotoViewerDialog.kt` (3), `JournalTab.kt` (1) |
+| 4 | androidx.activity (BackHandler) | 17 | 14 | `AvailabilityScreenBackHandlers.kt` (7), `JournalTab.kt` (4), `CartographyScreen.kt` (4) |
+| 5 | String.format / "...".format (JVM) | 9 | 9 | `AvailabilityTripsWaypointsUi.kt` (4), `ScaffoldMapTabCall.kt` (2), `LogEntryReportScreen.kt` (2) |
+| 6 | android.widget.Toast | 7 | 7 | `AvailabilityPureFunctions.kt` (4), `MapControlToasts.kt` (3), `JournalTab.kt` (2) |
+| 7 | java.util.Locale | 6 | 6 | `CartographyEntryCard.kt` (4), `AvailabilityPureFunctions.kt` (2), `SeasonalChartModels.kt` (2) |
+| 8 | LocalConfiguration | 8 | 5 | `SearchDropdownSections.kt` (2), `AvailabilityScreen.kt` (1), `PhotoViewerDialog.kt` (1) |
+| 9 | android.content.Context | 6 | 5 | `AvailabilityPureFunctions.kt` (5), `PhotoViewerDialog.kt` (2), `AvailabilityScreenBackHandlers.kt` (2) |
+| 10 | android Intent/Uri | 5 | 5 | `AvailabilityPureFunctions.kt` (15), `PhotoViewerDialog.kt` (10), `BackgroundRunPrompt.kt` (7) |
+| 11 | androidx.lifecycle ViewModel | 7 | 4 | `MushroomLogViewModel.kt` (18), `AvailabilityViewModel.kt` (17), `CartographyViewModel.kt` (9) |
+| 12 | android window/view/Activity | 8 | 3 | `AvailabilityScreenBackHandlers.kt` (2), `AvailabilityScreen.kt` (1), `NavigationInfo.kt` (1) |
+| 13 | androidx.lifecycle runtime/compose | 5 | 3 | `MapsSearchFailure.kt` (298 lines), `ReturnPromptState.kt` (83 lines), `SearchRetryOnSignal.kt` (68 lines) |
+| 14 | android.net.Uri | 3 | 3 | `AvailabilityCompactScaffold.kt` (1440 lines), `JournalTab.kt` (919 lines), `AvailabilityScreenBackupAndImport.kt` (35 lines) |
+| 15 | android.text.format.DateFormat | 3 | 3 | `MapQuickSettings.kt` (385 lines), `EntryReportSummary.kt` (206 lines), `SundownLineText.kt` (132 lines) |
+| 16 | androidx.activity (result launchers) | 3 | 3 | `CartographyEntryReportScreen.kt` (782 lines), `PhotoViewerDialog.kt` (549 lines), `PhotoAcquisitionLaunchers.kt` (158 lines) |
+| 17 | java.io | 3 | 3 | `PhotoViewerDialog.kt` (549 lines), `AvailabilityWaypointRoute.kt` (321 lines), `DecodedPhoto.kt` (178 lines) |
+| 18 | android.os | 3 | 2 | `PhotoViewerDialog.kt` (549 lines), `PhotoAcquisitionLaunchers.kt` (158 lines) |
+| 19 | androidx.core | 3 | 2 | `AvailabilityPureFunctions.kt` (303 lines), `PhotoAcquisitionLaunchers.kt` (158 lines) |
+| 20 | System.currentTimeMillis (JVM) | 2 | 2 | `MushroomLogViewModel.kt` (773 lines), `CartographyViewModel.kt` (284 lines) |
+| 21 | android permissions | 2 | 2 | `CartographyEntryReportScreen.kt` (782 lines), `PhotoAcquisitionLaunchers.kt` (158 lines) |
+| 22 | android.graphics | 2 | 2 | `PhotoViewerDialog.kt` (549 lines), `DecodedPhoto.kt` (178 lines) |
+| 23 | java.lang.Math (JVM) | 2 | 2 | `AvailabilityPureFunctions.kt` (303 lines), `TrackThumbnail.kt` (260 lines) |
+| 24 | java.util.Date | 2 | 2 | `EntryReportSummary.kt` (206 lines), `SundownLineText.kt` (132 lines) |
+| 25 | resources by R. | 2 | 2 | `LogEntryReportScreen.kt` (406 lines), `LogEntryDetailScreen.kt` (390 lines) |
+| 26 | @Volatile (kotlin.jvm) | 1 | 1 | `PhotoDecodeDispatcher.kt` (45 lines) |
+| 27 | Dispatchers.IO (needs kotlinx.coroutines.IO import off JVM) | 1 | 1 | `PhotoDecodeDispatcher.kt` (45 lines) |
+| 28 | android.app.Activity | 1 | 1 | `PhotoViewerDialog.kt` (549 lines) |
+| 29 | java.text | 1 | 1 | `SundownLineText.kt` (132 lines) |
+| 30 | java.util.UUID | 1 | 1 | `CartographyEntryReportScreen.kt` (782 lines) |
+| 31 | toSortedMap (JVM) | 1 | 1 | `EntriesAlbumModel.kt` (37 lines) |
+| 32 | LocalView | 2 | 0 | `CameraWindowChrome.kt` (188 lines), `RotateWithDevice.kt` (152 lines) |
+
+**Reading the top three.**
+
+- **`java.time`, 30 files, none in the camera.** It runs through the view state (`AvailabilityUiState.kt:37` sets
+  `selectedMonth` from `LocalDate.now()`), the ViewModels' injected `today` and the find and entry dates
+  (`CartographyEntryOpening.kt:42`, `EntriesAlbumModel.kt:30`, `FindTitles.kt:22`), and the date labels of the
+  journal cards. It is mostly `LocalDate`, `Instant`, `ZoneId` and `Month`, which kotlinx-datetime names alike; the
+  display formatting (`TextStyle.FULL` month names with a locale in `SearchDropdownSections.kt:114`) has no
+  kotlinx-datetime equivalent and is a separate piece. The domain types the slice reads (`MushroomLogEntry.foundOn`,
+  used as a date in `FindTitles.kt:29`) are outside the slice; their own `java.time` is the domain slice's count.
+- **`android.util.Log`, 26 files (24 outside the camera).** The two directories differ here. `ui/availability`
+  already logs through the domain's `ErrorLog` interface: `AvailabilityViewModel`'s constructor takes
+  `errorLog: ErrorLog` (`AvailabilityViewModel.kt`, the parameter after `offlineMapRepository`), and its helper
+  classes take it too (`AvailabilityOfflineMaps`, `AvailabilitySearchRuns`, read in full). `ui/log`'s logic classes
+  call `android.util.Log` directly (`CartographyViewModel.kt:162`, `MushroomLogViewModel.kt:355`,
+  `CartographyPendingDeletes.kt:50` and the rest of the table's `S1` rows in `ui/log`), and
+  `MushroomLogGallery.kt:54` builds an `ErrorLog` out of `Log.w` on the spot. The replacement exists in the
+  codebase already; the work is threading it into `ui/log`.
+- **`LocalContext`, 21 files (17 outside the camera).** It is used for four things, read from the lines in the
+  `read (Android uses)` rows: showing a `Toast` (`MapControlToasts.kt:17`, `AvailabilityScreen.kt:365`), launching an
+  intent through `launchDirections` (`AvailabilityPureFunctions.kt:173`, reached from the `RecordDetails*` and
+  `CompactMapBubble` rows), reading the 24-hour setting through `android.text.format.DateFormat`
+  (`MapQuickSettings.kt:372`, `SundownLineText.kt:39`), and constructing Android providers as parameter defaults
+  (`AvailabilityScreen.kt:120` and `:137`, the camera's files and the compass provider). Each of the four needs its
+  own shared seam; `LocalContext` itself is the symptom, not the dependency.
+
+`androidx.activity`'s `BackHandler` (rank 4, 17 files) is the largest Compose-adjacent piece. Compose Multiplatform
+has a back-handling API of its own in recent versions; which version, and whether it behaves the same, is unverified
+here. `R.` resources (rank 25) are two uses of one string; see the resource note at the end of part 4.
