@@ -1,0 +1,216 @@
+# Port map, slice `ui-map-rest`: all of `ui` except `ui/availability` and `ui/log`
+
+Read-only research under the brief `docs/research/2026-11-28-port-map/BRIEF.md` (commit `7074712`, RECORD -216).
+The owner, as the brief quotes: "Go ahead and begin port preparations for the entire Forager repo". That this is
+read-only work is the planner's reading, recorded in the brief.
+
+- **Source:** the export `/home/user/forager-export-f29db48` (slayer8366/Forager `pre-main` at `f29db48`), read only.
+  Paths below are relative to `app/src/main/java/com/zynergylabs/forager/app/`.
+- **Slice:** `ui/adaptive`, `ui/backup`, `ui/credits`, `ui/format`, `ui/map` (with `fanout`, `layers`, `street`),
+  `ui/motion`, `ui/route`, `ui/theme`, `ui/track`. `ui` has no Kotlin file directly in it
+  (`find ui -maxdepth 1 -name '*.kt' | wc -l` printed 0).
+- **Everything here is read from that export, not run.** Nothing was built.
+
+## 1. Every Kotlin file in the slice
+
+**How the table was made.** A script (`gen.py`, kept in the session's scratchpad, not committed) walks the slice and
+writes one row per `.kt` file. The columns Lines, Blocking imports, JVM-only calls and `R.` refs are generated from
+the file: lines are `splitlines()`; blocking imports are the file's own `import` lines minus `kotlin.*`, `kotlinx.*`,
+the app's own packages and the Compose packages Compose Multiplatform has, plus any fully qualified `android.`/`java.`
+name in the body (marked "inline"); JVM-only calls are calls that need no import but do not exist off the JVM
+(`String.format` on a format string, `System.currentTimeMillis`/`nanoTime`, `Math.`, `.javaClass`, `::class.java`,
+`@Volatile`, `Runnable`), found by regex on the body with comments removed; `R.` refs count `R.<type>.<name>` in code.
+The Class and "What it wraps" columns are the researcher's, written into the script by hand after reading each file
+at the level described in section 7.
+
+**Rules used for the class** (the brief's classes; how they were applied is the researcher's, see section 7, "decided
+beyond scope"):
+- A file that imports Compose is `UI`, even with no `@Composable` in it (colours, `Dp`, geometry, a `Saver`); those
+  rows say "no @Composable". "CMP only" means every Compose import it has is in Compose Multiplatform's foundation,
+  ui, runtime, animation, Material3 or material-icons, by package; that no symbol it uses is missing from the
+  Compose Multiplatform version the iOS app will pin is **unverified**.
+- `androidx.lifecycle.ViewModel` and `viewModelScope` are listed as blockers, but androidx publishes a multiplatform
+  lifecycle-viewmodel artifact, so a file whose only other blocker is that is `S1`, not `IF` (that the pinned
+  version has it is unverified).
+- A file that holds pure rules and also calls MapLibre Android or Android graphics is `IF`; a file that is almost
+  only MapLibre calls, or an adaptor implementing an interface the project already owns, is `IOS`.
+- No file in this slice is `NO`. Nothing in it is the camera (`grep -rln -i 'camerax\|androidx.camera'` over the slice's nine directories counted 0 files).
+
+| # | Path | Lines | Class | What it wraps / Android-only pieces | Blocking imports (from the file's import lines; inline = fully qualified in the body) | JVM-only calls with no import | R. refs |
+|---|---|---|---|---|---|---|---|
+| 1 | `ui/adaptive/PortEdge.kt` | 61 | UI | LocalConfiguration, android.view.Surface rotation constants; edge rules are pure | android.content (Configuration); android.view (Surface); compose-android (LocalConfiguration) | - | - |
+| 2 | `ui/adaptive/ShortWindow.kt` | 57 | UI | LocalConfiguration orientation (LocalWindowInfo part is CMP) | android.content (Configuration); compose-android (LocalConfiguration) | - | - |
+| 3 | `ui/adaptive/WindowWidthClass.kt` | 56 | UI | CMP only | none | - | - |
+| 4 | `ui/backup/BackupSection.kt` | 241 | UI | LocalContext; activity-result pickers (CreateDocument, OpenDocumentTree, OpenDocument); POST_NOTIFICATIONS permission; Build; System.currentTimeMillis | android.Manifest (Manifest); android.content (PackageManager); android.os (Build); androidx.activity (ActivityResultContracts, rememberLauncherForActivityResult); compose-android (LocalContext); androidx.core (ContextCompat, toUri); android.content (inline) (Context) | System | - |
+| 5 | `ui/backup/BackupViewModel.kt` | 436 | S1 | androidx.lifecycle.ViewModel (has a multiplatform artifact); Dispatchers.IO; file access is behind the project's BackupFiles | androidx.lifecycle (ViewModel) | - | - |
+| 6 | `ui/backup/RestoreLoadingPage.kt` | 178 | UI | LocalContext; launcher icon by R.mipmap through ContextCompat/toBitmap/asImageBitmap | androidx.core (ContextCompat, toBitmap); compose-android (LocalContext, asImageBitmap (android Bitmap)); R (R) | - | 1 |
+| 7 | `ui/credits/DataSourceCredits.kt` | 136 | S0 | credit text data | none | - | - |
+| 8 | `ui/credits/OpenMeteoCredit.kt` | 85 | UI | LocalContext; Intent.ACTION_VIEW web link, Toast, Log (openWebLink is also called from outside) | android.content (ActivityNotFoundException, Context, Intent); android.util (Log); android.widget (Toast); compose-android (LocalContext); androidx.core (toUri) | - | - |
+| 9 | `ui/credits/SoftwareCredits.kt` | 109 | IF | parsing is kotlinx.serialization; the read goes through android AssetManager | android.content (AssetManager) | - | - |
+| 10 | `ui/credits/SourcesAndCreditsPages.kt` | 210 | UI | LocalContext for assets and web links; Log | android.util (Log); compose-android (LocalContext) | - | - |
+| 11 | `ui/format/DisplayDates.kt` | 41 | IF | formatting on java.time + Locale; the 24-hour setting is android.text.format.DateFormat through LocalContext | android.text (DateFormat); compose-android (LocalContext); java.time (DateTimeFormatter, Instant, LocalDate, ZoneId); java.util (Locale) | - | - |
+| 12 | `ui/format/SeaLevelConverterLocal.kt` | 12 | UI | CMP only (a CompositionLocal, no @Composable) | none | - | - |
+| 13 | `ui/map/AppLinesUnderNames.kt` | 179 | IF | placement rules pure; readNamesAnchor reads MapLibre Style.layers; Log; System.nanoTime | android.util (Log); org.maplibre.android (Layer, Style, SymbolLayer) | System | - |
+| 14 | `ui/map/AttributionClearance.kt` | 88 | UI | Compose geometry types only, no @Composable; CMP | none | - | - |
+| 15 | `ui/map/Basemap.kt` | 190 | S0 | the project's own basemap type | none | - | - |
+| 16 | `ui/map/BasemapStyles.kt` | 487 | S0 | style JSON built as strings; reads the app's map package constants | none | - | - |
+| 17 | `ui/map/BubbleFloor.kt` | 57 | UI | Compose geometry types only, no @Composable; CMP | none | - | - |
+| 18 | `ui/map/CentrePinLocationPicker.kt` | 526 | UI | CMP + material icons; String.format (JVM) | none | String.format | - |
+| 19 | `ui/map/CrowdedListRows.kt` | 64 | S1 | java.time | java.time (Instant, LocalDate, ZoneId) | - | - |
+| 20 | `ui/map/CrowdedStackBubble.kt` | 112 | UI | asImageBitmap of an android Bitmap | compose-android (asImageBitmap (android Bitmap)) | - | - |
+| 21 | `ui/map/FanClarity.kt` | 66 | S0 | - | none | - | - |
+| 22 | `ui/map/FanOutLayers.kt` | 438 | IF | fan frame and push plan pure; MapLibre sources/layers/expressions, android.graphics circle bitmap, Gson JsonArray, ::class.java, Log | android.graphics (PointF, RectF); android.util (Log); androidx.core (createBitmap); com.google (JsonArray); org.maplibre.android (CircleLayer, Expression, GeoJsonSource, LatLng, LineLayer, MapLibreMap, Property, PropertyFactory, PropertyValue, Style, SymbolLayer); org.maplibre.geojson (Feature, FeatureCollection, LineString, Point); android.graphics (inline) (Bitmap, Canvas, Paint) | java.lang.Math, ::class.java | - |
+| 23 | `ui/map/FanOutRenderSignal.kt` | 240 | IF | expected/drawn checks pure; queryRenderedFeatures over MapLibreMap/MapView, RectF, Log | android.graphics (RectF); android.util (Log); org.maplibre.android (LatLng, MapLibreMap, MapView, Style) | - | - |
+| 24 | `ui/map/FanRouteStopAccent.kt` | 40 | S1 | android.util.Log | android.util (Log) | - | - |
+| 25 | `ui/map/ForecastCellLayer.kt` | 117 | IF | block math pure; MapLibre FeatureCollection/Polygon and Expression builders | org.maplibre.android (Expression); org.maplibre.geojson (Feature, FeatureCollection, Point, Polygon) | - | - |
+| 26 | `ui/map/GroundHeightLocal.kt` | 14 | UI | CMP only (a CompositionLocal, no @Composable) | none | - | - |
+| 27 | `ui/map/JournalEntriesChip.kt` | 176 | UI | CMP only | none | - | - |
+| 28 | `ui/map/JournalEntriesOnMap.kt` | 69 | S1 | java.time | java.time (LocalDate) | - | - |
+| 29 | `ui/map/LayerClones.kt` | 93 | S0 | kotlinx.serialization.json | none | - | - |
+| 30 | `ui/map/LiveLocationCameraRestore.kt` | 27 | IOS | MapLibre LocationComponent.setCameraMode with transition listener | org.maplibre.android (LocationComponent, OnLocationCameraTransitionListener) | - | - |
+| 31 | `ui/map/LiveLocationPuck.kt` | 205 | IOS | MapLibre LocationComponent activation and options, location permission, Context | android.Manifest (Manifest); android.annotation (SuppressLint); android.content (Context); org.maplibre.android (CameraMode, CameraUpdateFactory, CompassEngine, LocationComponentActivationOptions, LocationComponentOptions, MapLibreMap, RenderMode, Style) | - | - |
+| 32 | `ui/map/LocateGlide.kt` | 32 | IF | isLocatePanOnly pure; glideToLocate is a MapLibre camera animation | org.maplibre.android (CameraPosition, CameraUpdateFactory, LatLng, MapLibreMap) | - | - |
+| 33 | `ui/map/MapAttribution.kt` | 83 | UI | android.view.Gravity for MapLibre's attribution/logo placement | android.view (Gravity) | - | - |
+| 34 | `ui/map/MapAttributionInsets.kt` | 108 | UI | applies margins/gravity to MapLibre attribution and logo; Gravity, Log | android.util (Log); android.view (Gravity) | - | - |
+| 35 | `ui/map/MapBarIconButton.kt` | 183 | UI | CMP only | none | - | - |
+| 36 | `ui/map/MapBubble.kt` | 206 | UI | CMP + material icons | none | - | - |
+| 37 | `ui/map/MapBubbleLayer.kt` | 266 | UI | LocalContext, BackHandler (androidx.activity), Log | android.util (Log); androidx.activity (BackHandler); compose-android (LocalContext) | - | - |
+| 38 | `ui/map/MapBubbleOutline.kt` | 105 | UI | Compose geometry/graphics only, no @Composable; Math.toDegrees (JVM) | none | java.lang.Math | - |
+| 39 | `ui/map/MapBubbleTripActions.kt` | 51 | S1 | android.util.Log | android.util (Log) | - | - |
+| 40 | `ui/map/MapBubbles.kt` | 550 | S1 | java.time; Math.toRadians (JVM); Compose Offset (CMP) | java.time (LocalDate) | java.lang.Math | - |
+| 41 | `ui/map/MapCameraMemory.kt` | 87 | S1 | android.util.Log | android.util (Log) | - | - |
+| 42 | `ui/map/MapCameraMemoryRecreation.kt` | 101 | UI | rememberSaveable (CMP) with java.io.Serializable and java.util.UUID | java.io (Serializable); java.util (UUID) | - | - |
+| 43 | `ui/map/MapCameraMoves.kt` | 267 | IF | camera decisions pure; MapLibre CameraPosition/LatLngBounds/CameraMode ints, Log | android.util (Log); org.maplibre.android (CameraMode, CameraPosition, LatLng, LatLngBounds, MapLibreMap) | - | - |
+| 44 | `ui/map/MapChrome.kt` | 197 | UI | LocalView -> DialogWindowProvider window, Build, Log | compose-android (DialogWindowProvider, LocalView); android.os (Build); android.util (Log) | - | - |
+| 45 | `ui/map/MapChromeMenuEdge.kt` | 25 | UI | CMP only | none | - | - |
+| 46 | `ui/map/MapChromeOutline.kt` | 224 | UI | CMP only | none | - | - |
+| 47 | `ui/map/MapCreditStrip.kt` | 95 | UI | CMP only | none | - | - |
+| 48 | `ui/map/MapDataRefresh.kt` | 151 | UI | MapLibre camera (CameraPosition, CameraMode, LatLng), Resources density, Log | android.content (Resources); android.util (Log); org.maplibre.android (CameraMode, CameraPosition, LatLng) | - | - |
+| 49 | `ui/map/MapFan.kt` | 175 | UI | MapLibre Style through SightingsMapState; Resources density | android.content (Resources) | - | - |
+| 50 | `ui/map/MapFeatureBubble.kt` | 282 | UI | CMP only | none | - | - |
+| 51 | `ui/map/MapForecastCells.kt` | 96 | UI | MapLibre Style/GeoJsonSource, Log | android.util (Log); org.maplibre.android (GeoJsonSource, Style) | - | - |
+| 52 | `ui/map/MapIconBar.kt` | 237 | UI | CMP + material icons | none | - | - |
+| 53 | `ui/map/MapIconBarHandles.kt` | 273 | UI | CMP only | none | - | - |
+| 54 | `ui/map/MapIconBarSizes.kt` | 54 | UI | Compose Dp only, no @Composable; CMP | none | - | - |
+| 55 | `ui/map/MapKeepOut.kt` | 81 | UI | CMP only | none | - | - |
+| 56 | `ui/map/MapLayersSheet.kt` | 232 | UI | CMP only | none | - | - |
+| 57 | `ui/map/MapLifecycle.kt` | 52 | UI | androidx.lifecycle observer driving the MapLibre MapView lifecycle | androidx.lifecycle (Lifecycle, LifecycleEventObserver, LifecycleOwner) | - | - |
+| 58 | `ui/map/MapListeners.kt` | 260 | UI | MapLibre MapView/MapLibreMap listeners, TileOperation, Gravity, Resources, Log | android.content (Resources); android.util (Log); android.view (Gravity); org.maplibre.android (CameraMode, MapView, TileOperation) | - | - |
+| 59 | `ui/map/MapLocationDot.kt` | 114 | UI | MapLibre LocationComponent/Style, Context, Log | android.content (Context); android.util (Log); org.maplibre.android (CameraMode, MapLibreMap, Style) | - | - |
+| 60 | `ui/map/MapMode.kt` | 85 | S0 | - | none | - | - |
+| 61 | `ui/map/MapModeChips.kt` | 165 | UI | CMP only | none | - | - |
+| 62 | `ui/map/MapNavigationView.kt` | 97 | UI | Context, Log; drives NavigationView over MapLibre | android.content (Context); android.util (Log) | - | - |
+| 63 | `ui/map/MapOverlayContent.kt` | 156 | S0 | - | none | - | - |
+| 64 | `ui/map/MapPosition.kt` | 178 | IF | MapPosition/PositionLook shared; a MapLibre LocationEngine adaptor (android.location.Location, Looper, PendingIntent) and puck images by R.drawable | android.app (PendingIntent); android.content (Context); android.graphics (Bitmap); android.location (Location); android.os (Looper); android.util (Log); androidx.core (ContextCompat); R (R); org.maplibre.android (BitmapUtils, LocationEngine, LocationEngineCallback, LocationEngineRequest, LocationEngineResult, Style) | - | 2 |
+| 65 | `ui/map/MapRenderMode.kt` | 364 | S1 | java.time; Compose Rect/IntSize (CMP) | java.time (LocalDate) | - | - |
+| 66 | `ui/map/MapReturnCover.kt` | 127 | UI | android.graphics.Bitmap in MapCover; Math.toRadians (JVM) | android.graphics (Bitmap) | java.lang.Math | - |
+| 67 | `ui/map/MapReturnMemory.kt` | 152 | S1 | android.util.Log | android.util (Log) | - | - |
+| 68 | `ui/map/MapRouteStopAccent.kt` | 66 | UI | MapLibre Style/GeoJsonSource, Log | android.util (Log); org.maplibre.android (GeoJsonSource, Style) | - | - |
+| 69 | `ui/map/MapSlot.kt` | 157 | UI | CMP only; the map as a slot | none | - | - |
+| 70 | `ui/map/MapStackCamera.kt` | 112 | IOS | MapLibreMap camera, implementing the project's StackCamera | android.util (Log); org.maplibre.android (CameraMode, CameraPosition, CameraUpdateFactory, LatLng, MapLibreMap) | - | - |
+| 71 | `ui/map/MapStartGate.kt` | 79 | UI | LocalContext, stringResource by R.string, initializeMapLibre (app map package) | android.content (Context); compose-android (LocalContext, stringResource (Android resources)); R (R) | - | 2 |
+| 72 | `ui/map/MapStyleReads.kt` | 89 | IF | PendingLocate pure; reads MapLibre Style.isFullyLoaded, Log | android.util (Log); org.maplibre.android (Style) | - | - |
+| 73 | `ui/map/MapStyleReload.kt` | 219 | UI | MapLibre Style.Builder style swap, Context, Resources, Log | android.content (Context, Resources); android.util (Log); org.maplibre.android (Style) | - | - |
+| 74 | `ui/map/MapTeardown.kt` | 27 | S0 | an interface the project owns over MapView teardown | none | - | - |
+| 75 | `ui/map/MapTypePanel.kt` | 131 | UI | BackHandler (androidx.activity) | androidx.activity (BackHandler) | - | - |
+| 76 | `ui/map/MapTypes.kt` | 52 | S0 | - | none | - | - |
+| 77 | `ui/map/MapViewport.kt` | 32 | UI | CMP only | none | - | - |
+| 78 | `ui/map/MarkerGlyphs.kt` | 329 | IF | glyph geometry shared; drawn with android.graphics Bitmap/Canvas/Paint/Path, createBitmap | android.graphics (Bitmap, Canvas, Paint, Path, RectF); androidx.core (createBitmap) | - | - |
+| 79 | `ui/map/NavigationSideInsets.kt` | 22 | S0 | - | none | - | - |
+| 80 | `ui/map/NavigationView.kt` | 661 | IF | facing judge and zoom rules pure; MapLibre camera and LocationComponent, a CompassEngine adaptor, SensorManager constants, SystemClock, String.format, Log | android.hardware (SensorManager); android.util (Log); org.maplibre.android (CameraMode, CameraPosition, CameraUpdateFactory, CompassEngine, CompassListener, LocationComponent, MapLibreMap, OnCameraTrackingChangedListener, OnLocationCameraTransitionListener); android.os (inline) (SystemClock) | String.format | - |
+| 81 | `ui/map/NightColour.kt` | 305 | S0 | kotlinx.serialization.json | none | - | - |
+| 82 | `ui/map/NightImageApply.kt` | 132 | IF | asset-dir and suffix rules pure; night sprites read from Context.assets with BitmapFactory into MapLibre Style; @Volatile | android.content (Context); android.graphics (Bitmap, BitmapFactory); android.util (DisplayMetrics, Log); java.io (IOException); org.maplibre.android (Expression, FillLayer, PropertyFactory, Style, SymbolLayer) | @Volatile (kotlin.jvm) | - |
+| 83 | `ui/map/NightImageSwitch.kt` | 238 | S1 | javaClass (JVM); kotlinx.serialization.json | none | javaClass | - |
+| 84 | `ui/map/NoSignalTrailMap.kt` | 182 | IF | fallback decisions pure; AndroidNetworkSignal(Context) from the app net package, Log | android.content (Context); android.util (Log) | - | - |
+| 85 | `ui/map/NudgeElastic.kt` | 192 | IF | NudgeGive and spring maths pure; android.animation.ValueAnimator driver, MotionEvent, String.format, Log | android.animation (ValueAnimator); android.util (Log); android.view (LinearInterpolator, MotionEvent) | String.format | - |
+| 86 | `ui/map/NudgeFlingGuard.kt` | 50 | IF | guard logic over the project's FlingSwitch; reads MotionEvent | android.view (MotionEvent) | - | - |
+| 87 | `ui/map/OfflineNightRecolourApply.kt` | 135 | IOS | sets NightColour's values on MapLibre layers (Background/Fill/Line/Symbol), javaClass, Log | android.util (Log); org.maplibre.android (BackgroundLayer, Expression, FillLayer, Layer, LineLayer, PropertyFactory, PropertyValue, Style, SymbolLayer) | javaClass | - |
+| 88 | `ui/map/OverlayFeatures.kt` | 225 | IF | tap ids and collections from domain data; MapLibre Feature/FeatureCollection/GeoJsonSource | org.maplibre.android (GeoJsonSource, Style, SymbolLayer); org.maplibre.geojson (Feature, FeatureCollection, LineString, Point, Polygon) | - | - |
+| 89 | `ui/map/OverlayIds.kt` | 49 | S0 | - | none | - | - |
+| 90 | `ui/map/OverlayLayerSetup.kt` | 213 | IF | layer-to-icon/spec tables pure; MapLibre source and layer construction, Log | android.util (Log); org.maplibre.android (CircleLayer, FillLayer, GeoJsonSource, Layer, Property, PropertyFactory, PropertyValue, Style, SymbolLayer) | - | - |
+| 91 | `ui/map/OverlayLineSpecs.kt` | 241 | IF | LineLayerSpec and width stops pure; MapLibre Expression/LineLayer builders | org.maplibre.android (Expression, LineLayer, Property, PropertyFactory); org.maplibre.geojson (FeatureCollection) | - | - |
+| 92 | `ui/map/OwnTrailFallback.kt` | 115 | S1 | android.util.Log | android.util (Log) | - | - |
+| 93 | `ui/map/PatternRelayout.kt` | 242 | S1 | javaClass (JVM); a workaround for a MapLibre Native 13.5.0 fault | none | javaClass | - |
+| 94 | `ui/map/PatternRelayoutApply.kt` | 124 | IOS | MapLibre MapView frame listeners and Style fill-pattern reads, SystemClock, Runnable, Log | android.os (SystemClock); android.util (Log); org.maplibre.android (FillLayer, MapView, PropertyFactory, PropertyValue, Style) | Runnable | - |
+| 95 | `ui/map/PlacementTransitions.kt` | 30 | IOS | MapLibre Style.transition (TransitionOptions) | org.maplibre.android (Style, TransitionOptions) | - | - |
+| 96 | `ui/map/PlainMapNudge.kt` | 213 | IF | PlainMapNudge over the project's PlainNudgeMap; LocationComponentOptions, MotionEvent, View, Context, String.format, Log | android.content (Context); android.graphics (PointF); android.util (Log); android.view (MotionEvent, View); org.maplibre.android (CameraMode, CameraPosition, LocationComponentOptions, MapLibreMap) | String.format | - |
+| 97 | `ui/map/PlottedRouteLayers.kt` | 266 | IF | route parts pure; MapLibre sources/layers/expressions, Log | android.util (Log); org.maplibre.android (CircleLayer, Expression, GeoJsonSource, LineLayer, Property, PropertyFactory, Style, SymbolLayer); org.maplibre.geojson (Feature, FeatureCollection, LineString, Point) | - | - |
+| 98 | `ui/map/RasterShaderModel.kt` | 143 | S1 | Math.toRadians (JVM); kotlinx.serialization.json | none | java.lang.Math | - |
+| 99 | `ui/map/ReferenceTrailsVisibility.kt` | 121 | IF | the project's StyleLayerSwitches; MapLibreStyleLayerSwitches over Style, Log | android.util (Log); org.maplibre.android (Property, PropertyFactory, Style) | - | - |
+| 100 | `ui/map/RouteHomeLayers.kt` | 361 | IF | feature collections and opacity rules pure; MapLibre layers, android.graphics arrow bitmap | android.graphics (Bitmap, Canvas, Paint, Path); androidx.core (createBitmap); org.maplibre.android (Expression, GeoJsonSource, LineLayer, Property, PropertyFactory, Style, SymbolLayer); org.maplibre.geojson (Feature, FeatureCollection, LineString, Point) | - | - |
+| 101 | `ui/map/RouteStopAccentMotion.kt` | 123 | S0 | - | none | - | - |
+| 102 | `ui/map/SightingDotStyle.kt` | 106 | IOS | MapLibre PropertyFactory/Expression paint only | org.maplibre.android (Expression, PropertyFactory, PropertyValue) | - | - |
+| 103 | `ui/map/SightingsMap.kt` | 801 | UI | the map screen: MapLibre MapView/MapLibreMap/Style, LocalContext, LocalResources, LocalLifecycleOwner, Handler/Looper, RectF, asImageBitmap | android.graphics (RectF); android.os (Handler, Looper); android.util (Log); compose-android (LocalContext, LocalResources, asImageBitmap (android Bitmap)); androidx.lifecycle (LocalLifecycleOwner); org.maplibre.android (CameraMode, CameraUpdateFactory, MapLibreMap, MapView, Style) | - | - |
+| 104 | `ui/map/SightingsMapLayout.kt` | 163 | UI | AndroidView hosting MapLibre MapView, MotionEvent touch listener, String.format, Log | android.util (Log); android.view (MotionEvent); compose-android (AndroidView); org.maplibre.android (CameraMode) | String.format | - |
+| 105 | `ui/map/SightingsMapState.kt` | 283 | IF | state shared; holds MapView/MapLibreMap/Style references | org.maplibre.android (LatLng, MapLibreMap, MapView, Style) | - | - |
+| 106 | `ui/map/StyleFileLayers.kt` | 49 | S0 | kotlinx.serialization.json | none | - | - |
+| 107 | `ui/map/StyleLoadLog.kt` | 40 | S0 | - | none | - | - |
+| 108 | `ui/map/TrailNightTables.kt` | 92 | S0 | - | none | - | - |
+| 109 | `ui/map/TrailStyleApply.kt` | 92 | IOS | MapLibre Style.Builder with RasterSource/TileSet, Raster/Hillshade/Symbol layers, Log | android.util (Log); org.maplibre.android (Expression, HillshadeLayer, Property, PropertyFactory, RasterLayer, RasterSource, Style, SymbolLayer, TileSet) | - | - |
+| 110 | `ui/map/TrueHeading.kt` | 208 | IF | TrueHeadingReading and CompassStops pure; SystemClock clock; repeatOnLifecycle (lifecycle has a multiplatform artifact) | android.os (SystemClock); androidx.lifecycle (Lifecycle, LocalLifecycleOwner, repeatOnLifecycle) | - | - |
+| 111 | `ui/map/WaypointNameLayers.kt` | 240 | IF | label lists pure; MapLibre layers and a Canvas text bitmap in R.font through ResourcesCompat, Context, Log | android.content (Context); android.graphics (Bitmap, Canvas, Paint, Typeface); android.text (TextPaint, TextUtils); android.util (Log); androidx.core (ResourcesCompat, createBitmap); R (R); org.maplibre.android (Expression, GeoJsonSource, Property, PropertyFactory, PropertyValue, Style, SymbolLayer); org.maplibre.geojson (Feature, FeatureCollection, Point) | - | 1 |
+| 112 | `ui/map/WaypointNavigationOrigin.kt` | 111 | UI | Compose Saver/Offset only, no @Composable; CMP | none | - | - |
+| 113 | `ui/map/fanout/CameraMoveClassifier.kt` | 137 | S0 | - | none | - | - |
+| 114 | `ui/map/fanout/CrowdedStackBack.kt` | 33 | UI | BackHandler (androidx.activity) | androidx.activity (BackHandler) | - | - |
+| 115 | `ui/map/fanout/CrowdedStackZoom.kt` | 384 | UI | Compose runtime state only, no @Composable; CMP | none | - | - |
+| 116 | `ui/map/fanout/FanOutHideGate.kt` | 103 | S0 | - | none | - | - |
+| 117 | `ui/map/fanout/FanPlacement.kt` | 135 | S0 | - | none | - | - |
+| 118 | `ui/map/fanout/FanReopen.kt` | 48 | S0 | - | none | - | - |
+| 119 | `ui/map/fanout/MapTapHandler.kt` | 346 | S0 | behind the project's MapProbe and MapTapSinks | none | - | - |
+| 120 | `ui/map/fanout/MarkerFanOut.kt` | 158 | S0 | - | none | - | - |
+| 121 | `ui/map/fanout/MarkerFanOutState.kt` | 136 | UI | BackHandler (androidx.activity) | androidx.activity (BackHandler) | - | - |
+| 122 | `ui/map/layers/ColourFields.kt` | 75 | S0 | - | none | - | - |
+| 123 | `ui/map/layers/MapLayerPreferencesState.kt` | 88 | S0 | - | none | - | - |
+| 124 | `ui/map/layers/MapLayerState.kt` | 84 | S0 | - | none | - | - |
+| 125 | `ui/map/layers/MapLayers.kt` | 536 | S0 | - | none | - | - |
+| 126 | `ui/map/layers/MapLegend.kt` | 81 | S1 | java.time | java.time (LocalDate) | - | - |
+| 127 | `ui/map/layers/TapPrecedence.kt` | 119 | S0 | - | none | - | - |
+| 128 | `ui/map/layers/TrackWidthByZoom.kt` | 31 | S0 | - | none | - | - |
+| 129 | `ui/map/street/StreetMap.kt` | 47 | S0 | - | none | - | - |
+| 130 | `ui/motion/BouncingIconButton.kt` | 45 | UI | CMP only | none | - | - |
+| 131 | `ui/motion/IconSwap.kt` | 50 | UI | CMP only | none | - | - |
+| 132 | `ui/motion/LeavingTakesNoTouches.kt` | 106 | UI | CMP only | none | - | - |
+| 133 | `ui/motion/ListMotion.kt` | 221 | UI | CMP only | none | - | - |
+| 134 | `ui/motion/MapPopUp.kt` | 148 | UI | CMP only | none | - | - |
+| 135 | `ui/motion/MotionTokens.kt` | 151 | UI | CMP only | none | - | - |
+| 136 | `ui/motion/PageSlide.kt` | 309 | UI | LocalOnBackPressedDispatcherOwner (androidx.activity), navigationevent dispatcher owner | androidx.activity (LocalOnBackPressedDispatcherOwner); androidx.navigationevent (LocalNavigationEventDispatcherOwner) | - | - |
+| 137 | `ui/motion/PressFeedback.kt` | 149 | UI | CMP only | none | - | - |
+| 138 | `ui/motion/ReduceMotion.kt` | 68 | IF | the reduce-motion flag shared; read from Settings.Global through ContentResolver/ContentObserver, LocalContext | android.content (ContentResolver); android.database (ContentObserver); android.os (Handler, Looper); android.provider (Settings); compose-android (LocalContext) | - | - |
+| 139 | `ui/motion/StateCrossfade.kt` | 70 | UI | CMP only | none | - | - |
+| 140 | `ui/motion/TabCrossfade.kt` | 245 | UI | an inert Back owner implementing OnBackPressedDispatcherOwner and NavigationEventDispatcherOwner; LocalLifecycleOwner | androidx.activity (LocalOnBackPressedDispatcherOwner, OnBackPressedDispatcher, OnBackPressedDispatcherOwner); androidx.lifecycle (Lifecycle, LifecycleOwner, LocalLifecycleOwner); androidx.navigationevent (LocalNavigationEventDispatcherOwner, NavigationEventDispatcher, NavigationEventDispatcherOwner) | - | - |
+| 141 | `ui/motion/WordSwap.kt` | 70 | UI | CMP only | none | - | - |
+| 142 | `ui/route/RouteCard.kt` | 430 | UI | CMP only | none | - | - |
+| 143 | `ui/route/RouteCardEdges.kt` | 49 | UI | CMP only + material icons | none | - | - |
+| 144 | `ui/route/RouteCardFace.kt` | 225 | UI | CMP only | none | - | - |
+| 145 | `ui/route/RouteCardRailEdge.kt` | 90 | UI | Compose geometry/graphics only, no @Composable; CMP | none | - | - |
+| 146 | `ui/route/RouteCardReveal.kt` | 75 | UI | Compose animation/layout only, no @Composable; CMP | none | - | - |
+| 147 | `ui/route/RouteCardStops.kt` | 123 | UI | CMP only | none | - | - |
+| 148 | `ui/route/RouteCardText.kt` | 63 | S0 | - | none | - | - |
+| 149 | `ui/route/RouteCardWidth.kt` | 61 | UI | CMP only | none | - | - |
+| 150 | `ui/route/RouteDialogs.kt` | 183 | UI | CMP Dialog and DatePicker; java.time | java.time (Instant, LocalDate, ZoneOffset) | - | - |
+| 151 | `ui/route/RoutePlottingViewModel.kt` | 336 | S1 | androidx.lifecycle.ViewModel/viewModelScope (multiplatform artifact exists); java.time | androidx.lifecycle (ViewModel, viewModelScope); java.time (LocalDate) | - | - |
+| 152 | `ui/theme/Color.kt` | 160 | UI | Compose Color only; CMP | none | - | - |
+| 153 | `ui/theme/ColorSchemeFade.kt` | 115 | UI | CMP; android.util.Log | android.util (Log) | - | - |
+| 154 | `ui/theme/MapChromeContentColor.kt` | 12 | UI | Compose Color only; CMP | none | - | - |
+| 155 | `ui/theme/MapIconBarAccent.kt` | 39 | UI | Compose Color only; CMP | none | - | - |
+| 156 | `ui/theme/MapPalette.kt` | 146 | S0 | colours as ARGB ints | none | - | - |
+| 157 | `ui/theme/NavigationBarColor.kt` | 26 | UI | CMP only | none | - | - |
+| 158 | `ui/theme/Shapes.kt` | 38 | UI | CMP only | none | - | - |
+| 159 | `ui/theme/Spacing.kt` | 50 | UI | Compose Dp only; CMP | none | - | - |
+| 160 | `ui/theme/Theme.kt` | 177 | UI | CMP; MaterialExpressiveTheme | none | - | - |
+| 161 | `ui/theme/Typography.kt` | 74 | UI | Font(R.font...) resource fonts | compose-android (Font (resource font)); R (R) | - | 3 |
+| 162 | `ui/track/ImportGpxButton.kt` | 44 | UI | OpenDocument activity-result picker returning android.net.Uri | android.net (Uri); androidx.activity (ActivityResultContracts, rememberLauncherForActivityResult) | - | - |
+| 163 | `ui/track/TrackExportPanel.kt` | 319 | UI | LocalContext; share Intent with FileProvider over java.io.File; Toast, Log | android.content (Context, Intent); android.util (Log); android.widget (Toast); compose-android (LocalContext); androidx.core (FileProvider); java.io (File) | - | - |
+| 164 | `ui/track/TrackRecordingAutoWaypoints.kt` | 147 | S1 | java.time | java.time (ZoneId) | - | - |
+| 165 | `ui/track/TrackRecordingConstants.kt` | 23 | S0 | - | none | - | - |
+| 166 | `ui/track/TrackRecordingLists.kt` | 132 | S0 | - | none | - | - |
+| 167 | `ui/track/TrackRecordingLocationFixes.kt` | 140 | S0 | - | none | - | - |
+| 168 | `ui/track/TrackRecordingPendingDeletes.kt` | 193 | S0 | - | none | - | - |
+| 169 | `ui/track/TrackRecordingPoller.kt` | 122 | S0 | - | none | - | - |
+| 170 | `ui/track/TrackRecordingReturnLeg.kt` | 16 | S0 | - | none | - | - |
+| 171 | `ui/track/TrackRecordingRouteTicks.kt` | 134 | S0 | - | none | - | - |
+| 172 | `ui/track/TrackRecordingRowReads.kt` | 76 | S0 | - | none | - | - |
+| 173 | `ui/track/TrackRecordingTakeUp.kt` | 137 | S0 | - | none | - | - |
+| 174 | `ui/track/TrackRecordingUiState.kt` | 243 | S0 | - | none | - | - |
+| 175 | `ui/track/TrackRecordingViewModel.kt` | 860 | S1 | androidx.lifecycle.ViewModel/viewModelScope (multiplatform artifact exists); java.time | androidx.lifecycle (ViewModel, viewModelScope); java.time (ZoneId) | - | - |
+| 176 | `ui/track/TrackRecordingWatchCopies.kt` | 113 | S1 | java.time | java.time (ZoneId) | - | - |
