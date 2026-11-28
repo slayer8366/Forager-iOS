@@ -576,16 +576,16 @@ described from each one's own KDoc, which I read. Smaller composables are not li
 | Screen | File:line | What it shows |
 |---|---|---|
 | `AvailabilityScreen` | `ui/availability/AvailabilityScreen.kt:95` | The app's main screen: map or ranked list as content, with search and planning in a drawer; hosts the compact scaffold |
-| `CompactMainScaffold` | `ui/availability/AvailabilityCompactScaffold.kt:170` | The compact layout's scaffold and bottom navigation between Maps, Journal and the other tabs |
+| `CompactMainScaffold` | `ui/availability/AvailabilityCompactScaffold.kt:170` | The compact layout's scaffold, with the bottom `NavigationBar` (`:674`); which tabs it holds was not read |
 | `CompactMapTab` | `ui/availability/AvailabilityCompactMapUi.kt:95` | The Maps tab, full bleed, with the compass/elevation strip and the icon stack over the map |
 | `ListTab` | `ui/availability/AvailabilityResultsUi.kt:82` | The ranked list of species likely to be fruiting |
 | `SeasonalTab` | `ui/availability/AvailabilitySeasonalUi.kt:72` | Weather panel (current conditions and today's forecast) above the rain-to-fruiting charts |
-| `TripWindowsCard` | `ui/availability/AvailabilityTripWindowsUi.kt:45` | The trip-window weather card |
+| `TripWindowsCard` | `ui/availability/AvailabilityTripWindowsUi.kt:45` | Upcoming days that sit inside the stated post-rain lag range |
 | `CompactToolsDrawerContent` | `ui/availability/AvailabilitySettingsUi.kt:212` | The "Tools" drawer: search, trips, offline maps, and the Settings entry |
 | `CompactSettingsTab` | `ui/availability/AvailabilitySettingsPages.kt:60` | Settings, hosted inside the Tools drawer |
 | `OfflineMapsPanel` | `ui/availability/AvailabilityOfflineMapsUi.kt:129` | Offline maps: a map with a centre-pin picker, radius, status, download and delete |
 | `NavigationHud` | `ui/availability/NavigationHud.kt:160` | The navigation readout: north and target compasses, distance, exit, elevation and coordinates |
-| `MapQuickSettingsButton` | `ui/availability/MapQuickSettings.kt:182` | The map's quick menu (back-by time, sundown, off-track reminder, battery saver) |
+| `MapQuickSettingsButton` | `ui/availability/MapQuickSettings.kt:182` | The strip's three-dot button and its menu; the menu's contents (back-by time, sundown, off-track reminder, battery saver) are read from `ScreenMapBundles.kt`'s `mapQuickSettingsFor` |
 | `TripDatePickerDialog`, `WaypointNameDialog` | `ui/availability/AvailabilityMapOverlaysUi.kt:126`, `:208` | Dialogs for a planned trip's date and a dropped waypoint's name |
 | `JournalTab` | `ui/log/JournalTab.kt:128` | The Journal destination, two tabs: Records (the logbook) and Cartography (curated entries) |
 | `RecordsTab` | `ui/log/RecordsTab.kt:84` | Records: waypoints, tracks, finds, offline maps, unfiltered |
@@ -622,3 +622,68 @@ explains why it does not use `SavedStateHandle`). The framework surface is `View
 | `CameraGridModeViewModel` (`NO`) | `ui/log/CameraGridModeViewModel.kt:27` | The camera's grid mode | `ViewModel`, `viewModelScope` | `getGridMode`, `setGridMode` functions, `ErrorLog` |
 | `InAppCameraViewModel` (`NO`) | `ui/log/InAppCameraViewModel.kt:35` | Which surface opened the camera, kept across recreation | `ViewModel` only | nothing |
 
+
+## 6. Things that need a decision or a design
+
+Questions only; none is answered here. Each is marked with whose it is, by the planner's split in the app port plan
+(section 3, "Decisions still the owner's" and "Decisions that are the planner's") where it fits, and by my reading
+otherwise; that marking is mine and the planner may move any of them.
+
+**The owner's**
+
+1. **Toasts.** Seven files show Android `Toast`s (part 3, rank 6), for example the location messages in
+   `MapControlToasts.kt:21` and `CartographyEntryReportScreen.kt:341`. iPhone has no toast. Should these messages use
+   the app's own snackbar (`MapChromeSnackbar.kt` exists in this slice), an iPhone-style banner, or something else?
+2. **Back.** Seventeen files react to Android's system Back (`BackHandler`, part 3 rank 4), and Back twice exits the
+   app (`AvailabilityScreenBackHandlers.kt:154` finishes the Activity; `:157` shows "Tap Back Button Again to
+   Exit"). An iPhone has no Back button and apps do not exit themselves. What takes Back's place on each surface (the
+   edge swipe, a visible back arrow, nothing), and is the double-Back exit dropped? (Overlaps the plan's phase D,
+   the designer's first job.)
+3. **Opening other apps.** Directions open whatever navigation app answers a `geo:` intent
+   (`AvailabilityPureFunctions.kt:152`), and an iNaturalist observation opens the iNaturalist app if installed, else
+   the browser (`:219` onward). On iPhone: Apple Maps, Google Maps, a choice, or a setting? The same for iNaturalist.
+4. **The background-run prompt.** `BackgroundRunPrompt.kt` sends the user to Android's App info page
+   (`launchAppDetailsSettings`), reached from a snackbar action (`AvailabilityScreenNotices.kt:90`). What does this
+   prompt ask for on iPhone, where the equivalent is the app's page in Settings and location "Always"? (Ties to the
+   plan's phase F and its open question on device evidence.)
+5. **Photos without the camera.** With the camera out (RECORD -153), are the photo paths that remain in the first
+   release: picking from the photo library (`PhotoAcquisitionLaunchers.kt`, `PullPhotoPickerScreen.kt`), the viewer's
+   save and share (`PhotoViewerDialog.kt`), the album (`EntriesAlbum.kt`)? And in the find form, does the Camera
+   button disappear or say it is not available yet?
+6. **Sharing a track.** `RecordDetailsContent.kt:137` shares a track as GPX through Android's share sheet. Is
+   sharing in the first release on iPhone?
+
+**The planner's**
+
+7. **`ScreenEdge` lives in a camera file.** `ui/log/CameraArrangement.kt` declares `ScreenEdge`, which 21 map files
+   import. Does it move out of the camera file before the camera is excluded, and into which package?
+8. **Logging in `ui/log`.** `ui/availability` logs through the domain's `ErrorLog`; `ui/log`'s ViewModels and
+   helpers call `android.util.Log` directly (part 3). Is `ErrorLog` threaded into `ui/log` before it moves, given that
+   seven tests read `ShadowLog` (part 5)?
+9. **The `ui/availability` and `ui/log` cycle.** Both directories import each other (part 4). Do they move as one
+   unit, or do the shared pieces (`ScreenEdge`, the label helpers, `WaypointRow`, `OfflineRegionRow`, `OfflineMapsPanel`,
+   `AvailabilityUiState`) move out first?
+10. **A camera type in the finds flow.** `MushroomLogViewModel`, `MushroomLogEntryPhotos` and `MushroomLogGallery`
+    import `photo.CameraCapturePhotoSource`. How does the finds flow build on iOS with the camera excluded: the type
+    kept as one kind of photo source in shared code, a stub, or a seam?
+11. **Android providers built as parameter defaults.** `AvailabilityScreen.kt:120` and `:137` construct
+    `CameraCaptureFiles` and `AndroidCompassProvider` from `LocalContext` as default arguments. Does construction move
+    to each platform's entry point, so the shared screen takes only interfaces?
+12. **Number formatting.** Nine files format numbers with `String.format` or `"...".format`, which is JVM-only
+    (part 3 rank 5), among them the decimal-degree labels (`AvailabilityTripsWaypointsUi.kt:336`) and region sizes
+    (`OfflineRegionsList.kt:281`). One shared formatter, or per-platform?
+13. **Dates for display.** `java.time` (30 files) is mostly types kotlinx-datetime names alike, but month names in the
+    user's language (`SearchDropdownSections.kt:114`), the 24-hour setting (`MapQuickSettings.kt:372`,
+    `SundownLineText.kt:39`) and `SimpleDateFormat` (`SundownLineText.kt:40`) have no kotlinx-datetime equivalent.
+    What supplies them in shared code? (The plan already lists "the `java.time` replacement's order" as the planner's.)
+14. **Back handling's replacement.** Which Compose Multiplatform version, and which API, stands in for
+    `androidx.activity.compose.BackHandler` (unverified here that one exists in the version the shell uses)?
+15. **The one Android string resource.** `log_entry_no_location` (`LogEntryDetailScreen.kt:195`,
+    `LogEntryReportScreen.kt:189`) is the slice's only `R.` use. A Kotlin constant like every other string in the
+    slice, or the start of Compose Multiplatform resources?
+16. **Unused Android imports in Forager.** Four files import Android or JVM pieces they never use (part 1 notes:
+    `EntryReportSummary.kt`, `AvailabilityMapIconCluster.kt`, `MapsSearchFailure.kt`, `AvailabilityScreen.kt`).
+    Removing them is a Forager change, which this repository's rules leave to the owner's word (plan B1); is it asked
+    for, or are they carried?
+17. **The UI tests.** 336 test files in this slice's packages build a Compose rule and run on Robolectric (part 5).
+    Which are rewritten as shared tests and which stay Android-only? (The plan lists this as the planner's.)
