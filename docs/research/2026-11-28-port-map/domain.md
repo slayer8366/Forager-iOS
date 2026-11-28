@@ -420,3 +420,83 @@ from the body scan are ranked together, because both stop a file from compiling 
 `fun interface ErrorLog` (`ErrorLog.kt:25`-`:27`), which the project owns and which is plain Kotlin; 18 files in the
 slice name it (`grep -rlw ErrorLog` printed 18). The plan's "the logging interface (98 files)" (plan section 3, B2) is
 an app-wide count; for the domain the interface already exists.
+
+## 4. What depends on what
+
+**Other top-level packages: none.** No file in `domain/` imports anything under `com.zynergylabs.forager.app` outside
+`domain` (`grep -rh '^import com.zynergylabs'` over the slice, every line is `...app.domain...`). A search for fully
+qualified names of other packages in code found them only in comments (`AlertAudibility.kt:23`,
+`OffTrackReminder.kt:52`) and one `BuildConfig` mention, also in a comment (`routedata/RegionRouteData.kt:70`). No
+`R.` references. So the slice can move without anything from the rest of the app; the rest of the app depends on it,
+which is other slices' finding to count.
+
+**Inside the slice**, by directory, counting files that import each other directory (same-package references need no
+import in Kotlin, so a `(root)` file using another `(root)` file, or a `model/` file using another `model/` file, is
+not visible here):
+
+| directory | imports from (files importing it) |
+|---|---|
+| `(root)` | `domain.mapdata` (1), `domain.model` (108), `domain.raw` (1), `domain.routedata` (2), `domain.wayhome` (1) |
+| `dropoff` | `domain` (3), `domain.mapdata` (2), `domain.model` (4), `domain.routing` (2) |
+| `mapdata` | `domain` (1), `domain.model` (5) |
+| `model` | `domain` (1), `domain.route` (1) |
+| `nextturn` | `domain` (5), `domain.model` (4), `domain.routing` (5), `domain.wayhome` (6) |
+| `raw` | nothing |
+| `referencetrails` | nothing |
+| `relief` | `domain` (1), `domain.model` (1) |
+| `route` | `domain` (4), `domain.model` (6), `domain.routedata` (1), `domain.routing` (1) |
+| `routedata` | `domain` (3), `domain.model` (3) |
+| `routing` | `domain.model` (3) |
+| `wayhome` | `domain` (8), `domain.model` (9), `domain.nextturn` (1), `domain.routedata` (2), `domain.routing` (3) |
+| `wayto` | `domain` (4), `domain.dropoff` (2), `domain.mapdata` (1), `domain.model` (3), `domain.routedata` (2), `domain.routing` (2), `domain.wayhome` (4) |
+
+**Leaf directories** (import nothing else from the app): `raw/` and `referencetrails/` (no app import at all;
+`grep '^import'` on both printed nothing from the app). `raw/` is the camera and is not ported (part 1). Next out:
+`routing/` imports only `domain.model` (3 files, for `LatLng`).
+
+**`model/` is not a leaf.** `model/PlannedTrip.kt:3` imports `domain.route.PlottedRoute`, and
+`model/ReturnToStartInfo.kt:3` imports `domain.ShownHeight` (declared in `LiveHeight.kt`). `route/PlottedRoute.kt`
+imports only `model.LatLng`, and `LiveHeight.kt` imports nothing from the app, so these are type-level cycles
+(`model` and `route`, `model` and `(root)`), not cycles of logic. As the code stands, `model/` cannot move alone; the
+smallest first move that compiles is `model/` with `route/PlottedRoute.kt` and `LiveHeight.kt` (inferred from the
+import lines; not compiled), or one of those two references cut first.
+
+**What could move first, by class and by these edges** (inferred): the 204 S0 files have no blocker of their own, but
+an S0 file that names an S1 type (a `model/` class with a `LocalDate` field, a `routing/` interface taking `File`)
+waits for that type. So the order inside the slice is set by `model/`'s `java.time` fields and `routing/`'s `File`
+parameters more than by the count of files: those two replacements unblock most of the rest. This was not measured
+file by file; it would take a compile of the S0 set in a common source set to show which S0 files actually depend on an
+S1 type.
+
+## 5. Tests
+
+**Which tests were counted.** Test files whose package is under `domain` (`app/src/test/java/com/zynergylabs/forager/
+app/domain/`): **191 files**, holding **1,341** `@Test` methods (script count of `@Test` in each file). `testDebug` and
+`androidTest` have none in this package (`find ... -path '*forager/app/domain/*'` printed 0 for both). Tests in other
+packages also exercise domain code (for example `routing/WayHomeRoutingTest.kt` drives the way home over the BRouter
+engine, and `data/backup/JournalBackupTest.kt` tests the Android implementation of `JournalBackup`); those are counted
+by the slices that own those packages, not here, and how many there are was not determined.
+
+| kind | files | `@Test` methods | can move with the code? |
+|---|---|---|---|
+| Robolectric (`@RunWith(RobolectricTestRunner)` and `androidx.room`, `androidx.test`, `android.app`, and the app's `data` package) | 6 | 56 | no, as they are |
+| plain JVM, but importing another app package | 7 | 45 | not until that import is moved or replaced |
+| plain JVM, with `java.*` imports | 43 | 324 | after the same replacements as the code they test |
+| plain JVM, common imports only | 123 | 916 | yes, after JUnit 4 is replaced (below) |
+| helpers with no `@Test` (fakes, fixtures) | 12 | 0 | 8 common imports only, 4 with `java.*` |
+
+The six Robolectric files: `FindPhotosOffEntryMapTest.kt`, `GetCartographyEntryMapDataUseCaseTest.kt`,
+`GetDerivedTripUseCaseTest.kt`, `ImportGpxUseCaseTest.kt`, `ImportedTrackOutOfJournalTest.kt`,
+`TrackDeleteEntryRefsTest.kt`. Each builds the real Room database, so each is a domain-over-data test rather than a
+domain test. The seven with another app package: `DownloadPauseTest.kt` (imports `map.downloadErrorKind`), five in
+`mapdata/` (each imports the test fixture `routing.DropOffTestData`), and `route/RouteLegElevationTest.kt` (imports
+`ui.route.routeElevationText` and `routeTotalElevationText`, which puts interface text under a domain test).
+
+**What stops even the 123 from running as common tests today:** 179 of the 191 files import `org.junit` (JUnit 4),
+which is JVM only; a common test uses `kotlin.test`. `kotlinx.coroutines.test` (57 import lines) is multiplatform. The
+body scan used on the code also hits 36 test files (`String.format`, `Math.`, `System.`, `javaClass`, `Thread`,
+`synchronized`), which are not counted in the `java.*` row above, so the 123 is an upper bound.
+
+**Camera tests.** Three test files cover the `NO` camera files (`CameraCapabilityMappingTest.kt`,
+`CameraFormatTest.kt`, `RawFrameMappingTest.kt`) and one helper (`CameraCapabilityFixtures.kt`); they stay with the
+Android camera. All three are inside the 123 above (no `java.*`, Android or other-package import), so the 123 includes 3 files the first release does not need.
