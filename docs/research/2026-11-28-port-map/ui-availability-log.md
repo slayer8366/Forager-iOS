@@ -344,3 +344,76 @@ prints nothing for either).
 non-UI lines, `S0` (6,118) is plain Kotlin today; `S1` (5,359) needs mainly `java.time`, `android.util.Log` and the
 ViewModel artifact. `NO` is almost all of `ui/log`'s camera (2,957 of `ui/log`'s 17,493 lines). These are counts of
 what the files import and call, not estimates of effort; nothing was built to measure effort.
+
+## 3. Blockers ranked
+
+Every family that is not Kotlin common, kotlinx, or a Compose Multiplatform package, ranked by the number of files
+outside the camera that use it, then by all files. "Uses" is a count of matches of the family's own call or type
+names (for example `Log.w(`, `LocalContext.current`, `BackHandler {`, `Toast.makeText`, `LocalDate`) in the file's
+code with comments removed, by the `uses_in` function of `make_md.py` (scratchpad). Where no such pattern was
+written, the three files are the longest that use the family, and the cell gives their lines instead. The top three
+are drawn from files outside the camera where there are any.
+
+| Rank | Family | Files (all) | Files outside the camera | Three files that use it most (uses) |
+|---:|---|---:|---:|---|
+| 1 | java.time | 30 | 30 | `CartographyEntryCard.kt` (15), `EntriesAlbum.kt` (12), `AvailabilityMapOverlaysUi.kt` (8) |
+| 2 | android.util.Log | 26 | 24 | `MushroomLogViewModel.kt` (11), `MushroomLogPendingDeletes.kt` (10), `CartographyEntryExits.kt` (6) |
+| 3 | LocalContext | 21 | 17 | `AvailabilityScreen.kt` (3), `PhotoViewerDialog.kt` (3), `JournalTab.kt` (1) |
+| 4 | androidx.activity (BackHandler) | 17 | 14 | `AvailabilityScreenBackHandlers.kt` (7), `JournalTab.kt` (4), `CartographyScreen.kt` (4) |
+| 5 | String.format / "...".format (JVM) | 9 | 9 | `AvailabilityTripsWaypointsUi.kt` (4), `ScaffoldMapTabCall.kt` (2), `LogEntryReportScreen.kt` (2) |
+| 6 | android.widget.Toast | 7 | 7 | `AvailabilityPureFunctions.kt` (4), `MapControlToasts.kt` (3), `JournalTab.kt` (2) |
+| 7 | java.util.Locale | 6 | 6 | `CartographyEntryCard.kt` (4), `AvailabilityPureFunctions.kt` (2), `SeasonalChartModels.kt` (2) |
+| 8 | LocalConfiguration | 8 | 5 | `SearchDropdownSections.kt` (2), `AvailabilityScreen.kt` (1), `PhotoViewerDialog.kt` (1) |
+| 9 | android.content.Context | 6 | 5 | `AvailabilityPureFunctions.kt` (5), `PhotoViewerDialog.kt` (2), `AvailabilityScreenBackHandlers.kt` (2) |
+| 10 | android Intent/Uri | 5 | 5 | `AvailabilityPureFunctions.kt` (15), `PhotoViewerDialog.kt` (10), `BackgroundRunPrompt.kt` (7) |
+| 11 | androidx.lifecycle ViewModel | 7 | 4 | `MushroomLogViewModel.kt` (18), `AvailabilityViewModel.kt` (17), `CartographyViewModel.kt` (9) |
+| 12 | android window/view/Activity | 8 | 3 | `AvailabilityScreenBackHandlers.kt` (2), `AvailabilityScreen.kt` (1), `NavigationInfo.kt` (1) |
+| 13 | androidx.lifecycle runtime/compose | 5 | 3 | `MapsSearchFailure.kt` (298 lines), `ReturnPromptState.kt` (83 lines), `SearchRetryOnSignal.kt` (68 lines) |
+| 14 | android.net.Uri | 3 | 3 | `AvailabilityCompactScaffold.kt` (1440 lines), `JournalTab.kt` (919 lines), `AvailabilityScreenBackupAndImport.kt` (35 lines) |
+| 15 | android.text.format.DateFormat | 3 | 3 | `MapQuickSettings.kt` (385 lines), `EntryReportSummary.kt` (206 lines), `SundownLineText.kt` (132 lines) |
+| 16 | androidx.activity (result launchers) | 3 | 3 | `CartographyEntryReportScreen.kt` (782 lines), `PhotoViewerDialog.kt` (549 lines), `PhotoAcquisitionLaunchers.kt` (158 lines) |
+| 17 | java.io | 3 | 3 | `PhotoViewerDialog.kt` (549 lines), `AvailabilityWaypointRoute.kt` (321 lines), `DecodedPhoto.kt` (178 lines) |
+| 18 | android.os | 3 | 2 | `PhotoViewerDialog.kt` (549 lines), `PhotoAcquisitionLaunchers.kt` (158 lines) |
+| 19 | androidx.core | 3 | 2 | `AvailabilityPureFunctions.kt` (303 lines), `PhotoAcquisitionLaunchers.kt` (158 lines) |
+| 20 | System.currentTimeMillis (JVM) | 2 | 2 | `MushroomLogViewModel.kt` (773 lines), `CartographyViewModel.kt` (284 lines) |
+| 21 | android permissions | 2 | 2 | `CartographyEntryReportScreen.kt` (782 lines), `PhotoAcquisitionLaunchers.kt` (158 lines) |
+| 22 | android.graphics | 2 | 2 | `PhotoViewerDialog.kt` (549 lines), `DecodedPhoto.kt` (178 lines) |
+| 23 | java.lang.Math (JVM) | 2 | 2 | `AvailabilityPureFunctions.kt` (303 lines), `TrackThumbnail.kt` (260 lines) |
+| 24 | java.util.Date | 2 | 2 | `EntryReportSummary.kt` (206 lines), `SundownLineText.kt` (132 lines) |
+| 25 | resources by R. | 2 | 2 | `LogEntryReportScreen.kt` (406 lines), `LogEntryDetailScreen.kt` (390 lines) |
+| 26 | @Volatile (kotlin.jvm) | 1 | 1 | `PhotoDecodeDispatcher.kt` (45 lines) |
+| 27 | Dispatchers.IO (needs kotlinx.coroutines.IO import off JVM) | 1 | 1 | `PhotoDecodeDispatcher.kt` (45 lines) |
+| 28 | android.app.Activity | 1 | 1 | `PhotoViewerDialog.kt` (549 lines) |
+| 29 | java.text | 1 | 1 | `SundownLineText.kt` (132 lines) |
+| 30 | java.util.UUID | 1 | 1 | `CartographyEntryReportScreen.kt` (782 lines) |
+| 31 | toSortedMap (JVM) | 1 | 1 | `EntriesAlbumModel.kt` (37 lines) |
+| 32 | LocalView | 2 | 0 | `CameraWindowChrome.kt` (188 lines), `RotateWithDevice.kt` (152 lines) |
+
+**Reading the top three.**
+
+- **`java.time`, 30 files, none in the camera.** It runs through the view state (`AvailabilityUiState.kt:37` sets
+  `selectedMonth` from `LocalDate.now()`), the ViewModels' injected `today` and the find and entry dates
+  (`CartographyEntryOpening.kt:42`, `EntriesAlbumModel.kt:30`, `FindTitles.kt:22`), and the date labels of the
+  journal cards. It is mostly `LocalDate`, `Instant`, `ZoneId` and `Month`, which kotlinx-datetime names alike; the
+  display formatting (`TextStyle.FULL` month names with a locale in `SearchDropdownSections.kt:114`) has no
+  kotlinx-datetime equivalent and is a separate piece. The domain types the slice reads (`MushroomLogEntry.foundOn`,
+  used as a date in `FindTitles.kt:29`) are outside the slice; their own `java.time` is the domain slice's count.
+- **`android.util.Log`, 26 files (24 outside the camera).** The two directories differ here. `ui/availability`
+  already logs through the domain's `ErrorLog` interface: `AvailabilityViewModel`'s constructor takes
+  `errorLog: ErrorLog` (`AvailabilityViewModel.kt`, the parameter after `offlineMapRepository`), and its helper
+  classes take it too (`AvailabilityOfflineMaps`, `AvailabilitySearchRuns`, read in full). `ui/log`'s logic classes
+  call `android.util.Log` directly (`CartographyViewModel.kt:162`, `MushroomLogViewModel.kt:355`,
+  `CartographyPendingDeletes.kt:50` and the rest of the table's `S1` rows in `ui/log`), and
+  `MushroomLogGallery.kt:54` builds an `ErrorLog` out of `Log.w` on the spot. The replacement exists in the
+  codebase already; the work is threading it into `ui/log`.
+- **`LocalContext`, 21 files (17 outside the camera).** It is used for four things, read from the lines in the
+  `read (Android uses)` rows: showing a `Toast` (`MapControlToasts.kt:17`, `AvailabilityScreen.kt:365`), launching an
+  intent through `launchDirections` (`AvailabilityPureFunctions.kt:173`, reached from the `RecordDetails*` and
+  `CompactMapBubble` rows), reading the 24-hour setting through `android.text.format.DateFormat`
+  (`MapQuickSettings.kt:372`, `SundownLineText.kt:39`), and constructing Android providers as parameter defaults
+  (`AvailabilityScreen.kt:120` and `:137`, the camera's files and the compass provider). Each of the four needs its
+  own shared seam; `LocalContext` itself is the symptom, not the dependency.
+
+`androidx.activity`'s `BackHandler` (rank 4, 17 files) is the largest Compose-adjacent piece. Compose Multiplatform
+has a back-handling API of its own in recent versions; which version, and whether it behaves the same, is unverified
+here. `R.` resources (rank 25) are two uses of one string; see the resource note at the end of part 4.
