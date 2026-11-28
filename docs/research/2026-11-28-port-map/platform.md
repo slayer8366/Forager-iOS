@@ -476,3 +476,168 @@ that drive slice code, for example `ui` tests that go through a slice class. Tho
 - Outside the slice's mirror paths, three helper areas sit in the test tree: `testing/` (2 files), `tools/` (1:
   `GenerateFungiIndexDbAsset.kt`, the Robolectric generator for the fungi index asset, which `app/build.gradle.kts`
   wires in) and `org/maplibre/android/maps/` (2 fixtures). They are not counted above.
+
+## 8. The parts of the repository that are not Kotlin
+
+Paths in this part are relative to the export's root. Wherever this part says a library has a Kotlin Multiplatform
+equivalent, that is from my own knowledge, with a cut-off in 2026. I looked nothing up, so every such claim is
+**unverified**. In particular I checked no version numbers or iOS support levels against any registry.
+
+### 8.1 Gradle build
+
+**`settings.gradle.kts`.** Repositories are `google()` and `mavenCentral()` (lines 2-13). Two projects are included:
+`:app` (line 17) and `:brouter`, the vendored Java BRouter v1.7.10 at `third_party/brouter` (lines 21-22).
+
+**`build.gradle.kts`.** It puts R8 `9.3.31` on the buildscript classpath (line 11). The project record says this was
+added to work around a dex verification failure on a phone (the comment cites RECORD -741). That is Android-only. The
+five plugins are declared `apply false` at lines 16-20.
+
+**`app/build.gradle.kts`** (895 lines):
+- Android config: `namespace` (242) and `applicationId` (260) are both `com.zynergylabs.forager.app`. `compileSdk 37`
+  (243), `minSdk 26` (265), `targetSdk 37` (266). `versionCode` and `versionName` come from git (`resolveBuildIdentity`,
+  74). `buildFeatures` turns on `compose` and `buildConfig` (320-322).
+- A build-time secret: `buildConfigField("String", "ROUTING_APP_KEY", …)` (270), checked by the task
+  `verifyReleaseHasRoutingAppKey` (505). The routing-data client sends it (`LocalRegionRouteFolders.create(…, appKey,
+  …)` in `data/routedata/RegionRouteFolders.kt`). **The iOS app needs its own way to carry this key** (part 6).
+- Room's schema export: `ksp { arg("room.schemaLocation", "$projectDir/schemas") }` (537-538). `app/schemas/` holds
+  21 JSON files, `4.json` to `24.json` (`ls app/schemas/*/`).
+- Four custom verify tasks, all Android build guards: `verifyReleaseNeverSignsWithDebugKeystore` (433),
+  `verifyReleaseHasRoutingAppKey` (505), `verifyNothingTestOnlyReachesTheApk` (679) and
+  `verifyCreditsCoverEveryDependency` (807). The last one reads `src/main/assets/credits/software.json` (773). An
+  iOS build that ships the same credits page would need its own version of this check.
+- JVM target 17 (529).
+- Dependencies at lines 543-596. `implementation(project(":brouter"))` (543) becomes the KMP `:brouter` port on iOS.
+
+**`gradle/libs.versions.toml`** has 25 versions, 39 libraries and 5 plugins. Every library, with the line of its
+`[libraries]` entry:
+
+| Line | Library (version) | Used for in this app | Multiplatform equivalent (unverified unless stated) |
+|---|---|---|---|
+| 76 | `androidx.core:core-ktx` (1.19.0) | `ContextCompat`, `NotificationCompat`, `FileProvider`, `IntentCompat` | none; Android-only |
+| 77 | `androidx.lifecycle:lifecycle-runtime-ktx` (2.11.0) | `lifecycleScope` in the activities | JetBrains publishes multiplatform lifecycle artifacts; I believe runtime is among them |
+| 78 | `androidx.lifecycle:lifecycle-runtime-compose` (2.11.0) | lifecycle in Compose | as above |
+| 79 | `androidx.lifecycle:lifecycle-viewmodel-compose` (2.11.0) | `viewModels`, `viewModelFactory`; `GpxImportViewModel` | multiplatform ViewModel exists (JetBrains `org.jetbrains.androidx.lifecycle`) |
+| 80 | `androidx.lifecycle:lifecycle-runtime-testing` (2.11.0, test) | lifecycle tests | not known to me |
+| 81 | `androidx.activity:activity-compose` (1.13.0) | `ComponentActivity`, `setContent`, result launchers | none; on iOS the entry is `ComposeUIViewController` |
+| 82 | `androidx.compose:compose-bom` (2026.08.00) | Compose versions | Compose Multiplatform has its own version line instead of the BOM |
+| 83, 84 | `androidx.compose.ui:ui`, `ui-graphics` (BOM) | Compose UI | Compose Multiplatform `ui` |
+| 85, 86 | `androidx.compose.ui:ui-tooling`, `ui-tooling-preview` (BOM) | previews (debug) | CMP has a preview artifact; tooling stays on Android |
+| 87 | `androidx.compose.material3:material3` (1.5.0-alpha26, pinned outside the BOM, toml lines 12-19) | Material 3 incl. expressive components | CMP Material 3 exists; whether its version line carries the expressive components pinned here is unknown to me |
+| 88 | `androidx.compose.material:material-icons-extended` (BOM) | icons | CMP had a material-icons-extended artifact; its current status is unknown to me |
+| 89 | `com.squareup.retrofit2:retrofit` (2.12.0) | `data/remote` API interfaces | JVM only; Ktor |
+| 90 | `com.jakewharton.retrofit:retrofit2-kotlinx-serialization-converter` (1.0.0) | Retrofit JSON | JVM only; Ktor content negotiation |
+| 91 | `com.squareup.okhttp3:okhttp` (4.12.0) | HTTP everywhere, and MapLibre Android's HTTP stack | JVM/Android only at 4.x; Ktor with the Darwin engine for iOS |
+| 92 | `com.squareup.okhttp3:logging-interceptor` (4.12.0) | debug HTTP logging | Ktor logging plugin |
+| 93 | `org.jetbrains.kotlinx:kotlinx-serialization-json` (1.11.0) | DTOs, caches | multiplatform (known) |
+| 94 | `org.jetbrains.kotlinx:kotlinx-coroutines-android` (1.11.0) | coroutines with the Main dispatcher | the core artifact is multiplatform; the `-android` part is Android-only |
+| 95 | `org.jetbrains.kotlinx:kotlinx-coroutines-test` (1.11.0, test) | tests | multiplatform |
+| 96 | `junit:junit` (4.13.2, test) | tests | JVM only; `kotlin.test` |
+| 97 | `org.maplibre.gl:android-sdk` (13.5.0) | the map, offline regions, HTTP hooks | Android-only; iOS has MapLibre Native's iOS SDK, and a Compose wrapper (the plan, section 3 A2, calls it beta on iOS) |
+| 101 | `androidx.room:room-runtime` (2.8.4) | both databases | Room has a multiplatform line with iOS targets, I believe since 2.7; needs a bundled SQLite driver |
+| 102 | `androidx.room:room-ktx` (2.8.4) | suspend DAOs | folded into runtime in the multiplatform line, as I understand it |
+| 103 | `androidx.room:room-compiler` (2.8.4, KSP) | generated DAOs | KSP per target in KMP |
+| 106 | `androidx.room:room-testing` (2.8.4, test) | `MigrationTestHelper` | a multiplatform `MigrationTestHelper` exists, I believe; not checked |
+| 109 | `androidx.compose.ui:ui-test-junit4` (BOM, test) | Compose tests under Robolectric | CMP has a multiplatform UI-test API; not checked |
+| 113, 114 | `androidx.test.ext:junit` (1.3.0), `androidx.test:runner` (1.7.0) (androidTest) | the one instrumented camera test | Android-only |
+| 115 | `org.robolectric:robolectric` (4.16.1, test) | 574 tests across the app (plan section 3) | Android-only, no counterpart |
+| 118 | `mil.nga:mgrs` (2.1.3) | grid references (`domain/MgrsConverter.kt`, per the toml comment at 49-50) | pure Java; I know of no multiplatform port (the plan says "not searched") |
+| 119 | `androidx.datastore:datastore-preferences` (1.2.1) | 13 settings repositories | multiplatform since 1.1 with an okio file path, I believe |
+| 120 | `androidx.work:work-runtime` (2.12.0) | the scheduled backup | Android-only; iOS has `BGTaskScheduler` |
+| 122 | `androidx.work:work-testing` (2.12.0, test) | worker tests | Android-only |
+| 123 | `androidx.exifinterface:exifinterface` (1.4.2) | EXIF of imported photos, orientation | Android-only; iOS reads image metadata with ImageIO |
+| 124-127 | `androidx.camera:camera-core`, `-camera2`, `-lifecycle`, `-view` (1.6.2) | the in-app camera | Android-only; out of the first release (RECORD -153) |
+
+Plugins (lines 130-134): `com.android.application` (AGP 9.3.1, toml line 2) stays for the Android app. A shared module
+would need the Kotlin Multiplatform plugin with an Android library target. `org.jetbrains.kotlin.android` becomes
+`org.jetbrains.kotlin.multiplatform` for shared code. The Compose compiler plugin, kotlinx-serialization and KSP all
+run under KMP. Kotlin is 2.3.10 (toml line 7), and KSP matches it (line 48).
+
+### 8.2 `app/src/main/AndroidManifest.xml`
+
+Every element, with its line. The iOS column is my reading, not checked against Apple's documentation.
+
+| Line | Element | What it does here | iOS counterpart (my reading) |
+|---|---|---|---|
+| 4 | `INTERNET` | all network | none needed; App Transport Security applies (HTTPS) |
+| 5, 6 | `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | location | `NSLocationWhenInUseUsageDescription`, plus `NSLocationAlwaysAndWhenInUseUsageDescription` if recording continues in the background |
+| 23 | `CAMERA` | the in-app camera | `NSCameraUsageDescription`; not needed while the camera is out of the first release |
+| 27, 28 | `uses-feature camera` / `camera.any`, `required="false"` | camera optional | none |
+| 33 | `ACCESS_MEDIA_LOCATION` | GPS EXIF of imported photos | a photo-library read permission, or a picker that returns the asset's location; how PHPicker exposes location is unverified |
+| 41, 42 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION` | `TrackRecordingService` | `UIBackgroundModes` `location`; iOS has no foreground service |
+| 43 | `POST_NOTIFICATIONS` | alerts, recording and backup notices | `UNUserNotificationCenter` authorisation |
+| 49 | `VIBRATE` | alert vibration | none needed; vibration that breaks through silent mode is a separate question (part 6) |
+| 59-76 | `<queries>`: `VIEW geo:` intent (60-63) and package `org.inaturalist.android` (75) | "Directions" to a maps app; opening the iNaturalist app | `LSApplicationQueriesSchemes` for any URL scheme checked with `canOpenURL`; Apple Maps by URL |
+| 146-154 | `<application>`: `.ForagerApplication`, `allowBackup="false"`, `dataExtractionRules`, `fullBackupContent="false"`, icon, label, RTL, theme | app class; the owner's standing ruling that platform backup is off (comment at 79-86) | the app delegate or `App`; for the backup ruling, excluding files from iCloud backup (`isExcludedFromBackup`) would be the counterpart. Whether the ruling applies on iOS is a question (part 6) |
+| 173-182 | `.MainActivity`, `MAIN`/`LAUNCHER`, `configChanges` | launcher entry | the app's scene |
+| 198-237 | `.importgpx.GpxImportActivity`: `VIEW` content/file with GPX MIME types (206-214), `VIEW` by `.gpx` path pattern (215-229), `SEND` GPX (230-236) | "Open with" and "Share" of a GPX file | `CFBundleDocumentTypes` with a GPX UTI (`UTImportedTypeDeclarations`), plus a share extension if "Share to Forager" is kept |
+| 241-243 | receiver `.data.backup.BackupRetryReceiver` | "Try again" on a failed-backup notification | a notification action handled by the app |
+| 249-251 | receiver `.alert.WakeUpAlarmReceiver` | the sundown and back-by wake-up alarms | no counterpart: iOS does not wake an app at a set time. A scheduled local notification is the nearest (part 6) |
+| 253-256 | service `.service.TrackRecordingService`, `foregroundServiceType="location"` | track recording while backgrounded | background location updates (`allowsBackgroundLocationUpdates`) |
+| 261-269 | provider `androidx.core.content.FileProvider`, `${applicationId}.fileprovider`, `@xml/file_paths` | sharing a GPX export (`ui/track/TrackExportPanel.kt`) and camera capture Uris (`photo/CameraCaptureFiles.kt`) | none; a share sheet takes file URLs directly |
+
+The manifest declares no `RECEIVE_BOOT_COMPLETED`, no exact-alarm permission and no deep-link scheme. WorkManager and
+other libraries merge their own entries at build time; I did not read the merged manifest.
+
+### 8.3 `app/src/main/res` and `app/src/main/assets`
+
+`res` (13 files):
+- `values/strings.xml`: **30** `<string>` entries, no plurals, no arrays (`grep -c`). Most of the text the user sees
+  is written in Kotlin, not in resources (for example `importgpx/GpxImportNotice.kt`). In the slice, `R.string` is
+  used by 5 files (part 1 body column). Across the main source set, 11 files use `R.string`, `R.drawable`, `R.font`
+  or `R.mipmap` (`grep -rlE`). By reference count, 33 references are `R.string`, 10 `R.drawable`, 4 `R.font` and 1
+  `R.mipmap`.
+- `values/themes.xml` (the Android window themes).
+- `drawable/`: 5 vector XMLs: the launcher background and foreground, `ic_track_recording` (the notification icon),
+  `puck_approximate` and `puck_last_known`.
+- `mipmap-anydpi/ic_launcher.xml` (the adaptive icon).
+- `font/`: 3 TTFs, `notosans_regular`, `notosans_medium` and `notosans_bold`.
+- `xml/`: `data_extraction_rules.xml` and `file_paths.xml`.
+
+`assets` (21 files, 4.7 MB by `du -sh`):
+- `databases/fungi_index.db` (4,423,680 bytes): the prepackaged fungi search database, opened with
+  `createFromAsset` (`data/local/fungiindex/FungiIndexDatabase.kt`). It is regenerated by
+  `scripts/generate_fungi_index_db.sh` and the test-tree tool `tools/GenerateFungiIndexDbAsset.kt`.
+- `routing/profiles2/hiking-mountain.brf` and `lookups.dat`: the BRouter profile, copied to `filesDir` with pinned
+  blob hashes (`routing/RoutingProfile.kt`).
+- `night-sprite/v5/` and `v6/`: 4 files each (`light.json`, `light.png` and `@2x`), read by `ui/map/NightImageApply.kt`.
+- `credits/`: `software.json`, 5 licence texts and 4 notices, read by `ui/credits/SoftwareCredits.kt`. The MapLibre
+  notice is the Android SDK's (`maplibre-native-android-v13.5.0.txt`), so an iOS build needs its own notices.
+
+### 8.4 The Room databases
+
+| | `ForagerDatabase` (`data/local/ForagerDatabase.kt`) | `FungiIndexDatabase` (`data/local/fungiindex/FungiIndexDatabase.kt`) |
+|---|---|---|
+| Schema version | 24 (`version = 24`, line 219; `SCHEMA_VERSION = 24`) | 1 (line 35) |
+| Export schema | `true` (line 220); `app/schemas/` holds `4.json` to `24.json` | `false` (line 36) |
+| Entities | 18 (lines 199-218): `PlannedTripEntity`, `CachedSearchEntity`, `MushroomLogEntryEntity`, `LogPhotoEntity`, `LogEntryPhotoCrossRef`, `TrackEntity`, `TrackPointEntity`, `WaypointEntity`, `OfflineRegionEntity`, `CartographyEntryEntity`, six `CartographyEntry*RefEntity`/`TrackPathEntity`, `PlannedTripRouteStopEntity`, `PlannedTripRouteLegEntity` | 2: `FungiTaxonEntity`, `FungiTaxonNameEntity` |
+| DAOs | 8: `PlannedTripDao`, `PlannedTripRouteDao`, `CachedSearchDao`, `MushroomLogDao`, `TrackDao`, `WaypointDao`, `OfflineRegionDao`, `CartographyEntryDao` | 1: `FungiIndexDao` |
+| Migrations | **21**: `MIGRATION_3_4` to `MIGRATION_23_24` in `ALL_MIGRATIONS` (lines 279-284). 19 are in `Migrations.kt` and 2 in `MigrationRouteTrips.kt`. Versions 1 and 2 have none: debug builds fall back destructively (line 254), release builds have no fallback | none; opened with `createFromAsset("databases/fungi_index.db")` |
+| Opening | `Room.databaseBuilder(context, …, "forager.db")` (line 244 onwards); `openForRestore(context, absolutePath)` for the backup's scratch copy | `Room.databaseBuilder(...).createFromAsset(ASSET_PATH)` |
+
+What matters for the port, as I read it:
+- Every DAO function is `suspend` or returns `Flow`. A grep for non-suspend `fun` found only the 4 `Flow` observers in
+  `CartographyEntryDao.kt` (lines 215, 225, 235, 245). That is the shape Room's multiplatform line requires, as I
+  understand it.
+- The 21 migrations run 104 `db.execSQL` calls in `Migrations.kt` on `SupportSQLiteDatabase`. They carry no Android
+  type apart from that receiver.
+- Three places use Room's Android-only API: `openHelper.writableDatabase` and `runInTransaction`, in
+  `data/repository/RoomOfflineRegionIdReplacer.kt:19-20` and `data/backup/RoomJournalBackup.kt` (lines 150, 159, 235,
+  245, 254, 319 and 331 of the source file, from grep). The backup engine also reads with
+  `android.database.sqlite.SQLiteDatabase`, `Cursor` and `ContentValues`.
+- MapLibre's own offline store, `mbgl-offline.db`, is a third SQLite database that the app reads with raw SQL
+  (`map/MapLibreOfflineBasemap.kt`, `map/OfflineReliefTileStore.kt`, which checks `user_version` 6). It is not Room.
+- The plan's "two databases, 19 migrations" (plan section 3, phase E) was counted at an older commit. At `f29db48`
+  there are 21 (part 7).
+
+### 8.5 Top-level directories
+
+From file names and first lines only. "Needed by iOS" is my reading.
+
+| Directory | What it is | Needed by the iOS app? |
+|---|---|---|
+| `scripts` (18 files) | Repo tooling: the fungi index build (`build_fungi_species_index.py`, `generate_fungi_index_db.sh`); live checks of the iNaturalist and Open-Meteo fields the app relies on (`verify-inaturalist-access.sh`, `verify-open-meteo-fields.sh`, `verify-open-meteo-historical-fields.sh`, `verify-lichen-exclusion.sh`, `verify-usgs-basemap.sh`); Android build guards (dex register budget, no debug sources, design tokens, policy permissions, CODEOWNERS placeholders); `setup-android-sdk.sh`, `s22-launch-check.sh`, `compare-test-baseline.sh`, `measure-night-inversion.py` | Not at build time. Its output is: the fungi index `.db` asset. The API field checks describe the same servers both apps call |
+| `tools` (3 files) | `tools/accountant/`: a systemd timer and service and `run-daily.sh` that start a daily token-accounting session | No |
+| `server` (54 files) | `server/pmtiles-worker/`: a Cloudflare Worker (`wrangler.toml`, `src/index.ts`) that serves the tiles, the map styles (`src/*-style-*.json`, `offline-style.json`) and the routing data (`src/routing/`, `src/rd5/`) | No code is shared, but the iOS app calls it: tiles, styles, relief and the routing-area API (`data/routedata/RouteAreaClient.kt`). Whether iOS shares this server is plan owner question 5 |
+| `map-style` (39 files) | The style sources and generators (`generate-trail.mjs`, `overrides/*.mjs`, `forager-*.json`, `tools/build-sprite-v5.mjs`, `start.sh` for a local preview) | Not at build time; the styles it builds are served by `server` and read by both apps |
+| `data` (6 files) | `data/species-index/`: `fungi-us-species-index.json`, its `_raw/` inputs, a README and two notes | Only through the fungi index asset built from it |
+| `third_party` (104 files) | `third_party/brouter/`: BRouter v1.7.10's five Java modules (101 `.java` files), vendored unmodified, built as a plain `java-library` (`third_party/brouter/build.gradle.kts`) | No; iOS uses the Kotlin Multiplatform `:brouter` port. The Java copy stays the reference for its differential tests |
