@@ -500,3 +500,120 @@ body scan used on the code also hits 36 test files (`String.format`, `Math.`, `S
 **Camera tests.** Three test files cover the `NO` camera files (`CameraCapabilityMappingTest.kt`,
 `CameraFormatTest.kt`, `RawFrameMappingTest.kt`) and one helper (`CameraCapabilityFixtures.kt`); they stay with the
 Android camera. All three are inside the 123 above (no `java.*`, Android or other-package import), so the 123 includes 3 files the first release does not need.
+
+## 6. Things that need a decision or a design
+
+Questions only; none is answered here. "Owner's" or "planner's" is this session's reading of whose call it is.
+
+1. **(Owner's) How the safety alerts treat an iOS fix.** The watches act on a fix only when its provider is GPS
+   (`FixProvider.mayAct`, `FixProvider.kt`; read by `SundownWatch.kt`, `BackByWatch.kt`, `ReturnWatch.kt`,
+   `OffTrackJudge.kt`, `LiveFixGate.kt`, `wayhome/WayHomeOffTrail.kt`, `wayhome/WayHomeWatch.kt`), and a stored point
+   is dropped from a track as a network fix when its timestamp has non-zero milliseconds
+   (`isNetworkProviderTimestamp`, `NetworkProviderFix.kt`). Its own comment says the rule rests on tracks from one
+   Android phone and that GPS second-alignment "is a property of a device's GNSS stack, not a guarantee". Core Location
+   does not name a provider (unverified here, from general knowledge), and whether iPhone fixes are second-aligned is
+   not known. Which provider does an iOS fix get, and does the timestamp rule apply on iOS at all? The code ports as it
+   is (S0); what it decides on iOS is the question.
+2. **(Owner's) Whether a backup made on Android restores on iOS, and the other way.** `JournalBackup` and
+   `TrackPathCodec` (big-endian doubles, the bytes Room stores) fix formats both apps would have to read the same way
+   if so.
+3. **(Planner's) Whether the six camera files move into the shared module anyway.** The owner chose the camera "Out of
+   the first release (Recommended)" (RECORD -153) and also "Share the domain now (Recommended)" (same record). Five of
+   the six are plain Kotlin; moving them keeps one Android domain, leaving them keeps them out of iOS. Which?
+4. **(Planner's) The replacement for `synchronized` in the four watches.** A lock from a multiplatform library keeps
+   the functions as they are; a coroutine `Mutex` makes them `suspend` and changes every caller; confining each watch to
+   one thread changes how the service calls it. Which, and with what test that the alerts behave the same?
+5. **(Planner's) The replacement for `String.format`.** The unit and distance text (`model/UnitSystem.kt`,
+   `model/DistanceUnit.kt`, `model/SpeedFormat.kt`, `model/ApproximateDistance.kt`, `MgrsConverter.kt`,
+   `wayto/WayToEndsRecord.kt`) must give the same characters as today, including how a value exactly half-way rounds.
+   `model/DistanceUnit.kt:88` and `:91` also parse the formatted text back to a `Double`, so rounding is part of a
+   number, not only of a label. One shared formatter, or per-platform?
+6. **(Planner's) Daylight saving in "back by".** `BackBy.kt:35` builds today's chosen clock time with
+   `ZonedDateTime.of`, which resolves a gap or an overlap in its own way. Does the replacement resolve them the same,
+   and which tests pin it?
+7. **(Planner's) The handle for the route-data folder.** `routing/TrailRouter.kt`, `TrailSnapper.kt` and `RouteWays.kt`
+   take a `java.io.File`, and 14 more files pass it on. A path type from a multiplatform I/O library, a `String`, or a
+   type the project owns? This meets the plan's open "whether the data-folder check moves into shared code".
+8. **(Planner's) The stream type for backup.** `JournalBackup.kt` and `BackupSchedule.kt` (`BackupFiles`,
+   `BackupTarget`) expose `InputStream`/`OutputStream`. The plan leaves scheduled backup on iOS to the owner (plan
+   section 3, owner's question 3); the interface's stream type is needed either way if the manual backup is shared.
+9. **(Planner's) GPX reading on iOS.** `GpxCodec.decode` and `GpxImportReader.read` use the JDK DOM parser, and the
+   import reader's defences against external entities and doctypes (`GpxImportReader.kt:46`-`:52`, `:141`-`:142`) are
+   written against it. A multiplatform XML library, or an owned reader interface with an iOS parser, and how are the
+   same defences shown on iOS?
+10. **(Planner's) MGRS.** `MgrsConverter.kt` wraps the Java library `mil.nga:mgrs` (version 2.1.3 in the export's
+    `gradle/libs.versions.toml:51`). Port it, find a multiplatform one, or put it behind an interface with an iOS
+    implementation? The plan's table says "no multiplatform library found, not searched".
+11. **(Planner's) `Dispatchers.IO` and the source-set layout.** `relief/ReliefGroundHeightSource.kt:48` defaults to
+    `Dispatchers.IO`, which is not in common code; it is available to JVM and native targets. A shared source set for
+    JVM and iOS only, or an injected dispatcher?
+12. **(Planner's) Unicode in shared regexes.** `NormalizeSearchName.kt` (`\p{Mn}`) and
+    `referencetrails/ReferenceTrailRecord.kt:151` (`\p{L}`, `\p{N}`) rely on Unicode classes. Whether Kotlin/Native's
+    `Regex` matches them as the JVM does was not determined; which test shows it?
+13. **(Planner's) Domain tests that reach outside the domain.** `route/RouteLegElevationTest.kt` tests functions in
+    `ui.route`, five `mapdata/` tests use a fixture from the `routing` test package, and six tests build the real Room
+    database. Where does each go when the domain moves?
+14. **(Planner's) JUnit 4 in 179 test files.** Move them to `kotlin.test` as the code moves, or keep them as Android
+    tests of the shared code until later?
+
+## 7. Disclosures
+
+### Confirmed against inferred
+
+Confirmed, each by a command and its output in this session: the file count (288 by `find`, 288 rows); the line
+total; every import listed in part 1 (read from the import lines by script); no `android.*` or `androidx.*` import in
+the slice; no import from any other top-level app package; `ErrorLog` is an owned plain-Kotlin interface used by 18
+files; the use counts in part 3; the test counts and kinds in part 5; the 24 overridden rows were opened and read.
+
+Inferred, not built or compiled: that every S0 row compiles in a common source set (204 files, 192 of them marked
+`(imports only)`); that the replacements named in part 3 exist in common Kotlin at the export's Kotlin version (2.3.10,
+`gradle/libs.versions.toml:7`), including a common clock, a common UUID type and the `kotlin.math` forms, all from
+general knowledge; that `LevelProvider.kt` is camera-only (from a `grep` of its callers, `sensor/AndroidLevelProvider.kt`
+and `ui/log` camera files); the smallest first move in part 4.
+
+### Could not determine
+
+- Which S0 files depend on an S1 type and so cannot move before it. Needs a compile of the S0 set in a common source set.
+- How many tests outside the `domain` test package exercise domain code. Needs a per-test trace; other slices own them.
+- Whether Kotlin/Native's `Regex` supports `\p{Mn}`, `\p{L}`, `\p{N}` as the JVM does (question 12).
+- Whether kotlinx-datetime resolves daylight-saving gaps and overlaps as `ZonedDateTime.of` does (question 6).
+- Whether iPhone location fixes carry whole-second timestamps (question 1).
+- Whether the common UUID and clock types are stable or need an opt-in at Kotlin 2.3.10.
+
+### Premises in the brief or the plan that were wrong
+
+- **The class S0 as defined by imports admits files that do not compile in common code.** The brief defines S0 as "no
+  import outside Kotlin's common library and kotlinx". 19 files in the slice have no such import and still use
+  JVM-only API with no import line: `java.lang.Math` (`GeoDistance.kt` and 6 others), `synchronized`
+  (`SundownWatch.kt`, `BackByWatch.kt`, `ReturnWatch.kt`, `wayhome/WayHomeWatch.kt`), `String.format`
+  (`model/ApproximateDistance.kt`), `System.currentTimeMillis` (`CurrentTimeProvider.kt`), `.javaClass`
+  (`route/PlotRouteUseCase.kt`), inline `java.lang.`/`java.io.` (`mapdata/MvtDecoder.kt`, `raw/DngContract.kt`),
+  `Dispatchers.IO` and `LinkedHashMap.removeEldestEntry` (`relief/ReliefGroundHeightSource.kt`), and `java.time`
+  calls on model values (`ComputeFruitingLagDistributionUseCase.kt`, `GetSeasonalPatternUseCase.kt`). An import-only
+  reading would have put all four safety watches in S0. This map classes them S1 (see "decided beyond scope").
+- **The same gap is in the plan's table.** Plan section 3, the non-Kotlin dependencies, counts by import family; it has
+  no row for `String.format`, `java.lang.Math` or `synchronized`, which together block 22 files here.
+- **Logging does not block this slice.** The dispatch asks for attention to logging "since the plan says these block
+  sharing the domain"; the plan's B2 lists "the logging interface (98 files)". In `domain/`, no file imports
+  `android.util.Log`, and the interface already exists (`ErrorLog.kt:25`). The plan's 98 is an app-wide count.
+- **The plan's other B2 counts are app-wide, not the domain's.** Plan B2: `java.util`, `java.io`, `java.nio` 125 files
+  and `java.time` 75. In `domain/` at `f29db48`: 40 files import one of `java.util`, `java.io`, `java.nio`, and 27
+  import `java.time` (29 use it). Not wrong for the app, but read as the domain's they would overstate the work about
+  threefold. The plan's "`domain` is 288 files with no Android import" is confirmed at `f29db48`.
+- **The brief quotes the camera ruling in the record's title words.** The brief gives the owner's ruling as "the
+  camera out of the first release", RECORD -153. Those words are the record's title (`RECORD.md:5838`-`:5839`); the
+  option the owner chose reads, verbatim, "Out of the first release (Recommended)" (`RECORD.md:5856`). Same meaning;
+  noted because of the owner's-word rule.
+
+### Decided beyond scope
+
+- JVM-only API used without an import was counted as a blocker, and those files classed S1, not S0 (above).
+- The project's own platform interfaces in `domain/` (compass, location, pressure, alarms, photo store, alert
+  audibility, backup files) were classed S0, not IF: the file holds only the interface and plain logic; the platform
+  part is already elsewhere.
+- `LevelProvider.kt` was classed NO under the camera ruling from its callers, not from anything in the file.
+- Parts 2 and 3 went in one commit, and parts 4 and 5 in one, against "commit and push after each numbered part".
+- `gradle/libs.versions.toml` in the export was read for the Kotlin and MGRS versions; it is outside the slice's
+  directories but not among those the brief closes.
+- Nothing in the export's `docs/`, `prompts/` or top-level documents was opened, apart from `CLAUDE.md` as the brief
+  directs.
