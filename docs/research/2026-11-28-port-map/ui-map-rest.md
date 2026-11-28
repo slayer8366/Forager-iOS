@@ -579,3 +579,72 @@ Two files read Android `assets` without `R.`: `ui/map/NightImageApply.kt:65`, `:
 `ui/credits/SoftwareCredits.kt:97-98` (`credits/software.json` and the licence texts). Every other user-facing string in
 the slice is a Kotlin string literal, not a resource (only two `R.string` references exist; not checked string by
 string).
+
+## 7. Disclosures
+
+### Confirmed against inferred
+
+**Confirmed, by a command whose output is quoted or summarised above:** the file list and its count (176); each
+file's line count, import lines, fully qualified `android.`/`java.` names, JVM-only calls and `R.` references; the
+family counts and rankings in section 3; the package dependencies and cycles in section 4 (from import lines); the
+MapLibre class list (checked by `diff` against the raw imports); the `R.` table; the test counts in section 5, as the
+regexes there define the categories; the ViewModels' supertypes and constructor lines.
+
+**Inferred, by reading:** every row's **class** and its "what it wraps" note. For each of the 176 files the reading was
+its first KDoc block, its top-level declarations, and, for the 84 files `plat.py` (scratchpad) selected by a platform import, the
+number of code lines naming a platform symbol; bodies were read in part for `map/NavigationView.kt`, `map/TrueHeading.kt`,
+`map/MapReturnCover.kt`, `map/NoSignalTrailMap.kt`, `map/MapChrome.kt`, `map/MapSlot.kt`, the three ViewModels, and
+every line the JVM-only search matched. No file was read line by line. No row was classed from its imports alone, so
+none is marked `(imports only)`; the `IF`/`IOS` boundary for the MapLibre files is the judgement most likely to move
+on a full read.
+
+**Inferred, not checked against any library:** that every Compose import counted "CMP" exists in the Compose
+Multiplatform version the iOS app will pin (judged by package, not by symbol or version; `MaterialExpressiveTheme` and
+`MotionScheme` in `theme/Theme.kt` are the likeliest to be missing); that `androidx.lifecycle` ViewModel,
+`viewModelScope`, `LocalLifecycleOwner` and `repeatOnLifecycle`, and `androidx.navigationevent`, have multiplatform
+artifacts that cover iOS; the same-package dependency check in section 4 (name matching, a heuristic).
+
+### Could not determine
+
+- The MapLibre iOS SDK or Compose-wrapper counterpart of each class in A.2. Nothing outside the export was read, and
+  no web source was consulted.
+- Whether the fault `map/PatternRelayout.kt` works around happens on MapLibre iOS.
+- Which slice file each of the 301 tests in other packages exercises; and whether any test framework this slice uses
+  has a counterpart on iOS (`kotlin.test` replacing `org.junit` is the one assumed).
+- Whether any `S0` row is shareable in practice: 21 of 41 import other app packages (14 `domain`), which another slice
+  maps.
+- How many user-facing strings the slice holds: they are literals, and they were not counted.
+
+### Premises in the brief or the plan that were wrong, or are now out of date
+
+- **The brief's `S0` test, "no import outside Kotlin's common library and kotlinx ... read from the file's own import
+  lines", passes files that do not compile off the JVM.** Calls such as `String.format` on a format string,
+  `Math.toRadians`, `System.nanoTime` and `.javaClass` need no import. By import lines alone, `map/RasterShaderModel.kt`,
+  `map/NightImageSwitch.kt` and `map/PatternRelayout.kt` read as `S0`; each is `S1` here for that reason. Section 1's
+  JVM-only column is filled for 17 files; for 5 of them (those three, `map/CentrePinLocationPicker.kt` and
+  `map/MapBubbleOutline.kt`) it is the only thing an import-only reading would miss entirely. The other three slices' tables may carry the same gap.
+- **The plan's counts are older than `f29db48`** (the brief says so): the plan has `ui` at 441 files; `find ui -name
+  '*.kt' | wc -l` prints 449 now. The plan's per-dependency counts (Android logging 98, MapLibre 39, Compose 267) are
+  whole-app figures this slice cannot check; in this slice they are 40, 35 and 97 files.
+- **The plan's row 20, "Jetpack Compose ... shared, on Compose Multiplatform",** holds for 45 of this slice's 82 `UI`
+  files as they stand; the other 37 name an Android-only piece (section 3).
+- Nothing in the brief's description of the slice was wrong: `ui` has no Kotlin file of its own, `ui/map` is 117 files
+  and the slice is 176.
+
+### Decided beyond scope
+
+- **The class rules** stated at the head of section 1: a file with Compose types and no `@Composable` is `UI`; a
+  ViewModel whose only other blocker is `androidx.lifecycle` is `S1`; pure-plus-MapLibre is `IF`, MapLibre-only or an
+  adaptor for an existing project interface is `IOS`.
+- **A column the brief did not ask for,** JVM-only calls with no import, because of the premise above.
+- **Section A's placement and lettering,** so the brief's numbered parts keep their numbers.
+- **Corrections to my own earlier parts were made in place and marked** (part 3's `ErrorLog` count in part 4, part 4's
+  `fanout` reason in part 5, a part 5 claim marked unverified in part 6), each with a note in the text and in the
+  commit message, rather than left standing.
+- **Reads outside the slice's directories:** `domain/ErrorLog.kt` (lines 1-40) and a `grep` for `ErrorLog` across the
+  app, to say what logging interface already exists; and `tests.py` read the import lines of every test file under
+  `app/src/test`, `testDebug` and `androidTest`, including the other slices', to find which import this slice. The
+  file counts of `ui/availability` (183) and `ui/log` (90) were listed, not read. Nothing else outside the slice, the
+  brief, the plan's section 3 and the two `CLAUDE.md` files was opened.
+- **Commit attribution:** every commit ends with exactly `Co-Authored-By: Claude <noreply@anthropic.com>`, as the brief
+  rules, although this session's own default would have added a model name and a session link; the brief forbids both.
