@@ -309,7 +309,7 @@ count of `R.` references). Inline fully qualified uses are folded into their fam
 What sits inside the largest families (from `grep -h '^import'` over the slice, counted with `sort | uniq -c`):
 - **`android.util` is `Log` in all 40 files** (`import android.util.Log` 40 times); one file also takes
   `DisplayMetrics` (`map/NightImageApply.kt`). The project already owns a logging interface,
-  `domain/ErrorLog.kt:25` (`fun interface ErrorLog`), and 10 files in this slice use it; the 40 call `Log` directly.
+  `domain/ErrorLog.kt:25` (`fun interface ErrorLog`): 9 files in this slice import it (a tenth, `map/MapListeners.kt`, names it without importing it); the 40 call `Log` directly. (Corrected in part 4: part 3 said 10 files use it, counted by a grep that also matched that tenth file.)
 - **`org.maplibre.android`, 35 files,** all under `ui/map`; the class-by-class list is in section 8.
 - **`android.content`, 20 files:** `Context` 12, `res.Resources` 4 (all for `displayMetrics.density`),
   `res.Configuration` 2, `Intent` 2, and one each of `AssetManager`, `pm.PackageManager`, `ContentResolver`,
@@ -322,3 +322,62 @@ What sits inside the largest families (from `grep -h '^import'` over the slice, 
   `motion/TabCrossfade.kt`.
 - `map/LiveLocationPuck.kt:3` imports `android.Manifest` for a KDoc link only (lines 126-127); its code names it
   nowhere, which is why its count above is 0.
+
+## 4. What depends on what
+
+From the import lines (section 1's script; a file in a package reaches its own package without an import, so
+same-package use is not in these counts).
+
+**Other top-level packages the slice imports from** (files importing it, import lines):
+
+| Package | Files | Import lines | What is taken |
+|---|---|---|---|
+| `domain` | 64 | 359 | models, use cases, `ErrorLog`, units, the clock |
+| `map` | 5 | 9 | style URLs (`TRAIL_STYLE_URL`, `OFFLINE_STYLE_URL`, ...), `initializeMapLibre`, `currentOfflineRenderStyleUrl` |
+| `R` (resources) | 5 | 5 | see section 8 |
+| `location` | 1 | 1 | `hasLocationPermission` (`map/LiveLocationPuck.kt:6`) |
+| `net` | 1 | 1 | `AndroidNetworkSignal` (`map/NoSignalTrailMap.kt:22`) |
+| `export` | 1 | 1 | `TrackGpxExporter` (`track/TrackExportPanel.kt:40`) |
+
+**Imports into the two `ui` directories outside this slice:** `ui/log` from 7 files (`adaptive/PortEdge.kt`,
+5 in `ui/map`, 2 in `ui/track`; the names include `ScreenEdge`, `currentDisplayRotation`, `RecordDetailsSheet`,
+`PhotoViewerDialog`, `TrackThumbnail`, `PendingDeleteCommitScope`), and `ui/availability` from 3 files in `ui/map`
+(`ObservationBubble`, `rectEdgeIntersection`, `launchDirections`, `offlineRegionSizeLabel`).
+
+**Each directory's imports from outside itself** (files):
+
+| Directory | Imports from |
+|---|---|
+| `ui/adaptive` | `ui/log` 1 |
+| `ui/backup` | `domain` 2, `ui/motion` 2, `ui/theme` 2, `R` 1 |
+| `ui/credits` | `ui/motion` 2, `ui/theme` 1 |
+| `ui/format` | `domain` 1 |
+| `ui/map` | `domain` 39, `ui/map/layers` 26, `ui/theme` 24, `ui/map/fanout` 19, `ui/motion` 11, `map` 5, `ui/format` 5, `ui/log` 5, `ui/availability` 3, `R` 3, `ui/route` 1, `ui/track` 1, `location` 1, `net` 1 |
+| `ui/map/fanout` | `domain` 2, `ui/motion` 2, `ui/map/layers` 2 |
+| `ui/map/layers` | `domain` 2, `ui/theme` 1, `ui/format` 1, `ui/map` 1 |
+| `ui/map/street` | `ui/map` 1 |
+| `ui/motion` | `ui/map` 1, `ui/theme` 1 |
+| `ui/route` | `domain` 5, `ui/theme` 4, `ui/map` 2, `ui/format` 1 |
+| `ui/theme` | `ui/motion` 2, `R` 1 |
+| `ui/track` | `domain` 13, `ui/theme` 2, `ui/log` 2, `ui/format` 1, `ui/motion` 1, `export` 1 |
+
+**Leaf directories: none.** Every directory in the slice imports something else from the app. The two closest:
+- `ui/format` imports only `domain` (one file, `format/SeaLevelConverterLocal.kt`).
+- `ui/map/fanout` imports only `domain`, `ui/motion` (2 files, both for `BackHandler` wrappers) and `ui/map/layers`.
+
+**Cycles between directories** (each edge read from an import line):
+- `ui/theme` and `ui/motion`: `theme/Theme.kt:9` imports `ui.motion.ProvideReduceMotion`, `theme/ColorSchemeFade.kt:19-20`
+  imports `LocalReduceMotion` and `MotionTokens`; `motion/PressFeedback.kt:12` imports `ui.theme.Spacing`.
+- `ui/motion` and `ui/map`: `motion/MotionTokens.kt:6` imports `ui.map.NAVIGATION_VIEW_TRANSITION_MILLIS`; `ui/map`
+  imports `ui/motion` in 11 files.
+- `ui/map` and `ui/map/layers`: `layers/TapPrecedence.kt:5` imports `ui.map.RouteHomeIds`; `ui/map` imports
+  `ui/map/layers` in 26 files.
+- `ui/map` with `ui/route` and with `ui/track` both ways, by the table above.
+
+So no directory moves first whole. **Files that import nothing from the app and are `S0`: 20.** A same-package
+check (`samepkg.py`, scratchpad: a file's code against the non-private top-level names declared in the other files of
+its package; a heuristic, since a common word can match) found 7 of the 20 naming nothing in their own package:
+`map/MapTeardown.kt`, `map/StyleFileLayers.kt`, `map/fanout/CameraMoveClassifier.kt`, `map/fanout/MarkerFanOut.kt`,
+`map/layers/TrackWidthByZoom.kt`, `theme/MapPalette.kt`, `track/TrackRecordingConstants.kt`. Those are the files
+that could move first, by this reading. The other 13 lean on neighbours in their own package
+(for example `map/Basemap.kt`, `map/MapMode.kt` and `map/MapTypes.kt` name each other), so they move as groups.
