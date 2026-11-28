@@ -371,3 +371,61 @@ servers (`data/routedata`, `data/dropoffmap`, `data/mapdetail`), the two weather
 and MapLibre Android's own HTTP stack (`map/MapHttpClient.kt`, `map/MapRequestUsage.kt`,
 `map/TileRetryInterceptor.kt`). Those three map files have no Ktor equivalent, because they are hooks into MapLibre
 Android (IOS rows).
+
+## 4. What depends on what
+
+**What the slice imports from the app's other top-level packages.** Each cell counts the files in that row's
+directory that have at least one `import com.zynergylabs.forager.app.<package>...` line. The counts come from the
+`inv.py` scan. Same-package references need no import line, so they are not counted. "root" means the package's own
+classes: `AppContainer`, `ForagerApplication`, `MainActivity` and `BuildConfig`. `R` is used from three directories
+without an import (part 1, body column).
+
+| Directory (files) | domain | data | ui | root | other slice packages |
+|---|---|---|---|---|---|
+| root (8) | 7 | 3 | 6 | n/a | alert 2, location 2, map 2, routing 1, photo 1, sensor 1, export 1, service 1, importgpx 1, net 1 |
+| `alert` (5) | 5 | 0 | 0 | 2 | service 1 |
+| `data` (93) | 49 | (inside) | 0 | 2 | net 1 |
+| `export` (1) | 1 | 0 | 0 | 0 | none |
+| `importgpx` (4) | 4 | 0 | 0 | 2 | none |
+| `location` (5) | 4 | 0 | 0 | 0 | none |
+| `map` (16) | 7 | 2 | 0 | 0 | net 2 |
+| `net` (3) | 1 | 0 | 0 | 1 | none |
+| `photo` (14) | 9 | 3 | 1 | 0 | none |
+| `routing` (8) | 7 | 0 | 0 | 0 | none |
+| `sensor` (4) | 4 | 0 | 0 | 0 | none |
+| `service` (2) | 2 | 0 | 0 | 2 | alert 1, location 1 |
+
+Inside `data`, the subpackages import, by import lines: `backup` -> `data.local` (1) and `domain`; `repository` ->
+`data.local` (32 lines) and `data.remote` (9) and `domain`; `remote` -> `net` (1); `local`, `routedata`,
+`dropoffmap`, `mapdetail` and `raw` -> `domain` only (from `grep -rhoE '^import com\.zynergylabs\.forager\.app\.…'`
+per subpackage).
+
+**The other way round** (`grep -rl "^import com.zynergylabs.forager.app.<dir>\." domain ui`): `domain` imports nothing
+from this slice (0 files for every directory), so the direction runs one way, platform to domain. `ui` imports from
+`photo` (13 files), `map` (6), `importgpx` (2), `sensor` (2), `export` (1), `location` (1) and `net` (1). No file in
+`domain` or `ui` imports `AppContainer`, `MainActivity` or `ForagerApplication`.
+
+The `ui` imports go the wrong way for sharing. `photo/CameraXCaptureSession.kt` imports
+`ui.log.currentWindowIsFullScreen` and `ui.log.viewfinderInNaturalFrame`, the slice's only `ui` import outside the
+root files. It is a camera file (NO), so for the first release it does not matter.
+
+**Leaf directories**, which import nothing from the app apart from `domain`: `export`, `location`, `routing`,
+`sensor`, and inside `data`: `local`, `routedata`, `dropoffmap`, `mapdetail` and `raw`. No directory in the slice
+imports nothing from the app at all; each one imports `domain`. So "could move first" really means "could move as
+soon as the `domain` types it uses are shared", which is the domain slice's question.
+
+**What could move first, as I read it (not measured):**
+
+- `routing` (8 files): it depends only on `domain` and the BRouter classes, and the KMP port already has those under
+  the same class names (`com.zynergylabs.forager.brouter.*` on `origin/brouter-port` at `382204f`: `RoutingEngine`,
+  `RoutingParamCollector`, `OsmTrack`, `PhysicalFile`, `OsmFile`, `BExpressionMetaData`, `GeometryDecoder`, read from
+  `git ls-tree` file names only). Once `java.io.File` has a replacement, 7 of its 8 files are S0 or S1. The plan's C1
+  list of adapter behaviours is read from `routing/BRouterTrailRouter.kt`.
+- `data/remote` (11 files): 4 DTO files are S0 today, and the 7 Retrofit/OkHttp files are one swap to Ktor.
+- `data/routedata`, `data/dropoffmap`, `data/mapdetail` (13 files): the project's own servers. They are S0/S1 once
+  OkHttp, `java.io.File`, gzip and SHA-256 have common replacements.
+- `data/local` (26 files): S1 as one block with Room. It cannot move a file at a time, because the `@Database` lists
+  every entity.
+
+Of the 163 files, 54 have no app import line at all, though many use same-package classes. The script lists them; I
+did not reproduce the list here because it says nothing about same-package use.
