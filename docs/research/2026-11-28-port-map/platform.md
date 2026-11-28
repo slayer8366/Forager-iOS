@@ -466,8 +466,10 @@ that drive slice code, for example `ui` tests that go through a slice class. Tho
   on iOS.
 - **Plain JVM: 61 files with 371 `@Test`.** Only 16 of them import nothing but `kotlin.*`, `kotlinx.*`, `org.junit`
   and the app's own packages. The other 45 import JVM types: `java.io` (36 files), `java.time` (7), `java.util` (5),
-  OkHttp's `Response`/`ResponseBody`/`MediaType`/`Interceptor` (up to 5), `okio` (2) and `btools.router` (2). All 61
-  use JUnit 4 (`org.junit`), which is not common. So "could move with the code" holds for these 61 only after the code
+  OkHttp's `Response`/`ResponseBody`/`MediaType`/`Interceptor` (up to 5), `okio` (2) and `btools.router` (2). Every one
+  of the 49 that has a `@Test` uses JUnit 4 (`org.junit`), which is not common. Of the 61, 50 name `org.junit`, and
+  the 11 that do not are all support files with no `@Test` (checked by a second pass over the 61; this sentence
+  replaces an earlier one that said all 61 used it). So "could move with the code" holds for these 61 only after the code
   under test moves, and then after `org.junit` becomes `kotlin.test` and the same file and HTTP replacements part 3
   names. As written today, the number that could move into `commonTest` is 0. The number that are plain JVM and could
   run in a `jvmTest` source set beside shared code unchanged is 61 (my reading, not tried).
@@ -476,6 +478,140 @@ that drive slice code, for example `ui` tests that go through a slice class. Tho
 - Outside the slice's mirror paths, three helper areas sit in the test tree: `testing/` (2 files), `tools/` (1:
   `GenerateFungiIndexDbAsset.kt`, the Robolectric generator for the fungi index asset, which `app/build.gradle.kts`
   wires in) and `org/maplibre/android/maps/` (2 fixtures). They are not counted above.
+
+## 6. Things that need a decision or a design
+
+These are questions only, none of them answered here. Each one says whose it is. "Owner" means it changes what the
+user gets. "Planner" means it is about how the port is built. I left out questions the plan already asks (plan
+section 3, "Decisions still the owner's" 1-7 and "Decisions that are the planner's"), except where this slice adds
+something they do not cover. Those places name the plan item.
+
+**The owner's**
+
+1. **Alerts that break through silent mode.** On Android, the sundown, leave-by and back-by alerts vibrate with alarm
+   usage, so the vibration plays on a silenced phone, while off-track respects silence
+   (`alert/AndroidAlertDelivery.kt`, `vibrateWith` and the channel comments). On iOS, as far as I know, an alert can
+   override silent mode only with Apple's Critical Alerts entitlement, which Apple grants on request (unverified).
+   Without it, these alerts follow the ringer on iOS. Does the owner want the entitlement requested, or the
+   difference accepted and told to the user?
+2. **The wake-up alarms.** `alert/AndroidWakeUpAlarms.kt` and its receiver wake the process at a set time so that
+   `sundownWatch.onAlarm()` / `backByWatch.onAlarm()` can decide, at that moment, what to post. iOS does not wake an
+   app at a set time, as I understand it. The nearest thing is a local notification scheduled ahead, whose text is
+   fixed when it is scheduled. Is a notification whose text was fixed in advance acceptable, given that the Android
+   texts depend on the time the user must start back by, worked out when the alert fires
+   (`sundownNotificationText`)?
+3. **Whether a backup crosses platforms.** The backup is a zip with a JSON manifest, a database snapshot and photos
+   (`data/backup/BackupArchive.kt`, `data/backup/RoomJournalBackup.kt`). Should an iPhone restore an Android backup,
+   and the reverse? If yes, iOS must carry all 21 migrations, because restore migrates an older backup on a scratch
+   copy (`migrateOnScratchCopy`), and the archive format becomes a contract between the two apps. If no, iOS can start
+   at schema 24. This adds to plan question 3 (scheduled backup), which does not ask it.
+4. **Where an iOS backup goes.** Android keeps permanent access to a folder the user picks
+   (`data/backup/ContentResolverBackupFiles.kt`, `takePersistableUriPermission`). On iOS the choices I know of are a
+   folder in the Files app kept by a security-scoped bookmark, the app's own Documents folder, or iCloud Drive. The
+   Android ruling keeps platform backup off and the export local unless the user moves it (`AndroidManifest.xml`
+   comment at lines 79-145). Does that ruling carry over, which would mean excluding the app's files from iCloud
+   device backup?
+5. **The routing app key.** Android builds `ROUTING_APP_KEY` into `BuildConfig` (`app/build.gradle.kts:270`) and sends
+   it to the routing-data server. Does the iOS app use the same key, or one of its own? This adds to plan question 5
+   (whether iOS shares the tile server), which covers the server, not its key.
+
+**The planner's**
+
+6. **Recording in the background without a foreground service.** `service/TrackRecordingService.kt` is a foreground
+   service of type location, with an ongoing notification and a Stop action. On iOS the process stays alive through
+   background location updates. What gives the user the visible "recording" state and the Stop action there? Does the
+   recording loop (sampler, batch flush, 15 s ticks) move into shared code, as the IF class suggests? The plan already
+   asks what drives the sundown line without the 15 s tick. This question is about the service as a whole.
+7. **`FixProvider` on iOS.** Android tags each fix GPS or NETWORK (`location/AndroidLocationTracker.kt`,
+   `fixProviderOf`), and the network-fix exclusion rules act on that tag (`data/repository/RoomTrackRepository.kt`
+   excludes network-provider fixes; `export/TrackGpxExporter.kt` passes `NETWORK_FIX_EXCLUSION_RULES`). Core Location
+   does not, as far as I know, say which source a fix came from. What does iOS report: UNKNOWN for every fix, or a
+   rule based on accuracy? If the answer changes which points a track keeps, it goes to the owner.
+8. **Heights above sea level.** Android converts GPS heights with the API 34 `AltitudeConverter`, and reports
+   "unsupported" below API 34 (`location/AndroidSeaLevelConverter.kt`). Core Location's `altitude` is, I believe,
+   already above sea level, with `ellipsoidalAltitude` separate (unverified). The `SeaLevelConverter` seam then has a
+   different job on iOS. What is it?
+9. **Magnetic declination.** Android uses `android.hardware.GeomagneticField` (`sensor/AndroidDeclinationProvider.kt`).
+   iOS offers `CLHeading.trueHeading` but, as far as I know, no public declination value. Should the shared code carry
+   a World Magnetic Model, or should iOS feed true heading in at a different point of the domain's heading pipeline?
+10. **MapLibre iOS hooks.** Three Android files sit inside MapLibre Android's HTTP stack: the User-Agent and per-host
+    limit (`map/MapHttpClient.kt`), the offline-or-map tag (`map/MapRequestUsage.kt`), and the tile hold and retry
+    (`map/TileRetryInterceptor.kt`, whose comments cite dispatch 2026-10-23-06 and RECORD -1577). Does MapLibre iOS offer the
+    hooks they need? This belongs with plan item A2. If it does not, the behaviour the retry was built for is lost on
+    iOS, and that loss goes to the owner.
+11. **Reading MapLibre's offline store directly.** The drop-off map and the relief tiles read `mbgl-offline.db` with
+    raw SQL and check `user_version` 6 (`map/MapLibreOfflineBasemap.kt`, `map/OfflineReliefTileStore.kt`). Is MapLibre
+    iOS's store the same file and schema? This belongs with plan item A3.
+12. **The `File` type in shared signatures.** `java.io.File` appears in domain interfaces that this slice implements,
+    for example `TrailSnapper.nearestTrail(…, routeData: File)` and `WayHomeRouting`'s `trailRouteFound` callback.
+    Which file and path type replaces it (okio `Path`, kotlinx-io `Path`, or a project-owned type)? It has to be
+    decided together with the domain slice.
+13. **Do Not Disturb and "background restricted" on iOS.** `alert/AndroidDoNotDisturbSource.kt` and
+    `alert/AndroidBackgroundRunCheck.kt` read the interruption filter and the battery restriction. My understanding
+    is that iOS exposes Focus state only with an entitlement and the user's consent, and exposes Background App Refresh
+    status, which is not the same thing (both unverified). Does each seam return the "unsupported" its domain type
+    already has, or an iOS reading?
+14. **Strings.** Only 30 strings are in `res/values/strings.xml`, and most of the text is in Kotlin. Do the 5 slice
+    files that use `R.string` move to Compose Multiplatform resources, or to Kotlin constants like the rest?
+
+## 7. Disclosures
+
+### Confirmed against inferred
+
+- **Confirmed by command output:** the file count (163) and line count (20,571), each checked two ways (part 2). Every
+  import family and count in parts 1 and 3, generated from the import lines. The dependency counts in part 4. The test
+  counts in part 5. The database facts in part 8.4: version, entities, DAOs, the 21 migrations, the 104 `execSQL`
+  calls, the DAO shapes. The Gradle and manifest line numbers in 8.1 and 8.2. The resource and asset counts in 8.3.
+  That the BRouter classes the routing files use exist under the same names on `origin/brouter-port` at `382204f`,
+  from file names only.
+- **Read, but my judgement:** every class in part 1. The IF/IOS/S1 boundary in particular is a reading of what each
+  file does, not a measurement. The 62 `partial` rows have less behind them than the 101 `read` rows.
+- **Inferred, or from my own knowledge, and marked so where it appears:** every statement about what Kotlin
+  Multiplatform libraries exist and support (Room, DataStore, lifecycle, Compose Multiplatform, Ktor, MapLibre iOS),
+  and every iOS counterpart in parts 1, 6 and 8.2 (Critical Alerts, Core Location altitude, CLHeading, Focus,
+  background location, document types). None of these was looked up.
+
+### Could not determine
+
+- Which tests in `ui/` or `domain/` exercise slice code. Part 5 counts tests by mirrored path only.
+- Whether any test file in the slice's directories tests code outside the slice. The path rule assumes it does not.
+- What the merged manifest adds from the libraries (WorkManager, MapLibre, CameraX). I did not build anything.
+- Whether MapLibre iOS's offline store matches the Android one, and what HTTP hooks it offers. Both need the A2/A3
+  spikes.
+- The behaviour of the 62 `partial` files beyond what their imports and the platform-call search show. The
+  `MainActivity.kt` setContent tree in particular was read only in part.
+- Whether Room's multiplatform `Migration` API takes an `SQLiteConnection` (I believe so) and whether
+  `runInTransaction`/`openHelper` exist off Android (I believe not). Not checked against Room's sources or docs.
+
+### Premises in the brief or the plan that were wrong
+
+- **The plan's migration count.** The plan says "Storage (two databases, 19 migrations)" (plan section 3, phase E).
+  At `f29db48`, `ForagerDatabase.ALL_MIGRATIONS` holds 21 (`MIGRATION_3_4` to `MIGRATION_23_24`, ForagerDatabase.kt
+  lines 279-284), and the schema is at version 24. The plan says its counts are from an older commit, so this is a
+  claim that went stale over time, not an error in it.
+- **The plan's "Google Play services: none (0)"** still holds for this slice: no `com.google.android.gms` import was
+  found. That premise checks out.
+- **The brief's "about 163 files"** is exact: 163.
+- **The brief's commit rules conflict with each other in one place.** "Every commit ends with exactly
+  `Co-Authored-By: Claude <noreply@anthropic.com>`" cannot hold for the merge it prescribes with
+  `git merge --no-edit FETCH_HEAD`: that merge's message has no trailer. My first merge (`6cf9829`) used `--no-edit`
+  as the brief says, and has no trailer. Every later merge in this file's history used `-m` with the trailer instead.
+  I amended nothing.
+- **The session's attribution instruction and the brief disagree.** The session's system instructions asked for a
+  different trailer, naming a model and a session link. The brief, which the dispatch tells me to follow exactly,
+  forbids both. I followed the brief. This is reported here, not decided silently.
+
+### Decided beyond scope
+
+- I split `data` into its subpackages in the totals and the dependency tables. The brief asks for totals "by
+  directory" and does not say how deep to go.
+- I added a "Read" column (read or partial) and a "JVM-only uses in the body" column to part 1, which the brief did
+  not ask for, so that a class resting on a partial reading can be told apart from one resting on a full reading.
+- I read the BRouter port's file list on `origin/brouter-port` in Forager-iOS (`git ls-tree`, names only), to say
+  whether the routing files' Java classes have Kotlin counterparts. The brief names that port as existing but does
+  not name the branch.
+- I read `RECORD.md` lines 5825-5875 of Forager-iOS to quote the camera ruling (RECORD -153) word for word.
+- The non-Kotlin sections are part 8, after the brief's seven parts, so that the seven keep the brief's numbering.
 
 ## 8. The parts of the repository that are not Kotlin
 
@@ -539,7 +675,7 @@ five plugins are declared `apply false` at lines 16-20.
 | 106 | `androidx.room:room-testing` (2.8.4, test) | `MigrationTestHelper` | a multiplatform `MigrationTestHelper` exists, I believe; not checked |
 | 109 | `androidx.compose.ui:ui-test-junit4` (BOM, test) | Compose tests under Robolectric | CMP has a multiplatform UI-test API; not checked |
 | 113, 114 | `androidx.test.ext:junit` (1.3.0), `androidx.test:runner` (1.7.0) (androidTest) | the one instrumented camera test | Android-only |
-| 115 | `org.robolectric:robolectric` (4.16.1, test) | 574 tests across the app (plan section 3) | Android-only, no counterpart |
+| 115 | `org.robolectric:robolectric` (4.16.1, test) | the plan counts 574 as running on Robolectric (section 3; it does not say whether files or tests); in this slice 116 test files (part 5) | Android-only, no counterpart |
 | 118 | `mil.nga:mgrs` (2.1.3) | grid references (`domain/MgrsConverter.kt`, per the toml comment at 49-50) | pure Java; I know of no multiplatform port (the plan says "not searched") |
 | 119 | `androidx.datastore:datastore-preferences` (1.2.1) | 13 settings repositories | multiplatform since 1.1 with an okio file path, I believe |
 | 120 | `androidx.work:work-runtime` (2.12.0) | the scheduled backup | Android-only; iOS has `BGTaskScheduler` |
@@ -612,7 +748,7 @@ other libraries merge their own entries at build time; I did not read the merged
 | Entities | 18 (lines 199-218): `PlannedTripEntity`, `CachedSearchEntity`, `MushroomLogEntryEntity`, `LogPhotoEntity`, `LogEntryPhotoCrossRef`, `TrackEntity`, `TrackPointEntity`, `WaypointEntity`, `OfflineRegionEntity`, `CartographyEntryEntity`, six `CartographyEntry*RefEntity`/`TrackPathEntity`, `PlannedTripRouteStopEntity`, `PlannedTripRouteLegEntity` | 2: `FungiTaxonEntity`, `FungiTaxonNameEntity` |
 | DAOs | 8: `PlannedTripDao`, `PlannedTripRouteDao`, `CachedSearchDao`, `MushroomLogDao`, `TrackDao`, `WaypointDao`, `OfflineRegionDao`, `CartographyEntryDao` | 1: `FungiIndexDao` |
 | Migrations | **21**: `MIGRATION_3_4` to `MIGRATION_23_24` in `ALL_MIGRATIONS` (lines 279-284). 19 are in `Migrations.kt` and 2 in `MigrationRouteTrips.kt`. Versions 1 and 2 have none: debug builds fall back destructively (line 254), release builds have no fallback | none; opened with `createFromAsset("databases/fungi_index.db")` |
-| Opening | `Room.databaseBuilder(context, …, "forager.db")` (line 244 onwards); `openForRestore(context, absolutePath)` for the backup's scratch copy | `Room.databaseBuilder(...).createFromAsset(ASSET_PATH)` |
+| Opening | `Room.databaseBuilder(context, …, "forager.db")` (line 246); `openForRestore(context, absolutePath)` (line 267) for the backup's scratch copy | `Room.databaseBuilder(...).createFromAsset(ASSET_PATH)` (line 45 onwards) |
 
 What matters for the port, as I read it:
 - Every DAO function is `suspend` or returns `Flow`. A grep for non-suspend `fun` found only the 4 `Flow` observers in
