@@ -8219,3 +8219,39 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Dispatched.** Four read-only sessions over a fixed export of `f29db48`, one slice each: `domain`; the non-interface packages with the build files, manifest, resources and scripts; `ui/availability` with `ui/log`; `ui/map` with the rest of `ui`. Each writes its own file under `docs/research/2026-11-28-port-map/` on the record branch. No results yet.
 
 **Notes:** Written by the planner session by hand. Next free ID -217.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-217
+**Timestamp:** 2026-11-28T13:26Z
+**Continues:** 2026-10-28-216
+**Title:** The whole-repository port map is in: 900 rows for 900 files; 341 shared as they are, 192 after replacements, 51 split, 35 iOS-only, 232 interface, 49 not ported; fifteen questions for the owner
+
+**The owner's word this serves, verbatim:** "Go ahead and begin port preparations for the entire Forager repo".
+
+**What came back.** Four read-only sessions, one file each under `docs/research/2026-11-28-port-map/` on the record branch: `domain.md` (619 lines), `platform.md` (779), `ui-availability-log.md` (769), `ui-map-rest.md` (650). Branch head after the four, `616df58`. The planner's summary of them is `SUMMARY.md` in the same directory.
+
+**Verified by the planner.**
+- `git ls-remote`: the record branch at `616df58`. From the brief's commit `7074712` the diff is those four files and nothing else. 28 commits that are not merges, each ending with the project trailer; no model or session named in any message. `scan.sh` 0 on each and on the whole range.
+- The rows, parsed by the planner from the four tables and matched by path against `find` over the export: 900 rows, 900 files, none missing, none extra. Per slice 288, 163, 273 and 176. Classes: S0 341, S1 192, IF 51, IOS 35, UI 232, NO 49.
+- A scan by the planner of every S0 row's source for platform imports and for JVM-only calls that need no import: 0 platform imports in any S0 file; one candidate call, a `.format(` in `ui/map/NightColour.kt`, not read further.
+- `ForagerDatabase.kt:219` reads version 24, and `:280` to `:283` list migrations from 3 to 4 through 23 to 24, which is 21. The plan's "19 migrations" is stale.
+
+**Not verified by the planner, the researchers' readings.** Every class beyond the scan above; the blocker counts; the dependency and leaf findings; the test counts; the lists of screens, ViewModels, MapLibre classes and resources; everything said about what Compose Multiplatform, Room, MapLibre or iOS offer, which the researchers themselves mark as from memory. No compile was run by anyone, so "shared as it is" means "no blocker found", not "compiles in common code".
+
+**What the map changes in the plan, the planner's reading.**
+- The unit of movement is the file or the type, not the directory: outside `domain` no directory is a leaf, and inside it only two are.
+- Counting blockers by import line undercounts. `Math`, `String.format`, `synchronized` and `System` block 22 `domain` files, the four safety watches among them, with no import to show for it.
+- Logging is not a `domain` blocker. The owned interface exists; 99 files outside `domain` bypass it.
+- The camera cannot be left out by deleting files: one camera-named file holds a type that 21 map files import.
+
+**A fault in the planner's brief.** It prescribed `git merge --no-edit` and also a trailer on every commit. The two conflict, and 24 merge commits on the record branch carry no trailer or one added by `-m`. History is left as it is.
+
+**The brief quoted a ruling loosely.** It gave the camera ruling as "the camera out of the first release", which is -153's title. The option the owner chose reads "Out of the first release (Recommended)".
+
+**For the owner.** Fifteen questions, listed in `SUMMARY.md`, none answered. Six concern safety and data, six belong with the designer's phase, three are scope and keys.
+
+**What still gates the work.** Sharing the domain (phase B) needs both repositories on one Kotlin. Forager's `pre-main` is still on the 2.3 pin, the request for Forager's planner (-214) has not been acted on as far as the remote shows, and the one merge word has not been given.
+
+**Notes:** Written by the planner session by hand. Next free ID -218.
