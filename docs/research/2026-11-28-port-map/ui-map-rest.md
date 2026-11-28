@@ -591,8 +591,8 @@ MapLibre class list (checked by `diff` against the raw imports); the `R.` table;
 regexes there define the categories; the ViewModels' supertypes and constructor lines.
 
 **Inferred, by reading:** every row's **class** and its "what it wraps" note. For each of the 176 files the reading was
-its first KDoc block, its top-level declarations, and, for the 89 with a platform import, the number of code lines
-naming a platform symbol; bodies were read in part for `map/NavigationView.kt`, `map/TrueHeading.kt`,
+its first KDoc block, its top-level declarations, and, for the 84 files `plat.py` (scratchpad) selected by a platform import, the
+number of code lines naming a platform symbol; bodies were read in part for `map/NavigationView.kt`, `map/TrueHeading.kt`,
 `map/MapReturnCover.kt`, `map/NoSignalTrailMap.kt`, `map/MapChrome.kt`, `map/MapSlot.kt`, the three ViewModels, and
 every line the JVM-only search matched. No file was read line by line. No row was classed from its imports alone, so
 none is marked `(imports only)`; the `IF`/`IOS` boundary for the MapLibre files is the judgement most likely to move
@@ -618,10 +618,11 @@ artifacts that cover iOS; the same-package dependency check in section 4 (name m
 ### Premises in the brief or the plan that were wrong, or are now out of date
 
 - **The brief's `S0` test, "no import outside Kotlin's common library and kotlinx ... read from the file's own import
-  lines", passes files that do not compile off the JVM.** Calls such as `"%.0f".format(...)`-style `String.format`,
+  lines", passes files that do not compile off the JVM.** Calls such as `String.format` on a format string,
   `Math.toRadians`, `System.nanoTime` and `.javaClass` need no import. By import lines alone, `map/RasterShaderModel.kt`,
-  `map/NightImageSwitch.kt` and `map/PatternRelayout.kt` read as `S0`; each is `S1` here for that reason (section 1's
-  JVM-only column, 13 files in all). The other three slices' tables may carry the same gap.
+  `map/NightImageSwitch.kt` and `map/PatternRelayout.kt` read as `S0`; each is `S1` here for that reason. Section 1's
+  JVM-only column is filled for 17 files; for 5 of them (those three, `map/CentrePinLocationPicker.kt` and
+  `map/MapBubbleOutline.kt`) it is the only thing an import-only reading would miss entirely. The other three slices' tables may carry the same gap.
 - **The plan's counts are older than `f29db48`** (the brief says so): the plan has `ui` at 441 files; `find ui -name
   '*.kt' | wc -l` prints 449 now. The plan's per-dependency counts (Android logging 98, MapLibre 39, Compose 267) are
   whole-app figures this slice cannot check; in this slice they are 40, 35 and 97 files.
