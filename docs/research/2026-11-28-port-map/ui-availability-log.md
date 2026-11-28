@@ -542,9 +542,10 @@ imports an `android.*` class without those; "plain JVM" is the rest. Test counts
 By source set: 498 in `app/src/test`, 1 in `app/src/testDebug` (`ui/availability`), none in `app/src/androidTest`.
 
 **So 411 of the 499 files (2,913 of the 3,493 tests) need Android or Robolectric as written, and 88 files (580
-tests) are plain JVM tests that could move with the code.** Three caveats on the 88, read from their imports: all of
-them import `org.junit` (80 counted directly; JUnit 4 has no common target, so a move means `kotlin.test` or keeping
-them on the JVM side of a shared module); 22 import `java.time`, 7 `java.io`, 4 `java.util`, 1 `java.text`, and 4
+tests) are plain JVM tests that could move with the code.** Three caveats on the 88, read from their imports: 80 of
+them import `org.junit` (JUnit 4 has no common target, so a move means `kotlin.test` or keeping them on the JVM side
+of a shared module), and the other 8 are support files with no `@Test` (fakes and fixtures such as
+`WaypointNavigationFakes.kt`; this sentence was corrected after part 5's first commit, which said all 88); 22 import `java.time`, 7 `java.io`, 4 `java.util`, 1 `java.text`, and 4
 `androidx.lifecycle`; 62 import none of those. Twelve test files by name belong to the camera (`NO`): 7 Robolectric,
 3 JVM, 2 Android-class, 101 tests.
 
@@ -561,3 +562,63 @@ for example `CartographyViewModelTest.kt:65`. Seven assert on `android.util.Log`
 and `RotateWithDeviceTest.kt` import `android.view` (rotation constants), and `PhotoDecodeTestEnvironment.kt` and
 `PhotoExportTestFixtures.kt` are photo-test support importing `android.os`, `android.content`, `android.net`,
 `android.database` and `android.provider`.
+
+## Slice extras: screens and ViewModels
+
+Asked for by the dispatching session for this slice, beyond the brief's parts.
+
+### Screens
+
+Top-level composables that are a screen, tab, panel, sheet or dialog, found by name
+(`grep -nE '^(internal )?fun [A-Z]\w*(Screen|Tab|Dialog|Sheet|Scaffold|Gallery|Album|Drawer|Panel|...)\('`) and
+described from each one's own KDoc, which I read. Smaller composables are not listed.
+
+| Screen | File:line | What it shows |
+|---|---|---|
+| `AvailabilityScreen` | `ui/availability/AvailabilityScreen.kt:95` | The app's main screen: map or ranked list as content, with search and planning in a drawer; hosts the compact scaffold |
+| `CompactMainScaffold` | `ui/availability/AvailabilityCompactScaffold.kt:170` | The compact layout's scaffold and bottom navigation between Maps, Journal and the other tabs |
+| `CompactMapTab` | `ui/availability/AvailabilityCompactMapUi.kt:95` | The Maps tab, full bleed, with the compass/elevation strip and the icon stack over the map |
+| `ListTab` | `ui/availability/AvailabilityResultsUi.kt:82` | The ranked list of species likely to be fruiting |
+| `SeasonalTab` | `ui/availability/AvailabilitySeasonalUi.kt:72` | Weather panel (current conditions and today's forecast) above the rain-to-fruiting charts |
+| `TripWindowsCard` | `ui/availability/AvailabilityTripWindowsUi.kt:45` | The trip-window weather card |
+| `CompactToolsDrawerContent` | `ui/availability/AvailabilitySettingsUi.kt:212` | The "Tools" drawer: search, trips, offline maps, and the Settings entry |
+| `CompactSettingsTab` | `ui/availability/AvailabilitySettingsPages.kt:60` | Settings, hosted inside the Tools drawer |
+| `OfflineMapsPanel` | `ui/availability/AvailabilityOfflineMapsUi.kt:129` | Offline maps: a map with a centre-pin picker, radius, status, download and delete |
+| `NavigationHud` | `ui/availability/NavigationHud.kt:160` | The navigation readout: north and target compasses, distance, exit, elevation and coordinates |
+| `MapQuickSettingsButton` | `ui/availability/MapQuickSettings.kt:182` | The map's quick menu (back-by time, sundown, off-track reminder, battery saver) |
+| `TripDatePickerDialog`, `WaypointNameDialog` | `ui/availability/AvailabilityMapOverlaysUi.kt:126`, `:208` | Dialogs for a planned trip's date and a dropped waypoint's name |
+| `JournalTab` | `ui/log/JournalTab.kt:128` | The Journal destination, two tabs: Records (the logbook) and Cartography (curated entries) |
+| `RecordsTab` | `ui/log/RecordsTab.kt:84` | Records: waypoints, tracks, finds, offline maps, unfiltered |
+| `RecordsLogbookList` | `ui/log/RecordsLogbookList.kt:81` | The Records list, sectioned by record type |
+| `RecordDetailsSheet` | `ui/log/RecordDetailsSheet.kt:64` | Bottom sheet with one record's details and actions |
+| `FindsGalleryScreen` | `ui/log/FindsGalleryScreen.kt:79` | Records' Finds, as a responsive gallery |
+| `LogEntryReportScreen` | `ui/log/LogEntryReportScreen.kt:88` | A find's read-only report |
+| `LogEntryDetailScreen` | `ui/log/LogEntryDetailScreen.kt:110` | A find's edit form (header, location, identification, photos) |
+| `PullPhotoPickerScreen` | `ui/log/PullPhotoPickerScreen.kt:61` | Grid of album photos to attach to a find by reference |
+| `PhotoViewerDialog` | `ui/log/PhotoViewerDialog.kt:123` | Full-screen photo viewer with zoom, pan, save and share |
+| `CartographyScreen` | `ui/log/CartographyScreen.kt:86` | Cartography: entries, drafts and album, one responsive layout |
+| `CartographyEntryListScreen` | `ui/log/CartographyEntryListScreen.kt:66` | The entries/drafts grid |
+| `CartographyEntryEditScreen` | `ui/log/CartographyEntryEditScreen.kt:120` | Curating and writing one entry from a day's records |
+| `CartographyEntryReportScreen` | `ui/log/CartographyEntryReportScreen.kt:257` | A committed entry's report, with its map |
+| `DraftsListScreen` | `ui/log/EntriesDrafts.kt:75` | Full-screen list of draft entries |
+| `EntriesAlbum` | `ui/log/EntriesAlbum.kt:82` | Every gallery photo, grouped by day |
+| `InAppCameraDialog` | `ui/log/InAppCameraDialog.kt:133` | The in-app camera (`NO`: out of the first release) |
+
+### ViewModels
+
+Six classes extend `androidx.lifecycle.ViewModel` (`: ViewModel()` in each file). None takes or touches `Context`,
+`Application`, `SavedStateHandle` or a lifecycle owner: a grep of all six files and of the `AvailabilityViewModel*`
+extension files for `Context|SavedStateHandle|Application|Lifecycle` finds only comments (`InAppCameraViewModel.kt:27`
+explains why it does not use `SavedStateHandle`). The framework surface is `ViewModel`, `viewModelScope` and an
+`onCleared` override. `MainActivity` builds them (`MainActivity.kt:132`, `:140`, `:152` through factory functions,
+`:180` and `:193` directly; read from those lines only).
+
+| ViewModel | File | Shows | Framework types | Depends on (constructor) |
+|---|---|---|---|---|
+| `AvailabilityViewModel` | `ui/availability/AvailabilityViewModel.kt:75` (795 lines; extension functions in the `AvailabilityViewModel*.kt` files and `TripDownloadMaps.kt`) | The Maps tab, search and results, offline maps, trips, settings, waypoint navigation | `ViewModel`, `viewModelScope`, `onCleared` (`:783`); `java.time.LocalDate` for `today` | Use cases: `GetAvailability`, `GetRecentSearches`, `GetSightings`, `SearchTaxa`, `GetConditions`, `GetTripWindows`, `GetPlannedTrips`, `SavePlannedTrip`, `DeletePlannedTrip`, `GetSeasonalPattern`, `GetTodaysForecast`. Repositories: `OfflineMapRepository`, `MapPreferencesRepository`, `UnitSystemPreferenceRepository`, `AppThemePreferenceRepository`, `MapLayerPreferencesRepository`, `WaypointNavigationRepository`, `BasemapPreferenceRepository`, `MapIconClusterPlacementRepository`, `CrowdedIconsPreferenceRepository`, `WaypointNamesPreferenceRepository`. Interfaces: `LocationProvider`, `LocationTracker`, `LastKnownLocationSource`, `PressureProvider`, `SeaLevelConverter`, `ErrorLog`, `EntryReferenceCountSource`, `ForecastCellStore`, `ReturnLeg`, `CurrentTimeProvider`, `RouteTurnsReader`, `TrailMapDetail`. Function parameters standing in for four more preference repositories (photo location, sundown, off-track reminder, battery saver, per the KDoc), and `getMapRecords`, `readWaypoint`, `findWayToWaypoint`, `trackEnds`, `noSignal`, `onDarknessMarginStored`, `pendingDeleteCommitScope` |
+| `MushroomLogViewModel` | `ui/log/MushroomLogViewModel.kt:186` (773 lines) | Finds: the log, drafts, editing, photos, the gallery, deletes with undo | `ViewModel`, `viewModelScope`, `onCleared` (`:698`); `android.util.Log` (11 calls); `System::currentTimeMillis` default (`:216`); `java.time.LocalDate` | Use cases: `GetMushroomLogEntries`, `GetDraftEntries`, `CreateMushroomLogEntry`, `StartEditingLogEntry`, `SaveMushroomLogEntry`, `CommitDraftEntry`, `DeleteMushroomLogEntry`, `AddPhotoToLogEntry`, `AddPhotoToGallery`, `RemovePhotoFromLogEntry`, `GetGalleryPhotos`, `PullPhotoIntoEntry`, `DeleteGalleryPhoto`, `UpdatePhotoLocation`. Interfaces: `LocationProvider`, `EntryReferenceCountSource`. Functions: `currentFix`, `now`, `autoSaveLocationToPhotos`, `onFindDeleted`, `onPhotoDeleted`, `pendingDeleteCommitScope`. Imports `photo.CameraCapturePhotoSource` |
+| `CartographyViewModel` | `ui/log/CartographyViewModel.kt:53` (284 lines) | Cartography entries and drafts, editing, commit, show on map | `ViewModel`, `viewModelScope`, `onCleared` (`:259`); `android.util.Log` (`:162`, `:168`, `:189`); `System::currentTimeMillis` default (`:67`); `java.time.LocalDate` | Use cases: `GetCartographyEntries`, `GetCartographyDraftEntries`, `CreateCartographyEntry`, `SaveCartographyEntry`, `GetCartographyEntry`, `CommitCartographyEntry`, `DeleteCartographyEntry`, `GetDerivedTrip`, `GetTripReportOfflineRegions`, `ComputeTrackStatistics`, `SetCartographyEntryShownOnMap`. Functions: `now`, `pendingDeleteCommitScope` |
+| `CameraFormatViewModel` (`NO`) | `ui/log/CameraFormatViewModel.kt:17` | The camera's JPG/RAW choice | `ViewModel`, `viewModelScope` | `getCameraFormat`, `setCameraFormat` functions, `ErrorLog` |
+| `CameraGridModeViewModel` (`NO`) | `ui/log/CameraGridModeViewModel.kt:27` | The camera's grid mode | `ViewModel`, `viewModelScope` | `getGridMode`, `setGridMode` functions, `ErrorLog` |
+| `InAppCameraViewModel` (`NO`) | `ui/log/InAppCameraViewModel.kt:35` | Which surface opened the camera, kept across recreation | `ViewModel` only | nothing |
+
