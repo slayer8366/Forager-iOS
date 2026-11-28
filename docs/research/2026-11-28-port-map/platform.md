@@ -269,3 +269,163 @@ DataStore's multiplatform line, Ktor in place of OkHttp and Retrofit, and a file
 work. On iOS they need design, not translation: alerts, alarms, the recording service, location, sensors, the map
 store and the backup's file access. The 18 NO rows are the camera and its RAW/DNG chain, with 3,412 lines out of the
 first release.
+
+## 3. Blockers, ranked
+
+The ranking counts files: each family is ranked by how many files in the slice have at least one import line in it.
+"The three files that import it most" are ordered by how many import lines of that family a file has, and then by
+the file's length. The NO column is there so that a family used only by the camera can be skipped. The table was
+generated from the import lines by `gen.py`.
+
+| Rank | Import family | Files | Of which class NO | The three files that import it most (import lines) |
+|---|---|---|---|---|
+| 1 | `android.content` | 51 | 5 | `data/backup/AndroidBackupNotifier.kt` (4); `service/TrackRecordingService.kt` (3); `alert/AndroidAlertDelivery.kt` (3) |
+| 2 | `java.io` | 46 | 14 | `data/raw/DngFileWriter.kt` (4); `data/backup/BackupArchive.kt` (4); `data/backup/ContentResolverBackupFiles.kt` (4) |
+| 3 | `android.util.Log` | 35 | 6 | `photo/CameraXCaptureSession.kt` (1); `MainActivity.kt` (1); `AppContainer.kt` (1) |
+| 4 | `androidx.room` | 25 | 0 | `data/local/CartographyEntryDao.kt` (5); `data/local/MushroomLogDao.kt` (5); `data/local/TrackDao.kt` (5) |
+| 5 | `android.os` | 18 | 3 | `alert/AndroidAlertDelivery.kt` (5); `service/TrackRecordingService.kt` (3); `map/MapLibreOfflineMapRepository.kt` (3) |
+| 6 | `androidx.core` | 15 | 3 | `alert/AndroidAlertDelivery.kt` (3); `data/backup/AndroidBackupNotifier.kt` (3); `service/TrackRecordingService.kt` (2) |
+| 7 | `androidx.datastore` | 13 | 2 | `data/repository/SettingsDataStore.kt` (8); `data/repository/DataStoreMapPreferencesRepository.kt` (7); `data/repository/DataStoreBackupSchedulePreferences.kt` (4) |
+| 8 | `java.util.concurrent` | 12 | 1 | `photo/CameraXCaptureSession.kt` (3); `data/mapdetail/WorkerTrailMapDetail.kt` (3); `data/dropoffmap/DropOffMapFetch.kt` (2) |
+| 9 | `okhttp3` | 9 | 0 | `data/routedata/RouteAreaClient.kt` (5); `map/TileRetryInterceptor.kt` (3); `data/mapdetail/WorkerTrailMapDetail.kt` (3) |
+| 10 | `android.app` | 8 | 0 | `service/TrackRecordingService.kt` (5); `alert/AndroidAlertDelivery.kt` (3); `data/backup/AndroidBackupNotifier.kt` (3) |
+| 11 | `android.net` | 8 | 2 | `net/AndroidNetworkSignal.kt` (3); `photo/FilePhotoStore.kt` (1); `photo/PhotoExporter.kt` (1) |
+| 12 | `java.time` | 7 | 0 | `data/repository/OpenMeteoWeatherProvider.kt` (3); `export/TrackGpxExporter.kt` (3); `data/repository/RoomMushroomLogRepository.kt` (2) |
+| 13 | `android.hardware` | 6 | 2 | `photo/CameraXRawCapture.kt` (6); `sensor/AndroidCompassProvider.kt` (5); `sensor/AndroidLevelProvider.kt` (4) |
+| 14 | `android.graphics` | 5 | 3 | `photo/CameraXCapabilityReader.kt` (2); `photo/PhotoOrientation.kt` (2); `photo/CameraXCaptureSession.kt` (1) |
+| 15 | `androidx.exifinterface` | 5 | 3 | `photo/CameraXCaptureSession.kt` (1); `photo/PhotoMetadataScrub.kt` (1); `photo/FilePhotoStore.kt` (1) |
+| 16 | `androidx.lifecycle` | 5 | 2 | `MainActivity.kt` (5); `photo/CameraXCaptureSession.kt` (2); `importgpx/GpxImportViewModel.kt` (2) |
+| 17 | `java.nio` | 5 | 3 | `data/raw/DngFileWriter.kt` (2); `data/raw/TiffReader.kt` (2); `photo/CameraXRawCapture.kt` (1) |
+| 18 | `android.Manifest` | 4 | 0 | `MainActivity.kt` (1); `alert/AndroidAlertDelivery.kt` (1); `data/backup/AndroidBackupNotifier.kt` (1) |
+| 19 | `android.database` | 4 | 0 | `map/MapLibreStoreRead.kt` (3); `data/backup/RoomJournalBackup.kt` (2); `map/MapLibreOfflineBasemap.kt` (2) |
+| 20 | `android.location` | 4 | 0 | `location/AndroidLocationTracker.kt` (3); `location/AndroidLocationProvider.kt` (3); `location/AndroidSeaLevelConverter.kt` (3) |
+| 21 | `android.provider` | 4 | 0 | `data/backup/ContentResolverBackupFiles.kt` (2); `photo/FilePhotoStore.kt` (1); `photo/PhotoExporter.kt` (1) |
+| 22 | `java.util.UUID` | 4 | 1 | `data/backup/RoomJournalBackup.kt` (1); `photo/FilePhotoStore.kt` (1); `photo/CameraCaptureFiles.kt` (1) |
+| 23 | `java.util.zip` | 4 | 0 | `data/backup/BackupArchive.kt` (4); `map/PngIntegrity.kt` (3); `data/dropoffmap/DropOffMapStore.kt` (2) |
+| 24 | `org.maplibre` | 4 | 0 | `map/MapLibreOfflineMapRepository.kt` (6); `map/MapRequestUsage.kt` (4); `map/MapHttpClient.kt` (2) |
+| 25 | `retrofit2` | 4 | 0 | `data/remote/INaturalistApi.kt` (2); `data/remote/OpenMeteoApi.kt` (2); `data/remote/OpenMeteoArchiveApi.kt` (2) |
+| 26 | `android.annotation` | 3 | 0 | `location/AndroidLocationTracker.kt` (1); `location/AndroidLocationProvider.kt` (1); `location/AndroidLastKnownLocationSource.kt` (1) |
+| 27 | `android.media` | 3 | 1 | `alert/AndroidAlertDelivery.kt` (1); `photo/CameraXCapabilityReader.kt` (1); `alert/AndroidAlertAudibility.kt` (1) |
+| 28 | `android.util` | 3 | 3 | `photo/CameraXCaptureSession.kt` (1); `photo/CameraXRawCapture.kt` (1); `photo/IntendedOrientation.kt` (1) |
+| 29 | `androidx.annotation` | 3 | 2 | `photo/CameraXRawCapture.kt` (1); `photo/CameraXCapabilityReader.kt` (1); `location/AndroidSeaLevelConverter.kt` (1) |
+| 30 | `androidx.camera` | 3 | 3 | `photo/CameraXCaptureSession.kt` (14); `photo/CameraXRawCapture.kt` (6); `photo/CameraXCapabilityReader.kt` (4) |
+| 31 | `btools` | 3 | 0 | `routing/BRouterRouteWays.kt` (9); `routing/BRouterTrailRouter.kt` (6); `routing/RoutingDataFolder.kt` (2) |
+| 32 | `android.view` | 2 | 1 | `photo/CameraXCaptureSession.kt` (2); `sensor/AndroidCompassProvider.kt` (2) |
+| 33 | `androidx.activity` | 2 | 0 | `MainActivity.kt` (6); `importgpx/GpxImportActivity.kt` (1) |
+| 34 | `androidx.compose.runtime` | 2 | 1 | `MainActivity.kt` (7); `photo/CameraXCaptureSession.kt` (6) |
+| 35 | `androidx.sqlite` | 2 | 0 | `data/local/Migrations.kt` (1); `data/local/MigrationRouteTrips.kt` (1) |
+| 36 | `androidx.work` | 2 | 0 | `data/backup/ScheduledBackup.kt` (5); `data/backup/AndroidBackupNotifier.kt` (3) |
+| 37 | `java.security` | 2 | 0 | `data/routedata/RouteAreaClient.kt` (1); `data/backup/BackupArchive.kt` (1) |
+| 38 | `java.text` | 2 | 0 | `photo/FilePhotoStore.kt` (1); `photo/PhotoExporter.kt` (1) |
+| 39 | `java.util (other)` | 2 | 0 | `map/MapLibreOfflineRegionMetadata.kt` (1); `data/routedata/RegionRouteRecord.kt` (1) |
+| 40 | `java.util.Date` | 2 | 0 | `alert/AndroidAlertDelivery.kt` (1); `photo/PhotoExporter.kt` (1) |
+| 41 | `java.util.Locale` | 2 | 0 | `photo/FilePhotoStore.kt` (1); `photo/PhotoExporter.kt` (1) |
+| 42 | `android.text` | 1 | 0 | `alert/AndroidAlertDelivery.kt` (1) |
+| 43 | `androidx.compose.foundation` | 1 | 0 | `MainActivity.kt` (1) |
+| 44 | `androidx.compose.ui` | 1 | 1 | `photo/CameraXCaptureSession.kt` (4) |
+| 45 | `com.jakewharton` | 1 | 0 | `data/remote/ApiClients.kt` (1) |
+| 46 | `java.math` | 1 | 0 | `data/routedata/RouteAreaClient.kt` (1) |
+| 47 | `java.net` | 1 | 0 | `map/TileRetryInterceptor.kt` (1) |
+| 48 | `kotlin.concurrent` | 1 | 0 | `map/NetworkWait.kt` (1) |
+| 49 | `org.json` | 1 | 0 | `data/backup/BackupArchive.kt` (2) |
+
+The script also scanned each file's body, with comments removed, for JVM or Android uses that need no import line.
+The scan matches text, not types. `.use {` in particular is JVM-only only when its receiver is a `java.io` type.
+Kotlin's common library has `AutoCloseable.use` (my knowledge, not checked here).
+
+| Body-only JVM or Android use (no import line) | Files | Files (first three, by path) |
+|---|---|---|
+| `.use{` | 18 | `data/backup/BackupArchive.kt`; `data/backup/ContentResolverBackupFiles.kt`; `data/backup/RoomJournalBackup.kt` |
+| `JVM exception types` | 17 | `data/backup/ContentResolverBackupFiles.kt`; `data/dropoffmap/DropOffMapFetch.kt`; `data/dropoffmap/DropOffMapStore.kt` |
+| `System.*` | 7 | `ForagerApplication.kt`; `data/dropoffmap/DropOffMapFetch.kt`; `data/dropoffmap/DropOffMapStore.kt` |
+| `inline java./android.` | 7 | `AppContainer.kt`; `MainActivity.kt`; `TrackRecordingViewModelFactory.kt` |
+| `Charsets` | 5 | `data/backup/BackupArchive.kt`; `data/raw/DngCheck.kt`; `data/raw/DngFileWriter.kt` |
+| `R.` | 5 | `MainActivity.kt`; `TrackRecordingViewModelFactory.kt`; `alert/AndroidAlertDelivery.kt` |
+| `Thread` | 5 | `map/MapLibreOfflineBasemap.kt`; `map/NetworkWait.kt`; `map/OfflineReliefTileStore.kt` |
+| `Volatile` | 4 | `data/mapdetail/WorkerTrailMapDetail.kt`; `data/repository/DataStoreOffTrackReminderPreferenceRepository.kt`; `map/NetworkWait.kt` |
+| `synchronized` | 4 | `data/dropoffmap/DropOffMapFetch.kt`; `data/mapdetail/TileDetailCache.kt`; `map/MapLibreInitializer.kt` |
+| `.format(` | 3 | `alert/AndroidAlertDelivery.kt`; `data/backup/BackupArchive.kt`; `data/routedata/RouteAreaClient.kt` |
+| `Math.` | 3 | `data/raw/DngFileWriter.kt`; `sensor/AndroidCompassProvider.kt`; `sensor/AndroidLevelProvider.kt` |
+| `@Jvm*` | 1 | `data/backup/ScheduledBackup.kt` |
+
+**The three largest, as I read them.**
+
+1. **`android.content`, 51 files.** The family is nearly all `android.content.Context` (48 of the files; per-symbol
+   counts from the same import scan). Context is how every Android provider, Room builder and DataStore file reaches
+   the platform. 22 of the 51 files are IOS rows, which are rewritten anyway, and 10 are IF. Among the 13 S1 rows, the
+   11 DataStore repositories take a `Context` only to pass it to the one factory, `settingsDataStore`
+   (`data/repository/SettingsDataStore.kt`). If that factory took a file path, those 11 would lose their Context.
+2. **`java.io`, 46 files.** Mostly `java.io.File` (37 files) and `IOException` (15). 14 of the 46 are camera or RAW
+   rows (NO). In the files that remain, `File` is part of public signatures, not only of the code inside them. The
+   domain's routing interfaces take `routeData: File` (for example `routing/BRouterTrailSnapper.kt`,
+   `TrailSnapper.nearestTrail(point, toward, routeData: File)`), so the file type has to be replaced in `domain` and
+   here at the same time. That is a cross-slice item (part 6).
+3. **`android.util.Log`, 35 files.** One symbol. The project already has its own `ErrorLog` interface in `domain`,
+   and `AppContainer.kt` builds the Android one as `ErrorLog { tag, message, error -> Log.w(tag, message, error) }`.
+   15 of the 35 are IOS rows. The rest log directly with `Log.w`/`Log.i` instead of taking an `ErrorLog`. The plan
+   counted 98 files across the whole app (plan section 3, B2); this slice holds 35 of them.
+
+Further down, but heavier per file: `androidx.room` (25 files, all in `data/local`) moves as one block with the
+database (part 8 gives the counts). `okhttp3` and `retrofit2` (9 and 4 files) sit at three seams: the project's own
+servers (`data/routedata`, `data/dropoffmap`, `data/mapdetail`), the two weather and species APIs (`data/remote`),
+and MapLibre Android's own HTTP stack (`map/MapHttpClient.kt`, `map/MapRequestUsage.kt`,
+`map/TileRetryInterceptor.kt`). Those three map files have no Ktor equivalent, because they are hooks into MapLibre
+Android (IOS rows).
+
+## 4. What depends on what
+
+**What the slice imports from the app's other top-level packages.** Each cell counts the files in that row's
+directory that have at least one `import com.zynergylabs.forager.app.<package>...` line. The counts come from the
+`inv.py` scan. Same-package references need no import line, so they are not counted. "root" means the package's own
+classes: `AppContainer`, `ForagerApplication`, `MainActivity` and `BuildConfig`. `R` is used from three directories
+without an import (part 1, body column).
+
+| Directory (files) | domain | data | ui | root | other slice packages |
+|---|---|---|---|---|---|
+| root (8) | 7 | 3 | 6 | n/a | alert 2, location 2, map 2, routing 1, photo 1, sensor 1, export 1, service 1, importgpx 1, net 1 |
+| `alert` (5) | 5 | 0 | 0 | 2 | service 1 |
+| `data` (93) | 49 | (inside) | 0 | 2 | net 1 |
+| `export` (1) | 1 | 0 | 0 | 0 | none |
+| `importgpx` (4) | 4 | 0 | 0 | 2 | none |
+| `location` (5) | 4 | 0 | 0 | 0 | none |
+| `map` (16) | 7 | 2 | 0 | 0 | net 2 |
+| `net` (3) | 1 | 0 | 0 | 1 | none |
+| `photo` (14) | 9 | 3 | 1 | 0 | none |
+| `routing` (8) | 7 | 0 | 0 | 0 | none |
+| `sensor` (4) | 4 | 0 | 0 | 0 | none |
+| `service` (2) | 2 | 0 | 0 | 2 | alert 1, location 1 |
+
+Inside `data`, the subpackages import, by import lines: `backup` -> `data.local` (1) and `domain`; `repository` ->
+`data.local` (32 lines) and `data.remote` (9) and `domain`; `remote` -> `net` (1); `local`, `routedata`,
+`dropoffmap`, `mapdetail` and `raw` -> `domain` only (from `grep -rhoE '^import com\.zynergylabs\.forager\.app\.…'`
+per subpackage).
+
+**The other way round** (`grep -rl "^import com.zynergylabs.forager.app.<dir>\." domain ui`): `domain` imports nothing
+from this slice (0 files for every directory), so the direction runs one way, platform to domain. `ui` imports from
+`photo` (13 files), `map` (6), `importgpx` (2), `sensor` (2), `export` (1), `location` (1) and `net` (1). No file in
+`domain` or `ui` imports `AppContainer`, `MainActivity` or `ForagerApplication`.
+
+The `ui` imports go the wrong way for sharing. `photo/CameraXCaptureSession.kt` imports
+`ui.log.currentWindowIsFullScreen` and `ui.log.viewfinderInNaturalFrame`, the slice's only `ui` import outside the
+root files. It is a camera file (NO), so for the first release it does not matter.
+
+**Leaf directories**, which import nothing from the app apart from `domain`: `export`, `location`, `routing`,
+`sensor`, and inside `data`: `local`, `routedata`, `dropoffmap`, `mapdetail` and `raw`. No directory in the slice
+imports nothing from the app at all; each one imports `domain`. So "could move first" really means "could move as
+soon as the `domain` types it uses are shared", which is the domain slice's question.
+
+**What could move first, as I read it (not measured):**
+
+- `routing` (8 files): it depends only on `domain` and the BRouter classes, and the KMP port already has those under
+  the same class names (`com.zynergylabs.forager.brouter.*` on `origin/brouter-port` at `382204f`: `RoutingEngine`,
+  `RoutingParamCollector`, `OsmTrack`, `PhysicalFile`, `OsmFile`, `BExpressionMetaData`, `GeometryDecoder`, read from
+  `git ls-tree` file names only). Once `java.io.File` has a replacement, 7 of its 8 files are S0 or S1. The plan's C1
+  list of adapter behaviours is read from `routing/BRouterTrailRouter.kt`.
+- `data/remote` (11 files): 4 DTO files are S0 today, and the 7 Retrofit/OkHttp files are one swap to Ktor.
+- `data/routedata`, `data/dropoffmap`, `data/mapdetail` (13 files): the project's own servers. They are S0/S1 once
+  OkHttp, `java.io.File`, gzip and SHA-256 have common replacements.
+- `data/local` (26 files): S1 as one block with Room. It cannot move a file at a time, because the `@Database` lists
+  every entity.
+
+Of the 163 files, 54 have no app import line at all, though many use same-package classes. The script lists them; I
+did not reproduce the list here because it says nothing about same-package use.
