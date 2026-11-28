@@ -93,4 +93,4 @@ Scope and keys:
 14. Whether sharing a track as GPX is in the first release.
 15. The same routing app key as Android, or its own.
 
-The planner's questions (46 across the four files) are in each file's part 6.
+The planner's questions (40 across the four files: 12, 9, 11 and 8) are in each file's part 6.
