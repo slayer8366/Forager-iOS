@@ -46,7 +46,7 @@ this slice only wraps an Android API; the Android pieces sit inside composables 
 | `ui/availability/AvailabilityLocateMe.kt` | 54 | S0 | none |  | read |
 | `ui/availability/AvailabilityMapControlsUi.kt` | 573 | UI | none | CMP only | (imports only) |
 | `ui/availability/AvailabilityMapDisplay.kt` | 268 | S1 | `java.time.LocalDate` | java.time | read (java.time uses) |
-| `ui/availability/AvailabilityMapIconCluster.kt` | 660 | UI | `androidx.activity.compose.BackHandler`, `java.time.LocalDate` | not in CMP: androidx.activity (BackHandler), java.time | (imports only) |
+| `ui/availability/AvailabilityMapIconCluster.kt` | 660 | UI | `androidx.activity.compose.BackHandler`, `java.time.LocalDate` | not in CMP: androidx.activity (BackHandler), java.time; imported but never named in the code: BackHandler, LocalDate (found after part 1; see disclosures) | (imports only) |
 | `ui/availability/AvailabilityMapOverlaysUi.kt` | 375 | UI | `java.time.Instant`, `java.time.LocalDate`, `java.time.ZoneOffset` | not in CMP: java.time | (imports only) |
 | `ui/availability/AvailabilityNavigationUi.kt` | 466 | UI | none | CMP only | (imports only) |
 | `ui/availability/AvailabilityOfflineDetail.kt` | 85 | S0 | none |  | read |
@@ -57,7 +57,7 @@ this slice only wraps an Android API; the Android pieces sit inside composables 
 | `ui/availability/AvailabilityPlannedTrips.kt` | 73 | S1 | `java.time.LocalDate` | java.time | read (java.time uses) |
 | `ui/availability/AvailabilityPureFunctions.kt` | 303 | IF | `android.content.ActivityNotFoundException`, `android.content.Intent`, `android.net.Uri`, `android.content.Context`, `android.util.Log`, `android.widget.Toast`, `androidx.core.net.toUri` | pure labels and geometry shared; `launchDirections`, `launchINaturalistObservation` (Intent, Toast, PackageManager) behind an external-links interface; android Intent/Uri, android.content.Context, android.util.Log, android.widget.Toast, androidx.core, String.format / "...".format (JVM), java.lang.Math (JVM), java.util.Locale (full name in body) | read (Android uses) |
 | `ui/availability/AvailabilityResultsUi.kt` | 290 | UI | `androidx.compose.ui.platform.LocalConfiguration`, `java.time.Month`, `java.time.format.TextStyle` | not in CMP: LocalConfiguration, java.time | read (Android uses) |
-| `ui/availability/AvailabilityScreen.kt` | 763 | UI | `android.content.Intent`, `android.content.res.Configuration`, `android.widget.Toast`, `androidx.compose.ui.platform.LocalConfiguration`, `androidx.compose.ui.platform.LocalContext` | not in CMP: android Intent/Uri, android window/view/Activity, android.widget.Toast, LocalConfiguration, LocalContext; defaults construct photo.CameraCaptureFiles and sensor.AndroidCompassProvider/AndroidDeclinationProvider; uses the camera bundle files | read (Android uses) |
+| `ui/availability/AvailabilityScreen.kt` | 763 | UI | `android.content.Intent`, `android.content.res.Configuration`, `android.widget.Toast`, `androidx.compose.ui.platform.LocalConfiguration`, `androidx.compose.ui.platform.LocalContext` | not in CMP: android Intent/Uri, android window/view/Activity, android.widget.Toast, LocalConfiguration, LocalContext; defaults construct photo.CameraCaptureFiles and sensor.AndroidCompassProvider/AndroidDeclinationProvider; uses the camera bundle files; imported but never named in the code: Intent (found after part 1; see disclosures) | read (Android uses) |
 | `ui/availability/AvailabilityScreenBackHandlers.kt` | 167 | UI | `android.app.Activity`, `android.content.Context`, `android.widget.Toast`, `androidx.activity.compose.BackHandler` | not in CMP: android window/view/Activity, android.content.Context, android.widget.Toast, androidx.activity (BackHandler) | read (Android uses) |
 | `ui/availability/AvailabilityScreenBackupAndImport.kt` | 35 | IF | none | callback bundle shared once its `android.net.Uri` parameter is a project-owned file handle; android.net.Uri (full name in body) | read |
 | `ui/availability/AvailabilityScreenCamera.kt` | 38 | NO | none | camera, out of the first release (RECORD -153) | read |
@@ -142,7 +142,7 @@ this slice only wraps an Android API; the Android pieces sit inside composables 
 | `ui/availability/MapLayersToolsSection.kt` | 305 | UI | none | CMP only | (imports only) |
 | `ui/availability/MapQuickSettings.kt` | 385 | UI | `android.text.format.DateFormat`, `androidx.compose.ui.platform.LocalContext`, `java.time.Instant`, `java.time.ZoneId` | not in CMP: android.text.format.DateFormat, LocalContext, java.time | read (Android uses) |
 | `ui/availability/MapSettingsSection.kt` | 51 | UI | none | CMP only | (imports only) |
-| `ui/availability/MapsSearchFailure.kt` | 298 | UI | `androidx.lifecycle.Lifecycle`, `androidx.lifecycle.compose.LocalLifecycleOwner`, `androidx.lifecycle.compose.currentStateAsState` | CMP only (lifecycle-runtime-compose (KMP artifact)) | read (Android uses) |
+| `ui/availability/MapsSearchFailure.kt` | 298 | UI | `androidx.lifecycle.Lifecycle`, `androidx.lifecycle.compose.LocalLifecycleOwner`, `androidx.lifecycle.compose.currentStateAsState` | CMP only (lifecycle-runtime-compose (KMP artifact)); imported but never named in the code: Lifecycle, LocalLifecycleOwner, currentStateAsState (found after part 1; see disclosures) | read (Android uses) |
 | `ui/availability/NavigationArrival.kt` | 107 | S0 | none |  | read |
 | `ui/availability/NavigationCardEndBesideRailCorner.kt` | 97 | UI | none | no @Composable; Compose types only. CMP only | (imports only) |
 | `ui/availability/NavigationCardEvening.kt` | 86 | S0 | none |  | read |
@@ -253,7 +253,7 @@ this slice only wraps an Android API; the Android pieces sit inside composables 
 | `ui/log/EntriesDrafts.kt` | 128 | UI | none | CMP only | (imports only) |
 | `ui/log/EntriesToolbar.kt` | 53 | UI | none | CMP only | (imports only) |
 | `ui/log/EntryContentsPanel.kt` | 309 | UI | none | CMP only | (imports only) |
-| `ui/log/EntryReportSummary.kt` | 206 | UI | `android.text.format.DateFormat`, `androidx.compose.ui.platform.LocalContext`, `java.util.Date`, `java.util.Locale` | not in CMP: android.text.format.DateFormat, LocalContext, java.util.Date, java.util.Locale | (imports only) |
+| `ui/log/EntryReportSummary.kt` | 206 | UI | `android.text.format.DateFormat`, `androidx.compose.ui.platform.LocalContext`, `java.util.Date`, `java.util.Locale` | not in CMP: android.text.format.DateFormat, LocalContext, java.util.Date, java.util.Locale; imported but never named in the code: DateFormat, LocalContext, Date, Locale (found after part 1; see disclosures) | (imports only) |
 | `ui/log/FindLocationPickerRegion.kt` | 24 | S0 | none |  | read |
 | `ui/log/FindTitles.kt` | 36 | S1 | `java.time.Instant`, `java.time.ZoneId` | java.time | read (blocking uses) |
 | `ui/log/FindsGalleryScreen.kt` | 398 | UI | `java.time.LocalDate` | not in CMP: java.time | (imports only) |
@@ -406,14 +406,121 @@ are drawn from files outside the camera where there are any.
   `CartographyPendingDeletes.kt:50` and the rest of the table's `S1` rows in `ui/log`), and
   `MushroomLogGallery.kt:54` builds an `ErrorLog` out of `Log.w` on the spot. The replacement exists in the
   codebase already; the work is threading it into `ui/log`.
-- **`LocalContext`, 21 files (17 outside the camera).** It is used for four things, read from the lines in the
-  `read (Android uses)` rows: showing a `Toast` (`MapControlToasts.kt:17`, `AvailabilityScreen.kt:365`), launching an
-  intent through `launchDirections` (`AvailabilityPureFunctions.kt:173`, reached from the `RecordDetails*` and
-  `CompactMapBubble` rows), reading the 24-hour setting through `android.text.format.DateFormat`
-  (`MapQuickSettings.kt:372`, `SundownLineText.kt:39`), and constructing Android providers as parameter defaults
-  (`AvailabilityScreen.kt:120` and `:137`, the camera's files and the compass provider). Each of the four needs its
-  own shared seam; `LocalContext` itself is the symptom, not the dependency.
+- **`LocalContext`, 21 files (17 outside the camera).** It stands for six different needs, read from the lines that
+  use it (this bullet was corrected after part 3's first commit, which named four):
+  showing a `Toast` (`MapControlToasts.kt:17`, `JournalTab.kt:329`, `CartographyEntryReportScreen.kt:341`);
+  launching an intent, through `launchDirections` (`RecordDetailsNavigateRow.kt:49`, `AvailabilityTripsWaypointsUi.kt:184`,
+  `CompactMapRoutePlotting.kt:331`), `launchINaturalistObservation` (`CompactMapBubble.kt:104`) and
+  `launchAppDetailsSettings` (`AvailabilityScreenNotices.kt:90`); sharing a track as GPX (`RecordDetailsContent.kt:137`,
+  `shareTrackGpx`, defined outside the slice); reading the 24-hour setting through `android.text.format.DateFormat`
+  (`MapQuickSettings.kt:372`, `SundownLineText.kt:39`); finding the Activity (`ReturnPromptState.kt:46`); and
+  constructing Android providers as parameter defaults (`AvailabilityScreen.kt:120` and `:137`, and the camera's
+  files). Photo decoding (`DecodedPhoto.kt:86`, `PhotoViewerDialog.kt:237`) is a seventh, inside the photo files.
+  `EntryReportSummary.kt` imports `LocalContext` and never uses it. Each need wants its own shared seam;
+  `LocalContext` is the symptom, not the dependency.
 
 `androidx.activity`'s `BackHandler` (rank 4, 17 files) is the largest Compose-adjacent piece. Compose Multiplatform
 has a back-handling API of its own in recent versions; which version, and whether it behaves the same, is unverified
 here. `R.` resources (rank 25) are two uses of one string; see the resource note at the end of part 4.
+
+## 4. What depends on what
+
+**Other app packages the slice imports from**, from import lines (`com.zynergylabs.forager.app.<package>`; `ui.*`
+split one level down). A file counts once per package; the bracket is the number of import lines. Imports of a
+directory's own package are left out.
+
+| Package imported | Files in ui/availability (import lines) | Files in ui/log (import lines) |
+|---|---:|---:|
+| `domain` | 123 (607) | 57 (329) |
+| `ui.theme` | 56 (84) | 31 (35) |
+| `ui.map` | 75 (420) | 6 (41) |
+| `ui.motion` | 34 (86) | 27 (58) |
+| `ui.log` | 48 (85) | 0 (0) |
+| `ui.format` | 7 (7) | 12 (16) |
+| `photo` | 2 (2) | 11 (32) |
+| `ui.route` | 8 (20) | 0 (0) |
+| `ui.adaptive` | 5 (11) | 3 (5) |
+| `ui.track` | 2 (2) | 4 (11) |
+| `ui.availability` | 0 (0) | 6 (14) |
+| `ui.backup` | 5 (6) | 0 (0) |
+| `ui.credits` | 3 (6) | 0 (0) |
+| `sensor` | 1 (2) | 1 (1) |
+| `R` | 0 (0) | 2 (2) |
+| `importgpx` | 2 (2) | 0 (0) |
+| `map` | 1 (2) | 0 (0) |
+| `BuildConfig` | 1 (1) | 0 (0) |
+
+**The two directories depend on each other, so neither is a leaf.** 48 files in `ui/availability` import from
+`ui.log`; the most imported symbol is `ScreenEdge` (21 files), which lives in `ui/log/CameraArrangement.kt`, then
+`JournalTab` (7), `PendingJournalDestination` (6) and `MushroomLogUiState` (5). Six files in `ui/log` import from
+`ui.availability` (`JournalTab`, `RecordsTab`, `RecordsLogbookList`, `RecordDetailsContent`,
+`RecordDetailsNavigateRow`, `RecordDetailsTripContent`): `AvailabilityUiState`, the label helpers
+`decimalDegreesLabel`, `relativeTimeLabel`, `offlineRegionSizeLabel`, `offlineRegionZoomNote`, `launchDirections`,
+and the composables `WaypointsSection`, `WaypointRow`, `OfflineRegionRow`, `OfflineRegionRowWithDelete`,
+`OfflineMapsPanel`. The dependency runs both ways at the screen level (the Maps screen hosts the Journal tab; the
+Journal's Records tab hosts the offline-maps panel and the waypoint rows), so the two directories move together or
+the shared pieces move out first.
+
+**What else they lean on.** `domain` is imported by 180 of the 273 files; its most imported sub-package is
+`domain.model` (412 import lines), then `CurrentTimeProvider` (28), `OfflineRegionSummary` (21), `ErrorLog` (17).
+`ui.map` is imported by 75 files in `ui/availability` (420 import lines), mostly map chrome styling
+(`mapChromeContainerColor` 22, `mapChromeFill` 15) and the map's control types (`MapMode` 21, `MapRecordSources` 15,
+`MapSlot` 14, `MapLayersControls` 14, `MapRenderMode` 13). Whether those `ui.map` types carry MapLibre or other
+Android types is outside this slice and **unverified here**; it decides how many of the 104 "CMP only" UI rows are
+really portable, because the import scan cannot see an Android type reached through another app package. `photo`
+(13 files, mostly the camera and `PhotoViewerDialog`), `sensor` (`AvailabilityScreen.kt`'s
+`AndroidCompassProvider`/`AndroidDeclinationProvider` defaults, and the camera host) and `importgpx` are the
+non-UI app packages with Android in their names or roles; their own classes are other slices' rows.
+
+**Leaves.** Same-package uses need no import in Kotlin, so a file with no app imports can still depend on its
+neighbours. `deps.py` (scratchpad) therefore also counts, for each file, the non-private top-level names declared in
+another file of the same directory that appear as identifiers in its code (name matching, so it can over-count, never
+under-count). Files that import nothing from the app **and** use no same-directory file:
+
+| File | Class |
+|---|---|
+| `ui/availability/BackgroundRunPrompt.kt` | IF |
+| `ui/availability/JournalSearchPillRoom.kt` | UI |
+| `ui/availability/OfflineMapStatus.kt` | S0 |
+| `ui/availability/ScaffoldMeasurements.kt` | UI |
+| `ui/availability/ScaffoldSearchDropdownState.kt` | UI |
+| `ui/availability/ScreenNavigationViewRequests.kt` | UI |
+| `ui/availability/SearchAutoRetry.kt` | S0 |
+| `ui/availability/SignalReturns.kt` | S0 |
+| `ui/log/CameraAbsence.kt` | NO |
+| `ui/log/CameraArrangement.kt` | S0 |
+| `ui/log/CameraOverlay.kt` | NO |
+| `ui/log/CartographyEntryReportLayout.kt` | UI |
+| `ui/log/JournalDestinations.kt` | S0 |
+| `ui/log/JournalSwitch.kt` | UI |
+| `ui/log/LogFieldEditors.kt` | UI |
+| `ui/log/PhotoDecodeDispatcher.kt` | S1 |
+| `ui/log/RecordTypeStyle.kt` | UI |
+| `ui/log/RotateWithDevice.kt` | NO |
+| `ui/log/WindowOrientation.kt` | NO |
+
+19 leaves, 15 of them outside the camera. Files whose only app dependency is `domain` (no same-directory use), which can move as soon as the domain types they name do:
+
+`AvailabilityScreenEntryReportData.kt` (S0), `AvailabilityScreenSearchInputs.kt` (S1), `LocateMeStatus.kt` (S0), `MapIconClusterPositionState.kt` (UI), `NavigationTargetReader.kt` (S0), `OfflineRegionRouteLine.kt` (UI), `ReturnControlText.kt` (UI), `SundownLineText.kt` (UI), `CameraFormatViewModel.kt` (NO), `CameraGridModeViewModel.kt` (NO), `CartographyDecisionMappers.kt` (S0), `CartographyEntriesPages.kt` (UI), `CartographyEntryReportParts.kt` (S0), `CartographyUiState.kt` (S0), `EntriesAlbumModel.kt` (S1), `FindLocationPickerRegion.kt` (S0), `JournalFindsPages.kt` (S0), `MushroomLogEditRules.kt` (S0), `MushroomLogUiState.kt` (S0), `PendingDeleteSnackbar.kt` (UI).
+
+The slice's natural first movers are therefore not directories but a set: the leaves above, the domain-only files,
+and the `S0` logic classes once `domain` is shared. The `S0` helper classes of `AvailabilityViewModel`
+(`AvailabilityOfflineMaps`, `AvailabilitySearchRuns`, `AvailabilitySettingsPrefs` and their siblings, read in full)
+take `updateState`, `scope` and their repositories as constructor parameters rather than the ViewModel itself, so
+they move without it.
+
+**Resources by `R.` (needs a shared resource mechanism).** Counted over the slice's code with comments removed, for
+`R.string`, `R.drawable`, `R.plurals`, `R.raw`, `R.color`, `R.dimen`, `R.mipmap`, `R.font`, `R.array`, `R.xml`,
+`R.integer`, `R.bool`, `R.style`, plus `stringResource`, `painterResource`, `pluralStringResource` and
+`getString(`:
+
+| File | `R.` uses | What |
+|---|---:|---|
+| `ui/log/LogEntryDetailScreen.kt` | 1 | `stringResource(R.string.log_entry_no_location)`, line 195 |
+| `ui/log/LogEntryReportScreen.kt` | 1 | the same string, line 189 |
+
+Every other file: 0. No drawable is used by `R.`; icons are Material icons (`androidx.compose.material.icons`, 52
+files), which Compose Multiplatform also ships, version unverified. Every other user-facing string in the slice is a
+Kotlin literal or `const val` (for example `NavigationHudText.kt` and `AvailabilityScreenDeclarations.kt`, read in
+full). One more build-generated value: `AvailabilitySettingsUi.kt:86` shows `BuildConfig.VERSION_CODE` and
+`BuildConfig.VERSION_NAME`.
