@@ -210,3 +210,62 @@ lines it has in that family. A file whose only non-common reference is an app ty
 | 161 | `sensor/AndroidPressureProvider.kt` | 45 | IOS | read | `android.content` (1); `android.hardware` (4); `androidx.core` (1) | none | SensorManager TYPE_PRESSURE with elapsedRealtimeNanos timestamps; implements domain PressureProvider. iOS: CMAltimeter (unverified) |
 | 162 | `service/RecordingWatches.kt` | 47 | S0 | read | none | none | no platform import; forwards fixes to watches held by AppContainer (root), so it moves only with whatever replaces AppContainer |
 | 163 | `service/TrackRecordingService.kt` | 564 | IF | read | `android.app` (5); `android.content` (3); `android.os` (3); `android.util.Log` (1); `androidx.core` (2) | `Volatile`, `R.` | the recording loop (fix collection, sampler, batch flush every 20 points or 30 s, 15 s sundown and back-by ticks, halts) is plain coroutines over AppContainer; the platform part is an Android foreground Service of type location, its ongoing notification with a Stop action, START_STICKY and intent actions. iOS has no foreground service: background location updates keep the process alive instead (unverified) |
+
+## 2. Totals
+
+**The row check.** Part 1 has 163 rows. The commands that count the slice give the same number:
+
+```
+cd app/src/main/java/com/zynergylabs/forager/app
+find alert data export importgpx location map net photo routing sensor service -name '*.kt' | wc -l   -> 155
+find . -maxdepth 1 -name '*.kt' | wc -l                                                                  -> 8
+```
+
+155 + 8 = 163, the same as the table's rows. The line totals agree too: `wc -l` over the same files gives 18,787 +
+1,784 = 20,571, and the table's line column adds up to 20,571. The row count was taken with
+`grep -cE '^\| [0-9]+ \| `' platform.md` after part 1 was written. A script also checked that every path in the
+inventory has exactly one class row and that no class row is left over (0 missing, 0 extra, 0 duplicates).
+
+**By class.**
+
+| Class | Files | Lines |
+|---|---|---|
+| S0 | 27 | 1453 |
+| S1 | 75 | 8884 |
+| IF | 15 | 2981 |
+| IOS | 27 | 3056 |
+| UI | 1 | 785 |
+| NO | 18 | 3412 |
+| **all** | **163** | **20571** |
+
+**By directory.** `data` is split into its subpackages because they port very differently.
+
+| Directory | Files | Lines | S0 | S1 | IF | IOS | UI | NO |
+|---|---|---|---|---|---|---|---|---|
+| `(root)` | 8 | 1784 | 4 | 0 | 2 | 1 | 1 | 0 |
+| `alert` | 5 | 703 | 0 | 0 | 0 | 5 | 0 | 0 |
+| `data/backup` | 8 | 1236 | 2 | 2 | 1 | 3 | 0 | 0 |
+| `data/dropoffmap` | 4 | 588 | 1 | 3 | 0 | 0 | 0 | 0 |
+| `data/local` | 26 | 3445 | 1 | 25 | 0 | 0 | 0 | 0 |
+| `data/mapdetail` | 2 | 202 | 0 | 2 | 0 | 0 | 0 | 0 |
+| `data/raw` | 6 | 1020 | 0 | 0 | 0 | 0 | 0 | 6 |
+| `data/remote` | 11 | 463 | 4 | 7 | 0 | 0 | 0 | 0 |
+| `data/repository` | 29 | 2940 | 8 | 19 | 0 | 0 | 0 | 2 |
+| `data/routedata` | 7 | 817 | 2 | 5 | 0 | 0 | 0 | 0 |
+| `export` | 1 | 116 | 0 | 0 | 1 | 0 | 0 | 0 |
+| `importgpx` | 4 | 252 | 0 | 1 | 1 | 2 | 0 | 0 |
+| `location` | 5 | 479 | 0 | 0 | 0 | 5 | 0 | 0 |
+| `map` | 16 | 1910 | 3 | 4 | 4 | 5 | 0 | 0 |
+| `net` | 3 | 107 | 0 | 1 | 1 | 1 | 0 | 0 |
+| `photo` | 14 | 2822 | 0 | 0 | 3 | 1 | 0 | 10 |
+| `routing` | 8 | 685 | 1 | 6 | 1 | 0 | 0 | 0 |
+| `sensor` | 4 | 391 | 0 | 0 | 0 | 4 | 0 | 0 |
+| `service` | 2 | 611 | 1 | 0 | 1 | 0 | 0 | 0 |
+
+**My reading of the totals, not a measurement.** About a third of the slice by lines (S0 plus S1: 102 files, 10,337
+lines) is code that could be shared. The work there is mostly replacing libraries: Room's multiplatform line,
+DataStore's multiplatform line, Ktor in place of OkHttp and Retrofit, and a file, zip and hash layer in place of
+`java.io`, `java.util.zip` and `java.security`. The IOS and IF rows (42 files, 6,037 lines) are the platform's own
+work. On iOS they need design, not translation: alerts, alarms, the recording service, location, sensors, the map
+store and the backup's file access. The 18 NO rows are the camera and its RAW/DNG chain, with 3,412 lines out of the
+first release.
