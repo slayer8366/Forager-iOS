@@ -8275,3 +8275,41 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **State, from the remotes on 2026-11-29.** Unchanged since -217: Forager `pre-main` `f29db48`; here `app` `820224b`, `app-kotlin` `e427d84`, `main` `d127d66`.
 
 **Notes:** Written by the planner session by hand. Next free ID -219.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-219
+**Timestamp:** 2026-11-29T16:02Z
+**Continues:** 2026-10-28-218
+**Title:** The sharing proposal (session 90) is in and verified from the remote; three options for where the shared module lives; three findings that change how a piece moves; the decisions go to the owner
+
+**The owner's words this serves, verbatim:** "Share the domain now (Recommended)" (-153); "Yes, prepare the sharing proposal now" (-218).
+
+**What came back.** One file, `docs/research/2026-11-29-sharing-proposal.md` (617 lines) on the record branch, five commits from `7150d9a` to `81f9647`. Nothing written to Forager, nothing merged, no code added.
+
+**Verified by the planner.**
+- `git ls-remote`: the record branch at `81f9647`; the diff from `7150d9a` is that one file; every commit ends with the project trailer and names no model or session; `scan.sh` 0 over the range.
+- In the export of Forager `f29db48`: `domain/SoilMoistureScale.kt` is 34 lines with no import line, and its test file holds 3 tests; `domain/NavigationWords.kt` is 106 lines; `domain/CivilTwilight.kt:65` declares `internal fun sunAltitudeDegrees`, a name four domain files contain; `settings.gradle.kts:17` and `:21` include `:app` and `:brouter` and nothing else.
+- Forager's CI reads JUnit XML from `app/build/test-results/` only (`.github/workflows/ci.yml`, the block around lines 276 to 286, read by the planner). A test moved out of `:app` would leave that count without turning the run red.
+- Test names in Forager's domain tests, counted by the planner: 1,341 backticked names, 677 containing one of the characters the report says Kotlin/Native refuses. The count matches the report's 677; the report gives the total as 1,337. That Kotlin/Native refuses those characters is the researcher's trial, not rerun.
+
+**Not verified by the planner, the researcher's findings.** That an Android application can depend on a module with only a `jvm` target (a trial of 2026-10-29 with the real Android Gradle plugin, for a published artifact; today's trials for the project and composite routes simulated Android's request and did not use that plugin); that inside one Gradle build the shared module is compiled by Forager's Kotlin plugin whatever version it declares; that an unpinned module on the newer Kotlin would move Android's shipped standard library; that `SoilMoistureScale.kt` compiles alone for all three targets. No Android SDK is in the container, so no Android build ran. No iOS test was linked or run.
+
+**The options the proposal lays out, the researcher's wording shortened.**
+- Where the module lives: (A) in Forager beside `:app`, with iOS building a pinned Forager commit; (B) in Forager-iOS; (C) a third repository. Under B and C Android reaches it by composite build, published artifact or source copy, each fix is two changes, and Forager's reviewer sees a pin move, not the code.
+- The Android side: under A, Forager's own chain writes, reviews and merges, and the iOS test follows here. Under B or C the code is written outside Forager and Forager's chain moves the pin and deletes its copy.
+- The first piece, the researcher's recommendation: `SoilMoistureScale.kt` to prove the path once, then `NavigationWords.kt`.
+
+**Three findings that change how a piece moves.**
+- F1: about half the domain's test names cannot be used on Kotlin/Native as written, so tests do not move to common code with their names unchanged.
+- F2: `internal` visibility stops a file moving alone when files left behind call into it. The port map's "shared as it is" did not look at this, nor at F1.
+- F3: the CI count above. The researcher recommends the Android tests stay in `:app` by name and iOS gets renamed copies.
+
+**A correction to the plan.** It lists whether Android can build against a module with no Android target as not known. A trial recorded on `brouter-port` (`2026-10-28-brouter-port-verify.md:576` to `:585`, the researcher's citation, not opened by the planner) answered it for a published artifact.
+
+**A disagreement, the planner's.** The hand-back says this repository's rule against writing to Forager has to change under every option. Under A with Forager's own chain doing the work and this side sending request files, as for the Kotlin move, it does not. The proposal's own question 3 lists that as an option.
+
+**For the owner.** Where the module lives; who does the Android side and whether this side may write to Forager; the first piece; and whether the first move starts after the one merge word or before it.
+
+**Notes:** Written by the planner session by hand. Next free ID -220.
