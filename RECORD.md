@@ -8313,3 +8313,26 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **For the owner.** Where the module lives; who does the Android side and whether this side may write to Forager; the first piece; and whether the first move starts after the one merge word or before it.
 
 **Notes:** Written by the planner session by hand. Next free ID -220.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-220
+**Timestamp:** 2026-11-29T16:33Z
+**Continues:** 2026-10-28-219, 2026-10-28-153
+**Title:** The owner's four rulings on sharing: the module lives in Forager; Forager's own planner and coder do the Android side; SoilMoistureScale moves first; after the one merge word
+
+**The rulings, verbatim, each the owner's chosen option.**
+- Which repository holds the shared module: "In Forager (Recommended)". Rejected: "In Forager-iOS"; "A third repository".
+- Who writes, reviews and merges the Android side: "Forager's own planner and coder". Rejected: "This session may write to Forager".
+- The first piece: "SoilMoistureScale (Recommended)". Rejected: "NavigationWords"; "Something safety-related first".
+- When the first move starts: "After the one merge word". Rejected: "Before it, on branches".
+
+**What follows, the planner's reading, labelled as such.**
+- This repository's rule that nothing for the iOS app is written to slayer8366/Forager stands unchanged. The planner sends written requests, as for the Kotlin move.
+- A request for Forager's planner is at `docs/requests/2026-11-29-forager-first-shared-piece-request.md` on the record branch. It is not to be started before the Kotlin move has merged in both repositories.
+- The order is now fixed by the owner's words: Forager's Kotlin branch proven; the one merge word; then the shared module and the first piece in Forager; then this side builds a pinned Forager commit and runs the piece in an iOS test.
+- Left to the planner and to Forager's planner, not asked: whether iOS pins Forager's `main` or `pre-main`; where the Android tests live after a move; how Forager's CI count stays honest.
+- Nothing can start on this side until the owner hands the Kotlin request to Forager's planner.
+
+**Notes:** Written by the planner session by hand. Next free ID -221.
