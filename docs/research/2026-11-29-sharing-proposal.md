@@ -160,3 +160,124 @@ whether it counts as "one copy" is the owner's to say, not mine.
 | Forager's main rule | untouched; covers the code | covers the pin, not the code's review | as B |
 | New accounts, tokens, repositories | none for Android; iOS needs read access to Forager | none for a submodule if Forager can read this repository; a token or account for an artifact | a new repository, and as B |
 | "Nothing for iOS is written to Forager" | must change | must change, for the pins and deletions | must change, for the pins and deletions |
+
+## 2. How the Android build uses it
+
+### The question, and the answer
+
+The plan lists as not known "Whether the Android app can build against the port as it is built today, which has no
+Android target" (`docs/plans/2026-11-12-app-port-plan.md`, section 4). **It was already answered for a published
+artifact on 2026-10-29, by a trial with a real Android build, and today's trials add the project and composite
+routes by simulation.** Neither ran Forager's own tree.
+
+**Evidence 1, the Phase 1 Android consumer [R: run by the Phase 1 researcher, session "Hazel", part 3; its files read
+here at `docs/audits/2026-10-28-brouter-port-verify/05-layout/` on `brouter-port`].**
+- An Android app at Forager's settings (AGP 9.3.1, `kotlin-android` 2.3.10, `builtInKotlin=false`, `newDsl=false`,
+  JVM target 17, minSdk 26; compileSdk 35, not Forager's 37, because 35 was the only platform that container had),
+  `clean :app:assembleDebug`, against a small KMP library published to a file repository from three producers:
+  Kotlin 2.3.10 with the iOS targets, 2.4.21, and 2.4.21 pinned to language and API 2.3 with `coreLibrariesVersion`
+  2.3.10 (`kotlin-probe/run-android.sh`, `kotlin-probe/android/`).
+- Its summary, `kotlin-probe/logs/android-summary.txt`, verbatim in part: "android against k2310ios: exit 0;
+  compileDebugKotlin ran: 1; dex ran: 3; apk: 1; e-lines: 0", and the same for the other two; "android against
+  k2421 … resolved: kotlin-stdlib:2.3.10 -> 2.4.21".
+- The report's reading: "The dependency tree resolves `portprobe` to `portprobe-jvm`, so an Android build takes the
+  KMP `jvm` variant" (`2026-10-28-brouter-port-verify.md:582`).
+
+**Evidence 2, why it resolves [R: Kotlin's source].** Kotlin's attribute rule lets an Android consumer take a `jvm`
+variant. `KotlinPlatformType.CompatibilityRule`, lines 80-81 at tag `v2.4.21`:
+"`if (producerValue == jvm && consumerValue == androidJvm) compatible()`". Read 2026-11-29 at
+<https://raw.githubusercontent.com/JetBrains/kotlin/v2.4.21/libraries/tools/kotlin-gradle-plugin-api/src/common/kotlin/org/jetbrains/kotlin/gradle/plugin/KotlinPlatformType.kt>.
+The same line is at tag `v2.3.10` (`grep -n` printed line 80) **[C: fetched and grepped here]**.
+
+**Evidence 3, today's trials T1 [C, in scratch `s90/t1/`; Gradle 9.7.0, Forager's; OpenJDK 21.0.12.1, this
+container's, not CI's Temurin].**
+- *The producer:* a KMP module with `jvm` (JVM target 17), `iosArm64` and `iosSimulatorArm64`, holding two of
+  Forager's domain files copied unchanged from the export, `SoilMoistureScale.kt` and `NavigationWords.kt`, in their
+  own package `com.zynergylabs.forager.app.domain`; their two Forager test files unchanged in `jvmTest` (JUnit 4); and
+  a `kotlin.test` copy of each in `commonTest`.
+- *The consumer:* a Kotlin/JVM application standing in for Forager's `:app`, with Forager's two test files unchanged
+  in its own `test` source set, calling the shared code from `main`. Plus a resolvable configuration that asks, by
+  attributes, for what an Android runtime classpath asks for (`org.jetbrains.kotlin.platform.type=androidJvm`,
+  `org.gradle.jvm.environment=android`, Java runtime usage, library category). **That configuration is a simulation of
+  AGP's request, not AGP:** there is no Android SDK here (part 7).
+- *Four runs, each after `clean`, each with an empty Kotlin/Native data folder; predictions written first
+  (`s90/logs/c-predictions.txt`).* Results, from `s90/logs/c-summary.txt`:
+
+| Run | Layout | Consumer Kotlin | Shared Kotlin declared | Result | Consumer tests | Runtime stdlib | "androidJvm" request selected |
+|---|---|---|---|---|---|---|---|
+| C1 | composite (`includeBuild`) | 2.3.10 | 2.4.21 | exit 0, 43 s, 0 `e:` lines | 11 of 11 | 2.3.10 -> 2.4.21 | `jvmRuntimeElements` |
+| C2 | composite | 2.4.21 | 2.4.21 | exit 0, 20 s | 11 of 11 | 2.4.21 | `jvmRuntimeElements` |
+| C3 | one build (subproject) | 2.3.10 | 2.4.21 | exit 0, 19 s | 11 of 11 | 2.3.10 | `jvmRuntimeElements` |
+| C4 | one build | 2.4.21 | 2.4.21 | exit 0, 17 s | 11 of 11 | 2.4.21 | `jvmRuntimeElements` |
+
+- In every run the dependency tree printed `com.zynergylabs.forager:shared:0 -> project ':shared'` or
+  `project ':shared'`, the program printed `turnText(350)=10°`, `words(109)=right 109°` and `soil(0.22)=MOIST`, no
+  Kotlin/Native task ran, and the Kotlin/Native data folder stayed empty (0 entries).
+- **C3's prediction failed, and what it showed instead.** I predicted one build could not hold two Kotlin plugin
+  versions and would fail. It built, silently: the shared module's class `SoilMoistureScale` carries `@Metadata`
+  `mv=[2,3,0]` (`javap -v` on `shared-jvm-0.jar` after a repeat run, C3b), and its stdlib is 2.3.10. **In one Gradle
+  build the shared module is compiled by the Kotlin plugin the build already loaded, whatever version the module asks
+  for, with no warning** **[C]**. The check was not wrong; my model of Gradle was.
+- **Which tests a task name reaches [C].** In the one-build layout, `gradle test --dry-run` lists only `:app:test`;
+  `gradle check --dry-run` lists `:shared:jvmTest`, `:shared:allTests`, and `:shared:compileTestKotlinIosSimulatorArm64`
+  with `:shared:linkDebugTestIosSimulatorArm64`. So Forager's CI command, `testDebugUnitTest testDebugUnitTestOlderSdks`,
+  would not run a shared module's tests at all **[I: from the same Gradle rule, a task name runs in each project that
+  has a task of that name; the KMP module has `jvmTest`, not `testDebugUnitTest`]**.
+- *Separately, the producer alone (`s90/logs/t1-shared.log`):* `jvmTest` ran 22 tests, 0 failures (3 and 8 in the
+  JUnit 4 copies, 3 and 8 in the `kotlin.test` copies). The iOS test klibs then failed to compile, which is finding F1
+  in part 4.
+
+### Does the Android app need an Android target in the shared module?
+
+**No, by the evidence above: an Android app takes the `jvm` variant [C for a published artifact on 2026-10-29 by
+another session; C by simulation for project and composite dependencies today; not shown on Forager's own tree].**
+
+What adding one would cost, if it were ever wanted (for Android-only `actual`s, or Android resources):
+- The Android Gradle plugin in the shared module's build. Google's page: "The com.android.kotlin.multiplatform.library
+  Gradle plugin is the officially supported tool for adding an Android target to a Kotlin Multiplatform (KMP) library
+  module", with prerequisites "Android Gradle Plugin (AGP) : 8.10.0 Kotlin Gradle Plugin (KGP) : 2.0.0". Read
+  2026-11-29 at <https://developer.android.com/kotlin/multiplatform/plugin>.
+- Its `android {}` block sets `compileSdk` and `minSdk` (same page), so building it needs an Android SDK: in Forager's
+  CI that already exists (`scripts/setup-android-sdk.sh`, `ci.yml:130`-`:137`); in this repository's CI it would be
+  new, on every job that configures the module **[I]**.
+- Under option A it would be a third Android module in Forager, with AGP's own configuration of it **[I]**.
+- Nothing found needs it. The domain has no Android import (port map, `domain.md` part 2) **[R]**.
+
+**What does follow from the `jvm` route [I unless marked]:**
+- Android's D8 dexes the `jvm` classes, compiled at JVM target 17, as it dexes `:brouter` today; the Phase 1 trial
+  dexed at minSdk 26 **[R]**.
+- The JVM target of the shared module must stay at 17 or below, to match Forager's `jvmTarget` 17
+  (`app/build.gradle.kts:529`).
+- The shared code runs on Android's runtime, not HotSpot. The JVM tests in either repository run on HotSpot. Phase 1
+  found that Android's `Math.cos` and `Math.atan2` are native methods on the platform's C library
+  (`2026-10-28-brouter-port-verify.md`, part 7) **[R]**. A shared file with trigonometry is tested on a different
+  runtime from the one that ships it, exactly as it is today in `:app`; moving it changes nothing there.
+
+### The Kotlin versions on each side
+
+Today: Forager 2.3.10 (`gradle/libs.versions.toml:7`); this repository 2.3.10 on `app` and 2.4.21 on `app-kotlin`,
+unmerged; the owner's ruling "Both on branches, one merge word" (RECORD -214). Forager's half has not landed:
+`pre-main` is at `f29db48`, the 2.3 pin **[C]**.
+
+| Layout | Which compiler compiles the shared code for Android | What must hold |
+|---|---|---|
+| One build (option A, or B and C if Android builds the source) | Forager's, whatever the module declares (C3) **[C]** | The source compiles under Forager's version. Until the move lands, that is 2.3.10. |
+| iOS building option A's source (submodule or checkout) | this repository's, 2.4.21 after the merge word | The same source compiles under both. Code written to 2.3.10's language level does **[I: Phase 1 showed the reverse direction, source compiled by a consumer, `consumer-c2310-vendored.log`; 2.4 reading 2.3 source is the ordinary upgrade path, not tried here]**. |
+| Composite or artifact (options B and C) | the shared module's own (C1: 2.4.21 compiled it while the consumer was 2.3.10) **[C]** | Forager's compiler reads metadata one minor version newer and refuses two (Phase 1: 2.2.21 refused 2.4.0 with "The binary version of its metadata is 2.4.0, expected version is 2.2") **[R]**. So a 2.4 module works for Forager's 2.3.10, and a 2.5 module would not. |
+| Composite or artifact, unpinned | as above | **Android's runtime stdlib moves to the module's** (C1: 2.3.10 -> 2.4.21) **[C]**. Forager would ship a newer stdlib than its compiler by nobody's choice. Phase 1 showed `languageVersion`/`apiVersion` 2.3 with `coreLibrariesVersion` 2.3.10 prevents it **[R]**. |
+
+**My reading:** the cleanest state is both repositories on the ruled 2.4.21, which is where the owner's one merge word
+puts them. Until then, any layout works at 2.3.10's language level, but options B and C with an unpinned 2.4.21 module
+move Forager's shipped stdlib, which is a change to the Android app no one ruled. **Forager's Kotlin move has a
+dependency of its own:** Forager pins KSP equal to Kotlin, with the comment "KSP2's versioning tracks Kotlin directly"
+(`gradle/libs.versions.toml:46`-`:48`), and Maven Central's KSP metadata lists `<latest>2.3.14` and no 2.4 release
+(the mirror's `com/google/devtools/ksp/symbol-processing-gradle-plugin/maven-metadata.xml`, `lastUpdated`
+`20261113183911`, read 2026-11-29) **[C]**. Whether KSP 2.3.14 runs under Kotlin 2.4.21 for Room is Forager's Kotlin
+move's question, not this one; the request to Forager's planner already names it
+(`docs/requests/2026-11-19-forager-kotlin-move-request.md`).
+
+**Gradle.** In a composite build the included build runs under the including build's Gradle
+**[I: the trials ran both builds under one Gradle 9.7.0, so this was not distinguished]**. Under B1, Forager's 9.7.0
+would run this repository's build, which pins 9.0.0. JetBrains' row for Kotlin 2.4.20 to 2.4.21 gives Gradle 7.6.3 to
+9.7.0 and AGP 8.5.2 to 9.3.1 (quoted in `kotlin-2-4-move-prebuild.md:44`-`:45` on `app`) **[R]**, so both Gradle
+versions are inside it at 2.4.21.
