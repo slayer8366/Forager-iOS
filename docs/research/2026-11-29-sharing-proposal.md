@@ -281,3 +281,46 @@ move's question, not this one; the request to Forager's planner already names it
 would run this repository's build, which pins 9.0.0. JetBrains' row for Kotlin 2.4.20 to 2.4.21 gives Gradle 7.6.3 to
 9.7.0 and AGP 8.5.2 to 9.3.1 (quoted in `kotlin-2-4-move-prebuild.md:44`-`:45` on `app`) **[R]**, so both Gradle
 versions are inside it at 2.4.21.
+
+## 3. Who dispatches the Android side
+
+**Forager's chain, as its profile states it [R: `docs/process/planner-profile.md`, export].** A planner (Rowan
+Waymark), the app coder (Hazel Cairnwright, Opus), an independent reviewer (Sorrel Tally, never on the coder's model)
+and, for each promotion to `main`, a UX auditor on a different model (`:19`-`:31`, `:89`). "Every app PR gets an
+independent review by Sorrel before any build reaches the owner … a merge on the owner's word" (`:96`); "Merges happen
+only on the owner's word" (`:97`); "pre-main is the working branch. Small tasks merge into it directly" (`:85`).
+Forager keeps its own record (`RECORD.md` there). Lines 19 to 31 were outside the section the dispatch names; they
+were read for the role names (disclosed below).
+
+**This repository's chain [R: `RECORD.md` here].** A planner (Cedar Datum), coders (Plumb Ledger among them), a
+researcher, an independent reviewer; records and dispatches on `main`; code on its own branch, merged on the owner's
+word (`CLAUDE.md` here).
+
+**The nearest ruling.** For the Kotlin move, asked who does Forager's part, the owner chose "Forager's own planner and
+coder" (RECORD -214). *My reading:* that was asked about the Kotlin move, not about moving domain files. It is the
+owner's latest word on the same kind of question, so part 8 puts it first, but it is not taken as already covering
+this.
+
+What one move involves, under each answer to question 1 (a move: a domain file and its tests leave `:app`, the shared
+module gains them, both builds stay green, and an iOS test runs the same code):
+
+| Step | A. In Forager | B. In Forager-iOS | C. Third repository |
+|---|---|---|---|
+| Write the move of the file | Forager's coder, in Forager, on a branch | this repository's coder, here | whoever that repository's rules name |
+| Delete the file from `:app`, wire the dependency, keep Android tests passing | the same Forager change | a second change, in Forager, by Forager's coder (the pin and the deletion) | as B |
+| Add the iOS test of the moved code | this repository's coder, here, against a pinned Forager commit | this repository's coder, in the same change as the move | there, or here |
+| Review | Sorrel, on Forager's diff, which contains the code | this repository's reviewer on the code; Sorrel on a pin diff that does not show the code, unless told to read here | split three ways |
+| Merge | the owner's word, into `pre-main`; reaches Android's `main` by promotion | the owner's word here; then the owner's word in Forager for the pin | the owner's word in each |
+| Recorded in | Forager's record for the move; this record for the iOS side | both | three records |
+| Who sequences the two sides | the two planners, through the owner (no planner here can write to Forager, `CLAUDE.md` here) | the same | the same |
+
+**What each costs in people, my reading:** A puts each domain change under one coder, one reviewer and one record,
+the ones that already know the Android app, and puts the iOS side's work in a follow-up here. B and C put the shared
+code's authoring here or there and require Forager's chain to accept changes it did not write and whose code its
+reviewer does not see in its own diff. Under every option, a move touches Forager, so Forager's planner is involved
+and this repository's rule against writing to Forager has to change for at least the pins and deletions.
+
+**The handover.** No planner session here can reach slayer8366/Forager, and the Kotlin move set the pattern: a
+request file in this repository (`docs/requests/2026-11-19-forager-kotlin-move-request.md`), handed to Forager's
+planner by the owner. The same would work for moves **[I]**. That request has not been acted on as far as Forager's
+remote shows: `pre-main` is still on the 2.3 pin (part 2) **[C]**.
