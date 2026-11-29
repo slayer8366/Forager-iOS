@@ -58,7 +58,7 @@ out what the owner would be allowing and assumes none of it.
   (`settings.gradle.kts:8`-`:14`).
 - CI's build job runs `./gradlew assembleDebug`, then `./gradlew testDebugUnitTest testDebugUnitTestOlderSdks`
   (`.github/workflows/ci.yml:147`, `:221`), and its summary reads JUnit XML from exactly two folders,
-  `app/build/test-results/testDebugUnitTest` and `.../testDebugUnitTestOlderSdks` (`ci.yml:274`-`:286`). The app's
+  `app/build/test-results/testDebugUnitTest` and `.../testDebugUnitTestOlderSdks` (`ci.yml:276`-`:286`). The app's
   `versionCode` is the commit count and a dirty tree marks the build `.dirty` (`ci.yml:48`-`:54`, `:97`-`:106`).
 
 ### What the engine's build here is [C, `git show origin/app-kotlin:…`]
@@ -359,8 +359,8 @@ visibility.
 
 **F3. Forager's CI would not see a moved test [C, from `ci.yml`].** CI runs `testDebugUnitTest
 testDebugUnitTestOlderSdks` (`ci.yml:221`) and its summary reads XML only from `app/build/test-results/` for those two
-tasks (`ci.yml:274`-`:286`). It hardcodes no count, and says so: "No expected count is hardcoded … so the per-suite
-table above is what makes a drop visible to a human" (`ci.yml:335`-`:337`, comment). A test moved into a shared
+tasks (`ci.yml:276`-`:286`). It hardcodes no count, and says so: "No expected count is hardcoded … so the per-suite
+table above is what makes a drop visible to a human" (`ci.yml:336`-`:338`, comment). A test moved into a shared
 module's `jvmTest` would stop running in Forager's CI and the run would stay green with a smaller total, unless the
 same change adds the module's test task and its XML folder. This is the family Forager's `CLAUDE.md` names, "A check
 that passes because it never saw the data that could fail it". **Keeping the Android tests in `:app` avoids it
@@ -429,3 +429,189 @@ The general standard is part 6. For these two specifically:
   Testing, the revert-runner rule).
 - **The stdlib:** `releaseRuntimeClasspath` resolves the same `kotlin-stdlib` version before and after (part 2's
   stdlib movement).
+
+## 5. What stays true while a piece is in flight
+
+**Android keeps shipping from `main` [R: Forager's rules; I: how they apply].** Under every option the move is a
+change on a Forager branch, merged into `pre-main` on the owner's word and promoted to `main` by the gate
+(`planner-profile.md:76`-`:81`). Until promotion, `main` and the Play builds hold the file in `:app` as today. An
+urgent Android fix "starts from main" (`:88`); if it touches a file mid-move, it is made where `main` has it, in
+`:app`, and carried into `pre-main`, where the move must absorb it **[I]**.
+
+**If the two repositories disagree** (the iOS side expects a piece Forager has not moved, or the code differs):
+- *A:* there is one copy, in Forager. iOS builds a pinned Forager commit, so "disagree" means iOS's pin is behind or
+  ahead of what iOS's tests expect. iOS moves its pin; Android is unaffected **[I]**.
+- *B and C:* Forager pins a commit or version of the module. A fix merged here is not in Android until the pin
+  moves, and the pin can sit behind indefinitely: the drift the ruling's "no drift" rules out, made visible as a pin
+  age **[I]**. A check could show it (for example, iOS CI failing when Forager's pin is older than this repository's
+  module head), but it would be read from Forager's tree, which this side cannot reach today.
+- *Kotlin:* if Forager is on 2.3.10 while the module is compiled at 2.4.21 (B or C, composite or artifact), Android's
+  stdlib moves unless pinned (part 2). If Forager moves to 2.4.21 and this side does not, A's source must still
+  compile under 2.3.10 here. The owner's "one merge word" keeps the two in step **[I]**.
+
+**How a revert works.**
+- *A:* one revert commit in Forager restores the file to `:app` and removes it from the module; iOS's pin stays on the
+  old commit until it is moved. History is not rewritten (Forager's `CLAUDE.md`, "Push before you tidy") **[I]**.
+- *B and C:* the pin in Forager is moved back (one line), which restores Android at once; the change here is reverted
+  separately. If the move also deleted the file from `:app`, the pin revert alone does not bring it back, so the move
+  and the deletion should land as one Forager commit that reverts as one **[I]**.
+- *Any option:* because the Android tests stay in `:app` by name (part 4), a revert is checked by the same test-list
+  comparison as the move.
+
+## 6. The evidence standard for a move, proposed before any move
+
+Modelled on the Kotlin move's baseline comparison (`docs/audits/2026-11-19-app-phase-a2/kotlin-2-4-move.md` on
+`app-kotlin`, sections 2 to 4): a baseline commit B that changes nothing the build reads, a move commit M, both run in
+CI, the logs compared by a script whose self-test can turn non-empty.
+
+**On Android (Forager's CI, B and M):**
+1. **Both compile with no error line:** 0 lines matching `^e: ` in the build and test logs; the compile task headers
+   for `:app` and the shared module's `jvm` compile printed unsuffixed (not `UP-TO-DATE`, not `SKIPPED`).
+2. **The test list:** the sorted `(classname, name)` from every JUnit XML in
+   `app/build/test-results/testDebugUnitTest/` and `.../testDebugUnitTestOlderSdks/` diffs to 0 lines, with the same
+   number of suites and tests, and 0 failures, errors and unallowed skips on both. The skipped set equals
+   `SKIPPED_TESTS_ALLOWLIST` on both (`ci.yml`'s own check). If any test moved into the shared module, its XML folder is
+   added to the comparison and to CI's summary in the same change, and the union is compared (F3).
+3. **The tests ran on the moved code, not a stale copy:** the moved class is absent from `:app`'s compiled classes and
+   present in the shared module's jar, read from the build directories of M.
+4. **What ships:** the debug APK's dex holds the moved classes on both; `releaseRuntimeClasspath`'s resolved
+   `kotlin-stdlib` is the same version on both; `verifyCreditsCoverEveryDependency` and
+   `verifyNothingTestOnlyReachesTheApk` print their "Verified" lines on both.
+5. **A planted change bites:** one edit to the moved file (a threshold, a band edge) turns a named test red in `:app`
+   on a build log with no compile errors; the file is restored from a saved copy and the forward change confirmed
+   present afterwards (Forager's `CLAUDE.md`, the revert-runner rule).
+6. **The other CI jobs** (lint, release compile, the Street-map-deleted build) are green on both and their counts
+   equal where they print counts.
+
+**On iOS (this repository's CI, simulator-checked):**
+7. `compileKotlinIosArm64` and `compileKotlinIosSimulatorArm64` of the shared module with no `e:` line.
+8. The renamed `commonTest` copies run on the simulator, with a gate line in the style of `brouter.yml`'s
+   (`OK on the iOS simulator: all N classes ran`), and the same JVM copies run in `jvmTest` with the same results.
+9. A mapping file pairs each Android test name with its iOS name, so "the same tests" is checked, not asserted (F1).
+10. The planted change of step 5, made in the iOS build's copy of the code (the same file under option A), turns the
+    named `commonTest` red on the simulator.
+
+**What the standard cannot see, stated with every move:** behaviour on a phone, on either platform; Android's
+runtime (the JVM tests run on HotSpot); cases the tests do not cover. "Equal test results" means equal on the tested
+cases, as the Kotlin move's record says of itself (RECORD -215).
+
+## 7. What this proposal cannot show
+
+- **No Android SDK here [C]:** `echo $ANDROID_HOME` printed an empty value, and `which sdkmanager` found nothing. None
+  was installed. So no Android build ran in this session, and Forager's tree was not configured or compiled at all.
+- **Resting on documentation or another session's trial, not on a run here:**
+  - that AGP 9.3.1 dexes and packages a KMP `jvm` variant: the 2026-10-29 trial, at compileSdk 35, against a published
+    artifact (part 2, evidence 1) **[R]**;
+  - that an Android app's runtime classpath selects the `jvm` variant through a project or composite dependency: shown
+    here only by a configuration that copies Android's attributes (trials C1 to C4), and by Kotlin's source rule
+    (evidence 2). AGP's real request has other attributes (build type, AGP version), which the simulation lacks **[I]**;
+  - that an Android target needs the Android Gradle plugin and an SDK: Google's page (part 2) **[R]**;
+  - that `testDebugUnitTest` does not reach a KMP module's tests: inferred from the `test` and `check` dry runs (part 2),
+    not run with AGP **[I]**;
+  - that a composite build runs the included build under the including build's Gradle: not distinguished by the
+    trials **[I]**.
+- **Not run anywhere:** any iOS test of shared code (the iOS test binaries were compiled as klibs on Linux; linking
+  printed `SKIPPED`); a git submodule, a published artifact or a copy check in either repository's CI; Forager's CI
+  with a second module; Kotlin 2.4.21 on Forager's own build (Forager's Kotlin move); KSP for 2.4.
+- **The trials' code:** two Forager files copied into scratch. Their tests are Forager's own; the `kotlin.test` copies
+  differ by imports, class names and the 13 refused characters replaced by spaces.
+
+## 8. The decisions for the owner
+
+Where the owner has spoken, the first option is the owner's words, and nothing that departs from a ruling is marked
+recommended. Recommendations on the rest are mine and labelled so.
+
+**Q1. Which repository holds the shared module?** Not ruled. The ruling it serves: "Share the domain now
+(Recommended)", whose option says it "needs your word that shared code may be written into the Forager repository".
+- (a) In Forager, as a module beside `:app`; iOS builds a pinned Forager commit. *Mine: recommended.* One copy, one
+  review chain that sees the code, no new account or token for Android, Forager's main rule untouched, and it matches
+  the option's own words about writing into Forager.
+- (b) In Forager-iOS; Android takes it by a composite build or an artifact at a pinned commit.
+- (c) In a new third repository.
+- (d) Either side, as a source copy with a check. *Mine:* may not meet "one copy" (part 1); listed, not recommended.
+
+**Q2. If (a): which Forager commit does iOS build from?**
+- (a) `main`, so iOS ships only domain code that has passed Forager's promotion gate. *Mine: recommended.*
+- (b) `pre-main`, current but not yet approved for public use.
+
+**Q3. The word that changes this repository's `CLAUDE.md` rule** ("Nothing for the iOS app is written to Forager's
+record or to slayer8366/Forager"). Every answer to Q1 needs some writing into Forager (part 1). Only the owner changes
+it:
+- (a) Keep the rule; each move in Forager is Forager's own work, asked for by a request file the owner hands over, as
+  the Kotlin move was.
+- (b) Change it so this repository's sessions may write to Forager, under Forager's rules.
+
+**Q4. Who writes, reviews and merges the Android side of a move?** Not ruled for this. The owner's word for the Kotlin
+move: "Forager's own planner and coder" (RECORD -214).
+- (a) "Forager's own planner and coder", as the owner said for the Kotlin move: Forager's planner dispatches, its
+  coder builds, Sorrel reviews, the owner gives the merge word.
+- (b) This repository's planner and coder, under Forager's rules.
+
+**Q5. Which piece moves first?** Not ruled.
+- (a) `SoilMoistureScale.kt`, as a pipe-cleaner. *Mine: recommended.*
+- (b) `NavigationWords.kt`, which a user sees on the navigation card.
+- (c) Another the owner names.
+
+**Q6. Do the Android tests stay in `:app` when their code moves?** Not ruled.
+- (a) Yes: they keep their names and Forager's CI keeps counting them; the iOS side gets renamed copies. *Mine:
+  recommended (F1, F3).*
+- (b) No: they move with the code and are renamed, and Forager's CI is changed to count the module.
+
+**Q7. When does the first move start?** The owner's ruling on the Kotlin move: "Both on branches, one merge word"
+(RECORD -214).
+- (a) After the one merge word lands both repositories on "2.4.21". *My reading:* this keeps one compiler on both
+  sides and is the plan's own gate (RECORD -217, "Sharing the domain (phase B) needs both repositories on one
+  Kotlin").
+- (b) Before it, at 2.3.10's language level, accepting part 2's stdlib caveat for options (b) and (c) of Q1.
+
+## Disclosures
+
+### Confirmed against inferred
+
+Confirmed in this session by command and output: the bases (part 0); every Forager build and CI line cited; the four
+consumer trials and the producer run (part 2, T1, C1 to C4, C3b), each after `clean` with predictions written first;
+C3's silent compile by the 2.3 plugin, from `@Metadata` in the jar; the `test` and `check` dry runs; the 13 characters
+Kotlin/Native refused and the test-name counts (F1); the `internal` instance in `CivilTwilight.kt` and its three
+callers (F2; the count of 42 is a name match); CI's two XML folders (F3); the candidates' imports, callers and tests;
+KSP's Maven metadata; the empty `ANDROID_HOME`. Read and not re-run: the 2026-10-29 Android consumer trial and the
+Phase 1 report; the Kotlin move audit; Kotlin's `KotlinPlatformType.kt` at two tags; Google's KMP plugin page.
+Inferred: everything marked **[I]**, notably the CI and review consequences of options B and C, the revert paths, and
+that `testDebugUnitTest` would not reach the module under AGP.
+
+### Could not determine
+
+- Whether a real Android build resolves the `jvm` variant through a project or composite dependency (only through a
+  published artifact, by another session). Needs an Android SDK.
+- Whether Forager is readable from this repository's CI (option A1 and A2), and whether this repository is readable
+  from Forager's (B1).
+- Whether a git submodule inside Forager's checkout leaves `git status --porcelain` empty in CI, so the APK's version
+  is not marked `.dirty`.
+- Whether KSP 2.3.14 runs Room under Kotlin 2.4.21 (Forager's Kotlin move's question).
+- How many of the 42 `internal` names are real cross-file references.
+- The 4 domain `@Test` methods the name script did not match.
+
+### Premises in this dispatch, the plan or the port map that were wrong
+
+- **The plan:** "Whether the Android app can build against the port as it is built today, which has no Android
+  target" is listed as not known (section 4). It was answered for a published artifact on 2026-10-29, with an Android
+  build at Forager's settings, and recorded in the Phase 1 report (`2026-10-28-brouter-port-verify.md:576`-`:585`).
+  Not known is only the project and composite route under real AGP.
+- **The dispatch** says the plan lists this as not known, which is true of the plan; the premise behind it, that no
+  trial exists, is not.
+- **The port map:** S0 ("shared as it is") does not account for `internal` visibility. `CivilTwilight.kt` is S0 and
+  cannot move alone (F2). It also does not account for test names: 166 of the 191 domain test files hold a name
+  Kotlin/Native refuses, so "plain JVM, common imports only … yes, after JUnit 4 is replaced" (`domain.md` part 5) is
+  short of what a `commonTest` needs.
+- **My own prediction for C3** (one build cannot hold two Kotlin plugin versions) was wrong; part 2 records what
+  happened instead.
+
+### Decided beyond scope
+
+- Two trials (T1, the consumer runs; T2, the name characters) and two scripts (candidates, and test names and
+  `internal`) were written in scratch and are not committed. Gradle 9.7.0 was downloaded into scratch, checked against
+  its published SHA-256.
+- `planner-profile.md` lines 5 and 19 to 31 (the role names) were read, beyond the section the dispatch names.
+- `ci.yml` was read beyond its build steps, for the summary's XML folders and the skip allowlist.
+- Questions Q2, Q6 and Q7 in part 8 were added to the dispatch's four, because each changes what a move does.
+- Commit trailer: the dispatch's `Co-Authored-By: Claude <noreply@anthropic.com>` was used on every commit, as it
+  requires, in place of the session's default attribution lines.
