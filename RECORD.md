@@ -8255,3 +8255,23 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **What still gates the work.** Sharing the domain (phase B) needs both repositories on one Kotlin. Forager's `pre-main` is still on the 2.3 pin, the request for Forager's planner (-214) has not been acted on as far as the remote shows, and the one merge word has not been given.
 
 **Notes:** Written by the planner session by hand. Next free ID -218.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-218
+**Timestamp:** 2026-11-29T15:44Z
+**Continues:** 2026-10-28-217, 2026-10-28-153
+**Title:** The owner's word to prepare the sharing proposal now; dispatched as a read-only pre-build
+
+**The owner, verbatim:** asked "Do you want me to prepare the sharing proposal now, so it is ready when the Kotlin move lands?", the owner answered "Yes, prepare the sharing proposal now".
+
+**What it is.** The plan's item B1: a proposal to the owner before anything is written into Forager, on which repository holds the shared module, how the Android build uses it, who dispatches the Android side, and the first piece to move. The ruling it serves is "Share the domain now (Recommended)" (-153), which is not reopened.
+
+**What it is not, the planner's reading.** Not a word to write into slayer8366/Forager, and not a change to this repository's rule against doing so. The proposal lays out what the owner would be allowing.
+
+**Dispatched.** `docs/dispatches/2026-11-29-sharing-proposal-prebuild.md` on the record branch, session 90, read-only, one output file `docs/research/2026-11-29-sharing-proposal.md`. No results yet.
+
+**State, from the remotes on 2026-11-29.** Unchanged since -217: Forager `pre-main` `f29db48`; here `app` `820224b`, `app-kotlin` `e427d84`, `main` `d127d66`.
+
+**Notes:** Written by the planner session by hand. Next free ID -219.
