@@ -324,3 +324,108 @@ and this repository's rule against writing to Forager has to change for at least
 request file in this repository (`docs/requests/2026-11-19-forager-kotlin-move-request.md`), handed to Forager's
 planner by the owner. The same would work for moves **[I]**. That request has not been acted on as far as Forager's
 remote shows: `pre-main` is still on the 2.3 pin (part 2) **[C]**.
+
+## 4. Which piece moves first
+
+### Three findings that shape any first piece
+
+**F1. Kotlin/Native refuses most of Forager's test names [C].** Forager names tests in backticks with commas and
+parentheses. Copied into `commonTest`, `compileTestKotlinIosSimulatorArm64` failed with five errors of the form
+"Name contains illegal characters: ","" (`s90/logs/t1-shared.log`; `NavigationWordsTestCommon.kt:22:9` the first). The
+same names compile and run on the JVM (22 tests green in the same run). A probe of 29 characters in test names on
+Kotlin 2.4.21 (`s90/t2/`, `s90/logs/t2-names.log`) refused 13 on iOS: `, ( ) % & ? # * @ $ | ~ {`; and accepted the
+space, `' " - ° + = ! ^ → — … “ ×`. A script over the export's test sources (`@Test` followed by a backticked name)
+counted:
+
+| Scope | Files | Backticked `@Test` names | Names with a refused character | Files holding one |
+|---|---|---|---|---|
+| `app/src/test/.../domain` | 191 | 1,337 | 677 | 166 |
+| all of `app/src/test` | 1,024 | 6,573 | 3,574 | 831 |
+
+(The port map counted 1,341 `@Test` methods in the domain's tests, `domain.md` part 5; the 4 not here are not
+backticked or not matched by this pattern, not checked.) **So a test cannot move to `commonTest` with its name
+unchanged in about half the cases, and a renamed test breaks a before-and-after test-list comparison by name.** This
+decides part 6's standard: the Android tests stay as they are, by name, and the iOS test is a separate, renamed
+`kotlin.test` copy.
+
+**F2. `internal` stops a file from moving alone [C for the instance; the count is a name match].** Kotlin's
+`internal` is per module. `CivilTwilight.kt:65` declares `internal fun sunAltitudeDegrees`, called from
+`ComputeSundownCountdownUseCase.kt:79`, `SunCrossing.kt:154` and `SundownLine.kt:126`, all staying in `:app` if
+`CivilTwilight.kt` moves alone; they would stop compiling. A script found 33 domain files declaring `internal`, 80
+names, 42 of them spelled in some other main or test file. That is a name match, not a reference trace (common words
+such as `anchor` and `rank` inflate it), so it says only that the problem is not rare. **The port map's classes do not
+cover this:** `CivilTwilight.kt` is S0, "(imports only)" (`domain.md`, row 18), and none of its blocker families is
+visibility.
+
+**F3. Forager's CI would not see a moved test [C, from `ci.yml`].** CI runs `testDebugUnitTest
+testDebugUnitTestOlderSdks` (`ci.yml:221`) and its summary reads XML only from `app/build/test-results/` for those two
+tasks (`ci.yml:274`-`:286`). It hardcodes no count, and says so: "No expected count is hardcoded … so the per-suite
+table above is what makes a drop visible to a human" (`ci.yml:335`-`:337`, comment). A test moved into a shared
+module's `jvmTest` would stop running in Forager's CI and the run would stay green with a smaller total, unless the
+same change adds the module's test task and its XML folder. This is the family Forager's `CLAUDE.md` names, "A check
+that passes because it never saw the data that could fail it". **Keeping the Android tests in `:app` avoids it
+entirely:** they test the shared code through the dependency (trial C1 to C4: Forager's two test files, unchanged,
+11 tests green in the consumer against the shared jar).
+
+### What a first piece must do
+
+From the dispatch: small; plain JVM tests; depends on nothing blocked; exercises the whole path once (move, both
+builds green, Android tests still passing, the same code running in an iOS test). From the findings: no `internal`
+used from outside the file; nothing it names left behind in `:app`; its Android tests left in `:app` by name.
+
+### Candidates (premises from the port map checked here; each file opened)
+
+**Candidate 1, `domain/SoilMoistureScale.kt`** (34 lines; `enum class SoilMoistureLevel` and `object
+SoilMoistureScale` with two thresholds and `levelOf`).
+- Port map: S0, "(imports only)" (`domain.md`, row 149) **[R]**. Here: no import, no `internal`, no reference to any
+  other domain file; it compiled alone in `commonMain` for `jvm`, `iosArm64` and `iosSimulatorArm64` (trial T1)
+  **[C]**.
+- Tests: `domain/SoilMoistureScaleTest.kt`, 3 tests, JUnit 4, imports only `org.junit` **[C]**. Also named by
+  `ui/availability/SeasonalChartModelsTest.kt` (plain JUnit with `java.time`, no runner annotation in its imports)
+  **[C]**.
+- Callers in `:app`: `ui/availability/AvailabilityTripWindowsUi.kt`, `AvailabilitySeasonalUi.kt`,
+  `SeasonalBarChart.kt`, `SeasonalChartModels.kt` (`grep -rlE "SoilMoistureScale|SoilMoistureLevel"`) **[C]**.
+- What it exercises: the whole path, with the least that can go wrong. Not safety logic; its thresholds are marked
+  in the file as "a proposal awaiting the owner" (`SoilMoistureScale.kt:12`).
+
+**Candidate 2, `domain/NavigationWords.kt`** (106 lines; the turn bands, `turnFor`, `turnWords`, `turnDegrees`,
+`turnText`, `DistanceKind`).
+- Port map: S0, "(imports only)" (`domain.md`, row 107) **[R]**. Here: one import, `kotlin.math.roundToInt`; no
+  `internal`; no reference to another domain file outside KDoc (`[RouteHome]`, `[relativeBearingDegrees]` are KDoc
+  links and do not compile); compiled alone in all three targets (T1) **[C]**.
+- Tests: `domain/NavigationWordsTest.kt`, 8 tests, JUnit 4 only **[C]**. Its names hold commas, so its iOS copy is
+  renamed (F1). 24 test files name one of its declarations, 10 of them with a `@RunWith` (Robolectric UI tests); all
+  stay in `:app` and keep running against the moved code **[C, by grep]**.
+- Callers: 17 main files in `:app`, in `domain/nextturn/` and `ui/availability/` (the navigation card) **[C]**.
+- What it exercises beyond candidate 1: a file the navigation card reads on screen, `Float` remainder and
+  `roundToInt` on both runtimes, and a degree sign in strings.
+
+**Candidate 3, not first: `domain/CivilTwilight.kt`** (124 lines, the sun's altitude for night mode and the sundown
+line). Port map S0 (row 18) **[R]**. It cannot move alone, because of F2, and it carries `acos`, `asin`, `cos`, `sin`
+and `tan` (`CivilTwilight.kt:3`-`:7`), whose last bits can differ between the JVM and iOS (Phase 1, H). Its test
+imports `java.time.LocalDateTime` and `ZoneOffset` (`CivilTwilightTest.kt:7`-`:8`), which is fine in `:app` and not in
+`commonTest`. *My reading:* it is a good second or third move, together with its three callers or with
+`sunAltitudeDegrees` made public, and the first that would show whether the sundown arithmetic agrees across
+platforms. Not first.
+
+**My recommendation (mine, not a ruling): candidate 1 first, as a pipe-cleaner; candidate 2 next, in its own move.**
+Candidate 1 proves the path with nothing at stake. If the owner wants the first move to carry something a user sees,
+candidate 2 alone is the smallest such file found.
+
+### What would prove the move changed nothing on Android, per candidate
+
+The general standard is part 6. For these two specifically:
+- **The test list:** the sorted `(classname, name)` list from both Forager test tasks' JUnit XML, before and after,
+  diffs to 0 lines, and every count (tests, failures, errors, skipped, suites) is equal. With the tests left in `:app`
+  this is a direct comparison, which F1 and F3 would otherwise break.
+- **The class still ships:** `com.zynergylabs.forager.app.domain.SoilMoistureScale` and `SoilMoistureLevel` (for
+  candidate 2, `NavigationWordsKt`, `Turn`, `TurnBand`, `TurnSide`, `DistanceKind`) are present in the debug APK's dex
+  before and after, read from the APK, not assumed from the build **[I: the means, for example `apkanalyzer dex
+  packages`, not tried here]**.
+- **The outputs:** the tests already pin literal outputs (`SoilMoistureScaleTest`'s thresholds,
+  `NavigationWordsTest`'s "slight left 10°" and its band edges), so equal test results are equal outputs on the tested
+  cases. A planted change, one threshold in the moved file, must turn a named test red in `:app`, read from a build
+  log with no compile errors, with the file then restored from a saved copy, not from git (Forager's `CLAUDE.md`,
+  Testing, the revert-runner rule).
+- **The stdlib:** `releaseRuntimeClasspath` resolves the same `kotlin-stdlib` version before and after (part 2's
+  stdlib movement).
