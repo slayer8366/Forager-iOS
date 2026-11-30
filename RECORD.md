@@ -8397,3 +8397,23 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - **This repository's half:** `app-kotlin` at e427d84, unchanged since -215.
 - **Open for the owner:** the one merge word. Nothing has run on a phone, and the Kotlin move did change the compiled Android app.
 **Notes:** Written by the planner session by hand. Next free ID -225.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-225
+**Timestamp:** 2026-11-30T20:13:56Z
+**Continues:** 2026-10-28-224, 2026-10-28-220
+**Title:** The owner: phone build before the merge word; "Keep going on the port and cascade the branches"; the first shared piece starts now, stacked
+**The owner's words, 2026-11-30, in order.**
+- Asked for the one merge word, with the options "Merge both", "Phone build first" and "Not yet": **"Phone build first"**. Nothing is merged. The steps and the warning about not uninstalling are in Forager's record -2215.
+- Then, unprompted: **"Keep going on the port and cascade the branches so we can cleanly merge"**.
+- Asked whether that changes the ruling of -220 that the first shared piece starts "After the one merge word", with the options "After the one merge word" and "Start it now, stacked": **"Start it now, stacked"**. The owner changed their own ruling; -220's fourth line is superseded by this, and its other three stand.
+
+**The planner's reading of "cascade", labelled as the planner's:** each new branch is cut from the head of the unmerged branch it depends on, so they merge in order without conflict. Here: `app-a2-1` from `app-kotlin` (e427d84). In Forager: `shared-soil-moisture` from `kotlin-2-4-21` (Forager record -2216, dispatch 2026-11-30-05).
+
+**What starts.** A2-1, the map wrapper as a linked dependency with nothing drawn: `docs/dispatches/2026-11-30-a2-1-map-dependency.md`. The iOS test of the shared piece follows once Forager's stacked branch exists to pin.
+
+**A planner's call, for the owner to keep or strike:** while Forager's shared branch is unmerged, this side pins a commit on that branch, not on Forager's `pre-main` or `main`; the pin moves to `pre-main` when the branch merges.
+
+**Notes:** Written by the planner session by hand. Next free ID -226.
