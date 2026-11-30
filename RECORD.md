@@ -8356,3 +8356,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - No pull request is opened in Forager unless the owner asks; CI is started on the branch by hand.
 
 **Notes:** Written by the planner session by hand. Next free ID -222.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-222
+**Timestamp:** 2026-11-30T15:51:16Z
+**Continues:** 2026-10-28-221
+**Title:** Forager's half of the Kotlin move is built on a branch and matches its baseline; under review, nothing merged
+**Result:**
+- **Where it is recorded:** Forager's own record, entries -2209 (intent) and -2210 (outcome), branch `records-after-173` at 5bb44ebd8. This entry points there and repeats only what the port depends on.
+- **State, verified by the planner from Forager's remote and CI:** Forager branch `kotlin-2-4-21` at 29838c112, from pre-main f29db48a2. Only the Kotlin pin moved; the whole difference is the version catalog and a completion report. Baseline run 46440593321 and move run 46444901065 are both green: 7679 tests in 1160 suites, 0 failures, 24 skipped, the per-suite table identical line for line. One job in the move run failed once on an outside download error and passed when run again alone.
+- **Both halves now exist on branches:** Forager `kotlin-2-4-21` and this repository's `app-kotlin` at e427d84 (-215). Neither is merged. The owner: "Both on branches, one merge word".
+- **Open:** Forager's reviewer has the branch now (Forager dispatch 2026-11-30-02). Neither CI log on Forager's side prints the compiler version; the evidence that the new compiler ran is the coder's reading of class metadata, not yet verified by the planner. Whether KSP at its present version is supported with this Kotlin, as distinct from accepted by the build, is not established. Nothing was run on a phone.
+**Notes:** Written by the planner session by hand. Next free ID -223.
