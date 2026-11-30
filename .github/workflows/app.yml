@@ -118,6 +118,22 @@ jobs:
           fi
           [ "$fail" = 0 ] && echo "OK: the framework was linked in this job and its binary is arm64"
           exit "$fail"
+      # A2-1 (RECORD -225; docs/audits/2026-11-19-app-phase-a2/a2-1.md): MapLibre Native's C library must be in the linked
+      # framework, not merely declared. Fails unless nm shows _mln_c_version defined (T) in the framework's binary.
+      - name: MapLibre Native in the framework (A2-1, gating)
+        run: |
+          BIN=app/build/bin/iosSimulatorArm64/debugFramework/ForagerApp.framework/ForagerApp
+          if [ ! -f "$BIN" ]; then echo "FAIL: no binary $BIN"; exit 1; fi
+          nm -g "$BIN" > build/a2-1-framework-nm.txt 2> build/a2-1-framework-nm.err || echo "(nm exit $?)"
+          echo "nm lines: $(wc -l < build/a2-1-framework-nm.txt | tr -d ' ')"
+          n=$(grep -cE ' T _mln_' build/a2-1-framework-nm.txt || true)
+          grep -E ' T _mln_c_version$' build/a2-1-framework-nm.txt || true
+          if grep -qE ' T _mln_c_version$' build/a2-1-framework-nm.txt; then
+            echo "OK: the framework defines _mln_c_version (MapLibre Native's C library is in it; $n mln_ functions defined)"
+            exit 0
+          fi
+          echo "FAIL: the framework does not define _mln_c_version ($n mln_ functions defined)"
+          exit 1
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |
@@ -287,6 +303,36 @@ jobs:
           python3 -I tools/png-region.py build/a1-3/after.png --colour E0218A --tolerance 8 --threshold 0.98 || rc=$?
           if [ "$rc" = 0 ]; then echo "OK: the colour check passed on after.png (E0218A, tolerance 8, threshold 0.98)"; exit 0; fi
           echo "FAIL: the colour check on after.png exited $rc (E0218A, tolerance 8, threshold 0.98)"
+          exit 1
+      # A2-1 (RECORD -225; docs/audits/2026-11-19-app-phase-a2/a2-1.md), after A1's gates so those run first and unchanged.
+      # The app's own code must define _mln_c_version: the framework is static, so it reaches the app only through the
+      # call in MapEngineLink.kt. In a Debug build Xcode may put the code in ForagerApp.debug.dylib; both files are read.
+      - name: MapLibre Native in the app's code (A2-1, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          APP=build/xcode/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          mkdir -p build/a1-3
+          found=""
+          for f in "$APP/ForagerApp" "$APP/ForagerApp.debug.dylib"; do
+            if [ ! -f "$f" ]; then echo "not present: $f"; continue; fi
+            ls -la "$f"
+            nm "$f" > build/a1-3/a2-1-nm.txt 2>&1 || echo "(nm exit $?)"
+            if grep -E ' [Tt] _mln_c_version$' build/a1-3/a2-1-nm.txt; then found="$found $(basename "$f")"; fi
+          done
+          du -sk "$APP"
+          if [ -n "$found" ]; then echo "OK: the app's code defines _mln_c_version (in$found)"; exit 0; fi
+          echo "FAIL: neither the app's executable nor its debug dylib defines _mln_c_version"
+          exit 1
+      # The line MainViewController prints from that call, in the stdout A1's launch step captured. Exact, so a different
+      # ABI version (the binding expects 0) fails too.
+      - name: The app printed MapLibre Native's C ABI version (A2-1, gating)
+        if: ${{ !cancelled() && env.UDID != '' }}
+        run: |
+          OUT=build/a1-3/app-stdout.txt
+          WANT='A2-1: MapLibre Native C ABI version 0'
+          grep -n '^A2-1: ' "$OUT" || true
+          if grep -qxF "$WANT" "$OUT"; then echo "OK: the app printed '$WANT'"; exit 0; fi
+          echo "FAIL: no line '$WANT' in the app's stdout"
           exit 1
       - name: Printed, not gating - the PNGs, the install, the process, crash reports
         if: ${{ !cancelled() && env.UDID != '' }}

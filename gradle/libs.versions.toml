@@ -15,6 +15,10 @@ atomicfu = "0.33.0"
 # Compose Multiplatform for :app (A1-1; pre-build section 2, RECORD -201 T2): the newest stable line whose stated Kotlin minimum for
 # iOS (2.3) Kotlin 2.3.10 meets. runtime, foundation and ui only; no Material3 (an alpha in 1.12.2).
 composeMultiplatform = "1.12.2"
+# MapLibre Compose for :app (A2-1, RECORD -225; docs/audits/2026-11-19-app-phase-a2/a2-1.md): the 0.20 line's first release,
+# built with Kotlin 2.4.20 and Compose Multiplatform 1.12.1, both met by the pins above. It brings MapLibre Native's FFI and its
+# Metal runtime (a static C library in a klib) at the version its module requires; that version is not pinned here.
+maplibreCompose = "0.20.0"
 
 [libraries]
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
@@ -23,6 +27,7 @@ jacoco-core = { module = "org.jacoco:org.jacoco.core", version.ref = "jacoco" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
+maplibre-compose = { module = "org.maplibre.compose:maplibre-compose", version.ref = "maplibreCompose" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
