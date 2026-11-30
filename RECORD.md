@@ -8471,3 +8471,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - **Still to run:** the engine's `ios-smoke` on B and C, cancelled once each for lack of a macOS runner; `ios-memory` succeeded on both. B's `app-bundle` never ran. The planner started a rerun of the failed jobs on runs 46506713338, 46507169530 and 46506713317 at the timestamp. No commit was pushed.
 **Notes:** Written by the planner session by hand. Next: the smoke comparison, then a review by a fresh session on a different model. Next free ID -229.
 **Correction, appended:** the PASS line above was first committed (176baa5) with the share as the log prints it, a number with four decimals, which the coordinate scan flags. It is a pixel share, not a coordinate. The token is reworded in a following commit so the scan prints 0; nothing else in the entry changed.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-229
+**Timestamp:** 2026-11-30T23:31:20Z
+**Continues:** 2026-10-28-228
+**Title:** A2-1: every job has now run on baseline and change, and the engine's tests are the same on both; sent to review
+**Result, read by the planner from GitHub and the job logs:**
+- All four runs end success after reruns of jobs that had been cancelled for lack of a macOS runner: B app 46506713317 (attempt 3) and brouter 46506713338 (attempt 2); C app 46507169504 (attempt 3) and brouter 46507169530 (attempt 3). No commit was pushed to restart any of them.
+- **Engine smoke on the simulator, B job 142219338556 against C job 142243980578:** 32 suites and 68 tests on each, no suite with a failure or error, the suite lines identical and the 68 case lines identical (the planner's extraction from the XML the logs print); both print `OK on the iOS simulator: all 25 classes ran` and `OK: all 2 classes ran`; no compile-error line in either. Simulator-checked.
+- `ios-memory`, `jvm` and `jvm-production` succeeded on both; their case lists were compared by the coder for the two JVM jobs and not by the planner; `ios-memory` was compared by nobody yet. That goes to the reviewer.
+- **Review dispatched:** `docs/dispatches/2026-11-30-a2-1-review.md`, a fresh session on a different model from the coder.
+**Notes:** Written by the planner session by hand. Next free ID -230.
