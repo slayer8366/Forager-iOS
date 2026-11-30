@@ -8485,3 +8485,21 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - `ios-memory`, `jvm` and `jvm-production` succeeded on both; their case lists were compared by the coder for the two JVM jobs and not by the planner; `ios-memory` was compared by nobody yet. That goes to the reviewer.
 - **Review dispatched:** `docs/dispatches/2026-11-30-a2-1-review.md`, a fresh session on a different model from the coder.
 **Notes:** Written by the planner session by hand. Next free ID -230.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-230
+**Timestamp:** 2026-11-30T23:47:06Z
+**Continues:** 2026-10-28-229
+**Title:** The review of A2-1: no blocking finding; a correction to -228 (the app already holds most of the map engine); ready for the owner's word after `app-kotlin`
+**Result:**
+- **Where:** `docs/audits/2026-11-19-app-phase-a2/a2-1-review.md` (493 lines) on `app-a2-1`, now at 6411ae8 (read from the remote by the planner); three commits above 272e607, that one file only, project trailer on each, no run started by them. `app` 820224b and `app-kotlin` e427d84 unmoved.
+- **Verdict, the reviewer's:** blocking, none. One line: the evidence supports merging `app-a2-1` into `app` after `app-kotlin`, on the owner's word, with caveats.
+- **A correction to -228 and to the coder's report.** -228 said "a full link of the engine (one small function is pulled in)" was not shown. By the reviewer's reading of the change's own build artifact, the app's debug library defines 303 of the engine's 315 C functions and about twelve and a half thousand engine C++ symbols, against none on the revert, and grew by about twelve and a half megabytes. So a near-full link of the engine against the Xcode in use has already happened with no linker error, and the app loaded on the simulator. Why the linker kept so much is not determined. **Not verified by the planner.**
+- **The link-time figure in -227 is not an effect of the change:** it rested on one job each on runners of different speed; the same link inside the app job took about four and a half minutes on the change against about five and a half on the baseline (the reviewer's reading). The build-time cost is unknown.
+- **Confirmed by the reviewer's own extraction, baseline against change:** `jvm` 262 in 116 suites, `jvm-production` 3 in 2, `ios-smoke` 68 in 32, `ios-memory` 5 in 5, lists identical, nothing failed or skipped; A1's eight gate lines identical in text; the three new gates pass on the change and fail on the revert on builds that compiled. Simulator-checked. The engine module's dependency resolution is unchanged.
+- **Should-fix, none needing a code change before a merge:** the coder's report still says the app job never ran, and is to be marked superseded; **licence notices are owed before any release** (every licence read is permissive, none copyleft; the app has no notices file or acknowledgements screen).
+- **Notes carried:** the device build is compiled but never linked, so the engine's device library is untested; the engine binary arrives through Maven with no pin or dependency verification here; coroutines, atomicfu and lifecycle under A1's screen moved to newer versions and only A1's one-colour screen vouches for them; the wrapper's publisher states no supported Kotlin or Compose range, so the pairing is accepted by the tools, not stated as supported; the planner's acceptance of the lifted libraries came before the app job had run.
+- **Not verified by anyone:** anything on an iPhone; release size; any map drawn.
+**Notes:** Written by the planner session by hand. Open for the owner: the merge word for `app-a2-1`, after `app-kotlin`. Next step when started: A2-2, cut from `app-a2-1`. Next free ID -231.
