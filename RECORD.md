@@ -8455,3 +8455,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - **The planner's calls, for the owner to keep or strike:** the lifted libraries are accepted, on the condition (met, by the coder's account) that the engine module's resolution does not change and no catalog pin resolves away from its pin; the wrapper's engine package is not pinned separately in the catalog, since the wrapper's own metadata fixes it.
 **Forager's first shared piece.** Forager branch `shared-soil-moisture` at bc99ea373, stacked on `kotlin-2-4-21`: a `:shared` module with `SoilMoistureScale.kt` moved unchanged, CI identical to its baseline, a planted change turning five app tests red. Verified by the planner; under Forager's review (Forager record -2218). **For this side:** the commit to pin for an iOS test of the piece is on that branch. Not shown anywhere yet: that `:shared` compiles for iOS.
 **Notes:** Written by the planner session by hand. Supersedes -226 where they differ. Next free ID -228.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-228
+**Timestamp:** 2026-11-30T22:07:31Z
+**Continues:** 2026-10-28-227
+**Title:** A2-1's app job ran on its third attempt: the app launches with the map engine linked, simulator-checked; the engine's simulator smoke job still to run
+**Result, read by the planner from job 142199840316's log (run 46507169504, attempt 3, commit cb5ee99; 2462 lines, 0 compile-error lines):**
+- A1's lines, unchanged in kind: `OK: the selected Xcode is Xcode 26.2` (179); `** BUILD SUCCEEDED **` (1298); `OK: ForagerApp.app built unsigned for the simulator, com.zynergylabs.forager.ios.dev, 'Forager dev', arm64, framework linked inside xcodebuild` (1387); the control, `png-region: FAIL: 98/2530188 pixels … within 24 of E0218A` then `OK: the control: the colour check failed on before.png (exit 1)` (2055, 2056); `A1: first frame drawn` (2094) and its OK (2096); `png-region: PASS: 2530188/2530188 pixels (1.0000) within 8 of E0218A` and its OK (2127, 2128).
+- A2-1's new lines: the app's stdout holds `A2-1: MapLibre Native C ABI version 0` (2093), printed before the first frame; `OK: the app's code defines _mln_c_version (in ForagerApp.debug.dylib)` (2155); `OK: the app printed 'A2-1: MapLibre Native C ABI version 0'` (2172).
+- **So, simulator-checked:** with the wrapper linked, the app builds, launches, draws A1's screen and calls into the map engine. Not shown: any map drawn; a full link of the engine (one small function is pulled in); anything on an iPhone.
+- **The coder's revert run stands as the control** (the same three new gates failing on builds that compiled); its lines were not re-read by the planner.
+- **Still to run:** the engine's `ios-smoke` on B and C, cancelled once each for lack of a macOS runner; `ios-memory` succeeded on both. B's `app-bundle` never ran. The planner started a rerun of the failed jobs on runs 46506713338, 46507169530 and 46506713317 at the timestamp. No commit was pushed.
+**Notes:** Written by the planner session by hand. Next: the smoke comparison, then a review by a fresh session on a different model. Next free ID -229.
