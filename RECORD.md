@@ -8336,3 +8336,23 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - Nothing can start on this side until the owner hands the Kotlin request to Forager's planner.
 
 **Notes:** Written by the planner session by hand. Next free ID -221.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-221
+**Timestamp:** 2026-11-30T14:31Z
+**Continues:** 2026-10-28-220, 2026-10-28-214
+**Title:** The owner changes who does Forager's side: "You work both sides"
+
+**The owner, verbatim.** After -220 the planner wrote that nothing could start until the owner handed the Kotlin request to Forager's planner. The owner: "You have access right now, go ahead and do it". Asked which was meant, with the earlier ruling quoted ("Forager's own planner and coder") as the first option, the owner answered in their own words: "You work both sides".
+
+**What this changes.** It replaces "Forager's own planner and coder" (-214 for the Kotlin move, -220 for sharing), by the owner. This session now plans Forager's side of the port as well as this one.
+
+**The planner's reading, labelled as such.**
+- Forager's side is worked under Forager's own rules, not this repository's: a dispatch file in `prompts/preserved/`, an intent in Forager's `RECORD.md` on `records-after-173`, Hazel builds on a branch to green CI, Sorrel reviews on a different model, and a merge only on the owner's word.
+- Forager's own changes (its Kotlin pin, later its shared module) are recorded in Forager's record, because they are Forager's changes. What concerns the iOS app stays recorded here. The line in this repository's `CLAUDE.md`, "Nothing for the iOS app is written to Forager's record or to slayer8366/Forager", is read as still holding for iOS matters; the planner does not edit `CLAUDE.md` on its own reading.
+- Unchanged: "2.4.21"; "Both on branches, one merge word"; "In Forager (Recommended)"; "SoilMoistureScale (Recommended)"; "After the one merge word". So only the Kotlin move starts now in Forager. The shared module waits for the merge word.
+- No pull request is opened in Forager unless the owner asks; CI is started on the branch by hand.
+
+**Notes:** Written by the planner session by hand. Next free ID -222.
