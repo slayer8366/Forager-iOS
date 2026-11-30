@@ -8417,3 +8417,23 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **A planner's call, for the owner to keep or strike:** while Forager's shared branch is unmerged, this side pins a commit on that branch, not on Forager's `pre-main` or `main`; the pin moves to `pre-main` when the branch merges.
 
 **Notes:** Written by the planner session by hand. Next free ID -226.
+
+---
+
+**Kind:** handoff
+**ID:** 2026-10-28-226
+**Timestamp:** 2026-11-30T20:15:12Z
+**Continues:** 2026-10-28-225
+**Title:** Handoff for the session that resumes the port on the owner's new rig
+**The owner's word, 2026-11-30, verbatim:** "I have a new rig being set up that will resume port work, and I'll merge when emulator results return".
+**The planner's reading, labelled as such:** a new session on other hardware takes over planning the port; the merge word for the Kotlin move waits on Android emulator results from that rig. Not asked: whether the emulator replaces the phone check ("Phone build first", -225).
+**Read first:** this repository's `CLAUDE.md`, then Forager's `CLAUDE.md` on `pre-main` and its `docs/process/planner-profile.md`. The owner's "You work both sides" (-221) means the port's planner also plans Forager's side, under Forager's process, in Forager's record (branch `records-after-173`; handoff entry -2217 there).
+**State, read from the remote at the timestamp above:**
+- `main` d127d66: the record through -198. Entries -199 onward are on `ccr-8ee6e614-32enzt` only and reach `main` by a pull request on the owner's word; none is open.
+- `app` 820224b; `app-kotlin` e427d84: Kotlin 2.4.21, both workflows green, counts identical to its baseline (-215). **Not merged; it merges with Forager's `kotlin-2-4-21` on the owner's one word** ("Both on branches, one merge word").
+- `app-a2-1`: dispatch `docs/dispatches/2026-11-30-a2-1-map-dependency.md` (-225), stacked on `app-kotlin`. A coder session was started at about 2026-11-30T20:15:12Z and had not reported when this was written. If the branch exists, its report is `docs/audits/2026-11-19-app-phase-a2/a2-1.md` on it. **Nothing about its result is known to this entry.** Verify from the remote and CI, record, then a review by a fresh session on a different model, before anything goes to the owner.
+- `brouter-port` 382204f, `brouter-port-5b` 4880b10: unchanged.
+**Next steps in order, each its own dispatch:** A2-2 (a local one-colour style drawn), A2-3 (the project's style over the network; the tile server's address goes in a repository variable the owner sets, never in a file or log: "Share it, keep address out of the repo"), A2-4; and an iOS test of `SoilMoistureScale` against a pinned commit of Forager's `shared-soil-moisture`, simulator-checked. New branches are cut from the head of the unmerged branch they depend on (the owner's "cascade", the planner's reading in -225).
+**Open, carried:** Xcode in CI is below the version Kotlin 2.4.21 was tested with (its own step, K-4); the 15 owner questions in `docs/research/2026-11-28-port-map/SUMMARY.md`; the plan's counts are stale (900 files, 21 migrations); the alpha ruling on `png-region.py` is the planner's and not made.
+**Working rules that cost time when missed:** GitHub through `gh api` REST only; every commit ends with the project trailer and names no model or session; the coordinate scan flags any number with four or more decimals; every iOS result is "simulator-checked"; subagent hand-backs are verified from the remote before they are recorded; the owner's words are quoted verbatim and a planner's reading is labelled.
+**Notes:** Written by the planner session by hand. This session keeps working until the new one takes over; later entries supersede this one where they differ. Next free ID -227.
