@@ -13,7 +13,8 @@ name: app
 on:
   push:
     # app-kotlin added for the Kotlin move's branch (RECORD -214: "Both on branches, one merge word"), session 89.
-    branches: [app, app-kotlin]
+    # app-a2-1 added for A2-1, stacked on app-kotlin (RECORD -225, dispatch 2026-11-30-a2-1-map-dependency).
+    branches: [app, app-kotlin, app-a2-1]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
