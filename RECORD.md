@@ -8370,3 +8370,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - **Both halves now exist on branches:** Forager `kotlin-2-4-21` and this repository's `app-kotlin` at e427d84 (-215). Neither is merged. The owner: "Both on branches, one merge word".
 - **Open:** Forager's reviewer has the branch now (Forager dispatch 2026-11-30-02). Neither CI log on Forager's side prints the compiler version; the evidence that the new compiler ran is the coder's reading of class metadata, not yet verified by the planner. Whether KSP at its present version is supported with this Kotlin, as distinct from accepted by the build, is not established. Nothing was run on a phone.
 **Notes:** Written by the planner session by hand. Next free ID -223.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-223
+**Timestamp:** 2026-11-30T16:05:31Z
+**Continues:** 2026-10-28-222
+**Title:** Forager's reviewer passes its half of the Kotlin move with no blocking finding; KSP and the merge go to the owner
+**Result:**
+- **Where it is recorded:** Forager's record -2211, branch `records-after-173`. Forager branch `kotlin-2-4-21` is at 9cfdb2d7b with the review file on it.
+- **What the port depends on:** no blocking finding. KSP in Forager stays one patch line behind the one its publisher states for the Kotlin 2.4 line (the planner read the publisher's sentence at source); the build accepts it and the generated database code compared the same. The compiled Android app did change with the compiler (the reviewer's computation, not the planner's), and nothing has run on a phone.
+- **This repository's half** (`app-kotlin` at e427d84, -215) uses no KSP, so the KSP question is Forager's alone today. It returns here when the shared module carries Room.
+**Notes:** Written by the planner session by hand. Next free ID -224.
