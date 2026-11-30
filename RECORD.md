@@ -8503,3 +8503,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - **Notes carried:** the device build is compiled but never linked, so the engine's device library is untested; the engine binary arrives through Maven with no pin or dependency verification here; coroutines, atomicfu and lifecycle under A1's screen moved to newer versions and only A1's one-colour screen vouches for them; the wrapper's publisher states no supported Kotlin or Compose range, so the pairing is accepted by the tools, not stated as supported; the planner's acceptance of the lifted libraries came before the app job had run.
 - **Not verified by anyone:** anything on an iPhone; release size; any map drawn.
 **Notes:** Written by the planner session by hand. Open for the owner: the merge word for `app-a2-1`, after `app-kotlin`. Next step when started: A2-2, cut from `app-a2-1`. Next free ID -231.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-231
+**Timestamp:** 2026-11-30T23:47:40Z
+**Continues:** 2026-10-28-230
+**Title:** A2-2 dispatched on `app-a2-2`, stacked on `app-a2-1`: a map drawn from a local one-colour style
+**Why now:** the owner, 2026-11-30: "Keep going on the port and cascade the branches so we can cleanly merge". A2-1 is built and reviewed with nothing blocking (-230), unmerged; the next step is cut from its head.
+**Dispatch:** `docs/dispatches/2026-11-30-a2-2-local-style.md`. Needs no network; the tile server's address is not involved until A2-3.
+**Prediction (the planner's):** the baseline lines unchanged; `A2: style loaded`; the map's colour gate green and its revert red. Not known: how the 0.20 wrapper takes a style without network, and which events it reports.
+**Also open, not started:** the iOS test of Forager's first shared piece. Both repositories are private (read from GitHub by the planner at the timestamp), so this repository's CI cannot read Forager's code without a credential the owner would have to create. That is the owner's to decide; nothing is done about it here.
+**Notes:** Written by the planner session by hand. Next free ID -232.
