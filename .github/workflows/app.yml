@@ -15,7 +15,8 @@ on:
     # app-kotlin added for the Kotlin move's branch (RECORD -214: "Both on branches, one merge word"), session 89.
     # app-a2-1 added for A2-1, stacked on app-kotlin (RECORD -225, dispatch 2026-11-30-a2-1-map-dependency).
     # app-a2-2 added for A2-2, stacked on app-a2-1 (RECORD -231, dispatch 2026-11-30-a2-2-local-style).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2]
+    # app-a2-2-revert: A2-2's throwaway revert branch, never merged.
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-a2-2-revert]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
