@@ -262,3 +262,13 @@ To keep the revert off the engine workflow, the change adds `shared/src/**`, `sh
   FAILED` (246), message "Expected <0.3> with absolute tolerance <0.0>, actual <0.25>." (301).
 - Locally, before pushing: `:brouter:dependencies :app:dependencies` printed 14696 lines on B and on C, identical
   (`diff` empty). The three Android names match the map (`tools/shared-tests.py --android-source` on the file at the pin).
+- C `shared-ios`, job 142342914534, attempt 1, success (simulator-checked): the controls OK (203, 208, 213); the fetch
+  OK, fafdc9de2, tree fa9f807a (245); compile gate OK over five compile tasks, 0 `e:` lines (315);
+  `OK on the iOS simulator: all 1 classes ran (shared/build/test-results/iosSimulatorArm64Test)` (365);
+  `OK: all 1 classes ran` (376); `OK: the 3 mapped tests ran on the JVM and on the iOS simulator with the same results
+  (JVM: 3 passed; iOS simulator: 3 passed)` (389).
+- Revert `shared-ios`, job 142342962437, attempt 1, failure as intended (simulator-checked): the fetch names a82598b7c,
+  tree 745a047d (245); compile gate OK, 0 `e:` lines (349); `the proposed thresholds are the ones the report
+  names[iosSimulatorArm64] FAILED` (302) with "kotlin.AssertionError: Expected <0.3> with absolute tolerance <0.0>,
+  actual <0.25>." (440); the same test FAILED on the JVM (284); the comparison prints OK with 1 failed and 2 passed on
+  each (508).
