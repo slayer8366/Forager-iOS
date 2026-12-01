@@ -8517,3 +8517,22 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Also open, not started:** the iOS test of Forager's first shared piece. Both repositories are private (read from GitHub by the planner at the timestamp), so this repository's CI cannot read Forager's code without a credential the owner would have to create. That is the owner's to decide; nothing is done about it here.
 **Notes:** Written by the planner session by hand. Next free ID -232.
 **Correction, 2026-11-30T23:48:08Z (appended, nothing above changed):** the paragraph "Also open, not started" above is wrong. The planner wrote it before reading the answer. GitHub reports both repositories as public (`private=false` for slayer8366/Forager and for slayer8366/Forager-iOS, read at 2026-11-30T23:48:08Z). So this repository's CI can read Forager's code at a pinned commit with no credential, and nothing is needed from the owner for that. The iOS test of the first shared piece is open only because it has not been dispatched; how this build takes in Forager's `shared/` folder at a pinned commit is a choice still to be made and put to the owner if it is architectural.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-232
+**Timestamp:** 2026-12-01T01:18:39Z
+**Continues:** 2026-10-28-231
+**Title:** A2-2 built on `app-a2-2`: launched with an argument, the app draws a map from a style it carries, one colour, no network; simulator-checked; sent to review
+**Result, read by the planner from the remote, GitHub and two job logs:**
+- `app-a2-2` at 9c4c181, seven commits above `app-a2-1` 6411ae8 (unmoved; `app-kotlin` e427d84 and `app` 820224b unmoved). Seven files differ from `app-a2-1`: the two workflows, a new `A2LocalMap.kt` (98 lines), `MainViewController.kt`, `MapEngineLink.kt` deleted, a note added to `a2-1.md`, and the report `a2-2.md` (379 lines). Project trailer on each commit; the coordinate scan prints 0 over the range. `app-a2-2-revert` at 941b5e4 differs from the branch's app code in one line of one file.
+- **Runs:** baseline B (15949cf) app 46540766027 and brouter 46540766000; change C (a69db17) app 46540881939 and brouter 46540881983; all four success on attempt 1.
+- **Gate lines on C, job 142278912127, no compile-error line:** A1's lines as before (Xcode at 179, `** BUILD SUCCEEDED **` at 1299, the bundle line at 1388, the control at 2217, `A1: first frame drawn` at 2254 and its OK at 2256, the E0218A colour check OK at 2288), and the symbol gate (2315). Then the second launch: `A2: launched with a2-local` (2537), `A2: style loaded` (2540), a printed count of zero resource requests (2541, 2543), `OK: the app printed 'A2: style loaded' (a2-local launch)` (2548); the map screenshot's band is one colour, 0000FF, every one of its 2530188 pixels (2589), and its colour gate is OK (2591); the E0218A check on the same screenshot fails as intended (2611, 2612), so A1's screen was not what was photographed; `OK: no 'A2: map failed' line` (2637).
+- **The revert, job 142306392648:** `** BUILD SUCCEEDED **` (1298), A1's check passing (2254), `A2: style loaded` (2507), then the band is all 00FF00 (2556) and the gate fails naming 0000FF as expected and not found (2557, 2558). The failure is the one this edit causes.
+- **So, simulator-checked:** the wrapper's map composable draws a style held in the app, with no source, and the screenshot's colour follows the style.
+- **A gate was removed,** as the dispatch allowed on a condition: A2-1's printed version line and its stdout gate went in the commit that added `A2: style loaded`; the two symbol gates stay. Whether the new gate is stronger is the reviewer's question 2.
+- **The coder's claims, not verified by the planner:** the engine's four jobs identical B against C; the debug library grew by about 21 MB over A2-1 and the bundle from about 52 MB to about 72 MB, cause not found; the interceptor that counted zero requests was never shown able to count one; the `map failed` gate has only been seen passing; the map has no overlay controls, so A2-3 must restore attribution. A pre-build premise was wrong: the callback it named does not exist in this release of the wrapper.
+- **Not shown:** tiles, network, gestures, a camera, a device build, anything on an iPhone.
+- **Review dispatched:** `docs/dispatches/2026-12-01-a2-2-review.md`.
+**Notes:** Written by the planner session by hand. Next free ID -233.
