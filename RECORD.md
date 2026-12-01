@@ -8569,3 +8569,24 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **A consequence to watch, the planner's:** the Android tests stay in Forager and the iOS tests are copies here, so the two test sets can drift. The mapping file makes the pairing checkable; nothing yet fails when Forager changes a test and this side does not.
 **A2-3 is not started:** it needs the tile server's address in a repository variable that only the owner can set ("Share it, keep address out of the repo"), and the four items the A2-2 review says it owes (-233).
 **Notes:** Written by the planner session by hand. Next free ID -235.
+
+---
+
+**Kind:** result
+**ID:** 2026-10-28-235
+**Timestamp:** 2026-12-01T03:23:14Z
+**Continues:** 2026-10-28-234
+**Title:** The first shared piece builds and tests on the iOS simulator from a pinned Forager commit, on `app-shared-1`; simulator-checked; not yet reviewed
+**The owner's words this serves:** "Keep going on the port and cascade the branches so we can cleanly merge"; "Pin file plus fetch script (Recommended)".
+**What the planner verified from the remote and CI, not from the coder's report:**
+- **Branches:** `app-shared-1` at 4da0f2f, six commits above `app-a2-2` 2497a2f (merge base 2497a2f): 5ec0792 (first report), b5f326d (baseline B), b875956 (change C), a719bcb, cace444, 4da0f2f (documents). `app-shared-1-revert` at 566d2d2, one commit above, changing `shared/forager.pin` only; never to merge. All seven commits carry the project trailer only; the scan prints 0 on each.
+- **The pin on the real branch:** Forager commit fafdc9de2, path `shared`, with git's tree id of that folder (`git show origin/app-shared-1:shared/forager.pin`).
+- **Runs, all on attempt 1:** B app 46558869549 and brouter 46558869546, all eight jobs success. C app 46559472182, brouter 46559471547 and shared 46559471643, all ten jobs success. Revert shared 46559485114, both jobs failure, and it is the only run on that branch.
+- **Gate lines on C, job `shared-ios` 142342914534:** the three fetch controls print OK (log lines 203, 208, 213); the fetch names fafdc9de2 and its tree, read back from disk, 2 files (245); the compile gate reports 0 error lines and names the jvm, iosArm64 and iosSimulatorArm64 compile tasks (315); `OK on the iOS simulator: all 1 classes ran` (365); the 3 mapped tests ran on the JVM and on the iOS simulator with the same results, 3 passed each (389).
+- **The revert, job `shared-ios` 142342962437:** the fetch names Forager's planted commit a82598b7c (245); the compile gate is OK with 0 error lines (349), so the build compiled; one test fails on the JVM (284) and the same one on the simulator (302), with a message specific to this edit, expected 0.3 and actual 0.25 (373, 440); the other two pass on each side (508). The Linux job 142342962132 fails the same test on the JVM (246, 301).
+**Carried from the coder's report, not verified by the planner:** the engine's and the app's counts and gate lines identical B against C; dependency resolution of `:brouter` and `:app` identical (a local check only); nothing in the app depends on `:shared`; one new Kotlin plugin task appears in the engine's task list and changes no count; the coder's first fetch design accepted a folder for a different commit when the tree matched, found by a local test and fixed with a stamp naming the whole pin.
+**The planner's observation, for the review:** the Linux job's compile gate names three compile tasks and no test compile task (job 142342914163, line 265), while its JVM tests ran (293). Whether that gate would see a test compile error on Linux is not established.
+**Calls the coder made beyond the dispatch:** `brouter.yml` ignores changes to the shared sources, the pin, the map file and `shared.yml`; a new workflow `shared.yml` with no branch list; the controls run in both jobs; two reads of slayer8366/Forager (a run and a repository flag), nothing written there.
+**Not verified by anyone:** anything on an iPhone (`iosArm64` compiled, never linked or run); that no credential reached the fetch on the runners (inferred); CI here does not read Forager's Android test file, so the two test sets can drift with nothing failing; one file that compares numbers says nothing about trigonometry or number formatting across platforms.
+**Next:** independent review, `docs/dispatches/2026-12-01-shared-first-piece-ios-review.md`.
+**Notes:** Written by the planner session by hand. Next free ID -236.
