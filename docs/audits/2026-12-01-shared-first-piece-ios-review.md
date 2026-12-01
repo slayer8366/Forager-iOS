@@ -447,8 +447,8 @@ content of the file (not opened; no artifact holds it).
 **The facts, as of this review** (ran: a history-only fetch of Forager's branch heads into a scratch repository;
 sample: all 141 branch heads on the remote, and the 516 pull request head ids for exact matches only):
 
-- The pinned commit fafdc9d is contained in two branch heads only: `shared-soil-moisture` (head efbe5bf, three
-  commits of documents above the pin's code) and `shared-soil-moisture-revert` (the planted branch, never to
+- The pinned commit fafdc9d is contained in two branch heads only: `shared-soil-moisture` (head efbe5bf, seven
+  commits above the pin, changing two files under `docs/audits/` only) and `shared-soil-moisture-revert` (the planted branch, never to
   merge). It is not in `pre-main` and not in `main`. No pull request head is efbe5bf, fafdc9d or a82598b.
 - `shared-soil-moisture` is 23 commits above `pre-main` and 0 behind. Those 23 include Forager's Kotlin 2.4.21
   move and its KSP move (read from the commit subjects), so the branch is itself stacked on unmerged work there.
@@ -494,3 +494,124 @@ sample: all 141 branch heads on the remote, and the 516 pull request head ids fo
 unchecked in CI (S5); a network read of github.com inside every cold build of `:shared`; a third workflow whose
 macOS job runs on any branch that touches its paths, the root build files among them (`shared.yml`, the `paths`
 list); and Xcode 26.0.1 for that job where `app.yml` uses 26.2 (the coder's call, stated in the coder's report).
+
+## 10. The coder's report: claims against the logs and the tree
+
+I checked the report (`docs/audits/2026-12-01-shared-first-piece-ios.md` at 4da0f2f) after writing sections 1 to 9.
+
+**Supported, checked by me:**
+
+- Every run, job, attempt and conclusion in its table (the six runs' job lists, read from the API).
+- Every log line number I looked up, 66 in all (29 in the shared jobs, 23 in the engine's, 14 in `app-bundle`): the shared jobs' lines in its sections 6 and 7 (C macOS 202, 203,
+  208, 213, 245, 315, 364, 365, 375, 376, 389; C Linux 177, 182, 187, 227, 265, 293; revert macOS 245, 284, 302,
+  305, 349, 373, 440, 508; revert Linux 225, 246, 278, 301), the engine's lines for B and C that it cites for
+  jvm-production, ios-smoke and ios-memory, and the fourteen `app-bundle` lines of C. Each holds the text the
+  report gives. Sample: those 66; I did not look up the `jvm` job's line 1715 separately from my parser, which
+  found the same TOTAL line there in both runs.
+- The engine's counts and case lists identical B against C, and the app's gate lines identical (question 8).
+- Dependency resolution of `:brouter` and `:app` identical, 14696 lines (ran here, question 8).
+- The one new task header and where it appears (question 8).
+- The moved file's 34 lines and the thresholds at lines 26 and 27; Forager's build file lines 19, 26, 29 and 30.
+- The stamp fix it describes under "Premises that were wrong": the same-tree case is refused (ran, question 2).
+- Its statement that the credential claim on the runners is inferred, not proved. I agree and could not do better.
+
+**Not supported, or stronger than the evidence:**
+
+- **R1.** Section 2, step 5: "Any failure (network, a missing commit, a wrong tree, a usage error) exits non-zero
+  with a line starting `REFUSED` or `FAILED`". A relative destination exits 128 with git's own message and neither
+  word (N3). The script's header repeats the claim (`tools/fetch-shared.sh:17`).
+- **R2.** Section 2: the module "has no main sources of its own: its `commonMain` source directory is" the fetched
+  folder. True of the tree today; not true of the build, which also compiles this repository's own
+  `shared/src/commonMain/kotlin` if anything is put there (S3, ran).
+- **R3.** Section 2, "What it does not cover", and the final "What this does not show" name the empty folder and
+  SHA-1. They do not name the `.git` folder case (S2), which is the same kind of gap and a larger one, since it
+  hides files, not just folders.
+- **R4.** Section 2 names control 3 "stale folder, failed fetch"; the fetch in it succeeds and the tree is refused
+  (question 3). The property it shows is real; the name is not.
+- **R5.** The comparison line is reported as a gate that the tests "ran ... with the same results". The report
+  does say, of the revert, that it prints OK with one failed on each side, so nothing is hidden; but nowhere does it
+  say that the line would also print OK for tests skipped on both sides (S6).
+- **R6.** "Could not determine ... why the Kotlin plugin runs a SwiftPM metadata task for every project". Fair, and
+  I could not determine the why either; what the task does is in question 8.
+- **R7 (small).** "Predictions scored: all the predicted lines appeared, with these differences" lists three
+  differences. A fourth is not listed: the comparison line was predicted as "(3 passed on each)" and prints
+  "(JVM: 3 passed; iOS simulator: 3 passed)". Wording only.
+- **R8 (small).** The local credential test is described as run with `GIT_CONFIG_COUNT=0`. That variable set to
+  zero adds no configuration; it does not remove the user's global configuration, which the script still reads
+  (question 2, case b). The report does not claim otherwise in so many words, but a reader could take it so.
+
+I found no claim in the report that a log or the tree contradicts outright. R1 to R5 are claims that are true of
+the cases tried and stated more widely than that.
+
+## What I could not determine
+
+- Anything on macOS, a simulator or an iPhone at first hand. Every iOS line here is read from the coder's CI runs
+  and is simulator-checked. `iosArm64` was compiled, never linked or run.
+- Whether any request from the runners to Forager carried a credential (inferred not, question 2).
+- Whether GitHub serves an unreachable commit by id, and for how long (question 9).
+- Whether a file under a `.git` folder is also skipped by the Kotlin/Native compile tasks (tried on the JVM
+  compile only, S2).
+- Whether a pull request ref in Forager contains the pin as an ancestor (I compared head ids only).
+- The build cache's effect on `:shared` (not turned on anywhere; not tried).
+- An unreadable file inside the fetched folder (the container runs as root).
+- Why the plugin runs its Swift package metadata task for every project, and that file's content.
+- Whether `kotlin.test`'s tolerance comparison and JUnit's differ for values that are not finite. The tests here
+  compare two ordinary literals, so it does not arise.
+
+## The mechanism prediction, scored
+
+| | Prediction | Outcome |
+|---|---|---|
+| P1 | diff is only what is allowed; gates untouched; ignore lines safe today | **Right.** I did not predict S1, the same gap in `app.yml`'s path list. |
+| P2 | tree from disk; forty-hex test; (a) `.git` folder invisible to the tree and skipped by Gradle; (b) cleared `set -e` fails closed; (c) late file and local sources not covered; no credential; temp writes only; some failures carry no FAILED line | **Mostly right.** (a), (b), (c) and the temp writes as predicted. The failure without a FAILED line exists, but by a cause I did not predict (a relative destination). **Wrong in part** on credentials: I predicted none is sent and gave the local-configuration reason; a header in the global configuration is sent. |
+| P3 | each control fails where it names; control 3's fetch does not fail; the commit, stamp, staged, final, format and network refusals have no control | **Right**, and the mutation runs show the commit and stamp checks could be removed with CI green. |
+| P4 | the fetch task before the first compile in every job; nothing fetched committed | **Right.** |
+| P5 | nothing dropped or loosened; "nine assertions"; the map checked only on macOS and never against Forager; OK when skipped or failed on both sides; an unmapped class unseen | **Right except the count:** there are eight assertions, not nine. I also did not predict that the simulator class gate covers the skipped case in the macOS job. |
+| P6 | Linux sees a test compile error by exit status and by the pattern; other error prefixes unseen | **Right.** |
+| P7 | one test, expected three tenths, actual one quarter, both sides, on a build that compiled; pin unchanged | **Right.** |
+| P8 | identical counts; the new task is one "the multiplatform plugin registers at the root" for a second project | **Counts right. Task wrong:** it is a per-project task of the plugin's Swift package import, already run for the other two projects in B. |
+| P9 | a merge commit breaks nothing; squash or delete breaks `shared.yml` only, loudly, later | **Right as far as it could be checked;** the "later" rests on GitHub behaviour I could not test. I did not predict that the controls' second commit shares the pin's fate, or that a warm machine keeps building. |
+| P10 | at least one claim stronger than its evidence, on credentials or "every failure" | **Half right:** "every failure" yes (R1); the credential claim was hedged correctly by the coder. |
+
+Two outright misses (the assertion count, the task's nature) and one partial (credentials). None changed a
+finding, but the credential one is a reminder that my own prediction named a mechanism before I had tried it.
+
+## Verdict
+
+**Blocking: none.** The branch does what the dispatch asked. The module builds from the pinned commit's `shared/`
+and from nothing else that is fetched; the tree is read from disk on every build of `:shared`; the tests are a
+faithful copy and ran with the same results on the JVM and on the iOS simulator (simulator-checked); the planted
+value turned exactly the one test red on both, on a build that compiled; and the engine's and the app's results
+are identical baseline against change by my own parser. Every weakness I found either fails closed, or needs a
+committed file that review would see, or is closed today by a property of Gradle.
+
+**Should-fix** (none needs to hold the merge; S1 must be done before anything depends on `:shared`):
+
+| | Finding | Evidence |
+|---|---|---|
+| S1 | When `:app` or the engine comes to depend on `:shared`, a pin move runs neither `app.yml` nor `brouter.yml` | `app.yml` `paths` list; `brouter.yml` `paths-ignore`; question 1 |
+| S2 | Files under a folder named `.git` inside the fetched folder are accepted by the tree check; only Gradle's default excludes keep them out of the compile; the file count printed can contradict the pin | ran, question 2 |
+| S3 | `:shared` also compiles this repository's own `shared/src/commonMain/kotlin`, unchecked by the pin | ran, question 2 |
+| S4 | No control exercises the stamp check or the commit check; either can be removed with all three controls green | ran, eight mutations, question 3 |
+| S5 | The map's Android columns are checked against nothing in CI | ran, question 5; `shared.yml`, the last gate step |
+| S6 | The comparison prints `OK` on a red build and for tests skipped on both sides | revert job 142342962437 line 508; ran, question 5 |
+| S7 | The Linux compile gate does not name the test compile task | job 142342914163 line 265; ran, question 6 |
+
+**Notes:** N1 (`shared.yml` does not run on the other modules' build scripts). N2 (no recheck between the fetch
+task and the compile; `-x` skips it). N3 (a relative destination fails with no FAILED line). N4 (`set -e` is
+cleared inside `disk_tree`; fails closed in the case tried). N5 (`path=.` refused by accident). N6 (a new test
+class is gated only if added to both lists). N7 (the compile gate sees only lines beginning `e: `; Gradle's exit
+status covers the rest). Global git configuration is not neutralised by the script (question 2, case b). The
+pin's and the controls' Forager commits live only on two unmerged branches there (question 9).
+
+**What this review does not show:** nothing ran on an iPhone; the app's screens do not use the shared code; one
+file of comparisons says nothing about trigonometry or number formatting across platforms; the reviewer ran
+nothing on macOS.
+
+**Closing line.** Yes: the evidence supports merging `app-shared-1` into `app` after `app-a2-2`, on the owner's
+word, with these caveats stated to the owner: every iOS result is simulator-checked and nothing ran on an iPhone;
+the app does not use the shared code yet; `:shared` builds from Forager commit fafdc9d, which today exists only on
+Forager's unmerged `shared-soil-moisture` and its throwaway revert branch, so that branch must reach Forager's
+`pre-main` with its commits kept, or the pin must be moved first, and neither branch deleted before then; the
+Android tests and their copies here can drift with nothing failing; and seven should-fix items are open, of which
+S1 must be closed before the app depends on `:shared`.
