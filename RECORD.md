@@ -8615,3 +8615,4 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **A figure not carried:** the reviewer counts the Forager branch as 23 commits above `pre-main`; the planner's own count is in the commit message of this entry's commit and is not relied on for anything.
 **Not verified by anyone:** anything on an iPhone.
 **Notes:** Written by the planner session by hand. The seven should-fix items are not dispatched; they belong in the dispatch for the second shared piece, or sooner on the owner's word. Next free ID -237.
+**Correction to -236, appended:** the line "A figure not carried" is wrong on two points. The planner's count is not in any commit message, and the reviewer's figure holds: Forager's `shared-soil-moisture` head is 23 commits above `pre-main` f29db48a2, and the pinned commit fafdc9de2 is 16 above it (`git rev-list --count`, the planner's clone).
