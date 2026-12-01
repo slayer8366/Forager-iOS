@@ -8536,3 +8536,22 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - **Not shown:** tiles, network, gestures, a camera, a device build, anything on an iPhone.
 - **Review dispatched:** `docs/dispatches/2026-12-01-a2-2-review.md`.
 **Notes:** Written by the planner session by hand. Next free ID -233.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-233
+**Timestamp:** 2026-12-01T01:33:05Z
+**Continues:** 2026-10-28-232
+**Title:** The review of A2-2: no blocking finding; the size growth explained (corrects -232); three controls and attribution owed in A2-3
+**Result:**
+- **Where:** `docs/audits/2026-11-19-app-phase-a2/a2-2-review.md` (470 lines) on `app-a2-2`, now at 2497a2f (read from the remote by the planner); three commits above 9c4c181, that one file only, project trailer on each, no run started. `app-a2-1` 6411ae8, `app-kotlin` e427d84 and `app` 820224b unmoved.
+- **Verdict, the reviewer's:** blocking, none. One line: the evidence supports merging `app-a2-2` into `app` after `app-a2-1`, on the owner's word, with caveats.
+- **A correction to -232, which carried "cause not found" for the debug library's growth of about 21 MB.** By the reviewer's computation from the build's own symbol listings: about 11 MB is Kotlin code and data (the wrapper, more of Compose and its graphics library, the engine's Kotlin binding, serialization, smaller libraries); none of it is the engine, whose symbols are the same on both sides; about seven and a half MB is debug symbol table, which a release build strips; about two and a half MB is not attributed. Release size is still unmeasured. **Not verified by the planner.**
+- **The removed gate (the reviewer's question 2):** the coder's argument holds on the wrapper's source as the reviewer read it. Creating the map runtime calls the engine's version function and refuses any other value, with no debug-only guard, and the log shows that path ran. So `A2: style loaded` covers the claim A2-1's printed line covered.
+- **That the engine drew the frame:** the revert moves every band pixel with the gate text unchanged; the wrapper logs that it rendered the first map frame with Metal; the reviewer's own pixel read finds the whole screenshot the style's colour apart from the status bar.
+- **Owed in A2-3, to go into its dispatch:** (1) a planted broken style that turns the `A2: map failed` gate red, since it has only been seen passing; (2) the request counter shown above zero, or removed; (3) the wrapper's own loading placeholder colour never set equal to a style colour (it is transparent by default and unset here; set to the style's colour it would let the colour gate pass with no engine frame; the coder's report does not mention the placeholder); (4) **attribution restored on the map, visible without a tap, and checked on screen**, before any map data is shown.
+- **Notes carried:** the wrapper's default map state fetches a third-party demo style, so later code must always pass a style; `A2LocalMap.kt` calls the wrapper directly from common code, acceptable for this trial and against CLAUDE.md's owned-interface rule for real map screens; licence notices are owed before any release and the list of linked libraries grew; no tile or map host appears in any log or artifact of the five runs (the reviewer's search).
+- **Confirmed by the reviewer's own parser:** the engine's four jobs identical baseline against change; A1's eight gate lines identical in text. Simulator-checked.
+- **Not verified by anyone:** anything on an iPhone, a device link, a Release build, the map with the network off.
+**Notes:** Written by the planner session by hand. Open for the owner: merge words, in order, `app-kotlin` (with Forager's `kotlin-2-4-21`), `app-a2-1`, `app-a2-2`. A2-3 needs the tile server's address in a repository variable, which only the owner can set. Next free ID -234.
