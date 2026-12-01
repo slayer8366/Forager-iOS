@@ -272,3 +272,162 @@ To keep the revert off the engine workflow, the change adds `shared/src/**`, `sh
   names[iosSimulatorArm64] FAILED` (302) with "kotlin.AssertionError: Expected <0.3> with absolute tolerance <0.0>,
   actual <0.25>." (440); the same test FAILED on the JVM (284); the comparison prints OK with 1 failed and 2 passed on
   each (508).
+
+## 7. Step 3: the completed report
+
+### Branches and commits
+
+- `app-shared-1`: 5ec0792 (this report, step 1), b5f326d (baseline B), b875956 (change C), a719bcb and cace444 (this
+  report, interim), and the commit carrying this section. Every commit above C changes this file only.
+- `app-shared-1-revert`: 566d2d2, above C, changing `shared/forager.pin` only. Never to merge. After its runs,
+  `origin/app-shared-1`'s pin still names fafdc9de2 and tree fa9f807a (`git show origin/app-shared-1:shared/forager.pin`),
+  and the revert differs from C in that one file (`git diff --stat`).
+
+### Runs, all attempt 1, no rerun needed
+
+| Commit | Workflow | Run | Jobs (conclusion) |
+|---|---|---|---|
+| B b5f326d | app | 46558869549 | app-klibs 142340842987, png-region 142340843234, app-framework 142340843290, app-bundle 142340843361 (all success) |
+| B b5f326d | brouter | 46558869546 | jvm 142340842935, jvm-production 142340843307, ios-smoke 142340843399, ios-memory 142340843258 (all success) |
+| C b875956 | app | 46559472182 | app-klibs 142342916428, png-region 142342916702, app-framework 142342916652, app-bundle 142342916809 (all success) |
+| C b875956 | brouter | 46559471547 | jvm 142342914253, jvm-production 142342914297, ios-smoke 142342914395, ios-memory 142342913890 (all success) |
+| C b875956 | shared | 46559471643 | shared-linux 142342914163, shared-ios 142342914534 (both success) |
+| revert 566d2d2 | shared | 46559485114 | shared-linux 142342962132, shared-ios 142342962437 (both failure, as intended) |
+
+No macOS job was cancelled for want of a runner. No brouter or app run started on the revert branch.
+
+### The new gate lines, as printed (log line numbers from the job logs)
+
+On C, `shared-ios` 142342914534, simulator-checked:
+- 203 `OK: the control: a pin with a wrong tree was refused (exit 1) and left no folder`, after its `REFUSED: shared/
+  at fafdc9de2... is tree fa9f807a..., pinned e3bb1fb0...` (202).
+- 208 `OK: the control: a folder fetched for another pin was refused and replaced; it now holds tree
+  e3bb1fb03b626296bb543e577f3063d63d29dac5`.
+- 213 `OK: the control: a folder fetched for another pin was refused and removed when the new pin's fetch failed (exit
+  1), and nothing was left`.
+- 245 `OK: /Users/runner/work/Forager-iOS/Forager-iOS/shared/build/fetched/shared holds shared/ of
+  https://github.com/slayer8366/Forager.git at fafdc9de221cc5fde409597ed53e96b9b34dbdc6, tree
+  fa9f807a739a10e87a3393d764fea3f2ea340a48, read back from disk (2 files); fetched`.
+- 315 `OK: 0 lines match '^e: ', and these tasks ran: :shared:compileKotlinJvm :shared:compileKotlinIosArm64
+  :shared:compileKotlinIosSimulatorArm64 :shared:compileTestKotlinJvm :shared:compileTestKotlinIosSimulatorArm64`.
+- 364 `...SoilMoistureScaleTest: on the iOS simulator, 3 test cases, 3 ran, 0 skipped, 0 failed (...)`; 365
+  `OK on the iOS simulator: all 1 classes ran (shared/build/test-results/iosSimulatorArm64Test)`.
+- 375 `...SoilMoistureScaleTest: 3 test cases, 3 ran, 0 failed (...)`; 376 `OK: all 1 classes ran`.
+- 389 `OK: the 3 mapped tests ran on the JVM and on the iOS simulator with the same results (JVM: 3 passed; iOS
+  simulator: 3 passed)`.
+
+On C, `shared-linux` 142342914163: the same three control lines (177, 182, 187), the fetch line (227), `OK: 0 lines
+match '^e: ', and these tasks ran: :shared:compileKotlinJvm :shared:compileKotlinIosArm64
+:shared:compileKotlinIosSimulatorArm64` (265), `OK: all 1 classes ran` (293).
+
+The test case names in the XML carry the Kotlin plugin's target suffix (`[jvm]`, `[iosSimulatorArm64]`), which
+`tools/shared-tests.py` removes before comparing; seen locally first, and on the runner in both folders.
+
+### The planted change
+
+On the revert, `shared-ios` 142342962437 (simulator-checked): the fetch names a82598b7c70ce649d22e9dcaafb8465c219e6d0c
+and tree 745a047d07b3708f981898deefc7be16ff13fe95 (245); the compile gate prints OK with 0 `e:` lines over the same
+five compile tasks (349), so the build compiled; then
+`com.zynergylabs.forager.app.domain.SoilMoistureScaleTest.the proposed thresholds are the ones the report
+names[iosSimulatorArm64] FAILED` (302), `> Task :shared:iosSimulatorArm64Test FAILED` (305), message
+`kotlin.AssertionError: Expected <0.3> with absolute tolerance <0.0>, actual <0.25>.` (440). The JVM: the same test
+FAILED (284), `java.lang.AssertionError: Expected <0.3> ...` (373). The other two tests pass on both, since they read
+the constants. The comparison: `OK: the 3 mapped tests ran on the JVM and on the iOS simulator with the same results
+(JVM: 1 failed, 2 passed; iOS simulator: 1 failed, 2 passed)` (508). This failure is the one this pin causes: the
+message names 0.25, Forager a82598b7c's value, and no other edit is in the revert. `shared-linux` 142342962132: the
+same JVM failure (246, message at 301) and a compile gate OK (278).
+
+How the plant was made, since the file is fetched: the pin names Forager's own planted commit on
+`shared-soil-moisture-revert`, whose only change from fafdc9de2 is `WET_FROM_M3M3` 0.30 to 0.25; it went through the
+same fetch and tree check as the real pin.
+
+### Baseline against change: everything that ran before
+
+Read by `extract.py` (scratch) from each job's log, comparing gate lines and the JUnit test case lists:
+- **Engine.** `jvm`: `TOTAL: tests 262, failures 0, errors 0, skipped 0 in 116 files` on B (1715) and C (1715), the 262
+  case names identical, gate lines identical apart from build durations. `jvm-production`: `TOTAL: tests 3 ... in 2
+  files` and `OK: all 2 classes ran` on both (434, 552), cases identical. `ios-smoke`: `TOTAL: tests 61 ... in 30
+  files` (B 562, C 565), `OK on the iOS simulator: all 25 classes ran` (B 2228, C 2231), `TOTAL: tests 7 ... in 2
+  files` and `OK: all 2 classes ran` (B 2364 and 2367, C 2367 and 2370), 68 case names identical, `w:` lines identical,
+  0 `e:` lines on both. `ios-memory`: `TOTAL` 3, 1 and 1 (B 475, 558, 667; C 476, 560, 670), `OK on the iOS simulator:
+  all 3 classes ran (.../ios-memory-groups)` and `all 1 classes ran (.../ios-r-fallback)` (B 739, 741; C 742, 744),
+  five case names identical. All simulator-checked.
+- **One difference in the engine's task lists:** with `:shared` in the build, the engine's simulator test invocations
+  also run `> Task :shared:serializeSwiftPMDependenciesMetadataForLockFiles` (ios-smoke C line 507; three times in
+  ios-memory C, twice `UP-TO-DATE`), beside the `:app:` and `:brouter:` tasks of the same name that B already runs.
+  It is the Kotlin plugin's own task, run for every project of the build; it is not the fetch (no fetch line appears in
+  any engine or app log) and changes no count. This is the only line by which the engine's task list differs (`diff`
+  of the `> Task` lines of ios-smoke B and C).
+- **App.** `app-klibs` and `app-framework`: gate lines identical apart from build durations. `app-bundle` B 142340843361
+  against C 142342916809: every OK, FAIL, PASS and A1/A2 gate line identical in text: `OK: the selected Xcode is Xcode
+  26.2` (C 179), the bundle line (1387), the control's `png-region: FAIL: 98/2530188 ...` and its OK (2213, 2214), `OK:
+  the app printed 'A1: first frame drawn'` (2253), the E0218A PASS and OK (2284, 2285), the symbol gate (2312), `OK:
+  the app printed 'A2: style loaded' (a2-local launch)` (2545), the 0000FF PASS and OK (2587, 2588), the E0218A check
+  failing as intended and its OK (2608, 2609), `OK: no 'A2: map failed' line ...` (2634). Two kinds of difference,
+  neither a gate: the before-launch screenshot's top-three colour counts (the simulator's home screen, printed, not
+  gated), and two more stdout lines (`A2: resource requests seen by the interceptor: 0`, `A2: map idle`) caught in the
+  printed copy of the app's output on C, which depends on when it is printed.
+- **Dependency resolution** of `:brouter` and `:app`: identical B against C locally (14696 lines of
+  `gradle -q :brouter:dependencies :app:dependencies`, `diff` empty). Not re-checked in CI.
+
+### The mapping file
+
+`shared/test-map.tsv`:
+
+| Android (Forager, `SoilMoistureScaleTest`) | Here (`SoilMoistureScaleTest`, same package) |
+|---|---|
+| `below the dry threshold is Dry, and the threshold itself is Moist` | `below the dry threshold is Dry and the threshold itself is Moist` |
+| `below the wet threshold is Moist, and the threshold itself and above is Wet` | `below the wet threshold is Moist and the threshold itself and above is Wet` |
+| `the proposed thresholds are the ones the report names` | `the proposed thresholds are the ones the report names` |
+
+Checked locally with `--android-source` on the Android file at fafdc9de2: `the map's 3 Android names are exactly the
+@Test names in ...`. CI checks only the side here.
+
+### Predictions scored
+
+All the predicted lines appeared, with these differences: the fetch line ends `; fetched` (or `; present, not fetched
+again`), words added while building; the compile gate on macOS names five tasks, not three; the stale-folder check
+also requires a stamp naming the pin (below). The revert's message was predicted in substance and matched.
+
+### What this does not show
+
+- Nothing ran on an iPhone. Every iOS result here is simulator-checked; `iosArm64` was compiled to a klib, never linked
+  or run.
+- The app does not use the shared code. Nothing depends on `:shared`; the app's screens do not show the soil moisture
+  scale.
+- One file with no arithmetic beyond comparisons and a subtraction in its tests says nothing about trigonometry or
+  number formatting across platforms.
+- The Android tests and the copies here can drift: CI does not read Forager's Android test file, so a changed Android
+  test with an unchanged copy fails nothing here (RECORD -234 names this).
+- The fetch's proof rests on git's SHA-1 object ids; an empty folder inside the fetched folder is invisible to it.
+
+### Disclosures, final
+
+**Confirmed against inferred.** Confirmed from job logs: every line quoted in this section. Confirmed locally: the
+fetch with git's credential helper and askpass removed (`env -u GIT_ASKPASS GIT_CONFIG_COUNT=0`), through this
+container's proxy, including the controls, a folder edited after fetching (refused and fetched again), a commit
+that does not exist (`not our ref`, exit 1, nothing left), and dependency resolution. On the runners the workflow
+configures no credential for the fetch, and the script's git runs in a repository of its own with `credential.helper`
+empty; that the checkout action's stored token did not reach it is inferred, not proved.
+
+**Could not determine.** Whether this container's proxy adds a credential for github.com. Why the Kotlin plugin
+runs a SwiftPM metadata task for every project during a test invocation of one; its effect here is one extra task
+line and no change in counts.
+
+**Premises that were wrong.**
+- My own design in section 2 said a folder already present is kept when its tree matches the pin. Testing it locally
+  showed that a pin with a different commit but the same tree (a mistyped or nonexistent commit) was then accepted
+  without the commit ever being fetched. The script now also writes `<dest>.fetched-pin` after a fetch passes, beside
+  the folder and outside its tree, and keeps a present folder only if that stamp names the whole pin. Seen locally:
+  such a pin is refused, the folder removed, and the fetch fails on the missing commit, leaving nothing.
+- Section 2 predicted the XML names would equal the function names; they carry a target suffix, handled by the script.
+- None in the dispatch.
+
+**Decided beyond scope.**
+- `brouter.yml`'s `paths-ignore` gained `shared/src/**`, `shared/forager.pin`, `shared/test-map.tsv` and
+  `.github/workflows/shared.yml`, so the revert ran no engine job, as the dispatch asked "if you can".
+- `tools/compile-gate.sh`, a small new script for the `e:` gate, rather than an inline step.
+- The controls run in both jobs; the macOS job also runs the JVM tests, so the comparison needs no new action.
+- The Xcode for `shared-ios` is 26.0.1, as `brouter.yml`'s simulator jobs, not 26.2 as `app.yml`.
+- `shared.yml` has no branch list, so it runs on any branch whose push touches its paths.
+- One read of slayer8366/Forager's API (run 46505100149) and its repository record, both GET.
