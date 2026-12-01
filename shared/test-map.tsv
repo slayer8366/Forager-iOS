@@ -1,0 +1,5 @@
+# Each Android test of a shared piece (Forager, at the commit in shared/forager.pin) and its kotlin.test copy here.
+# Columns, tab-separated: android_class, android_test, class_here, test_here. Read by tools/shared-tests.py.
+com.zynergylabs.forager.app.domain.SoilMoistureScaleTest	below the dry threshold is Dry, and the threshold itself is Moist	com.zynergylabs.forager.app.domain.SoilMoistureScaleTest	below the dry threshold is Dry and the threshold itself is Moist
+com.zynergylabs.forager.app.domain.SoilMoistureScaleTest	below the wet threshold is Moist, and the threshold itself and above is Wet	com.zynergylabs.forager.app.domain.SoilMoistureScaleTest	below the wet threshold is Moist and the threshold itself and above is Wet
+com.zynergylabs.forager.app.domain.SoilMoistureScaleTest	the proposed thresholds are the ones the report names	com.zynergylabs.forager.app.domain.SoilMoistureScaleTest	the proposed thresholds are the ones the report names

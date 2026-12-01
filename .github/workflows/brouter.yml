@@ -19,6 +19,13 @@ on:
       - 'app/src/**'
       - 'iosApp/**'
       - '.github/workflows/app.yml'
+      # The shared module's files the engine's build never reads (RECORD -234; docs/audits/2026-12-01-shared-first-piece-ios.md
+      # section 2), so a planted change made by moving the pin runs shared.yml and not the engine. Not
+      # shared/build.gradle.kts, a script of the engine's own Gradle build, by RECORD -210's reasoning for app/.
+      - 'shared/src/**'
+      - 'shared/forager.pin'
+      - 'shared/test-map.tsv'
+      - '.github/workflows/shared.yml'
   pull_request:
 
 permissions:
