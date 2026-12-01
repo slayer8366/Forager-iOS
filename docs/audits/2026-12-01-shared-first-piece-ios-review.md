@@ -239,3 +239,155 @@ against each. Sample: these eight, chosen by me, not exhaustive.
 - Other refusals no control exercises: the pin format failures (`:28` to `:43`), a destination that is not a
   folder (`:70`), a network failure (`:91`), and the staged and final tree checks on their own (`:102`, `:107`).
   I ran the format and network cases by hand; the last two I reached only by removing the checks before them.
+
+## 4. Is the fetch on the path of every build?
+
+**Task wiring.** The fetched source folder is a file collection `builtBy(fetchForagerShared)`
+(`shared/build.gradle.kts`, the `commonMain` block), and the task has `outputs.upToDateWhen { false }`.
+
+- Read, CI: `> Task :shared:fetchForagerShared` is printed with no outcome after it, and before the first compile
+  task, in all four shared jobs. C macOS 142342914534: line 244, first compile at 250. C Linux 142342914163: line
+  226, first compile at 232. Revert macOS 142342962437: line 244, first compile at 250. Revert Linux 142342962132:
+  the fetch's OK line at 225, first compile at 230. Sample: the four jobs of the two shared runs, which are all
+  the shared runs there are.
+- Ran, `--dry-run` for eleven tasks of `:shared` (the three main compiles, `jvmTest`, `compileKotlinMetadata`,
+  `compileCommonMainKotlinMetadata`, `jvmJar`, `jvmSourcesJar`, `allMetadataJar`, `assemble`, `build`): every graph
+  holds `:shared:fetchForagerShared`. Sample: these eleven, on Linux, where the simulator test task is disabled; I
+  did not list every task of the module.
+- Ran, up-to-date check: a second `:shared:compileKotlinJvm` ran the fetch again ("present, not fetched again"
+  path) while the compile was UP-TO-DATE.
+- Ran, configuration cache: two builds with `--configuration-cache`; the second printed "Configuration cache entry
+  reused" and still ran the fetch task. The repository does not turn the cache on (`gradle.properties` has two
+  lines, neither about it), and CI's log says so (job 142342914534, line 299).
+
+**Can `:shared` compile without the fetch having run in that build?** Only by asking for it: `-x
+:shared:fetchForagerShared` compiled an edited folder with no check (ran; N2 above). No workflow passes `-x`. The
+other way is S3 above: sources in this repository's own `shared/src/commonMain` are compiled whatever the fetch
+says. I did not try Gradle's build cache (no workflow turns it on; the compile gate would refuse a FROM-CACHE
+outcome by its header test, `tools/compile-gate.sh`, the comparison with `"> Task $task"`).
+
+**Is anything fetched committed, on either branch?** No. `git ls-tree -r` over `shared/` gives the same four
+files on `app-shared-1` and on `app-shared-1-revert`: `build.gradle.kts`, `forager.pin`, the test copy and
+`test-map.tsv`. No file named `SoilMoistureScale.kt` is in either tree, and `git grep` for the constant's
+declaration outside `docs/` finds nothing on either. The fetched folder and its stamp are under `shared/build/`,
+which `.gitignore` line 3 (`build/`) ignores (`git check-ignore -v` names that line for both).
+
+**The engine and the app do not fetch.** Read: no line containing `fetchForagerShared` in any of the eight engine
+and app job logs of C (count 0 in each). So the fetch is on the path of every build of `:shared` and of no other.
+
+## 5. The tests
+
+**The copy against Forager's file at fafdc9d.** I fetched Forager's commit into a scratch repository and diffed
+the two files from the `class` line down. The only differences are two lines, the two test names that lose a
+comma. Assertion by assertion (eight assertions in three tests, in both files):
+
+| Test | Assertions | Dropped or loosened |
+|---|---|---|
+| below the dry threshold | three `assertEquals` on the level, at zero, one thousandth under the constant, and the constant | none |
+| below the wet threshold | three, one thousandth under the constant, the constant, and one half | none |
+| the proposed thresholds | two, each constant against its literal with tolerance zero | none |
+
+The imports change from JUnit's `assertEquals` to `kotlin.test`'s. For the enum comparisons both are equality.
+For the two tolerance-zero comparisons the argument order (expected, actual, tolerance) is the same, and the
+revert shows the kotlin.test one bites on both platforms (question 7). The Android file is unchanged at Forager's
+current branch head efbe5bf (its diff from fafdc9d touches two files under `docs/audits/` only).
+
+**Is `shared/test-map.tsv` checked by anything in CI, and against what?** By one step only: the last gate of the
+macOS job (`shared.yml`, the step running `tools/shared-tests.py`), against the two result folders of that job.
+The Linux job does not read it. Its first two columns, the Android class and test name, are checked against
+nothing in CI: the script's `--android-source` option exists and CI does not pass it. Ran: with the two Android
+columns replaced by nonsense, the script printed its OK line and exited 0; with `--android-source` and Forager's
+file at the pin it printed "the map's 3 Android names are exactly the @Test names", and with the nonsense map it
+failed. So the pairing is checkable by hand today and unchecked in CI, as RECORD -234 already says ("nothing yet
+fails when Forager changes a test and this side does not"). The option compares names only, never bodies.
+
+- **S5 (should-fix, cheap).** CI could fetch the one Android test file at the pinned commit (it is in the same
+  commit, outside `shared/`) and pass it as `--android-source`, which would make a renamed, added or removed
+  Android test fail here when the pin moves. Bodies would still be unchecked.
+
+**Could the comparison line print OK when a mapped test did not run on one side?** Ran, on synthetic result files
+(sample: nine cases I wrote):
+
+| Case | `shared-tests.py` | The other gates |
+|---|---|---|
+| a mapped test missing on the simulator | FAIL, "iOS simulator missing" | |
+| passes on the JVM, fails on the simulator | FAIL | |
+| **one test skipped on both sides** | **OK**, "2 passed, 1 skipped" each | `junit-ran.py --simulator` FAILS; the JVM mode says OK |
+| **all three skipped on both sides** | **OK**, "3 skipped" each | both `junit-ran.py` modes FAIL |
+| **the same test fails on both sides** | **OK** (seen in CI: revert job 142342962437, line 508) | the Gradle step fails the job |
+| a whole extra test class in the results, not in the map | OK | nothing sees it unless it is added to `SHARED_CLASSES` |
+| a duplicated row | OK, "the 4 mapped tests" | |
+
+So: not when a test is missing on one side, but yes when it did not run on both. The line means "same outcome on
+both sides", not "ran and passed". In the macOS job the simulator gate before it (`junit-ran.py --simulator`,
+which fails on any skipped case, `tools/junit-ran.py`, the `if skipped:` branch) covers the skipped cases, so the
+job as a whole would be red. The Linux job has no such cover for a single skipped test: its JVM gate only needs
+one case that was not skipped.
+
+- **S6 (should-fix).** The comparison prints `OK: ... ran ... with the same results` on a red build (revert, line
+  508) and would print it for tests skipped on both sides. Its tally shows the truth, but an `OK` line that a
+  reader or a later parser takes as a pass is the kind of line this project has been caught by before. Either
+  require "passed" on both sides for OK, or word the line as agreement only. Likewise `junit-ran.py` printed
+  "OK on the iOS simulator: all 1 classes ran" with one failed (revert, line 484); that script is older and its
+  header says failures are not its business, so I note it and do not count it against this branch.
+- **N6 (note).** A test class added under `shared/src/commonTest` and not added to both `SHARED_CLASSES` and the
+  map is gated by nothing but Gradle's own pass or fail.
+
+## 6. The compile gate (`tools/compile-gate.sh`)
+
+**Would the Linux gate see a compile error in the test sources?** Yes. Ran, in the scratch export, the Linux
+job's exact Gradle command and gate arguments (Kotlin/Native compiles the two iOS targets on Linux):
+
+| Run | Gradle | Gate |
+|---|---|---|
+| clean, unchanged | exit 0, `compileTestKotlinJvm` and `jvmTest` ran | OK, exit 0 |
+| an unresolved reference planted in the test copy | exit 1, `> Task :shared:compileTestKotlinJvm FAILED`, one line beginning `e: file://` | "lines matching '^e: ': 1", FAIL, exit 1 |
+| warm copy, main compile UP-TO-DATE | exit 0 | FAIL, "did not run here" |
+
+So the error is seen three ways on Linux: Gradle's exit status under `pipefail` (`shared.yml`, the Linux build
+step), the error-line count, which runs over the whole log and not per task, and the JVM class gate (no result
+file is written). What the Linux gate does not do is require the test compile task's header, as the planner
+observed (job 142342914163, line 265). That matters only for the "ran here" half: a test compile that was
+UP-TO-DATE or FROM-CACHE would pass the Linux gate, where the macOS gate names it (`shared.yml`, the macOS gate
+step's fifth and sixth arguments). On a fresh runner with no cache it cannot be either.
+
+- **S7 (should-fix, one line).** Add `:shared:compileTestKotlinJvm` to the Linux gate's task list, so the two
+  jobs' gates say the same thing.
+
+On Linux the test sources are compiled for the JVM only. A test compile error that only Kotlin/Native reports
+would be seen on the macOS job alone.
+
+**Would either gate see an error whose line does not begin as the pattern expects?** No. Ran: a log holding an
+indented `e:` line, an `error: linker command failed` line, an `ld:` line and a `FAILED` task header for a task
+not in the list passed the gate with exit 0. The pattern is `^e: ` and nothing else. In CI this is covered by
+Gradle's exit status on the build step, which is fatal in both jobs; the gate step runs after it and cannot turn
+a red job green. The gate is therefore a second witness for Kotlin compiler errors only, not for linker errors.
+The dispatch asked for exactly that ("no `e:` line"), so this is a note (N7), not a defect.
+
+## 7. The revert
+
+Read, run 46559485114 at 566d2d2, which is one commit above b875956 and changes `shared/forager.pin` only
+(`git diff b875956 566d2d2`: the commit and tree lines and two comment lines).
+
+- **The planted value.** Forager a82598b has fafdc9d as its only parent and differs from it in one line, the wet
+  threshold's literal, three tenths to one quarter (ran: `git diff fafdc9d a82598b` in the scratch repository).
+  Its `shared/` tree is 745a047, the id in the revert's pin.
+- **A build that compiled.** macOS job 142342962437: the fetch names a82598b and that tree (line 245); the five
+  compile tasks ran (250, 261, 262, 272, 277); the compile gate says 0 error lines and names all five (349).
+  Linux job 142342962132: fetch at 225, the three main compiles and the test compile ran (230 to 240).
+- **Only the test the value causes.** JVM, macOS: one failure, "the proposed thresholds are the ones the report
+  names", at `SoilMoistureScaleTest.kt:35` (lines 284 to 287, "3 tests completed, 1 failed"). Simulator: the same
+  test (lines 302 to 307). Linux JVM: the same test, same line (246 to 249). Line 35 of the test copy is the wet
+  threshold's assertion; line 34, the dry one, is not named.
+- **A message specific to this edit.** "Expected <0.3> with absolute tolerance <0.0>, actual <0.25>" on the JVM
+  (macOS line 373, Linux line 301) and on the simulator (macOS line 440). No other edit yields a quarter there.
+- **The other two pass on each side** (the result files at lines 371, 427, 437 and 438; the comparison at 505 to
+  508). That is what the test file predicts: they read the constants.
+- **Could this be a stale result?** No: the fetch line in the same job names the planted commit, the result
+  files' timestamps are inside the job, and the runner is fresh. The failure is one only this pin could produce.
+- **The real branch's pin afterwards.** `shared/forager.pin` is the same blob (e8f4689) at b875956 and at 4da0f2f;
+  the three commits between change only the coder's report. The revert branch has exactly one run, and it did not
+  run the engine or the app (the run list for the branch has one entry).
+
+One thing the revert does not show: the two boundary tests cannot fail for a moved threshold, by design, so the
+only test here that pins a value is the third. That is Forager's choice of tests, copied faithfully.
