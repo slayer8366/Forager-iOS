@@ -8555,3 +8555,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - **Confirmed by the reviewer's own parser:** the engine's four jobs identical baseline against change; A1's eight gate lines identical in text. Simulator-checked.
 - **Not verified by anyone:** anything on an iPhone, a device link, a Release build, the map with the network off.
 **Notes:** Written by the planner session by hand. Open for the owner: merge words, in order, `app-kotlin` (with Forager's `kotlin-2-4-21`), `app-a2-1`, `app-a2-2`. A2-3 needs the tile server's address in a repository variable, which only the owner can set. Next free ID -234.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-234
+**Timestamp:** 2026-12-01T02:03:33Z
+**Continues:** 2026-10-28-233, 2026-10-28-231
+**Title:** The owner: Forager's shared code comes in by a pin file and a fetch script; the iOS test of the first piece is dispatched on `app-shared-1`
+**The owner's word, 2026-12-01:** asked how Forager-iOS takes in Forager's shared code, with the options "Pin file plus fetch script (Recommended)", "Git submodule" and "Published artifact", the owner chose **"Pin file plus fetch script (Recommended)"**. The recommendation was the planner's.
+**What starts:** `docs/dispatches/2026-12-01-shared-first-piece-ios.md`, branch `app-shared-1` cut from `app-a2-2` at 2497a2f. The pin is Forager commit fafdc9de2 on `shared-soil-moisture`, the commit Forager's CI ran on (Forager record -2218), unmerged there.
+**The planner's calls, for the owner to keep or strike:** this repository declares its own Gradle module over the fetched sources, with its own build file; nothing fetched is committed; the iOS tests live here as renamed copies with a mapping file to the Android names.
+**A consequence to watch, the planner's:** the Android tests stay in Forager and the iOS tests are copies here, so the two test sets can drift. The mapping file makes the pairing checkable; nothing yet fails when Forager changes a test and this side does not.
+**A2-3 is not started:** it needs the tile server's address in a repository variable that only the owner can set ("Share it, keep address out of the repo"), and the four items the A2-2 review says it owes (-233).
+**Notes:** Written by the planner session by hand. Next free ID -235.
