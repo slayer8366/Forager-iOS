@@ -23,7 +23,7 @@ import org.maplibre.compose.style.BaseStyle
  * A2-2 (RECORD -231; docs/audits/2026-11-19-app-phase-a2/a2-2.md): the colour of the one background layer, written
  * once here and once in app.yml's colour gate. Pure blue, far from A1's E0218A and from the simulator's home screen.
  */
-const val A2_LOCAL_COLOUR = "#0000FF"
+const val A2_LOCAL_COLOUR = "#00FF00"
 
 /** A style held in the app: one background layer, no source, so nothing for the engine to fetch. */
 val A2_LOCAL_STYLE_JSON: String =
