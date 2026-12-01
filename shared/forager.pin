@@ -1,7 +1,9 @@
+# PLANTED CHANGE on app-shared-1-revert, never to merge: Forager a82598b7c (its branch shared-soil-moisture-revert), whose
+# only change from fafdc9de2 is WET_FROM_M3M3 0.30 to 0.25 in the moved file.
 # Forager's shared/ folder, taken in by tools/fetch-shared.sh (the owner, RECORD -234: "Pin file plus fetch script
 # (Recommended)"). The pin is the commit, never a branch; tree is git's id of shared/ at that commit, checked against the
 # files on disk on every build of :shared. Forager's CI ran on this commit (its run 46505100149).
 repository=https://github.com/slayer8366/Forager.git
-commit=fafdc9de221cc5fde409597ed53e96b9b34dbdc6
+commit=a82598b7c70ce649d22e9dcaafb8465c219e6d0c
 path=shared
-tree=fa9f807a739a10e87a3393d764fea3f2ea340a48
+tree=745a047d07b3708f981898deefc7be16ff13fe95
