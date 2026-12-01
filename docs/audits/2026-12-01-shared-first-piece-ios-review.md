@@ -391,3 +391,106 @@ Read, run 46559485114 at 566d2d2, which is one commit above b875956 and changes 
 
 One thing the revert does not show: the two boundary tests cannot fail for a moved threshold, by design, so the
 only test here that pins a value is the third. That is Forager's choice of tests, copied faithfully.
+
+## 8. Baseline against change, with my own code
+
+My parser (a scratch Python script, not committed) reads each job's log as served, strips the timestamp, and
+collects every `<testcase>` line (class, name, and whether the element is closed on the line, which is how a pass
+is printed), every `<testsuite>` header with its four counts, every `TOTAL:` line and every line beginning OK,
+FAIL, REFUSED or FAILED. **Could it have failed?** Yes: run on the shared macOS job of C against the revert's, it
+reports the case lists as different (two open test cases and two failure lines on the revert, none on C).
+
+**The engine's four jobs.** Sample: the printed result files in the eight job logs of runs 46558869546 (B) and
+46559471547 (C); every count below is over those printed files, which the `TOTAL:` lines say are all of them.
+
+| Job (B, C) | Test cases B / C | Classes B / C | `TOTAL:` lines | Case lists identical | Failure, error or skipped lines |
+|---|---|---|---|---|---|
+| jvm (142340842935, 142342914253) | 262 / 262 | 116 / 116 | 262 in 116 files, both | yes | 0 / 0 |
+| jvm-production (142340843307, 142342914297) | 3 / 3 | 2 / 2 | 3 in 2 files, both | yes | 0 / 0 |
+| ios-smoke (142340843399, 142342914395) | 68 / 68 | 32 / 32 | 61 in 30 files and 7 in 2 files, both | yes | 0 / 0 |
+| ios-memory (142340843258, 142342913890) | 5 / 5 | 5 / 5 | 3 in 3, 1 in 1 and 1 in 1, both | yes | 0 / 0 |
+
+"Identical" is equality of the multiset of (class, name, closed) triples, and of the suite headers' four counts.
+The OK lines are identical in text in the three jobs that print any (one in jvm-production, two in ios-smoke,
+two in ios-memory). These are the dispatch's figures (262 in 116; 3; 61 and 7 in 32; 3, 1 and 1). The two iOS
+jobs are simulator-checked.
+
+**The app's gate lines.** Sample: every line in the eight job logs of runs 46558869549 (B) and 46559472182 (C)
+that begins `OK`, `FAIL`, `FAILED`, `REFUSED`, `PASS` or `TOTAL`, and separately every line holding `OK:`, `FAIL:`
+or `PASS:` anywhere. `app-framework`: three OK lines, identical. `app-bundle`: eleven lines beginning OK,
+identical in text, and fifteen lines holding one of the three words anywhere (the eleven and four `png-region:`
+verdict lines), identical in text. `png-region`: twenty-one lines, identical. `app-klibs` prints none. No line
+beginning `e: ` in any of the eight. The set of `> Task` header lines is the same in B and C for all four app
+jobs. Simulator-checked where a simulator is involved.
+
+**Dependency resolution** (carried, unverified, in RECORD -235). Ran here on Linux: `./gradlew -q
+:brouter:dependencies :app:dependencies` on an export of b5f326d and of 4da0f2f (whose build files are b875956's):
+14696 lines each, byte-identical. This is a Linux resolution; I did not run it on macOS.
+
+**The new Kotlin plugin task.** Its header is `> Task :shared:serializeSwiftPMDependenciesMetadataForLockFiles`:
+once in ios-smoke C (line 507) and three times in ios-memory C (lines 448, 536, 600, the last two UP-TO-DATE). B
+already runs the tasks of the same name for `:app` and `:brouter` (ios-smoke B lines 504 and 505). It is the only
+`:shared` task header in any engine or app log of C, and it appears in no app job. What it does, read from the
+plugin's class file, since I have no source for it (the Kotlin Gradle plugin 2.4.21 jar in Gradle's cache, class
+`org.jetbrains.kotlin.gradle.plugin.mpp.apple.swiftimport.SerializeSwiftPMDependenciesMetadataForLockFiles`,
+through `javap`): a plain task whose one action, `serialize`, writes a JSON file under the project's build
+folder (the path holds `kotlin/swiftPMDependenciesMetadataForLockFiles`) from these inputs: the project's
+imported Swift package modules, its native targets, the four platform deployment versions, a flag for implicit
+module discovery, and the same metadata of the projects it depends on. So it records, per project, what the
+plugin's Swift Package Manager import would need for a lock file. `:shared` declares no Swift package, so its
+file describes none. It reads no source file and does not run the fetch. **Not determined:** why a test run of
+one project runs it for every project of the build (the registering code was not read in source), and the exact
+content of the file (not opened; no artifact holds it).
+
+## 9. What merging this commits the project to
+
+**The facts, as of this review** (ran: a history-only fetch of Forager's branch heads into a scratch repository;
+sample: all 141 branch heads on the remote, and the 516 pull request head ids for exact matches only):
+
+- The pinned commit fafdc9d is contained in two branch heads only: `shared-soil-moisture` (head efbe5bf, three
+  commits of documents above the pin's code) and `shared-soil-moisture-revert` (the planted branch, never to
+  merge). It is not in `pre-main` and not in `main`. No pull request head is efbe5bf, fafdc9d or a82598b.
+- `shared-soil-moisture` is 23 commits above `pre-main` and 0 behind. Those 23 include Forager's Kotlin 2.4.21
+  move and its KSP move (read from the commit subjects), so the branch is itself stacked on unmerged work there.
+- The controls' second commit, f407ab0 (`tools/fetch-shared-controls.sh`, the `other_commit` line), is in the
+  same position: those two branches only.
+
+**What breaks, and how loudly.**
+
+- *Forager's branch is merged into `pre-main` with its commits kept* (a merge commit or a fast-forward): nothing
+  breaks. The commit id and the tree stay valid, the pin can stay as it is.
+- *It is squashed or rebased on the way in*, or *rewritten by a forced push*: the code may be byte-identical on
+  `pre-main`, but fafdc9d is no longer on it. Nothing breaks while the old branches exist. A rewritten commit has
+  a new id and is never accepted in place of the pinned one (`fetch-shared.sh:94`).
+- *The branches that hold fafdc9d are deleted without such a merge*: the commit becomes unreachable in Forager.
+  **Not determined:** whether, and for how long, GitHub still serves an unreachable commit by its full id; I had
+  no such commit to try. When it stops, every cold build of `:shared` fails at the fetch with `FAILED: git could
+  not fetch commit` (ran, with an id GitHub does not have: exit 1, no folder left), and in CI the controls step
+  fails before that in both jobs, since controls 2 and 3 first fetch the real pin and control 2 needs f407ab0. That
+  is loud. It is also late: `shared.yml` runs only on a push that touches its paths, so the failure shows at the
+  next such push, not when the branch is deleted. A machine that already holds a fetched folder and its stamp
+  keeps building without any network call (`fetch-shared.sh:73-75`), so a developer's copy and CI can disagree.
+- *The engine and the app*: unaffected in every case today. Neither depends on `:shared` and neither runs the
+  fetch (question 4). The day the app depends on `:shared`, each of the cases above breaks the app's build too.
+- *Forager is made private or renamed*: the fetch fails the same loud way; no credential is configured.
+
+**What the owner should know about the order of the merges.**
+
+1. Merging `app-shared-1` into `app` works today whatever Forager does next, because the pin names a commit, not
+   a branch. But from that merge on, `app` builds a module from a commit that exists in Forager only on two
+   unmerged branches, one of them a throwaway.
+2. So Forager's `shared-soil-moisture` (and the unmerged work under it) should reach `pre-main` **with its commits
+   kept**, before or together with this merge. If it goes in any other way, or is not going in at all, the pin
+   here must be moved first, to a commit on `pre-main` whose `shared/` is the wanted tree, with `shared.yml` seen
+   green on the new pin. If `shared/` is unchanged the tree id stays fa9f807 and only the commit line moves.
+   The controls' f407ab0 needs the same care.
+3. Until the pin names a commit on `pre-main`, neither `shared-soil-moisture` nor `shared-soil-moisture-revert`
+   should be deleted in Forager. The second is exactly the kind of branch that gets tidied away.
+4. Each later piece repeats this: a pin that names an unmerged Forager commit ties a branch here to a branch
+   there. A rule such as "the pin on `app` names only commits on Forager's `pre-main`" would remove the tie; that
+   is the owner's call and I only raise it.
+
+**What else the merge commits to:** a second copy of each shared test, kept by hand, with the Android side
+unchecked in CI (S5); a network read of github.com inside every cold build of `:shared`; a third workflow whose
+macOS job runs on any branch that touches its paths, the root build files among them (`shared.yml`, the `paths`
+list); and Xcode 26.0.1 for that job where `app.yml` uses 26.2 (the coder's call, stated in the coder's report).
