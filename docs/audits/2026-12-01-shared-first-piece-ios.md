@@ -248,3 +248,17 @@ To keep the revert off the engine workflow, the change adds `shared/src/**`, `sh
   dispatch fetches `shared/` only.
 - `ui/availability/SeasonalChartModelsTest.kt` in Forager also names `SoilMoistureScale` (proposal line 384); it is a
   UI test with `java.time` and is not copied.
+
+## 6. Step 2, interim (appended while the macOS jobs wait for runners)
+
+- Commits on `app-shared-1`: report 5ec0792; baseline B b5f326d; change C b875956. On `app-shared-1-revert`: 566d2d2,
+  one file (`shared/forager.pin`) above C.
+- Runs: B app 46558869549, B brouter 46558869546; C app 46559472182, C brouter 46559471547, C shared 46559471643;
+  revert shared 46559485114 (no brouter or app run on the revert branch, as designed).
+- C `shared-linux`, job 142342914163, attempt 1, success: the three control OK lines (log lines 177, 182, 187), the
+  fetch's OK line naming fafdc9de2 and tree fa9f807a (227), the compile gate OK (265), `OK: all 1 classes ran` (293).
+- Revert `shared-linux`, job 142342962132, attempt 1, failure as intended: the fetch names a82598b7c and tree 745a047d
+  (225); the compile gate OK with 0 `e:` lines (278); `the proposed thresholds are the ones the report names[jvm]
+  FAILED` (246), message "Expected <0.3> with absolute tolerance <0.0>, actual <0.25>." (301).
+- Locally, before pushing: `:brouter:dependencies :app:dependencies` printed 14696 lines on B and on C, identical
+  (`diff` empty). The three Android names match the map (`tools/shared-tests.py --android-source` on the file at the pin).
