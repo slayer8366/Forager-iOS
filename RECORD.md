@@ -8590,3 +8590,28 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Not verified by anyone:** anything on an iPhone (`iosArm64` compiled, never linked or run); that no credential reached the fetch on the runners (inferred); CI here does not read Forager's Android test file, so the two test sets can drift with nothing failing; one file that compares numbers says nothing about trigonometry or number formatting across platforms.
 **Next:** independent review, `docs/dispatches/2026-12-01-shared-first-piece-ios-review.md`.
 **Notes:** Written by the planner session by hand. Next free ID -236.
+
+---
+
+**Kind:** review
+**ID:** 2026-10-28-236
+**Timestamp:** 2026-12-01T03:46:58Z
+**Continues:** 2026-10-28-235
+**Title:** Independent review of the first shared piece on iOS: nothing blocking, seven should-fix items, and a condition on the order of merges across the two repositories
+**The owner's words this serves:** "Keep going on the port and cascade the branches so we can cleanly merge"; "Pin file plus fetch script (Recommended)".
+**What the planner verified:** the reviewer's five commits fec4fc2, 3342a0c, 709ddcb, 2614704, 0dd776a on `app-shared-1` (head now 0dd776a; code under review 4da0f2f) change one file only, `docs/audits/2026-12-01-shared-first-piece-ios-review.md`; project trailer only; scan 0 on each; no CI run started by them; `app-a2-2` and the revert branch unmoved. In Forager, the pinned commit fafdc9de2 is contained only in `origin/shared-soil-moisture` and `origin/shared-soil-moisture-revert` (`git branch -r --contains`, the planner's clone). The reviewer's findings below are the reviewer's, not re-run by the planner.
+**Verdict (the reviewer's):** blocking none. The evidence supports merging `app-shared-1` into `app` after `app-a2-2`, on the owner's word. Simulator-checked.
+**The condition on merge order:** the pin names a Forager commit that exists only on Forager's unmerged `shared-soil-moisture` and its throwaway revert branch. A merge there that keeps the commits breaks nothing. A squash, a rebase or deleting the branch makes every cold build of `:shared` here fail, loudly but late (only at the next push that touches the shared workflow's paths), while a warm machine keeps building. So: Forager's `shared-soil-moisture` reaches `pre-main` by a merge commit, not a squash, or the pin is moved first; neither Forager branch is deleted before then.
+**Should-fix, none holding the merge:**
+- S1, to close before anything depends on `:shared`: a pin move would run neither `app.yml` nor `brouter.yml`. Safe today, since nothing names `:shared` but the include line.
+- S2: files under a folder named `.git` inside the fetched folder pass the tree check; only Gradle's default excludes keep them out of the JVM compile (Kotlin/Native not tried).
+- S3: `:shared` also compiles this repository's own `shared/src/commonMain/kotlin`, which the pin does not check.
+- S4: no control exercises the stamp check or the commit check; removing either leaves all three controls green. The stamp check is the fix for the defect the coder found. A fourth control needs no new Forager commit.
+- S5: the map file's Android columns are checked against nothing in CI.
+- S6: the comparison line prints OK on a red build and for tests skipped on both sides; it means "same", not "passed".
+- S7: answers the planner's observation in -235: the Linux gate would still see a test compile error (the reviewer ran it); only the "task ran here" half is missing.
+**Confirmed by the reviewer's own code:** the engine's four jobs identical baseline against change; the app's gate lines identical; dependency resolution identical; the test copy holds eight assertions in three tests with nothing dropped or loosened; the revert fails one test for this edit's reason on the JVM and the simulator, on a build that compiled.
+**Could not be determined (the reviewer's):** whether any runner request carried a credential (a header in global git configuration would be sent); whether GitHub serves an unreachable commit by id and for how long.
+**A figure not carried:** the reviewer counts the Forager branch as 23 commits above `pre-main`; the planner's own count is in the commit message of this entry's commit and is not relied on for anything.
+**Not verified by anyone:** anything on an iPhone.
+**Notes:** Written by the planner session by hand. The seven should-fix items are not dispatched; they belong in the dispatch for the second shared piece, or sooner on the owner's word. Next free ID -237.
