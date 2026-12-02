@@ -8807,3 +8807,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The planner's reading, labelled:** the rounding is applied where an iOS fix is stored, never to Android's points; the threshold is one named constant so a measured iPhone figure can replace it.
 **Next:** probes A (fix) and B (schema), both throwaway, dispatched when a coder is free.
 **Notes:** Written by the planner session by hand. Next free ID -250.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-250
+**Timestamp:** 2026-12-02T22:11:24Z
+**Continues:** 2026-10-28-247, 2026-10-28-246
+**Title:** The two equator fixtures copied under the exception; the owner's go-ahead for Linden to commit Steps 2 to 4
+**Linden's Steps 0 and 1:** run 46958363325 green after one rerun (jvm 143798162442); premises at `app-shared-3` a197ea0, a06a485, c88df97. Premise 4 was wrong: `CivilTwilightTest.kt:89`-`:90` hold two equator points, not cities. Linden's commit of Step 2 was refused by the permission check because the go-ahead came from the planner, not the owner.
+**The owner's words, 2026-12-02, verbatim choices:** the two equator points: **"Copy them (Recommended)"** (treated as covered by -246's exception; rejected: "No, rewrite them"). Linden's commit: **"Yes, commit and push"** (Steps 2 to 4 to `app-shared-3`, no merge, no PR; rejected: "Not yet").
+**Pin, verified by the planner (Forager RECORD -2234):** 42bde72ba, tree d59ceb8de2ba….
+**Notes:** Written by the planner session by hand. Next free ID -251.
