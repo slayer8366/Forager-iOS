@@ -316,3 +316,176 @@ comparison line. **T, `brouter`:** green, counts as B.
   assertions.
 - The fetch's proof still rests on git's SHA-1 object ids, and an empty folder inside the fetched folder is still
   invisible to it.
+
+## 7. Part A completed
+
+### Commits on `app-shared-2`
+
+| Commit | What | Files |
+|---|---|---|
+| f10c5e7 | R, the first report (sections 1 to 6) | this file |
+| 0172f0a | B, the baseline | `app.yml` (branch list), one comment line in `brouter.yml` and `shared.yml` |
+| 7c07e74 | T, the controls over stubs | `shared.yml`, `fetch-shared-controls.sh`, six new `tools/` files (`android-test-names.py` a stub) |
+| 7df106a | C, the seven items | `app.yml`, `brouter.yml`, `shared.yml`, `shared/build.gradle.kts`, `fetch-shared.sh`, `shared-tests.py`, the real `android-test-names.py` |
+| 891a9e8 | P, one comment line in `shared/forager.pin` | `shared/forager.pin` only |
+
+No `-revert` branch was needed for Part A. The pin still names fafdc9de2 and tree fa9f807a.
+
+### Runs
+
+| Commit | Workflow | Run, attempt | Jobs (conclusion) |
+|---|---|---|---|
+| B 0172f0a | app | 46823644125, 1 | app-bundle 143263241680, app-framework 143263241985, png-region 143263242085, app-klibs 143263242226 (all success) |
+| B 0172f0a | brouter | 46823644072, 1 | ios-memory 143263241830, ios-smoke 143263242170, jvm-production 143263242178, jvm 143263242360 (all success) |
+| B 0172f0a | shared | 46823644165, 1 | shared-ios 143263241764, shared-linux 143263242307 (both success) |
+| T 7c07e74 | shared | 46823734318, 1 | shared-ios 143263549116, shared-linux 143263549400 (both failure, as intended) |
+| T 7c07e74 | brouter | 46823734293, 1 then 2 | attempt 1: jvm 143263549018 and jvm-production 143263548493 failure from outside (below), ios-smoke 143263549017 and ios-memory 143263548954 success; attempt 2: see the end of this section |
+| C 7df106a | app | 46823786909, 1 | png-region 143263730861, app-framework 143263731245, app-klibs 143263731309, app-bundle 143263732211 (all success) |
+| C 7df106a | brouter | 46823786964, 1 | ios-smoke 143263731398, jvm 143263731805, jvm-production 143263731814, ios-memory 143263731817 (all success) |
+| C 7df106a | shared | 46823786920, 1 | shared-linux 143263731046, shared-ios 143263731319 (both success) |
+| P 891a9e8 | app | 46823800404, 1 | app-klibs 143263777789, png-region 143263778076, app-framework 143263778197, app-bundle 143263778267 (all success) |
+| P 891a9e8 | shared | 46823800465, 1 | shared-ios 143263777963, shared-linux 143263778509 (both success) |
+
+No macOS job was cancelled for want of a runner. **T's brouter attempt 1** failed from outside the repository:
+`jvm` could not configure the root project because Maven Central answered `Received status code 429 from server: Too
+Many Requests` for the Kotlin Gradle plugin's POMs (job 143263549018, lines 187 to 216); `jvm-production` failed in
+`:brouter:msunReference` on `curl: (22) The requested URL returned error: 503` (job 143263548493, lines 246 to 248).
+T changes no file the engine's build reads. I reran the failed jobs with `rerun-failed-jobs` (a call beyond the
+dispatch, which names the rerun for runner cancellations only). T's brouter run is not part of the B against C
+comparison.
+
+### Each item: its gate's line in the change run, and its control's red line
+
+Line numbers are of the job logs; L is `shared-linux` 143263731046, M is `shared-ios` 143263731319 (simulator-checked),
+both in C's run. "T" lines are from T's `shared-linux` 143263549400 and `shared-ios` 143263549116.
+
+- **S1.** Gate: L 265 `OK: a push changing only shared/** runs app.yml; brouter.yml ignores parts of shared/ and the
+  engine's build does not name :shared`. Controls: L 426 (red line 425) `FAIL: app.yml: push paths do not list
+  'shared/**', so a push changing only it does not run the app`; L 433 (red line 432) `FAIL: brouter/build.gradle.kts:213
+  names :shared while brouter.yml ignores ['shared/src/**', 'shared/forager.pin', 'shared/test-map.tsv']`. Before the
+  fix, the gate on the real `app.yml`: T 244 and 245, the same two `app.yml` FAIL lines. **GitHub's own reading:** P,
+  which changes one comment line of `shared/forager.pin` and nothing else, started `app` (46823800404) and `shared`
+  (46823800465) and no `brouter` run; P's commit carries exactly those two Actions check suites (`gh api
+  .../commits/<P>/check-suites`). B to T, by contrast, started no `app` run for T (its paths at B do not match).
+  `brouter.yml` does not need `shared/**` today: its jobs build `:brouter` tasks only and `:brouter` does not depend on
+  `:shared`, so a pin move cannot change an engine result; the S1 gate turns that into a failure the day it stops
+  being true.
+- **S2.** Control 6's refusal: L 200 `REFUSED the folder at .../c6/shared: it holds .../c6/shared/src/commonMain/kotlin/.git,
+  a path named .git, which git's tree id cannot see; removing it`, then L 202 `OK: the control: a folder holding a path
+  named .git was refused and fetched again; no .git path is left`; the same on M (225, 227). Red line: the mutation
+  removing the present-folder check, L 248 `OK: mutation 'present-folder .git check removed' turned the controls red
+  (exit 1) at control 6: FAIL: the control: a folder holding a path named .git was kept ...`. Before the fix: T 201 (and line
+  226 of T's macOS job) `FAIL: the control: a folder holding a path named .git was kept (exit 0; ...)`.
+- **S3.** Gate: L 323 and M 259 `OK: shared/src holds 1 files, all under test source sets' folders; no main source of
+  this repository's own`, each before the fetch line. Control's red line: L 408 `> REFUSED: 1 file(s) under shared/src
+  outside the test source sets' folders (appleTest, commonTest, iosArm64Test, iosSimulatorArm64Test, iosTest, jvmTest,
+  nativeTest): src/commonMain/kotlin/com/zynergylabs/forager/app/domain/PlantedByControl.kt. ...`, then L 409 `OK: the
+  control: ... was refused (Gradle exit 1) and :shared:compileKotlinJvm did not run`. Before the fix: T 383 `FAIL: the
+  control: ... not refused as it must be (Gradle exit 0; refusal line: absent; compile task ran: 1)`, a build that
+  compiled (T's Linux log holds 0 `e:` lines).
+- **S4.** Controls: L 192 and 194 (stamp only: `REFUSED the folder at .../c4/shared: its files are the pinned tree, but
+  it was fetched for '... <A> shared 08585692...', ...`; `OK: the control: a folder fetched for commit A was refused by
+  its stamp alone for commit B, ...`); L 196 and 197 (commit only: `REFUSED: fetched commit 10e614eb... from
+  file://..., pinned 860db3be...`, the tag's id; `OK: the control: a pin naming a tag, not a commit, was refused by the
+  commit check (exit 1) and left no folder`); the same on M (217 to 222). Red lines, each mutation turning only its own
+  control red: L 224 `OK: mutation 'stamp check removed' turned the controls red (exit 1) at control 4: FAIL: the
+  control: a folder fetched for commit A was kept for commit B, or not replaced ...`; L 236 `OK: mutation 'commit check
+  removed' turned the controls red (exit 1) at control 5: FAIL: the control: a pin naming a tag was not refused by the
+  commit check (exit 0; folder present: yes)`; L 249 `OK: each of the 3 mutations turned its control red`. Each
+  mutation's one-line `diff` is printed above its result (L 214 to 217, 226 to 229, 238 to 241).
+- **S5.** Gate: L 278 `OK: the Android test files of 1 mapped classes fetched from https://github.com/slayer8366/Forager.git
+  at fafdc9de221cc5fde409597ed53e96b9b34dbdc6` and L 282 `OK: the map's 3 Android names in 1 classes are exactly the
+  @Test names of those classes in Forager at fafdc9de221cc5fde409597ed53e96b9b34dbdc6`. Controls' red lines: L 438
+  `FAIL: .../s5a.tsv:3: ...SoilMoistureScaleTest / below the dry threshold is Dry, and the threshold itself is Moistx is
+  not an @Test in Forager's file at fafdc9de2...` (and 439, the real name now missing from the map), L 440 the control's
+  OK; L 445 `FAIL: ...SoilMoistureScaleTestx: no Android test file ...`, L 446 its OK. Before the fix (the stub): T 407
+  and 410, both controls FAIL.
+- **S6.** Gate: M 407 `OK: the 3 mapped tests ran and passed on the JVM and on the iOS simulator (JVM: 3 passed; iOS
+  simulator: 3 passed)`. Controls' red lines: L 457 `FAIL: ...SoilMoistureScaleTest / below the dry threshold is Dry and
+  the threshold itself is Moist: JVM failed, iOS simulator failed; both must have passed` (a red build), L 458 its OK;
+  L 463, the same with `skipped`, L 464 its OK; the positive control L 451 and 452. Before the fix: T 416, 422 and 428,
+  all three FAIL (the old script printed its old OK line).
+- **S7.** Gate: L 366 `OK: 0 lines match '^e: ', and these tasks ran: :shared:compileKotlinJvm :shared:compileKotlinIosArm64
+  :shared:compileKotlinIosSimulatorArm64 :shared:compileTestKotlinJvm`, with `> Task :shared:compileTestKotlinJvm` at L
+  341. Controls' red lines: L 470 `FAIL: :shared:compileTestKotlinJvm did not run here: '> Task
+  :shared:compileTestKotlinJvm UP-TO-DATE'`, L 472 its OK; L 478 `FAIL: no header for :shared:compileTestKotlinJvm in
+  ...`, L 480 its OK; L 481 `OK: every control of the S1, S5, S6 and S7 gates behaved`. Before the fix (the old task
+  list): T 435 and 442, both FAIL.
+
+Every compile in C's and T's `shared` jobs had 0 `e:` lines (counted over each whole log), so no red above is a compile
+error. The fetch, on L and M: `OK: ... holds shared/ of https://github.com/slayer8366/Forager.git at fafdc9de2..., tree
+fa9f807a..., read back from disk (2 files); fetched` (L 326, M 262). Controls 1 to 3 as before (L 178, 183, 188; M 203,
+208, 213). P's `shared-linux` 143263778509 prints the same four new gate lines (S1, S5, the mutations, the gate controls).
+
+### Baseline against change: what ran before
+
+- **The engine** (B against C, all simulator-checked where iOS): `jvm` `TOTAL: tests 262, failures 0, errors 0, skipped
+  0 in 116 files` (B 1713, C 1715); `jvm-production` `TOTAL: tests 3 ... in 2 files` (436 on both) and `OK: all 2
+  classes ran` (554 on both); `ios-smoke` `TOTAL: tests 61 ... in 30 files` (B 564, C 566), `OK on the iOS simulator:
+  all 25 classes ran` (B 2230, C 2232), `TOTAL: tests 7 ... in 2 files` (B 2366, C 2368) and `OK: all 2 classes ran`
+  (B 2369, C 2371); `ios-memory` `TOTAL` 3, 1 and 1 (B 478, 562, 672; C 477, 561, 671), `OK on the iOS simulator: all
+  3 classes ran (.../ios-memory-groups)` and `all 1 classes ran (.../ios-r-fallback)` (B 744 and 746, C 743 and 745).
+  In every job: the OK, FAIL, PASS and TOTAL lines identical in text apart from durations; the test case lists
+  identical (262, 3, 68 and 5 names); 0 `e:` lines on both; the `w:` lines identical. No `checkOwnSources` or
+  `fetchForagerShared` line in any engine log.
+- **The app**, `app-bundle` B 143263241680 against C 143263732211: 68 gate and status lines each, identical in text
+  except the before-launch screenshot's three most common colours (printed, not gated). A1's and A2-2's lines: `OK:
+  the app printed 'A1: first frame drawn'` (B 2179, C 2226); `OK: the colour check passed on after.png (E0218A,
+  tolerance 8, threshold 0.98)` (B 2211, C 2258); `OK: the app printed 'A2: style loaded' (a2-local launch)` (B 2471,
+  C 2518); `OK: the colour check passed on after-a2-local.png (0000FF, ...)` (B 2514, C 2561); `OK: the E0218A check
+  failed on after-a2-local.png (exit 1): the map, not A1's screen, was photographed` (B 2535, C 2582); `OK: no 'A2: map
+  failed' line in the a2-local launch's stdout` (B 2560, C 2607). P's `app-bundle` 143263778267 the same (2126, 2158,
+  2418, 2461, 2482, 2507), differing from B again only in the three colour lines. No fetch or check line in any app
+  log.
+- **Dependency resolution** of `:brouter` and `:app`: 14696 lines at 5ca09b8 and at C, `diff` empty. Run locally on
+  Linux, at 5ca09b8 (a `git archive` copy) and at the working tree that became 7df106a. Not re-checked in CI.
+
+### Predictions scored
+
+- B, C and P: every predicted line appeared, with the predicted text. P started `app` and `shared` and not `brouter`.
+- T: every predicted red appeared for its predicted reason, with one miss of mine: I predicted the stamp mutation OK at
+  T, and it printed `FAIL: mutation 'stamp check removed' did not apply` (T 214). Its text includes C's
+  `[ -z "$dotgit" ] &&`, which T's script does not have. That is the runner refusing to read a mutation that did not
+  apply, as designed. Seen locally before T was pushed, and recorded here rather than in section 3.
+- Not predicted: T's brouter attempt 1, red from Maven Central's 429 and a 503 (above).
+
+## 8. Disclosures, final
+
+### Confirmed against inferred
+
+- **Read in job logs:** every line quoted in section 7, with its job and line.
+- **Read, GitHub's API:** which workflows each commit started (`actions/runs?branch=app-shared-2`, and P's check
+  suites).
+- **Run locally on Linux:** the Linux job's steps at the working tree that became 7df106a, and T's at 7c07e74's tree
+  before it was pushed; dependency resolution at 5ca09b8 and C; the S3 control red with the check unwired; the S5
+  pattern over Forager's 1026 Android test files (at the head of `pre-main` when cloned, not at the pin).
+- **Inferred:** that the S1 gate's reading of the two workflow files (text, by indentation) matches GitHub's for every
+  future edit of them; it matches for the files as they are, and P shows GitHub's reading for one case.
+
+### Could not determine
+
+- Why Maven Central rate-limited T's `jvm` job; it is outside the repository and the same files configured green in
+  every other job of these runs.
+
+### Premises that were wrong
+
+- None in the dispatch. My own: the two in section 5, and the stamp-mutation prediction for T (section 7).
+
+### Decided beyond scope
+
+- Everything listed in section 5, and: the rerun of T's two failed brouter jobs.
+
+## 9. What this does not show
+
+- Nothing ran on an iPhone. Every iOS result here is simulator-checked; `iosArm64` is compiled to a klib, never linked
+  or run.
+- The app's screens do not use the shared code. Nothing depends on `:shared`.
+- The iOS test copies can still drift from the Android tests in ways S5 does not catch: it checks names, not
+  assertions.
+- The S1 gate reads two workflow files and two build scripts as text; a dependency on `:shared` written some other
+  way (a variable holding the path, a convention plugin) would not be seen.
+- The S3 check covers files under `shared/src/`; it does not stop a build script change that adds another source
+  folder, which would show in review as an edit to `shared/build.gradle.kts`.
+- The fetch's proof still rests on git's SHA-1 object ids, and an empty folder inside the fetched folder is still
+  invisible to it.
+- Part B is not started.
