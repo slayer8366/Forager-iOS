@@ -8734,3 +8734,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **On the Apple membership, from the owner's question about the Oregon Mycological Society, the planner's findings (web, cited in the session):** OMS is a registered 501(c)(3) public charity; Apple waives the fee for nonprofit legal entities, for free apps only, enrolled by someone with authority to bind the organization; the app would then be published by OMS, under its account. Open, the owner's.
 **Open:** the designer's other 12 questions (Back, tabs, sheets, toasts, the background prompt, the recording mark, the map controls, font, look, the purpose lines, photos, GPX).
 **Notes:** Written by the planner session by hand. Next free ID -245.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-245
+**Timestamp:** 2026-12-02T20:24:34Z
+**Continues:** 2026-10-28-244
+**Title:** The rest of the designer's questions, and the port map's questions on fixes, backup, prompt words and silent mode, ruled; step 1's research dispatched
+**The owner's words, 2026-12-02, verbatim choices (the designer's proposal, bf3692d):** going back: "iPhone habits (Recommended)"; the look: "Forager look, iPhone behaviour (Recommended)"; sheets and dialogs: "Android's, iPhone rules (Recommended)"; the font: "Noto Sans on both (Recommended)"; toasts: "App's message bar (Recommended)"; permissions when recording: "Nothing extra (Recommended)"; the recording mark: "Blue mark now, Live Activity later (Recommended)"; Tools and the map's controls: "Designer's picks (Recommended)" (Tools a real tab page; the first release's bar shows Maps, Journal and Tools; the map's controls as on Android, clear of the cut-out and home bar).
+**The port map's owner questions (SUMMARY.md), verbatim choices:** 1, iPhone fixes: "Accuracy threshold (Recommended)" (act on fixes whose reported accuracy is good enough, a threshold set from the Android rule's own figures, checked on the simulator with recorded tracks); 2, backup across the apps: "Yes, both ways" (the backup format, the track byte layout and all 21 migrations become a contract between the two apps; rejected: "Not in first release (Recommended)", "No"); 4, silent mode: "Accept and tell (Recommended)". The words inside the system prompts: "Planner drafts (Recommended)" (drafted from Android's words, brought for approval).
+**Settled by the release scope (-244), not asked again:** GPX sharing is in the first release; photos come after it.
+**Consequence, the planner's reading:** with backup both ways, the iOS database follows Android's schema and migrations exactly, from its first table; backup itself is not in the first release.
+**Dispatched:** research R-1 to Madrone Gauge, `docs/dispatches/2026-12-02-research-step1.md`, branch `research/step1-recording`: the pieces of recording and the walked-track way back, the database as a contract, the fix rule, background recording on iOS, and an order of dispatches for step 1. Read-only.
+**Notes:** Written by the planner session by hand. Next free ID -246.
