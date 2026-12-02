@@ -8777,3 +8777,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** T red and C green in CI on both jobs; the comparison and its control; the planted revert red on the simulator; the report completed. Abandoned if Forager's move does not land.
 **Dispatch-file:** docs/dispatches/2026-12-02-shared-third-piece-build-ios.md (Linden Caliper). Forager's half: its RECORD -2233, dispatch 2026-12-02-02 (Hazel).
 **Notes:** Written by the planner session by hand. Next free ID -248.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-248
+**Timestamp:** 2026-12-02T20:41:15Z
+**Continues:** 2026-10-28-245
+**Title:** Research R-1 (step 1) reported: recording and the walked-track way back on iOS; four questions before any step 1 build
+**Report:** `docs/research/2026-12-02-step1-recording-way-back.md` on `research/step1-recording`, head 6e43f8b (b01fdd2 predictions before reading, 8938927 report and evidence, 6e43f8b a correction of fifteen line citations, disclosed in the report). Read-only; nothing compiled or run.
+**What the planner verified:** the three commits on the remote; Forager `ForagerDatabase.kt:219` `version = 24` and 21 schema files at d4475197b; the stored-point rule at `domain/NetworkProviderFix.kt:54` (a timestamp with milliseconds reads as a network fix). Other citations are the researcher's; where not re-checked, read them as "near", as the report says.
+**Findings that change the plan:** `ReturnWatch` cannot move alone (it reaches the trail way home through `WayHomeOnCourse.kt`); three `internal` names break on a move; the "track byte layout" of -245 is `TrackPathCodec` (kept journal paths and planned legs), not the recorded track; Room 3.0 is a choice beside Forager's pinned 2.8.4; **the timestamp rule may silently disable the off-track alert on iOS** if iPhone fixes carry milliseconds, with no error.
+**Proposed order (the researcher's, not ruled):** A fix probe, B schema probe (both throwaway), then leaves, the fix rule and judge, `ReturnWatch`, the way back, the iOS location adapter, the iOS database, the recording session, the screen, off track end to end.
+**Open for the owner, before step 1's builds:** how an iOS fix says it may act; the stored-point rule on iOS; where the database classes live and on which Room line; the threshold's starting number.
+**Notes:** Written by the planner session by hand. Next free ID -249.
