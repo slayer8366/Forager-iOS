@@ -1,0 +1,104 @@
+# Probe B (dispatch 2026-12-02-step1-probes; RECORD -253): Forager's 18 entities and 21 migrations under Room 2.8.4 in
+# common code. Throwaway, on probe/ branches only, never merged. Every iOS result is "simulator-checked".
+name: probe-b
+
+on:
+  push:
+    branches: ['probe/b-schema', 'probe/b-schema-*']
+
+permissions:
+  contents: read
+
+jobs:
+  probe-b-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+      - name: Forager at d4475197b (read-only)
+        run: bash probe-room/tools/fetch-forager.sh "$RUNNER_TEMP/forager"
+      - name: Gating - the copies are Forager's files under the named transforms only (SQL unchanged)
+        run: python3 -I probe-room/tools/copies.py check "$RUNNER_TEMP/forager" probe-room
+      - name: Room's KSP for jvm and for iosSimulatorArm64, each exporting its schema to its own folder
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain -p probe-room kspKotlinJvm -Pprobe.schemaOut="$PWD/probe-room/build/schemas-jvm" 2>&1 | tee probe-room/build-ksp-jvm.log
+          ./gradlew --no-daemon --console=plain -p probe-room kspKotlinIosSimulatorArm64 -Pprobe.schemaOut="$PWD/probe-room/build/schemas-ios" 2>&1 | tee probe-room/build-ksp-ios.log
+      - name: Gating - each exported 24.json against Android's; the generated identity hash in each target's code
+        if: ${{ !cancelled() }}
+        run: |
+          S=com.zynergylabs.forager.app.data.local.ForagerDatabase
+          python3 -I probe-room/tools/schema-compare.py "$RUNNER_TEMP/forager/app/schemas/$S/24.json" \
+            probe-room/build/schemas-jvm/$S/24.json probe-room/build/schemas-ios/$S/24.json
+          grep -rn 'RoomOpenDelegate(' probe-room/build/generated/ksp/*/*/kotlin/com/zynergylabs/forager/app/data/local/ForagerDatabase_Impl.kt
+          n=$(grep -l 'RoomOpenDelegate(24, "e8c001f1a8a70ffbc9b34c7818d045c5"' probe-room/build/generated/ksp/*/*/kotlin/com/zynergylabs/forager/app/data/local/ForagerDatabase_Impl.kt | wc -l)
+          [ "$n" = 2 ] || { echo "FAILED: $n of 2 targets generate Android's identity hash"; exit 1; }
+          echo "OK: jvm and iosSimulatorArm64 both generate version 24 with identity hash e8c001f1a8a70ffbc9b34c7818d045c5"
+      - name: Compiles (jvm, iosSimulatorArm64, both test compiles) and the JVM tests
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain --continue -p probe-room compileKotlinJvm compileKotlinIosSimulatorArm64 \
+            compileTestKotlinIosSimulatorArm64 jvmTest 2>&1 | tee probe-room/build-linux.log
+      - name: Gating - the three tests ran and passed on the JVM
+        if: ${{ !cancelled() }}
+        run: python3 -I probe-room/tools/junit-gate.py probe-room/build/test-results/jvmTest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-b-linux
+          path: |
+            probe-room/build/schemas-*/
+            probe-room/build/test-results/
+            probe-room/build/generated/ksp/
+            probe-room/*.log
+
+  probe-b-ios:
+    runs-on: macos-26 # arm64; not macos-latest, which moves
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+      - name: Select Xcode 26.4.1 (as K-4, app-k4-xcode), and fail unless it is the one selected
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.4.1.app
+          got=$(xcodebuild -version | head -n 1)
+          [ "$got" = "Xcode 26.4.1" ] || { echo "FAIL: selected '$got'"; exit 1; }
+          echo "OK: the selected Xcode is $got"
+          xcrun simctl list runtimes
+      - name: Forager at d4475197b (read-only)
+        run: bash probe-room/tools/fetch-forager.sh "$RUNNER_TEMP/forager"
+      - name: Gating - the copies are Forager's files under the named transforms only (SQL unchanged)
+        run: python3 -I probe-room/tools/copies.py check "$RUNNER_TEMP/forager" probe-room
+      - name: The JVM tests and commonTest on the iOS simulator
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain --continue -p probe-room jvmTest iosSimulatorArm64Test 2>&1 | tee probe-room/build-ios.log
+      - name: Gating - the three tests ran and passed on the iOS simulator (simulator-checked)
+        if: ${{ !cancelled() }}
+        run: python3 -I probe-room/tools/junit-gate.py probe-room/build/test-results/iosSimulatorArm64Test
+      - name: Gating - the three tests ran and passed on the JVM (macOS)
+        if: ${{ !cancelled() }}
+        run: python3 -I probe-room/tools/junit-gate.py probe-room/build/test-results/jvmTest
+      - name: Gating - the schema the iOS build exported against Android's
+        if: ${{ !cancelled() }}
+        run: |
+          S=com.zynergylabs.forager.app.data.local.ForagerDatabase
+          python3 -I probe-room/tools/schema-compare.py "$RUNNER_TEMP/forager/app/schemas/$S/24.json" probe-room/build/room-schemas/$S/24.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-b-ios
+          path: |
+            probe-room/build/room-schemas/
+            probe-room/build/test-results/
+            probe-room/*.log
