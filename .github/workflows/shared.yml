@@ -31,6 +31,11 @@ on:
       - 'gradle/**'
       - 'gradle.properties'
       - 'gradlew'
+      # SF2 (dispatch 2026-12-02-shared-third-piece-ios): tools/shared-reach.py reads every *.kts, *.gradle and *.toml
+      # outside shared/, so a change to any of them runs it.
+      - '**/*.kts'
+      - '**/*.gradle'
+      - '**/*.toml'
       - '.github/workflows/shared.yml'
 
 permissions:
@@ -66,7 +71,7 @@ jobs:
       - name: Gating - the fetch script's mutations (stamp, commit and .git checks), each turning its control red
         if: ${{ !cancelled() }}
         run: bash tools/fetch-shared-mutations.sh shared/forager.pin "$RUNNER_TEMP/fetch-shared-mutations"
-      - name: Gating - S1, a push changing only shared/ runs every workflow whose result it could change
+      - name: Gating - S1 and SF2, a push changing only shared/ runs every workflow whose result it could change
         if: ${{ !cancelled() }}
         run: python3 -I tools/shared-reach.py .
       - name: Gating - S5, the map's Android classes and test names are Forager's at the pinned commit
@@ -96,7 +101,7 @@ jobs:
       - name: Gating - S3's control, a main source file of this repository's own refused by the build
         if: ${{ !cancelled() }}
         run: bash tools/shared-own-sources-control.sh build/shared-own-sources-control.log
-      - name: Gating - the controls of the S1, S5, S6 and S7 gates
+      - name: Gating - the controls of the S1, SF2, S5, S6 and S7 gates
         if: ${{ !cancelled() }}
         run: >-
           bash tools/shared-gate-controls.sh "$RUNNER_TEMP/shared-gate-controls" build/shared-linux.log
