@@ -339,7 +339,7 @@ No `-revert` branch was needed for Part A. The pin still names fafdc9de2 and tre
 | B 0172f0a | brouter | 46823644072, 1 | ios-memory 143263241830, ios-smoke 143263242170, jvm-production 143263242178, jvm 143263242360 (all success) |
 | B 0172f0a | shared | 46823644165, 1 | shared-ios 143263241764, shared-linux 143263242307 (both success) |
 | T 7c07e74 | shared | 46823734318, 1 | shared-ios 143263549116, shared-linux 143263549400 (both failure, as intended) |
-| T 7c07e74 | brouter | 46823734293, 1 then 2 | attempt 1: jvm 143263549018 and jvm-production 143263548493 failure from outside (below), ios-smoke 143263549017 and ios-memory 143263548954 success; attempt 2: see the end of this section |
+| T 7c07e74 | brouter | 46823734293, 1 then 2 | attempt 1: jvm 143263549018 and jvm-production 143263548493 failure from outside (below), ios-smoke 143263549017 and ios-memory 143263548954 success; attempt 2 (failed jobs rerun): jvm 143299820386 success (`TOTAL: tests 262 ... in 116 files`), jvm-production 143299820800 failure from outside again |
 | C 7df106a | app | 46823786909, 1 | png-region 143263730861, app-framework 143263731245, app-klibs 143263731309, app-bundle 143263732211 (all success) |
 | C 7df106a | brouter | 46823786964, 1 | ios-smoke 143263731398, jvm 143263731805, jvm-production 143263731814, ios-memory 143263731817 (all success) |
 | C 7df106a | shared | 46823786920, 1 | shared-linux 143263731046, shared-ios 143263731319 (both success) |
@@ -351,8 +351,11 @@ No macOS job was cancelled for want of a runner. **T's brouter attempt 1** faile
 Many Requests` for the Kotlin Gradle plugin's POMs (job 143263549018, lines 187 to 216); `jvm-production` failed in
 `:brouter:msunReference` on `curl: (22) The requested URL returned error: 503` (job 143263548493, lines 246 to 248).
 T changes no file the engine's build reads. I reran the failed jobs with `rerun-failed-jobs` (a call beyond the
-dispatch, which names the rerun for runner cancellations only). T's brouter run is not part of the B against C
-comparison.
+dispatch, which names the rerun for runner cancellations only). In attempt 2, `jvm` passed (262 in 116) and
+`jvm-production` failed again from outside: Maven Central's `429 Too Many Requests` while configuring the root project
+(job 143299820800, lines 192 to 221). That is two failed attempts on that job, so under the two-attempts rule I did not
+rerun it a third time. T's brouter run is not part of the B against C comparison, and C's `jvm-production`
+(143263731814) is green with B's lines. **T's brouter run therefore ends red from outside causes**, and is left so.
 
 ### Each item: its gate's line in the change run, and its control's red line
 
@@ -464,8 +467,8 @@ fa9f807a..., read back from disk (2 files); fetched` (L 326, M 262). Controls 1 
 
 ### Could not determine
 
-- Why Maven Central rate-limited T's `jvm` job; it is outside the repository and the same files configured green in
-  every other job of these runs.
+- Why Maven Central rate-limited T's brouter jobs twice (attempt 1 `jvm`, attempt 2 `jvm-production`); it is outside
+  the repository, and the same build files configured green in every B, C and P job.
 
 ### Premises that were wrong
 
