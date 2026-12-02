@@ -39,6 +39,7 @@ permissions:
 env:
   SHARED_CLASSES: >-
     com.zynergylabs.forager.app.domain.SoilMoistureScaleTest
+    com.zynergylabs.forager.app.domain.NavigationWordsTest
 
 jobs:
   # Linux: the fetch's controls, the module's three compiles (no iOS link on Linux) and its JVM tests.
