@@ -31,6 +31,10 @@ on:
       - 'tools/png-region.py'
       - 'tools/png-region-test.py'
       - '.github/workflows/app.yml'
+      # S1 (dispatch 2026-12-01-shared-second-piece-ios): a push changing only the shared module, its pin or its fetch
+      # runs the app, which is the planned user of :shared. tools/shared-reach.py (shared.yml) fails if these go.
+      - 'shared/**'
+      - 'tools/fetch-shared.sh'
 
 permissions:
   contents: read

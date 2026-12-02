@@ -8,9 +8,11 @@ sharing proposal, part 6 items 8 and 9).
 The map has one row per test: android_class, android_test, class_here, test_here, tab-separated; lines starting with #
 are comments. Fails (exit 1) unless the map has at least one row; every row's test_here is a test case in its class's
 JUnit XML in both folders (the target suffix the Kotlin Gradle plugin adds to each name, such as "[jvm]", removed);
-its outcome (passed, failed, skipped) is the same in both; and no test case in a mapped
-class's XML is missing from the map. With --android-source (Forager's Android test file, read locally; CI does not
-fetch it), the backticked @Test names in the files given must be exactly the map's android_test column.
+it passed in both (since dispatch 2026-12-01-shared-second-piece-ios, S6: the same failure or the same skip on both sides
+is a FAIL line, not agreement); and no test case in a mapped class's XML is missing from the map. With --android-source
+(Forager's Android test file, read locally; in CI, tools/android-test-names.py checks the map's Android names per class
+against the files at the pinned commit), the backticked @Test names in the files given must be exactly the map's
+android_test column.
 Exit 2 on a usage error. Every line is printed before the exit.
 """
 import pathlib
@@ -84,11 +86,11 @@ def main(argv):
         for label in ("jvm", "ios"):
             got[label] = found[(label, cls)].get(test, "missing")
             tally[label][got[label]] = tally[label].get(got[label], 0) + 1
-        same = got["jvm"] == got["ios"] and got["jvm"] != "missing"
+        passed = got["jvm"] == "passed" and got["ios"] == "passed"
         print(f"{android_class} / {android_test} -> {cls} / {test}: JVM {got['jvm']}, iOS simulator {got['ios']}"
-              f"{'' if same else '  <- differs or missing'}")
-        if not same:
-            problems.append(f"{cls} / {test}: JVM {got['jvm']}, iOS simulator {got['ios']}")
+              f"{'' if passed else '  <- not passed on both sides'}")
+        if not passed:
+            problems.append(f"{cls} / {test}: JVM {got['jvm']}, iOS simulator {got['ios']}; both must have passed")
     mapped = {(r[2], r[3]) for r in rows}
     for (label, cls), cases in sorted(found.items()):
         for name in sorted(cases):
@@ -115,7 +117,7 @@ def main(argv):
 
     def fmt(t):
         return ", ".join(f"{v} {k}" for k, v in sorted(t.items()))
-    print(f"OK: the {len(rows)} mapped tests ran on the JVM and on the iOS simulator with the same results "
+    print(f"OK: the {len(rows)} mapped tests ran and passed on the JVM and on the iOS simulator "
           f"(JVM: {fmt(tally['jvm'])}; iOS simulator: {fmt(tally['ios'])})")
     return 0
 

@@ -6,7 +6,8 @@
 #   tools/fetch-shared.sh <pin-file> <dest>
 #
 # The pin file holds key=value lines (# starts a comment): repository (a git URL), commit and tree (40 lowercase hex
-# characters each) and path (the folder inside the repository). <dest> ends up holding exactly that folder's files.
+# characters each) and path (the folder inside the repository). <dest> ends up holding exactly that folder's files
+# (an empty folder holds no file and is not seen).
 #
 # - A <dest> already present is kept only if the git tree id of the files on disk equals the pinned tree and the stamp
 #   beside it (<dest>.fetched-pin, written after a fetch passes) names this pin. Anything else (a folder fetched for
@@ -14,6 +15,8 @@
 # - The fetch is git's: the one commit, its trees, and only the file contents under <path>. It is refused unless the
 #   fetched commit is the pinned commit and its <path> is the pinned tree, and the files written are checked again by
 #   their tree id, from disk, before and after they are moved to <dest>.
+# - Git never adds a path with a component named .git, so its tree id cannot see one. Any such path under <dest>, or in
+#   the files written, is refused like a wrong tree (dispatch 2026-12-01-shared-second-piece-ios, S2).
 # - Every failure exits non-zero with a REFUSED or FAILED line and leaves no <dest>. There is no fallback.
 #
 # No credential is used: the repository is public. No GNU-only flags, so it runs on the macOS runners too.
@@ -62,6 +65,9 @@ disk_tree() {
   rm -rf "$d"
 }
 file_count() { find "$1" -type f | wc -l | tr -d ' '; }
+# Prints the first path under folder $1 named .git in any case (macOS's git also skips .GIT), or nothing. sed reads all
+# of find's output, so pipefail never sees a SIGPIPE.
+git_path() { find "$1" -iname .git | sed -n 1p; }
 
 # The pin a folder was fetched for, written beside it (outside it, so it is not part of its tree) after a fetch passes.
 stamp="$dest.fetched-pin"
@@ -70,11 +76,14 @@ if [ -e "$dest" ]; then
   [ -d "$dest" ] || fail "$dest exists and is not a folder"
   found=$(disk_tree "$dest")
   had=$(cat "$stamp" 2>/dev/null || echo "none")
-  if [ "$found" = "$tree" ] && [ "$had" = "$want_stamp" ]; then
+  dotgit=$(git_path "$dest")
+  if [ -z "$dotgit" ] && [ "$found" = "$tree" ] && [ "$had" = "$want_stamp" ]; then
     echo "OK: $dest holds $path/ of $repository at $commit, tree $tree, read back from disk ($(file_count "$dest") files); present, not fetched again"
     exit 0
   fi
-  if [ "$found" != "$tree" ]; then
+  if [ -n "$dotgit" ]; then
+    echo "REFUSED the folder at $dest: it holds $dotgit, a path named .git, which git's tree id cannot see; removing it" >&2
+  elif [ "$found" != "$tree" ]; then
     echo "REFUSED the folder at $dest: its files are tree $found, pinned $tree (fetched for another pin, or changed since); removing it" >&2
   else
     echo "REFUSED the folder at $dest: its files are the pinned tree, but it was fetched for '$had', not '$want_stamp'; removing it" >&2
@@ -100,11 +109,14 @@ mkdir -p "$work/stage"
 g -C "$work/repo" --work-tree="$work/stage" checkout --quiet FETCH_HEAD -- "$path"
 staged=$(disk_tree "$work/stage/$path")
 [ "$staged" = "$tree" ] || refuse "the files written for $path/ are tree $staged, pinned $tree"
+dotgit=$(git_path "$work/stage/$path")
+[ -z "$dotgit" ] || refuse "the files written for $path/ hold $dotgit, a path named .git"
 mv "$work/stage/$path" "$dest"
 final=$(disk_tree "$dest")
-if [ "$final" != "$tree" ]; then
+dotgit=$(git_path "$dest")
+if [ "$final" != "$tree" ] || [ -n "$dotgit" ]; then
   rm -rf "$dest"
-  refuse "the files moved to $dest are tree $final, pinned $tree; removed"
+  refuse "the files moved to $dest are tree $final, pinned $tree${dotgit:+, and hold $dotgit, a path named .git}; removed"
 fi
 printf '%s\n' "$want_stamp" > "$stamp"
 echo "OK: $dest holds $path/ of $repository at $commit, tree $tree, read back from disk ($(file_count "$dest") files); fetched"
