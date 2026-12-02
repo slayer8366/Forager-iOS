@@ -82,3 +82,185 @@ the positive control OK; the real tree green with the count of files read equal 
 said now: a project path built from a variable whose literal is not `shared` alone or a segment (for example
 `"sha" + x`), string templates (`":${n}"` with `n` set elsewhere is caught only through `n`'s own literal), and
 configuration-time reads of the pin.
+
+## 3. Part A: what was built and what CI shows
+
+Commits on `app-shared-3`: c35fa93 (this report's sections 1 and 2), 255faab (T, the controls), 0c0bd72 (C, the fix).
+Line numbers below are lines of the job log as `gh api .../actions/jobs/<id>/logs` returns it.
+
+**T, 255faab: `shared` run 46957573271, job `shared-linux` 143736097614, failure, red as predicted.** The step "the
+controls of the S1, S5, S6 and S7 gates" is the only failed step. Read:
+- real tree, step 6: L 265 `OK: a push changing only shared/** runs app.yml; ... the engine's build does not name :shared`;
+- positive control: L 467 `OK: the SF2 positive control: the unplanted copy passed (exit 0)`;
+- V1 to V7, each its own red line: L 475 `FAIL: the control 'V1' was not refused as it must be (exit 0; expected a FAIL
+  line naming app/build.gradle.kts and :shared)`; L 483 V2 (`settings.gradle.kts`); L 491 V3
+  (`brouter/engine-deps.gradle.kts`); L 499 V4, L 507 V5 and L 523 V7 (`brouter/build.gradle.kts`); L 515 V6
+  (`gradle/engine.gradle`); each "exit 0";
+- every other control OK (S1 (a) and (b), S5 (a) and (b), S6's three, S7's two), then L 611 `FAIL: the gates' controls`.
+That matches section 2's prediction line for line; no control failed for a reason other than its own.
+
+**C, 0c0bd72: `shared` run 46958363115, job `shared-linux` 143739022227, success.** Read:
+- real tree, step 6: L 263 `build files read (every .kts, .gradle and .toml outside shared/): 17`, the count
+  `git ls-files` gives (section 1); L 281 `OK: ... no build file outside shared/ names :shared`;
+- positive control: L 533 OK;
+- V1 to V7, each refused with exit 1 and a FAIL line naming its file and line: L 558 V1 `app/build.gradle.kts:30`; L 583
+  V2 `settings.gradle.kts:26`; L 609 V3 `brouter/engine-deps.gradle.kts:2`; L 633 V4 `brouter/build.gradle.kts:213
+  ... (literal ':shared:x')`; L 657 V5 `... (literal ':shared')`, the two literals joined; L 682 V6
+  `gradle/engine.gradle:2 ... (literal ':shared')`, joined across the line break; L 706 V7 `... (literal
+  '../shared/build/libs/x.jar')`. The copies read 17 files, or 18 where the variant adds one (L 588, 662);
+- L 794 `OK: every control of the S1, SF2, S5, S6 and S7 gates behaved`.
+- How each was caught: V1 to V3 by the old per-line test, now that their files are read; V4 to V7 by the lexed literal
+  test, which the old gate did not have. Read from the `(line)` and `(literal ...)` tags in the FAIL lines.
+
+The macOS job of each run (`shared-ios`) is outside Part A's change (no step reads `shared-reach.py`); its result is in
+section 9.
+
+Run locally on Linux before pushing (not evidence, for the record): the same seven red at T and refused at C; a file
+with an unterminated string is a `FAIL: ... could not be read as a build file`; a bare `"shared"` literal (for a
+`project(":$n")` built from a variable) is refused.
+
+## 4. Part B: premises checked
+
+- **Forager's base.** After `git fetch origin` in the reading clone, `origin/pre-main` is
+  d4475197b0e5378d0dcba12d112cf9f28a863bd2 (the merge of PR #518, NavigationWords). Every Forager file below is read at
+  that commit with `git show d4475197b:<path>`. Read.
+- **The Forager report does not exist yet.** `origin/shared-civil-twilight` is d4475197b itself (`git rev-parse`), with
+  no commit on it (`git log origin/pre-main..origin/shared-civil-twilight` prints nothing). So there is no "Forager
+  report's what moves options" to read. The options below are the ones Forager's dispatch 2026-12-02-01 asks its report
+  to lay out (`prompts/preserved/2026-12-02-01-shared-civil-twilight-prebuild.md` on Forager's `records-after-173`,
+  section "The pre-build report"): (a) `CivilTwilight.kt` alone with `sunAltitudeDegrees` made public, (b) with the
+  callers that can move unchanged, (c) any other shape. Read. When Forager's report lands, this section is to be
+  re-read against it; a shape it adds is not covered here.
+- **`CivilTwilight.kt`** (124 lines): imports `kotlin.math` `acos`, `asin`, `cos`, `sin`, `tan` only (lines 3 to 7);
+  `internal fun sunAltitudeDegrees` (65); `isNight` compares it with `<=` against `NIGHT_ALTITUDE_DEGREES` (54, 55);
+  names no other project file. Read.
+- **Its callers in `app/src/main`** (`git grep CivilTwilight`): `SunCrossing.kt:154` (`isAbove`, `>`),
+  `ComputeSundownCountdownUseCase.kt:79` and `SundownLine.kt:126` (both call `sunAltitudeDegrees`), plus
+  `NIGHT_ALTITUDE_DEGREES` at `ComputeSundownCountdownUseCase.kt:60` and `SundownLine.kt:119`. `SunCrossing.kt` (176
+  lines) has no import line. `ComputeSundownCountdownUseCase.kt` (97 lines) and `SundownLine.kt` (168 lines) import
+  `domain.model.LatLng` and `domain.model.SundownCountdown` (lines 3, 4 of each); those two files have no import line
+  (13 and 78 lines); 156 files in `app/src/main` name `domain.model.LatLng` (`git grep -l`, a name match). Read.
+- **Forager's `shared/`** at d4475197b holds `build.gradle.kts`, `NavigationWords.kt`, `SoilMoistureScale.kt`; its build
+  says "No tests live here: the Android tests of what moves stay in `:app` by name" (`shared/build.gradle.kts` lines 14
+  and 15). Read.
+- **This repository's `:shared`**: the fetched folder is `commonMain`'s source folder and this repository's own tests
+  are `commonTest` of the same module (`shared/build.gradle.kts`, the `sourceSets` block). Read.
+
+## 5. What the iOS side would need, per option
+
+Common to every option (read from this repository's files at c991a11; the work itself inferred):
+- **Pin.** `shared/forager.pin`: `commit=` the Forager commit that moves the file(s), once Forager's CI has run on it,
+  and `tree=` git's id of its `shared/`. A push changing only the pin runs `app.yml` and `shared.yml` (S1).
+- **Test copies** in `shared/src/commonTest/kotlin/com/zynergylabs/forager/app/domain/`, as `kotlin.test`.
+- **Map rows** in `shared/test-map.tsv`, one per Android test; the class added to `SHARED_CLASSES` in `shared.yml`
+  (the env block); the S5 gate reads the Android names at the pin by itself.
+- **Visibility does not bind here.** This repository's copies compile in the same module as the fetched `commonMain`,
+  so an `internal` `sunAltitudeDegrees` is visible to them whichever way Forager rules. Option (a)'s `public` change
+  is needed by Forager's `:app`, not by this side. Inferred from Kotlin's rule that a module's tests see its
+  `internal`s; not compiled here.
+- **Beyond the import swap, the copies need argument reordering.** The previous two copies changed imports only
+  (`docs/audits/2026-12-01-shared-second-piece-ios-review.md`, section 3). These two tests use JUnit's message-first
+  forms, which `kotlin.test` puts last: `assertTrue("...", cond)` (CivilTwilightTest 47, 54, 66, 67, 91, 92, 120),
+  `assertFalse("...", cond)` (53, 78, 113), `assertEquals("...", expected, actual, delta)` (SunCrossingTest 90 to
+  93), `assertNotNull("...", x)` (88, 107, 159), `assertNull("...", x)` (118, 126), `assertTrue("...", cond)` (SunCrossingTest 76, 108, 175, 177). Each is a compile error until
+  reordered (`kotlin.test`'s `assertTrue(actual: Boolean, message: String?)`), so a missed one cannot pass silently.
+  The three-argument `assertEquals(expected, actual, tolerance)` (CivilTwilightTest 35, 38, 46, 100, 105) has the same
+  positional order in both. Read for the JUnit side; the `kotlin.test` signatures inferred from its API, not compiled.
+- **Coordinates.** Both Android tests hold place coordinates as numbers (CivilTwilightTest 24, 25; SunCrossingTest 33
+  to 48, 114, 115). This dispatch's rule is "No coordinates in anything committed". A copy that keeps every assertion
+  unchanged, as the previous copies did, commits them. **That is a conflict for the planner, not mine to resolve.**
+  Options, none chosen: an exception for verbatim test copies; copies with the rows changed (then they are not the
+  same tests, and S6 compares names only); or copies made at build time from the Android file at the pin and never
+  committed (a new kind of fetch, with its own gates).
+
+**(a) `CivilTwilight.kt` alone.** Pin as above. Copy `CivilTwilightTest` only: 8 tests, 4 renamed for F1 (below), 8 map
+rows, one class in `SHARED_CLASSES`. `SunCrossingTest` cannot be copied: `SunCrossing` stays in Forager's `:app`, so it
+is not in the fetched tree and a copy would not compile here unless `SunCrossing.kt` were copied too, which is not the
+pinned code. So the one assertion that checks `sunAltitudeDegrees` at a computed crossing (SunCrossingTest 89 to 93)
+does not run on iOS. Inferred.
+
+**(b) `CivilTwilight.kt` with the callers that can move unchanged.** `SunCrossing.kt` has no imports and names only
+`CivilTwilight` (154) and its own constants, so it can move unchanged with it; its `internal` call is then inside one
+module. Read for the imports; "unchanged" is inferred. `ComputeSundownCountdownUseCase.kt` and `SundownLine.kt` need
+`LatLng` and `SundownCountdown`, which 156 main files import; moving the models keeps the package and so the imports,
+but is a far larger move (inferred). iOS for `CivilTwilight` and `SunCrossing`: pin; both copies, 15 tests, 5 renamed (4 and 1),
+15 map rows, two classes in `SHARED_CLASSES`. If the two use-case files and the models move too,
+`ComputeSundownCountdownUseCaseTest` (10 tests; `java.time` at 142, 143) and `SundownLineTest` (12 tests) would need
+copies as well; their names were not checked against F1 and their bodies not read. Could not determine their cost here.
+
+**(c) Another shape found.** No Forager move at all for the iOS side's first look: the probe of section 7, kept as a
+throwaway, already runs Forager's `CivilTwilight.kt` (byte for byte, as a test source) on the simulator. It measures
+the comparison question without a pin move; it is not a share, and it puts a copy of a main file in a test folder. Its
+cost is what this dispatch spent on it. Named so the planner can weigh it, not proposed.
+
+## 6. The two tests: JVM-only APIs, replacements, names refused
+
+**JVM-only uses** (read at d4475197b):
+
+| File, line | Use | Replacement in `commonTest` |
+|---|---|---|
+| CivilTwilightTest 3 to 6 | `org.junit.Assert.assertEquals`, `assertFalse`, `assertTrue`, `org.junit.Test` | `kotlin.test`, with the reordering of section 5 |
+| CivilTwilightTest 7, 8, 21, 22 | `java.time.LocalDateTime`, `ZoneOffset`; `utc()` = `LocalDateTime.of(...).toInstant(ZoneOffset.UTC).toEpochMilli()`, called at 34, 37, 44, 47, 53, 54, 65, 71, 80, 89, 90, 99, 110 | either of the two below |
+| SunCrossingTest 4 to 8 | `org.junit.Assert.assertEquals`, `assertNotNull`, `assertNull`, `assertTrue`, `org.junit.Test` | `kotlin.test`, reordered |
+| SunCrossingTest 180 to 184 | `java.time.LocalDate.of(...).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()`, fully qualified (no import line), called at 117, 125 | either of the two below |
+
+`kotlin.math.abs` (SunCrossingTest 3; CivilTwilightTest 92) is common. Nothing else JVM-only was found in either file.
+
+- **kotlinx-datetime, a new dependency.** Version **0.8.0**, the newest plain release on Maven Central
+  (`maven-metadata.xml`: `<release>` is `0.8.0-0.6.x-compat`, a compatibility build; `0.8.0` is the last plain
+  version listed). Its POM depends on `kotlin-stdlib` 2.1.20, and an `iossimulatorarm64` artifact exists for 0.8.0 (HTTP
+  200). Read. It would be a `commonTest`-only entry in `gradle/libs.versions.toml`, exact version. `utc()` becomes
+  `LocalDateTime(y, m, d, h, min).toInstant(TimeZone.UTC).toEpochMilliseconds()`. Inferred from its API; not compiled
+  against Kotlin 2.4.21 here. Whether 0.8.0 is right for the owner to add is the owner's call.
+- **Plain epoch arithmetic, no dependency.** Days from the civil date (Hinnant's `days_from_civil`) times 86,400,000
+  plus hours and minutes. The probe (section 7) uses exactly this and asserts it on both targets (2000-01-01 is day
+  10957; 1969-12-31 is day -1), so it covers the pre-epoch instant CivilTwilightTest 99 needs. Its result on the JVM and
+  the simulator is in section 7.
+
+**Names Kotlin/Native refuses (F1:** `, ( ) % & ? # * @ $ | ~ {` refused, per
+`docs/audits/2026-12-01-shared-second-piece-ios.md` line 521). A script over the backticked `@Test` names:
+
+| File | Tests | Refused | Which (line), the character |
+|---|---|---|---|
+| CivilTwilightTest | 8 | 4 | 42 "the sun is below the horizon at London midnight in midsummer, but not by much"; 63 "Tromso in polar night is not night mode at midday, though the sun never rises"; 75 "Tromso in polar day is never night, including at local midnight"; 104 "the threshold is civil twilight, not sunset"; all a comma |
+| SunCrossingTest | 7 | 1 | 164 "sunset at zero degrees would be measurably earlier, which is why it is not zero"; a comma |
+
+Read. Each would be renamed as before, the commas dropped and nothing else; "the window's" (147) holds `'`, accepted.
+
+## 7. The comparison question
+
+**Which assertions compare floating results exactly.** None compares a trig-derived `Double` for equality.
+- Exact, but on a constant: CivilTwilightTest 105, `assertEquals(-6.0, NIGHT_ALTITUDE_DEGREES, 0.0)`.
+- With a tolerance: 0.6 degrees (CivilTwilightTest 35, 38, 46, 100); 0.01 degrees (SunCrossingTest 92); 60,000 ms
+  (SunCrossingTest 72, 160).
+- Threshold decisions on a computed altitude, exact at the boundary: `isNight`'s `<=` (CivilTwilight.kt 55), asserted
+  at CivilTwilightTest 47, 53, 54, 71, 80, 115; strict comparisons at 66, 69, 91, 92 and the selector at 112; and
+  `SunCrossing`'s `>` (SunCrossing.kt 154), which steers the bisection whose returned millisecond is asserted at
+  SunCrossingTest 108 (`dusk > sunset`), 175, 177 and the null checks (118 to 131, 139 to 143, 159).
+Read. Inferred: a last-bit difference can change one of these only when the altitude lies within that difference of
+the threshold; at a bisection step that moves the returned instant by at most the step, inside the 60 s tolerance.
+
+**What Phase 1's finding H says** (`docs/audits/2026-10-28-brouter-port-verify.md`, read):
+- The probe ran on HotSpot, Kotlin/Native `linuxX64` and `linuxArm64` under qemu, never on iOS (part 6, lines 1302 to
+  1327). Differences (1330 to 1336): `cos` 8 of 1,800 table rows JVM against `linuxX64`, 3 against `linuxArm64`;
+  `atan2` 50,215 and 50,150 of 299,974; `exp`, `sin`, `cos` together 64 and 53 of 27,601. The cause it names:
+  "Kotlin/Native's `cos` is a direct call to C's `cos`" (1333). The JVM is not one answer either: `Math.cos` and
+  `StrictMath.cos` differ at 60 of 1,800 rows (1344, 1345).
+- For iOS: a Linux run "cannot stand for `cos`, `sin`, `exp` and `atan2`. On iOS these are Apple's C library" (1391,
+  1392); whether the simulator equals a phone "could not be determined" (1394).
+- **H never measured `tan`, `acos` or `asin`,** and its `sin` figure is pooled with `exp` and `cos` (1335). The sharing
+  proposal's "whose last bits can differ between the JVM and iOS (Phase 1, H)" for all five (proposal lines 404 to 406)
+  widens H past what it measured. Inferred from the two texts.
+
+**What the brouter port's msun work says** (read):
+- The port does not use `kotlin.math` `cos` or `atan2`: it ships its own Kotlin ports of bionic's FreeBSD msun,
+  `brouter/src/commonMain/.../msun/MsunCos.kt` and `MsunAtan2.kt`, built against a C reference by
+  `tools/msun-ref/build-ref.sh`. `MsunCosTableTest` asserts the port's `cos` against bionic's C bit for bit at 1,800
+  rows, no tolerance (lines 6 to 26); `MsunAtan2PairsTest` asserts a SHA-256 over 299,974 pairs. Both passed on the
+  iOS simulator (`docs/audits/2026-11-12-brouter-port-step10/ios-smoke-run3-43170250016.txt` lines 7, 8;
+  simulator-checked).
+- So that work shows the **port's own** `cos` and `atan2` agree bit for bit across the JVM and the simulator. It says
+  nothing about `kotlin.math`'s, which is what `CivilTwilight.kt` calls. `sin` (except the private kernel inside
+  `cos`), `tan`, `acos` and `asin` were never ported, and no committed run compares them between the JVM and
+  Kotlin/Native on iOS. `grep` finds no `kotlin.math` trig in `brouter/src/commonMain` (only `exp` in `StdPath.kt`).
+- **Can a probe measure it now? Yes**, and it did: section 8.
