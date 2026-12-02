@@ -11,7 +11,11 @@ for line in open(sys.argv[1], encoding="utf-8"):
         continue
     cols = line.split("\t")
     if header is None:
-        header = cols
+        # The "# start" line prints UIBackgroundModes over several lines; the header is the line that starts "n<tab>".
+        if cols[0] == "n" and "appState" in cols:
+            header = cols
+        else:
+            print(f"# (continued) {line}")
         continue
     rows.append(dict(zip(header, cols)))
 by = collections.defaultdict(list)
