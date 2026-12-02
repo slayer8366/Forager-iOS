@@ -536,3 +536,19 @@ was drafted; nothing of step 2 is committed here.
 beside them. With a minute added it is **6 of 16** (-62, -65, -62, -62, -70, -64; three more sit at -60 when rounded),
 not 9; with a minute subtracted it is **7 of 16** (67, 70, 62, 70, 64, 71, 73; three at 60), not 13. The predicted
 reds are unchanged: each case has rows well past 60 s.
+
+**11.1, continued (step 0's result), appended.** Run 46958363325 completed with `ios-smoke` 143739020096, `ios-memory`
+143739020790 and `jvm-production` 143739020597 successes and `jvm` 143739020610 the one failure. `rerun-failed-jobs` was
+sent once: attempt 2, job `jvm` 143798162442, **success**. The run is now green on all four jobs; no second outside
+failure. (11.1 said this would be appended "as 11.6"; 11.6 is the drafts, so it is here instead.)
+
+**11.6, continued (local drafts), appended.** After this section was first pushed, the planner sent the pin (Forager
+42bde72bae, `shared/` tree d59ceb8de2, Forager CI run 46969343719 success, read back here: `git rev-parse
+42bde72b:shared` prints that tree) and the revert (0780f88fe, five minutes added in `trueSolarTime`). Drafts now exist in
+this clone's working tree, **uncommitted**, with the pin left at 24fca83: the two copies, `EpochMillis.kt` with
+`EpochMillisTest` (4 tests), `CrossPlatformComparisonTest`, `tools/shared-compare.py`, 15 map rows, and `shared.yml`
+(four classes in `SHARED_CLASSES`, the comparing step and its controls). Run locally on Linux, not evidence: with the pin
+moved in the working tree, `jvmTest` 31 tests, no failure; `compileTestKotlinIosSimulatorArm64` compiles (no `e:`); the
+compile gate, S5, the reach gate and every S1 to S7 control OK; the comparison's three plants each refused and its
+positive control OK on the JVM's 768 rows. With the pin at 24fca83: `compileTestKotlinJvm` fails with 59 `e:` lines, all
+unresolved references in the copies and the comparison, as 11.4 predicts. Step 2 is not committed by this session.
