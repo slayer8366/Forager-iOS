@@ -8648,3 +8648,19 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** both reports complete, each reviewed by a fresh session on a different model, before any merge word.
 **Not started by this entry:** A2-3 (waits on the owner's repository variable), K-4.
 **Notes:** Written by the planner session by hand. Next free ID -239.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-239
+**Timestamp:** 2026-12-02T13:57:29Z
+**Continues:** 2026-10-28-238
+**Title:** The second shared piece on iOS: S1 to S7 closed and NavigationWords runs the same on the JVM and the simulator, simulator-checked; reviewed, nothing blocking; the planted check red on Linux in CI, its simulator half waiting for a runner
+**Branch:** `app-shared-2`, head d4da305 (above `app` 5ca09b8): reports f10c5e7, b416f00, 69e3adc, 3929164, 59c4898, 543fd27; baseline B 0172f0a; tests over stubs T 7c07e74; the fixes C 7df106a; a pin-only push P 891a9e8; Part B D 2799ed1; the review d4da305. Revert branch `app-shared-2-revert` 559ce87, never merged.
+**What the planner verified from the remote:** every commit carries the project trailer; C's three runs green; D's runs green on their final attempts (shared 46860191651 attempt 3, app 46860191643 attempt 3, brouter 46860191655 attempt 2); in D's shared-ios job, 0 `e:` lines, NavigationWordsTest 8 of 8 on the iOS simulator and on the JVM, and "OK: the 11 mapped tests ran and passed on the JVM and on the iOS simulator"; the pin is Forager 24fca8317, tree 3b2cb9ef4; the review commit adds one file.
+**The macOS runners:** D's macOS jobs were cancelled "not acquired by Runner" twice; the planner reran them on the owner's word, verbatim: "Retry now, and then once per hour after that". They ran at the 11:33Z retry.
+**The planted check:** the coder's push of `app-shared-2-revert` was refused twice by the session's permission check. The owner, verbatim: "Push it"; the planner pushed 559ce87 (two lines of `shared/forager.pin`, to Forager's `shared-navigation-words-revert` ba4794cb5). Its shared run 46882679230: shared-linux red as intended, 0 `e:` lines, exactly the five 10-degree `NavigationWordsTest` cases failing on the JVM; shared-ios not yet run (cancelled for want of a runner, being retried hourly). Simulator half: not shown yet.
+**The review (independent, a different model):** blocking none; the evidence supports merging `app-shared-2` into `app` on the owner's word. Should-fix: SF1, the simulator half of the planted check (in progress above); SF2, `tools/shared-reach.py` reads two build files only and misses four of seven ways to depend on `:shared` (scan every Gradle and TOML file outside `shared/`). Notes: S2 refuses and refetches where the dispatch said "fails the fetch" (wording, the planner's to settle); "same results" covers the tests' 46 assertions only, no rounding tie, NaN, infinity or negative fraction; S5 checks names, not assertions.
+**Not verified by anyone:** anything on an iPhone; the app's screens using shared code (they do not yet).
+**Open for the owner:** the merge of `app-shared-2` into `app`; this record's entries -237 onward reaching `main` by a pull request.
+**Notes:** Written by the planner session by hand. Next free ID -240.
