@@ -8690,3 +8690,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Prediction (outcome, planner):** not authored.
 **Finish line:** SF2 green with its seven controls red in CI; the report and the probe's figures; the choices to the owner.
 **Notes:** Written by the planner session by hand. Next free ID -242.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-242
+**Timestamp:** 2026-12-02T19:53:14Z
+**Continues:** 2026-10-28-241, 2026-10-28-226
+**Title:** The owner: port as fast as possible for an iOS release; device checks run on the simulator; K-4 dispatched beside the third piece
+**The owner's words, 2026-12-02, verbatim:** "Keep porting the app in progress, we should get this done as soon as possible for an iOS release. Device check will have to be ran by simulator"
+**The planner's reading, labelled:** speed is the priority; independent tracks run in parallel. "Device check" for iOS means the simulator, which agrees with `CLAUDE.md` ("every iOS check is a simulator check and is reported as \"simulator-checked\""); nothing in it reads as a check on an iPhone being dropped from a release, only that none is available.
+**Dispatched:** K-4, `docs/dispatches/2026-12-02-k4-xcode.md`, branch `app-k4-xcode` from `app` c991a11, verify-first, workflow files only.
+**Put to the owner, as decisions a release needs and only he can make:** the tile server's address as a repository variable (A2-3); the app's name and bundle identifier (port plan decision 5); the order of the screens after the map (decision 1); an Apple Developer Program membership for signing and TestFlight (not yet asked anywhere in this record).
+**Notes:** Written by the planner session by hand. Next free ID -243.
