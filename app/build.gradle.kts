@@ -21,6 +21,8 @@ kotlin {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
+            // A2-1 (RECORD -225): linked, nothing drawn yet.
+            implementation(libs.maplibre.compose)
         }
     }
 }

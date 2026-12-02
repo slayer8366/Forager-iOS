@@ -20,3 +20,5 @@ dependencyResolutionManagement {
 rootProject.name = "forager-ios"
 include(":brouter")
 include(":app")
+// Forager's shared domain code, fetched at a pinned commit and built here for iOS (RECORD -234; shared/build.gradle.kts).
+include(":shared")

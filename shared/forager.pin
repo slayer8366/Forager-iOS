@@ -1,0 +1,7 @@
+# Forager's shared/ folder, taken in by tools/fetch-shared.sh (the owner, RECORD -234: "Pin file plus fetch script
+# (Recommended)"). The pin is the commit, never a branch; tree is git's id of shared/ at that commit, checked against the
+# files on disk on every build of :shared. Forager's CI ran on this commit (its run 46505100149).
+repository=https://github.com/slayer8366/Forager.git
+commit=fafdc9de221cc5fde409597ed53e96b9b34dbdc6
+path=shared
+tree=fa9f807a739a10e87a3393d764fea3f2ea340a48

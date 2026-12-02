@@ -46,7 +46,9 @@ targets:
         # Where embedAndSignAppleFrameworkForXcode puts the static framework (Kotlin 2.3.10, AppleXcodeTasks.kt:419),
         # as JetBrains' KMP-App-Template sets it; the -framework flag as compose-multiplatform-ios-android-template sets it.
         FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../app/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
-        OTHER_LDFLAGS: "$(inherited) -framework ForagerApp"
+        # A2-1 (RECORD -225): after the Kotlin framework, the system libraries MapLibre Native's runtime needs, as the
+        # MapLibre Compose 0.20.0 docs list them (getting-started.mdx, "iOS"; their -l"c++" is written -lc++ here).
+        OTHER_LDFLAGS: "$(inherited) -framework ForagerApp -lc++ -lz -framework CoreFoundation -framework CoreGraphics -framework CoreText -framework Foundation -framework ImageIO -framework Metal -framework QuartzCore"
     # Kotlin's documented Run Script phase (kotlinlang.org, "Direct integration"), before Compile Sources, with
     # "Based on dependency analysis" off. --console=plain is this project's addition, so the task headers reach the
     # xcodebuild log in a form CI can check.

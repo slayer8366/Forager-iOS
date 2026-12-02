@@ -1,0 +1,120 @@
+# Forager's shared domain code, built and tested here (dispatch 2026-12-01-shared-first-piece-ios; RECORD -234). The code
+# is fetched from Forager at the commit in shared/forager.pin by tools/fetch-shared.sh, inside the build, and refused unless
+# the files on disk are the pinned tree. Nothing fetched is committed. Actions are pinned by the same commit SHAs as
+# brouter.yml. Every iOS result here is "simulator-checked", never "checked".
+name: shared
+
+on:
+  push:
+    # No branch list, as brouter.yml, so the revert branch of a planted change runs it with no entry here.
+    paths:
+      - 'shared/**'
+      - 'tools/fetch-shared.sh'
+      - 'tools/fetch-shared-controls.sh'
+      - 'tools/shared-tests.py'
+      - 'tools/compile-gate.sh'
+      - 'tools/junit-ran.py'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - 'gradlew'
+      - '.github/workflows/shared.yml'
+
+permissions:
+  contents: read
+
+env:
+  SHARED_CLASSES: >-
+    com.zynergylabs.forager.app.domain.SoilMoistureScaleTest
+
+jobs:
+  # Linux: the fetch's controls, the module's three compiles (no iOS link on Linux) and its JVM tests.
+  shared-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+      # Gating: the fetch refuses a wrong tree, and a folder fetched for another pin is never kept (step 2's controls).
+      - name: Gating - the fetch's controls (a wrong hash, a stale folder for a new pin, a stale folder and a failed fetch)
+        run: bash tools/fetch-shared-controls.sh shared/forager.pin "$RUNNER_TEMP/fetch-shared-controls"
+      - name: The fetch, the module's jvm, iosArm64 and iosSimulatorArm64 compiles, and its JVM tests
+        run: |
+          set -o pipefail
+          mkdir -p build
+          ./gradlew --no-daemon --console=plain :shared:compileKotlinJvm :shared:compileKotlinIosArm64 \
+            :shared:compileKotlinIosSimulatorArm64 :shared:jvmTest 2>&1 | tee build/shared-linux.log
+      - name: Gating - no compile-error line, and every compile task ran
+        if: ${{ !cancelled() }}
+        run: >-
+          bash tools/compile-gate.sh build/shared-linux.log
+          :shared:compileKotlinJvm :shared:compileKotlinIosArm64 :shared:compileKotlinIosSimulatorArm64
+      - name: Gating - every class ran on the JVM, with counts and the XML
+        if: ${{ !cancelled() }}
+        run: |
+          shopt -s nullglob
+          grep -E '^(OK|REFUSED|FAILED)' build/shared-linux.log || echo "no fetch line in the log"
+          python3 tools/junit-counts.py shared/build/test-results/jvmTest || true
+          for f in shared/build/test-results/jvmTest/*.xml; do echo "== $f"; cat "$f"; done
+          python3 tools/junit-ran.py shared/build/test-results/jvmTest $SHARED_CLASSES
+
+  # macOS: the same, then commonTest on the iOS simulator, and the JVM and simulator results compared through the
+  # mapping file. In one job, so the comparison needs no artifact from another job.
+  shared-ios:
+    runs-on: macos-26 # arm64; not macos-latest, which moves
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+      # As brouter.yml's simulator jobs, whose iosSimulatorArm64Test runs on it.
+      - name: Select Xcode 26.0.1 (as brouter.yml's simulator jobs)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.0.1.app
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: Gating - the fetch's controls (a wrong hash, a stale folder for a new pin, a stale folder and a failed fetch)
+        run: bash tools/fetch-shared-controls.sh shared/forager.pin "$RUNNER_TEMP/fetch-shared-controls"
+      - name: The fetch, the module's three compiles, its JVM tests and commonTest on the iOS simulator
+        run: |
+          set -o pipefail
+          mkdir -p build
+          ./gradlew --no-daemon --console=plain --continue :shared:compileKotlinJvm :shared:compileKotlinIosArm64 \
+            :shared:compileKotlinIosSimulatorArm64 :shared:jvmTest :shared:iosSimulatorArm64Test 2>&1 | tee build/shared-ios.log
+      - name: Gating - no compile-error line, and every compile task ran
+        if: ${{ !cancelled() }}
+        run: >-
+          bash tools/compile-gate.sh build/shared-ios.log
+          :shared:compileKotlinJvm :shared:compileKotlinIosArm64 :shared:compileKotlinIosSimulatorArm64
+          :shared:compileTestKotlinJvm :shared:compileTestKotlinIosSimulatorArm64
+      - name: Counts from the JUnit XML, and the XML itself
+        if: ${{ !cancelled() }}
+        run: |
+          shopt -s nullglob
+          grep -E '^(OK|REFUSED|FAILED)' build/shared-ios.log || echo "no fetch line in the log"
+          for d in jvmTest iosSimulatorArm64Test; do
+            python3 tools/junit-counts.py shared/build/test-results/$d || true
+            for f in shared/build/test-results/$d/*.xml; do echo "== $f"; cat "$f"; done
+          done
+      - name: Gating - every class ran on the iOS simulator
+        if: ${{ !cancelled() }}
+        run: python3 tools/junit-ran.py --simulator shared/build/test-results/iosSimulatorArm64Test $SHARED_CLASSES
+      - name: Gating - every class ran on the JVM
+        if: ${{ !cancelled() }}
+        run: python3 tools/junit-ran.py shared/build/test-results/jvmTest $SHARED_CLASSES
+      - name: Gating - the mapped tests have the same results on the JVM and on the iOS simulator
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 -I tools/shared-tests.py shared/test-map.tsv
+          shared/build/test-results/jvmTest shared/build/test-results/iosSimulatorArm64Test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shared-ios-test-results
+          path: shared/build/test-results/
