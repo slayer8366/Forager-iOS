@@ -8791,3 +8791,19 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Proposed order (the researcher's, not ruled):** A fix probe, B schema probe (both throwaway), then leaves, the fix rule and judge, `ReturnWatch`, the way back, the iOS location adapter, the iOS database, the recording session, the screen, off track end to end.
 **Open for the owner, before step 1's builds:** how an iOS fix says it may act; the stored-point rule on iOS; where the database classes live and on which Room line; the threshold's starting number.
 **Notes:** Written by the planner session by hand. Next free ID -249.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-249
+**Timestamp:** 2026-12-02T20:51:00Z
+**Continues:** 2026-10-28-248, 2026-10-28-245
+**Title:** The owner's four answers before step 1's builds: encode stored points like Android; a new provider value; shared Room after a schema probe; 20 m to start
+**The owner's words, 2026-12-02, verbatim choices:**
+- Stored points on iOS: **"Encode like Android (Recommended)"**: a fix that passes the accuracy threshold is stored with its timestamp rounded to whole seconds, one that fails keeps its milliseconds, so `NetworkProviderFix.kt:54`, the database and backups mean the same on both apps; no schema change (rejected: "Add a provider column", "Probe first").
+- What a passing iOS fix says: **"New provider value (Recommended)"**: a new value meaning Core Location, accuracy-gated, allowed to act; Android's GPS-only rule untouched (rejected: "Call it GPS").
+- The database: **"Shared Room, probe first (Recommended)"**: the 18 entities and 21 migrations in Forager's `:shared` with Room, after a throwaway schema probe picks Room 2.8.4 or 3.0 and shows the identity hash equal to Android's (rejected: "Share SQL only", "SQLDelight").
+- The starting threshold: **"20 m (Recommended)"**: from the S22's figures; a starting value, no iPhone measured (rejected: "11.5 m", "50 m").
+**The planner's reading, labelled:** the rounding is applied where an iOS fix is stored, never to Android's points; the threshold is one named constant so a measured iPhone figure can replace it.
+**Next:** probes A (fix) and B (schema), both throwaway, dispatched when a coder is free.
+**Notes:** Written by the planner session by hand. Next free ID -250.
