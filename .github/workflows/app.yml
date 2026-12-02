@@ -16,7 +16,9 @@ on:
     # app-a2-1 added for A2-1, stacked on app-kotlin (RECORD -225, dispatch 2026-11-30-a2-1-map-dependency).
     # app-a2-2 added for A2-2, stacked on app-a2-1 (RECORD -231, dispatch 2026-11-30-a2-2-local-style).
     # app-shared-1 added for the first shared piece, stacked on app-a2-2 (RECORD -234, dispatch 2026-12-01-shared-first-piece-ios).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1]
+    # app-shared-2 added for the first piece's should-fix items and the second shared piece (RECORD -238, dispatch
+    # 2026-12-01-shared-second-piece-ios).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2]
     paths:
       - 'app/**'
       - 'build.gradle.kts'

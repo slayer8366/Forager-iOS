@@ -2,6 +2,7 @@
 # is fetched from Forager at the commit in shared/forager.pin by tools/fetch-shared.sh, inside the build, and refused unless
 # the files on disk are the pinned tree. Nothing fetched is committed. Actions are pinned by the same commit SHAs as
 # brouter.yml. Every iOS result here is "simulator-checked", never "checked".
+# app-shared-2 (RECORD -238): this line is its baseline's touch, so this workflow runs on that baseline.
 name: shared
 
 on:

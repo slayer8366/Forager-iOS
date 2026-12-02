@@ -14,6 +14,7 @@ on:
     # A2-2 (RECORD -231): this line is the baseline's touch, so the engine runs on app-a2-2's baseline.
     # And this one the change's, whose other files are all ignored below, so the engine's counts are compared on it too.
     # app-shared-1 (RECORD -234): this line is its baseline's touch, so the engine runs on that baseline.
+    # app-shared-2 (RECORD -238): this line is its baseline's touch, so the engine runs on that baseline.
     paths-ignore:
       - 'docs/**'
       - 'app/src/**'
