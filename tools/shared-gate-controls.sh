@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# The controls of the shared module's gates (dispatch 2026-12-01-shared-second-piece-ios): each feeds a gate a planted
+# input it must refuse, and fails unless the gate exits 1 with the FAIL line named for it. Run in shared.yml's Linux
+# job after the build, from the repository root.
+#
+#   tools/shared-gate-controls.sh <workdir> <gradle-log> <android-dir> <compile-task>...
+#
+# S1  tools/shared-reach.py: (a) app.yml without 'shared/**'; (b) the engine's build script naming :shared.
+# S5  tools/android-test-names.py on <android-dir> (from tools/fetch-android-tests.sh): (a) a misspelt Android test
+#     name in the map; (b) a misspelt Android class.
+# S6  tools/shared-tests.py on JUnit XML written here for the map's classes: (a) a mapped test failed on both sides
+#     (a red build); (b) skipped on both sides; and a positive control, every test passed on both, which must be OK.
+# S7  tools/compile-gate.sh with the given tasks on copies of the real <gradle-log>: (a) the header of
+#     :shared:compileTestKotlinJvm marked UP-TO-DATE; (b) that header removed.
+# Each planted edit must apply exactly once, or the control is FAIL. Exits 1 unless every control behaves.
+set -uo pipefail
+
+work=${1:?usage: shared-gate-controls.sh <workdir> <gradle-log> <android-dir> <compile-task>...}
+log=${2:?usage: shared-gate-controls.sh <workdir> <gradle-log> <android-dir> <compile-task>...}
+android=${3:?usage: shared-gate-controls.sh <workdir> <gradle-log> <android-dir> <compile-task>...}
+shift 3
+[ "$#" -gt 0 ] || { echo "usage: shared-gate-controls.sh <workdir> <gradle-log> <android-dir> <compile-task>..."; exit 2; }
+here=$(cd "$(dirname "$0")" && pwd)
+map=shared/test-map.tsv
+rm -rf "$work"
+mkdir -p "$work"
+status=0
+
+# expect <name> <text> <command...>: the command must exit 1 and print a line that starts "FAIL: " and holds <text>
+# (a fixed string, so test names need no escaping).
+expect() {
+  local name=$1 want=$2 out code line
+  shift 2
+  out=$("$@" 2>&1)
+  code=$?
+  printf '%s\n' "$out" | sed 's/^/  /'
+  line=$(printf '%s\n' "$out" | grep -E '^FAIL: ' | grep -F -- "$want" | head -n 1)
+  if [ "$code" = 1 ] && [ -n "$line" ]; then
+    echo "OK: the control '$name' was refused (exit 1): $line"
+  else
+    echo "FAIL: the control '$name' was not refused as it must be (exit $code; expected a FAIL line holding: $want)"
+    status=1
+  fi
+}
+
+# plant <file> <old> <new>: replaces the one occurrence of <old>; the control is FAIL unless it occurs exactly once.
+plant() {
+  if python3 -I -c '
+import sys
+path, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
+text = open(path, encoding="utf-8").read()
+if text.count(old) != 1:
+    print(f"the text to plant occurs {text.count(old)} times in {path}, not once")
+    sys.exit(1)
+open(path, "w", encoding="utf-8").write(text.replace(old, new))
+' "$1" "$2" "$3"; then
+    return 0
+  fi
+  echo "FAIL: the control could not be planted in $1"
+  status=1
+  return 1
+}
+
+nl='
+'
+rows() { grep -vE '^(#|[[:space:]]*$)' "$map"; }
+
+copy_tree() {
+  mkdir -p "$1/.github/workflows" "$1/brouter"
+  cp .github/workflows/app.yml .github/workflows/brouter.yml "$1/.github/workflows/"
+  cp brouter/build.gradle.kts "$1/brouter/"
+  cp build.gradle.kts "$1/"
+}
+
+echo "== S1 (a): app.yml without 'shared/**'"
+copy_tree "$work/s1a"
+if plant "$work/s1a/.github/workflows/app.yml" "      - 'shared/**'$nl" ""; then
+  expect "S1 app.yml without shared/**" "app.yml: push paths do not list 'shared/**'" python3 -I "$here/shared-reach.py" "$work/s1a"
+fi
+
+echo "== S1 (b): the engine's build script names :shared"
+copy_tree "$work/s1b"
+printf '\ndependencies { "commonMainImplementation"(project(":shared")) }\n' >> "$work/s1b/brouter/build.gradle.kts"
+expect "S1 the engine depends on :shared" "names :shared while brouter.yml ignores" python3 -I "$here/shared-reach.py" "$work/s1b"
+
+echo "== S5 (a): a misspelt Android test name in the map"
+cp "$map" "$work/s5a.tsv"
+first=$(rows | head -n 1 | cut -f2)
+if plant "$work/s5a.tsv" "	$first	" "	${first}x	"; then
+  expect "S5 misspelt name" " / ${first}x is not an @Test in Forager's file at " \
+    python3 -I "$here/android-test-names.py" "$work/s5a.tsv" "$android"
+fi
+
+echo "== S5 (b): a misspelt Android class in the map"
+cp "$map" "$work/s5b.tsv"
+line1=$(rows | head -n 1)
+cls=$(printf '%s' "$line1" | cut -f1)
+if plant "$work/s5b.tsv" "$line1" "${cls}x	${line1#*	}"; then
+  expect "S5 misspelt class" "${cls}x: no Android test file" python3 -I "$here/android-test-names.py" "$work/s5b.tsv" "$android"
+fi
+
+# results <dir> <outcome-of-the-first-row>: JUnit XML for every class_here in the map, every test passed except the
+# first row's, with the target suffixes the Kotlin plugin adds.
+results() {
+  python3 -I -c '
+import pathlib, sys
+from xml.sax.saxutils import quoteattr
+rows = [l.split("\t") for l in open(sys.argv[1], encoding="utf-8").read().splitlines() if l.strip() and not l.startswith("#")]
+out, first = pathlib.Path(sys.argv[2]), sys.argv[3]
+for side, suffix in (("jvm", "[jvm]"), ("ios", "[iosSimulatorArm64]")):
+    (out / side).mkdir(parents=True, exist_ok=True)
+    for cls in sorted({r[2] for r in rows}):
+        cases = []
+        for r in (x for x in rows if x[2] == cls):
+            body = ""
+            if r == rows[0] and first == "failed":
+                body = "<failure message=\"planted\">planted</failure>"
+            elif r == rows[0] and first == "skipped":
+                body = "<skipped/>"
+            cases.append(f"<testcase name={quoteattr(r[3] + suffix)} classname={quoteattr(cls)}>{body}</testcase>")
+        (out / side / f"TEST-{cls}.xml").write_text(
+            f"<?xml version=\"1.0\"?><testsuite name={quoteattr(cls)} tests=\"{len(cases)}\">" + "".join(cases)
+            + "</testsuite>", encoding="utf-8")
+' "$map" "$1" "$2"
+}
+test1=$(rows | head -n 1 | cut -f4)
+
+echo "== S6 positive: every mapped test passed on both sides"
+results "$work/s6p" passed
+out=$(python3 -I "$here/shared-tests.py" "$map" "$work/s6p/jvm" "$work/s6p/ios" 2>&1)
+code=$?
+printf '%s\n' "$out" | sed 's/^/  /'
+if [ "$code" = 0 ] && printf '%s\n' "$out" | grep -q '^OK: the [0-9]* mapped tests ran and passed'; then
+  echo "OK: the positive control: every mapped test passed on both sides, and the comparison printed OK"
+else
+  echo "FAIL: the positive control: every mapped test passed on both sides, and the comparison did not print OK (exit $code)"
+  status=1
+fi
+
+echo "== S6 (a): a mapped test failed on both sides (a red build)"
+results "$work/s6a" failed
+expect "S6 failed on both sides" " / $test1: JVM failed, iOS simulator failed; both must have passed" \
+  python3 -I "$here/shared-tests.py" "$map" "$work/s6a/jvm" "$work/s6a/ios"
+
+echo "== S6 (b): a mapped test skipped on both sides"
+results "$work/s6b" skipped
+expect "S6 skipped on both sides" " / $test1: JVM skipped, iOS simulator skipped; both must have passed" \
+  python3 -I "$here/shared-tests.py" "$map" "$work/s6b/jvm" "$work/s6b/ios"
+
+echo "== S7 (a): the test compile's header marked UP-TO-DATE"
+cp "$log" "$work/s7a.log"
+if plant "$work/s7a.log" "> Task :shared:compileTestKotlinJvm$nl" "> Task :shared:compileTestKotlinJvm UP-TO-DATE$nl"; then
+  expect "S7 test compile UP-TO-DATE" \
+    ":shared:compileTestKotlinJvm did not run here: '> Task :shared:compileTestKotlinJvm UP-TO-DATE'" \
+    bash "$here/compile-gate.sh" "$work/s7a.log" "$@"
+fi
+
+echo "== S7 (b): the test compile's header removed"
+cp "$log" "$work/s7b.log"
+if plant "$work/s7b.log" "> Task :shared:compileTestKotlinJvm$nl" ""; then
+  expect "S7 test compile absent" "no header for :shared:compileTestKotlinJvm" bash "$here/compile-gate.sh" "$work/s7b.log" "$@"
+fi
+
+if [ "$status" = 0 ]; then echo "OK: every control of the S1, S5, S6 and S7 gates behaved"; else echo "FAIL: the gates' controls"; fi
+exit $status

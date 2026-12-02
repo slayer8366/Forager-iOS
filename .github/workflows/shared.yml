@@ -15,6 +15,17 @@ on:
       - 'tools/shared-tests.py'
       - 'tools/compile-gate.sh'
       - 'tools/junit-ran.py'
+      # S1 to S7 (RECORD -238, dispatch 2026-12-01-shared-second-piece-ios): the new gates and controls, and the files
+      # tools/shared-reach.py reads.
+      - 'tools/fetch-shared-mutations.sh'
+      - 'tools/fetch-android-tests.sh'
+      - 'tools/android-test-names.py'
+      - 'tools/shared-reach.py'
+      - 'tools/shared-own-sources-control.sh'
+      - 'tools/shared-gate-controls.sh'
+      - '.github/workflows/app.yml'
+      - '.github/workflows/brouter.yml'
+      - 'brouter/build.gradle.kts'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle/**'
@@ -34,26 +45,43 @@ jobs:
   shared-linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # S7: the gate names the test compile too, so "it ran here" is checked, not only "no e: line". Read by the gate and
+      # by its control.
+      LINUX_COMPILE_TASKS: >-
+        :shared:compileKotlinJvm :shared:compileKotlinIosArm64 :shared:compileKotlinIosSimulatorArm64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '21.0.13+9'
-      # Gating: the fetch refuses a wrong tree, and a folder fetched for another pin is never kept (step 2's controls).
-      - name: Gating - the fetch's controls (a wrong hash, a stale folder for a new pin, a stale folder and a failed fetch)
+      # Gating: the fetch refuses a wrong tree, and a folder fetched for another pin is never kept (step 2's controls); S4
+      # adds the stamp-only and commit-only controls, S2 the .git path.
+      - name: Gating - the fetch's six controls (wrong hash, stale folder x2, stamp only, commit only, a .git path)
         run: bash tools/fetch-shared-controls.sh shared/forager.pin "$RUNNER_TEMP/fetch-shared-controls"
+      # S2, S4: each check removed from a copy of the fetch script turns its control red.
+      - name: Gating - the fetch script's mutations (stamp, commit and .git checks), each turning its control red
+        if: ${{ !cancelled() }}
+        run: bash tools/fetch-shared-mutations.sh shared/forager.pin "$RUNNER_TEMP/fetch-shared-mutations"
+      - name: Gating - S1, a push changing only shared/ runs every workflow whose result it could change
+        if: ${{ !cancelled() }}
+        run: python3 -I tools/shared-reach.py .
+      - name: Gating - S5, the map's Android classes and test names are Forager's at the pinned commit
+        if: ${{ !cancelled() }}
+        run: |
+          bash tools/fetch-android-tests.sh shared/forager.pin shared/test-map.tsv "$RUNNER_TEMP/android-tests"
+          python3 -I tools/android-test-names.py shared/test-map.tsv "$RUNNER_TEMP/android-tests"
       - name: The fetch, the module's jvm, iosArm64 and iosSimulatorArm64 compiles, and its JVM tests
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           mkdir -p build
           ./gradlew --no-daemon --console=plain :shared:compileKotlinJvm :shared:compileKotlinIosArm64 \
             :shared:compileKotlinIosSimulatorArm64 :shared:jvmTest 2>&1 | tee build/shared-linux.log
-      - name: Gating - no compile-error line, and every compile task ran
+      - name: Gating - no compile-error line, and every compile task ran, the test compile included
         if: ${{ !cancelled() }}
-        run: >-
-          bash tools/compile-gate.sh build/shared-linux.log
-          :shared:compileKotlinJvm :shared:compileKotlinIosArm64 :shared:compileKotlinIosSimulatorArm64
+        run: bash tools/compile-gate.sh build/shared-linux.log $LINUX_COMPILE_TASKS
       - name: Gating - every class ran on the JVM, with counts and the XML
         if: ${{ !cancelled() }}
         run: |
@@ -62,6 +90,15 @@ jobs:
           python3 tools/junit-counts.py shared/build/test-results/jvmTest || true
           for f in shared/build/test-results/jvmTest/*.xml; do echo "== $f"; cat "$f"; done
           python3 tools/junit-ran.py shared/build/test-results/jvmTest $SHARED_CLASSES
+      # S3: a file in this repository's own shared/src outside the test sources fails the build (it is removed after).
+      - name: Gating - S3's control, a main source file of this repository's own refused by the build
+        if: ${{ !cancelled() }}
+        run: bash tools/shared-own-sources-control.sh build/shared-own-sources-control.log
+      - name: Gating - the controls of the S1, S5, S6 and S7 gates
+        if: ${{ !cancelled() }}
+        run: >-
+          bash tools/shared-gate-controls.sh "$RUNNER_TEMP/shared-gate-controls" build/shared-linux.log
+          "$RUNNER_TEMP/android-tests" $LINUX_COMPILE_TASKS
 
   # macOS: the same, then commonTest on the iOS simulator, and the JVM and simulator results compared through the
   # mapping file. In one job, so the comparison needs no artifact from another job.
@@ -80,9 +117,10 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_26.0.1.app
           xcodebuild -version
           xcrun simctl list runtimes
-      - name: Gating - the fetch's controls (a wrong hash, a stale folder for a new pin, a stale folder and a failed fetch)
+      - name: Gating - the fetch's six controls (wrong hash, stale folder x2, stamp only, commit only, a .git path)
         run: bash tools/fetch-shared-controls.sh shared/forager.pin "$RUNNER_TEMP/fetch-shared-controls"
       - name: The fetch, the module's three compiles, its JVM tests and commonTest on the iOS simulator
+        if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           mkdir -p build
@@ -109,7 +147,8 @@ jobs:
       - name: Gating - every class ran on the JVM
         if: ${{ !cancelled() }}
         run: python3 tools/junit-ran.py shared/build/test-results/jvmTest $SHARED_CLASSES
-      - name: Gating - the mapped tests have the same results on the JVM and on the iOS simulator
+      # S6: OK only when every mapped test ran and passed on both sides.
+      - name: Gating - the mapped tests ran and passed on the JVM and on the iOS simulator
         if: ${{ !cancelled() }}
         run: >-
           python3 -I tools/shared-tests.py shared/test-map.tsv
