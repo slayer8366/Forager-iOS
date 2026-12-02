@@ -356,3 +356,178 @@ decisions would pass on it. Which to use is the owner's call (section 7 of Forag
   right angle in words, my reading of "places written in words" under the rule on coordinates.
 - The probe's Linux job was rerun once on a 429; the rule names macOS jobs only.
 - The coordinates in both Android tests against this dispatch's rule (section 5) are raised, not resolved.
+
+## 11. The build, pre-build report (dispatch `2026-12-02-shared-third-piece-build-ios.md`, step 1)
+
+Dispatch read with `git show origin/records-after-236:docs/dispatches/2026-12-02-shared-third-piece-build-ios.md` on
+2026-12-02, under RECORD -246 (the owner's four choices) and -247 (this intent). Branch `app-shared-3` at 37a7eb9 when
+this section was written, as the dispatch requires. Written before any source change, before the pin moves, and before
+Forager's move commit exists: after `git fetch origin` in the reading clone, `origin/shared-civil-twilight` is
+2a3af2940 (Hazel's pre-build report on d4475197b), with no move commit on it. Sections 1 to 10 are not rewritten; where
+this section corrects one, it says so.
+
+### 11.1 Step 0: the outside failure
+
+Run 46958363325 (`brouter`, on 0c0bd72): job `jvm` 143739020610 failed on Maven Central's 429 (section 9). When this
+section was written the run was not finished (`ios-smoke` and `ios-memory` in progress, `jvm-production` success), so
+`rerun-failed-jobs` could not be sent yet; it is sent once, when the run completes, and its result is appended as 11.6.
+
+### 11.2 The premises, checked at Forager `pre-main` d4475197b
+
+Read with `git show d4475197b:app/src/test/java/com/zynergylabs/forager/app/domain/<file>`. The two test files are the
+same at the current pin 24fca83 (`git diff --stat 24fca83 d4475197b` on each prints nothing), which matters for T (11.4).
+
+1. **Counts and comma names: holds.** `CivilTwilightTest.kt`: 8 `@Test` (29, 42, 51, 63, 75, 86, 96, 104);
+   `SunCrossingTest.kt`: 7 (54, 80, 98, 113, 135, 147, 164). A script over the backticked names, with F1's refused set
+   (`, ( ) % & ? # * @ $ | ~ {`, section 6), finds exactly `CivilTwilightTest.kt:42`, `:63`, `:75`, `:104` and
+   `SunCrossingTest.kt:164`, each a comma and nothing else. The apostrophe in "the window's" (147) is accepted (F1).
+   Read.
+2. **JVM-only uses: holds, and the list is longer than the premise's.** Every one:
+   - `java.time`: `CivilTwilightTest.kt:7`, `:8` (imports `LocalDateTime`, `ZoneOffset`), used only in `utc()` at `:22`
+     (`LocalDateTime.of(...).toInstant(ZoneOffset.UTC).toEpochMilli()`); `SunCrossingTest.kt:181` to `:184`,
+     `java.time.LocalDate.of(...).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()`, fully qualified
+     with no import, so a search of the imports alone misses it. `LocalDate` and `atStartOfDay` are not in the premise.
+   - JUnit 4 imports and `@Test`: `CivilTwilightTest.kt:3` to `:6`; `SunCrossingTest.kt:4` to `:8`.
+   - Message-first forms, each needing the message moved last: `assertTrue(String, Boolean)` at CivilTwilightTest 47,
+     54, 66, 67, 91, 92, 120 and SunCrossingTest 76, 108, 175, 177; **`assertFalse(String, Boolean)`** at
+     CivilTwilightTest 53, 78, 113; **`assertNotNull(String, Any?)`** at SunCrossingTest 88, 107, 159;
+     **`assertNull(String, Any?)`** at SunCrossingTest 118, 126; `assertEquals(String, Double, Double, Double)` at
+     SunCrossingTest 90 to 93 only. The three in bold are not in the premise; section 5 listed them.
+   - Same order in both libraries, no change: `assertEquals(Double, Double, Double)` at CivilTwilightTest 35, 38, 46,
+     100, 105; `assertFalse(Boolean)` at 71; `assertTrue(Boolean)` at SunCrossingTest 160; `assertNull(Any?)` at 139.
+   - Common already: `kotlin.math.abs` (SunCrossingTest 3; CivilTwilightTest 92), `Long`/`Double` `mod` in the code
+     under test. Read.
+3. **The only exact floating comparison: holds.** `CivilTwilightTest.kt:105`, `assertEquals(-6.0,
+   CivilTwilight.NIGHT_ALTITUDE_DEGREES, 0.0)`, against `const val NIGHT_ALTITUDE_DEGREES: Double = -6.0`
+   (`CivilTwilight.kt:51`). Every other `assertEquals` on a `Double` has a tolerance (0.6 degree, CivilTwilightTest
+   26; 0.01 degree, SunCrossingTest 92); the other comparisons are inequalities (`<`, `>`, `<=`) or `Long` compares.
+   Read.
+4. **The fixtures' places: does not hold as stated. For the planner.** The nine cities hold: London
+   (CivilTwilightTest 24; SunCrossingTest 33, 34), Tromsø (CivilTwilightTest 25; SunCrossingTest 114, 115), New York,
+   Seattle, Quito, Sydney, Reykjavik, Singapore, Ushuaia (SunCrossingTest 35 to 48), each with the values commonly
+   published for the city's centre. But **`CivilTwilightTest.kt:89` and `:90` hold two more fixtures that are not
+   cities**: points on the equator, one on the prime meridian and one a quarter turn east, written as round numbers in
+   the call. They are no one's place (open sea, the same two the probe used in words, section 8), and they reveal
+   nothing about the owner; but they are not "well-known public places" in the owner's words ("Allow public city
+   fixtures"), and the dispatch says to stop and tell the planner if any fixture is not one. **So step 2 waits for the
+   planner's word on these two lines as well as on the pin.** Options, none chosen: read the owner's exception as
+   covering them (they are reference places copied as Android has them); or ask the owner. Correction to section 5,
+   which listed the coordinates at CivilTwilightTest 24, 25 and SunCrossingTest 33 to 48, 114, 115 and missed 89 and 90.
+
+None of the four changes the shape of the work: the copies, the helper and the comparison are as the dispatch says.
+Premise 4 changes only whether two lines may be committed as they are.
+
+### 11.3 What the move must deliver for the copies (to check at the pin, step 2)
+
+- `shared/src/commonMain/kotlin/com/zynergylabs/forager/app/domain/CivilTwilight.kt` and `SunCrossing.kt` in the
+  fetched tree, package unchanged, `sunAltitudeDegrees` public (Forager dispatch 2026-12-02-02, step 2). Visibility
+  does not bind here (section 5), so the copies compile whether or not the keyword went.
+- `CivilTwilightTest.kt` and `SunCrossingTest.kt` still in Forager's `app/src/test` at the pin with the same 15 names,
+  so S5 reads them there. To check with `git show <pin>:<path>`, not assumed.
+
+### 11.4 Predictions for step 2 (T and C)
+
+**T, the copies committed, the pin at 24fca83.** What T holds: the two copies (15 tests, the five renamed), the epoch
+helper and its test, the comparison test, 15 rows in `shared/test-map.tsv`, the new classes in `SHARED_CLASSES`, and
+the comparing step and its script in `shared.yml`.
+- `shared-linux`: the fetch's controls and mutations OK (the pin is unchanged); the reach gate OK; **S5 OK**, because
+  both Android files exist with the same 15 names at 24fca83 (11.2). The Gradle step fails at
+  `:shared:compileTestKotlinJvm` with `e:` lines "Unresolved reference 'CivilTwilight'" and "'SunCrossing'" in the
+  copies and the comparison: neither file is in the fetched `commonMain` at 24fca83. The helper's own file compiles but
+  shares the failed task, so no test runs: the compile gate is red (the `e:` lines), and `junit-ran.py` is red for every
+  class, the two earlier pieces' included, since `jvmTest` never ran. S3's control and the gate controls: expected OK
+  (they read their own copies); not certain for the S7 control, which reads `build/shared-linux.log`. Inferred.
+- `shared-ios`: the same compile failure in its Gradle step (the JVM test compile or the simulator test compile,
+  whichever Gradle reaches first; without `--continue` the second may not run, so the log may hold only one target's
+  `e:` lines); every later gate red for lack of XML; the comparing step red for lack of output. Inferred.
+
+**C, the pin moved to the sent commit and tree.**
+- Both jobs green. Per target (`jvm` on Linux, `jvm` and `iosSimulatorArm64` on macOS), from the XML:
+  `CivilTwilightTest` 8, `SunCrossingTest` 7, the helper's test class at least 3 (2000-01-01 midnight, 946684800000;
+  the leap day 2024-02-29 noon, 1709208000000; 1969-06-21 noon, -16718400000, the pre-1970 instant
+  CivilTwilightTest 99 needs), the comparison 1, and the earlier 3 and 8: 30 or more on each, no failure, no skip.
+  Simulator-checked for the simulator column.
+- The copies pass on both targets because every assertion's margin dwarfs the measured platform difference: the probe
+  (section 8) found at most 14 units of 2^-46 degree, under 2 × 10^-13 degree, against tolerances of 0.6 and 0.01
+  degree; the sunset references' worst offset is 13 s against 60 s (below). Inferred from the probe and the local
+  figure.
+- **The comparison.** It prints, for the probe's 6 dates × 16 instants × 8 places (the places as fractions of a right
+  angle, as in the probe, so it commits no coordinates), the altitude as raw bits in hex (not `Double.toString`, whose
+  text can differ between Kotlin/JVM and Kotlin/Native), `isNight`, and the next and previous descending crossing at
+  -0.833 and -6 degrees within a day, as a millisecond or `null`. Both outputs come from the `shared-ios` job (its JVM
+  and the simulator), so no artifact crosses jobs. Predicted: every altitude within 1e-6 degree (largest about
+  2 × 10^-13); every `isNight` and every null-or-not equal; every crossing equal to the millisecond, and at worst within
+  1000 ms. Reason for the bound: a crossing can differ only if a bisection midpoint lies within about 2 × 10^-13 degree
+  of the threshold, which puts that midpoint within far less than a millisecond of the true crossing, and both results
+  are then the midpoint of a final bracket of at most 1 s around it, each within 500 ms. Inferred.
+- **The planted control in the comparing script**, seen red: three separate plants on a copy of one output, each its
+  own FAIL line naming the row and field: an altitude moved by 2e-6 degree (past 1e-6), a crossing moved by 1001 ms
+  (past 1000), one `isNight` flipped. The real comparison stays OK in the same step.
+
+### 11.5 Predictions for step 3
+
+1. **T red, C green**: as 11.4, by run and job, counts read from the XML.
+2. **The map**: S5 OK at C, both Android files present at the pin with the 15 names (11.3, to be read).
+3. **The planted revert** (`app-shared-3-revert` from C, the pin at Hazel's `shared-civil-twilight-revert` commit).
+   Her change is not chosen yet; her dispatch's two examples are the aberration term (`CivilTwilight.kt:81`) or a
+   minute in `trueSolarTime` (`:99`). Figures from a Python transliteration of `sunAltitudeDegrees` and
+   `nextDescendingCrossing`, run locally on Linux (not evidence; Python's `math` is the C library), for the 16 sunset
+   references, offsets from the published times in seconds:
+   - unchanged: 7, -2, 10, 1, 10, 0, 0, -5, -2, -2, 4, -11, 0, -4, 11, 13 (worst 13 s; the test allows 60 s);
+   - one minute **added** to `trueSolarTime`: every sunset about 60 s earlier; 9 of 16 past 60 s (worst -70 s).
+     Red: `sunset matches published times at every latitude checked` only. London 2026-09-12 is at -54 s, so `a
+     crossing in the window's final partial step is still found` stays green;
+   - one minute **subtracted**: about 60 s later; 13 of 16 past 60 s (worst 73 s), London 2026-09-12 at 67 s. Red:
+     the sunset test **and** the final-partial-step test (`SunCrossingTest.kt:160`);
+   - the aberration term removed: worst 14 s; **no red at all**. If Hazel plants that, her E2 control shows nothing
+     on either side; I would say so rather than call it a match.
+   - In every case the other 13 tests stay green: `the returned instant is actually on the threshold` is
+     self-consistent (the planted body computes both the crossing and the altitude at it); the polar, window and
+     zero-degree tests have margins of degrees or minutes; `CivilTwilightTest`'s 0.6 degree tolerance absorbs a
+     quarter-degree hour-angle shift at noon, where altitude is flat. Inferred.
+   - **The iOS copies go red exactly where Android does**, on `jvm` and on the simulator, by the same names (none of
+     the reds carries a comma, so the names are unchanged), because each copy keeps Android's assertions and
+     tolerances and the platform difference (at most about 1 s on a crossing, far less on an altitude) cannot move a
+     reference across the 60 s line unless one sits within 1 s of it (in the add-a-minute case, rows at about 58, 60
+     and 62 s do; they change the failure message's list, not the test's outcome, since rows at 64 to 70 s fail on
+     any platform). The comparison stays green on the revert branch: both platforms run the same planted body.
+     Simulator-checked once run.
+4. **The reach gate (SF2) and S1 to S7**: green at C. The pin is under `shared/`, so S1 runs `app.yml` and `shared.yml`;
+   no build file outside `shared/` changes. If the comparing step needs a new script in `tools/`, `brouter.yml` runs
+   too, as on T and C before (section 9).
+5. **`app-shared-3-probe`** (79fbb91): left as is, never merged.
+
+### 11.6 Local drafts
+
+None. Hazel's move commit did not exist when this was written (`origin/shared-civil-twilight` at 2a3af2940), so nothing
+was drafted; nothing of step 2 is committed here.
+
+### 11.7 Disclosures
+
+**Confirmed against inferred.**
+- Read: every line cited in 11.2 at d4475197b, the sameness of both test files at 24fca83, `CivilTwilight.kt:51`,
+  `:65` to `:107` and `SunCrossing.kt:49`, `:59`, `:62`, `:153` to `:175` at d4475197b; `shared.yml` and the gate
+  scripts at 37a7eb9; the three epoch instants (Python's `datetime`, UTC).
+- Run locally on Linux, not evidence: the sunset offsets of 11.5, from a Python transliteration.
+- Inferred: every prediction in 11.4 and 11.5, including the T log's exact `e:` lines, which target's compile fails
+  first on macOS, and the crossing bound.
+
+**Could not determine.**
+- Hazel's planted change and therefore which Android reds to match; her move commit and its tree; whether her CI
+  verifies.
+- Whether the S7 gate control behaves at T, where the log it reads holds `e:` lines.
+- Whether a phone gives the simulator's bits (section 8 still stands).
+
+**Premises that were wrong.**
+- Premise 2 is incomplete: `assertFalse`, `assertNotNull` and `assertNull` also have message-first uses, and
+  `java.time.LocalDate` with `atStartOfDay` is used fully qualified (11.2). The work is the same.
+- Premise 4: two fixtures (`CivilTwilightTest.kt:89`, `:90`) are not public cities. For the planner (11.2).
+- My own section 5 missed those two lines among the coordinates.
+
+**Decided beyond the dispatch's words.**
+- The helper's and the comparison's test classes go in `SHARED_CLASSES`, so "it ran" is gated for them too; they get no
+  map rows (no Android counterpart), so S6's "no unmapped test in a mapped class" does not reach them.
+- The comparison writes altitudes as raw bits and parses them in the script, and its places are fractions of a right
+  angle in words, as in the probe, not the copies' city fixtures: the owner's exception covers the copies only.
+- The comparison runs inside `shared-ios` (its JVM against the simulator), not Linux's JVM against the simulator.
+- Step 0's rerun waits for the run to finish, since GitHub refuses `rerun-failed-jobs` on a run in progress.
