@@ -264,3 +264,95 @@ the threshold; at a bisection step that moves the returned instant by at most th
   `cos`), `tan`, `acos` and `asin` were never ported, and no committed run compares them between the JVM and
   Kotlin/Native on iOS. `grep` finds no `kotlin.math` trig in `brouter/src/commonMain` (only `exp` in `StdPath.kt`).
 - **Can a probe measure it now? Yes**, and it did: section 8.
+
+## 8. The probe (throwaway branch `app-shared-3-probe`, 79fbb91, never merged)
+
+**What it is.** One commit on c991a11, two files in `shared/src/commonTest/kotlin/com/zynergylabs/forager/app/domain/`:
+`CivilTwilight.kt`, Forager's file at d4475197b byte for byte (git blob 0f4883859, the same id `git rev-parse
+d4475197b:app/src/main/.../CivilTwilight.kt` prints), and `CivilTwilightProbeTest.kt`, which prints the raw bits of
+`sunAltitudeDegrees` and `isNight` for 6 dates (the four 2026 equinoxes and solstices, 1969-06-21, 2000-01-01), 16
+instants each (every 90 minutes from UTC midnight) and 8 places given in words and built from a right angle (the
+equator at the prime meridian and a quarter turn east; a third, a half and two thirds of the way to the north pole at
+various longitudes; halfway to the south pole; both poles): 768 lines. Instants come from plain epoch arithmetic, which
+the test asserts on both targets. `shared.yml` ran unchanged; the JUnit XML it prints carries each line in
+`<system-out>`, on the simulator too. Read.
+
+**Runs.** `shared` run 46958286395: job `shared-ios` 143738737931, success (macos-26-arm64, L 17; Temurin 21.0.13
+aarch64, L 173; Xcode 26.0.1, L 177): `CivilTwilightProbeTest: tests 1, failures 0` on the JVM (L 349) and on the
+simulator (L 1155), `PROBE-COUNT|768` on each (L 1126, 1932); simulator-checked. Job `shared-linux` failed at attempt 1
+on Maven Central's 429 at plugin resolution, before any compile (143738738518); rerun once with `rerun-failed-jobs`,
+attempt 2 job 143756445503 success, `PROBE-COUNT|768` (L 1169), every gate and control OK.
+
+**The figures side by side**, raw bits in hex for all 768: `docs/audits/2026-12-02-shared-third-piece-ios/probe-bits.tsv`
+(Linux x64 JVM, macOS arm64 JVM, simulator). Counted by a script over the three logs:
+
+| Pair | Results with different bits, of 768 | Largest difference |
+|---|---|---|
+| JVM (arm64) against simulator | 176 | 14 units in the last place of 90 degrees (each 2^-46 degree), under 2 × 10^-13 degree |
+| JVM (x64) against simulator | 162 | 8 such units |
+| JVM (x64) against JVM (arm64) | 53 | 14 such units |
+
+- All three agree bit for bit on 574 of 768. `isNight` agrees on all 768 (314 night).
+- Every difference is a whole number of units of 2^-46 degree or half of one, whatever the altitude's size, so the
+  difference arises before the last step `90.0 - acos(...).deg` (CivilTwilight.kt 107), whose result is spaced that
+  finely. Inferred from the counts; which of the five functions differs was not isolated.
+- Four sample rows (all `jvm_arm64` against `simulator`; the TSV has them all): 2026-03-20 minute 0, the
+  equator a quarter turn east, `bffe52a19cc8c880` against `bffe52a19cc8c840`; 2026-06-21 minute 720, the equator a
+  quarter turn east, `3fdac7b57fbc1200` against `3fdac7b57fbc1300`; 2026-09-22 minute 1080, the equator a quarter turn
+  east, `c0560a3e0715640c` against `c0560a3e071563fe` (the 14-unit one); 2026-03-20 minute 0, the equator at the prime
+  meridian, `c05605bb52325026` on all three.
+
+**What it shows and does not.** `kotlin.math` trig on Kotlin/Native on the simulator and on the JVM give different last
+bits for `sunAltitudeDegrees` in about a fifth of cases, and two JVMs on two CPUs disagree with each other too, as H
+found for `cos` on Linux. Simulator-checked; whether a phone gives the simulator's bits is not determined (H, line 1394,
+still stands). The size is many orders below every tolerance in the two tests (0.6 and 0.01 degrees). No sampled altitude
+was near the `isNight` threshold (the closest was about 0.27 degrees away), so the probe says nothing about a threshold
+flip; at this size one needs an altitude within about 2 × 10^-13 degree of -6, inferred. So "exact equality" of
+floating results across platforms would fail today on this sample; a stated tolerance or a comparison of derived
+decisions would pass on it. Which to use is the owner's call (section 7 of Forager's dispatch); not chosen here.
+
+## 9. Other runs on these commits
+
+- T's `shared-ios` (143736097258, run 46957573271) was still queued, never acquired, 30 minutes after it was created,
+  while later runs' macOS jobs ran. Not rerun (nothing failed to rerun) and not waited on; it carries no Part A evidence.
+- C's `shared-ios` (143739021283): success; simulator-checked. So C's run 46958363115 is green on both jobs.
+- `brouter` runs on T (46957573287) and C (46958363325) started because `tools/` changed. Job `jvm-production` on T
+  (143736098671, L 203) and `jvm` on C (143739020610, L 198) failed on Maven Central's 429 at plugin resolution, before any
+  task. Not rerun; reported. Their other jobs had not finished when this was written.
+
+## 10. Disclosures
+
+**Confirmed against inferred.**
+- Confirmed from CI: T red with V1 to V7 each its own FAIL line and every other control OK; C green with all seven
+  refused and the real tree read at 17 files; the probe's figures and counts on both JVMs and the simulator
+  (simulator-checked).
+- Read: every line citation above, in this repository at c991a11 and in Forager at d4475197b.
+- Inferred: that internal visibility does not bind the iOS copies; the `kotlin.test` reordering signatures; the
+  kotlinx-datetime call shape; that the trig differences arise before line 107; what a threshold flip would need.
+
+**Could not determine.**
+- Forager's own report: it does not exist yet, so the options here are its dispatch's, not its findings.
+- Whether a phone gives the simulator's bits; which of the five functions accounts for the differences.
+- kotlinx-datetime 0.8.0 with Kotlin 2.4.21 (not compiled).
+- The F1 names and bodies of `ComputeSundownCountdownUseCaseTest` and `SundownLineTest`.
+
+**Premises that were wrong.**
+- "The Forager report's 'what moves' options": there is no Forager report yet (`shared-civil-twilight` has no commit
+  past d4475197b).
+- The sharing proposal's attribution of last-bit differences in all five functions to Phase 1's H: H measured `cos`,
+  `atan2`, and `exp`, `sin`, `cos` pooled, on Linux only. The probe now shows differences in the composite on the
+  simulator; it does not attribute them per function.
+- Part A's premises held: four of seven missed, the gate reading two scripts.
+
+**Decided beyond the dispatch's words.**
+- The gate keeps the old per-line test on every file, comments included, so it refuses everything it did before; and it
+  refuses a bare `"shared"` literal, which catches a variable later spliced into a project path. A comment holding
+  `":shared"` in quotes in any build file would now turn it red.
+- The gate reads every build file under the root, probe projects under `docs/` included; the day `:app` depends on
+  `:shared`, it turns red while `brouter.yml` ignores parts of `shared/`, as the dispatch's "every" implies.
+- `shared.yml` now runs on `**/*.kts`, `**/*.gradle` and `**/*.toml`, so a change to any file the gate reads runs it.
+- Each variant was planted in a different file, to show the newly read files; two of the seven (V3, V6) go in new files.
+- The probe copies Forager's `CivilTwilight.kt` into a test folder (no pin holds it); its places are fractions of a
+  right angle in words, my reading of "places written in words" under the rule on coordinates.
+- The probe's Linux job was rerun once on a 429; the rule names macOS jobs only.
+- The coordinates in both Android tests against this dispatch's rule (section 5) are raised, not resolved.
