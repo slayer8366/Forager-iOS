@@ -552,3 +552,128 @@ moved in the working tree, `jvmTest` 31 tests, no failure; `compileTestKotlinIos
 compile gate, S5, the reach gate and every S1 to S7 control OK; the comparison's three plants each refused and its
 positive control OK on the JVM's 768 rows. With the pin at 24fca83: `compileTestKotlinJvm` fails with 59 `e:` lines, all
 unresolved references in the copies and the comparison, as 11.4 predicts. Step 2 is not committed by this session.
+
+## 12. The build, results against section 11
+
+**Who committed what.** T, C and the revert were committed and pushed by the planner from my drafts, not by me: my
+own commit of T was refused twice by this session's permission check, and the owner then chose "Planner commits it
+(Recommended)" (to be recorded as RECORD -251; the go-ahead and the equator fixtures are RECORD -250). Read and
+checked here:
+- **T, dddd188** (`app-shared-3`): the eight files it adds are byte for byte my drafts (each compared with `git show
+  dddd188:<path>` against the working tree: all eight the same). Pin unchanged at 24fca83.
+- **C, a7620b7**: changes `shared/forager.pin` only: `commit=` 42bde72bae5e6f432d94302172d1fdd69f48a2cf, `tree=`
+  d59ceb8de2ba2393f8602b5a60a7d8e363c6303a, and the comment's run id 46826243937 to 46969343719 (`git diff dddd188
+  a7620b7`).
+- **Revert, ab41dd6** on `app-shared-3-revert` from C: the pin only, `commit=` 0780f88fe (Hazel's +5 minutes in
+  `trueSolarTime`, `CivilTwilight.kt:99`), `tree=` 050880ab541f (`git rev-parse 0780f88fe:shared` gives the same). Never
+  merged; left as it is. `app-shared-3-probe` (79fbb91) is left as it is too.
+
+Line numbers below are in each job's log as `gh api .../actions/jobs/<id>/logs` returns it.
+
+### 12.1 T, dddd188: `shared` run 46982723965, failure on both jobs, as predicted
+
+- **`shared-linux` 143827983537.** The fetch's controls and mutations OK (L 178 to 249); the reach gate OK (L 281);
+  **S5 OK at 24fca83** (L 297, L 324: "the map's 26 Android names in 4 classes"), as 11.4 predicted. The Gradle step:
+  `> Task :shared:compileTestKotlinJvm FAILED` (L 384), 79 `e:` lines (34 in CivilTwilightTest, 31 in SunCrossingTest, 14
+  in CrossPlatformComparisonTest; none in `EpochMillis.kt` or its test). The first are "Unresolved reference
+  'CivilTwilight'" (L 385, 386); the rest follow from them (type inference and `compareTo` on the unresolved results,
+  e.g. L 397, 402). Compile gate FAIL (L 635, 636); `junit-ran.py` FAIL, 6 of 6 classes did not run, the earlier two
+  included (L 664 to 670). S3's control OK.
+- **`shared-ios` 143827984182.** Same compile failure. With `--continue`, **both** test compiles ran and failed:
+  `compileTestKotlinIosSimulatorArm64 FAILED` (L 290) and `compileTestKotlinJvm FAILED` (L 682), 139 `e:` lines. 11.4
+  allowed for only one; both is the stronger result. The compile gate FAILs both tasks (L 761 to 763). Every later gate is
+  red for lack of XML: `junit-ran` on the simulator and the JVM (6 of 6), S6 (every mapped test "JVM missing, iOS
+  simulator missing"), and the comparison and its controls ("no ...CrossPlatformComparisonTest.xml").
+- **The S7 control at T** (11.7 "could not determine"): `FAIL: the control could not be planted` for s7a and s7b, then
+  `FAIL: the gates' controls` (L 1088 to 1092). Why: the S7 control plants a change into the line `> Task
+  :shared:compileTestKotlinJvm` of the real log, which at T reads `... FAILED`. The plant must apply exactly once, so the
+  control refuses to run, which is a red rather than a pass. At C it planted and was refused correctly (12.2). Read from
+  the log; why the plant missed is read from `tools/shared-gate-controls.sh` (`plant` and S7's header pattern) and
+  inferred.
+- `brouter` run 46982723815 on T: job `jvm` 143827984707 failed on a 429 (the planner's account; not read here). Attempt
+  2 was started by the planner: `jvm-production` 143873728797, `ios-smoke` 143873729646 and `ios-memory` 143873817397
+  are successes, and `jvm` 143873726774 was **still in progress** when this was written. Not waited on.
+
+### 12.2 C, a7620b7: `shared` run 46982823978, success on both jobs
+
+- **`shared-linux` 143828356990.** Reach gate OK (L 281); S5 OK at 42bde72b, 26 names in 4 classes (L 324);
+  `BUILD SUCCESSFUL` (L 395); the compile gate OK, the test compile included (L 413). From the XML: CivilTwilightTest 8,
+  SunCrossingTest 7, EpochMillisTest 4, CrossPlatformComparisonTest 1, NavigationWordsTest 8, SoilMoistureScaleTest 3,
+  **total 31, no failure or skip** (L 430 to 436); all 6 classes ran (L 1285). **S1 to S7 controls**: S1 (a), (b); the SF2
+  positive control and V1 to V7, each refused at the file and line of section 3; S5 (a), (b); the S6 positive control and
+  (a), (b); S7 (a), (b); then "every control of the S1, SF2, S5, S6 and S7 gates behaved" (L 1331 to 1716).
+- **`shared-ios` 143828357504** (macos-26-arm64, L 17; Xcode 26.0.1, L 177). `BUILD SUCCESSFUL` (L 326); compile gate OK
+  with both test compiles (L 344). From the XML, the same 31 on the JVM (L 361 to 367) and on the simulator (L 1210 to
+  1216), no failure or skip; all 6 classes ran on each (L 2074, 2090); **S6: "the 26 mapped tests ran and passed on the
+  JVM and on the iOS simulator"** (L 2126). Simulator-checked.
+- **The comparison** (L 2136, 2137): "768 rows compared; altitudes with different bits: 176; largest altitude difference
+  1.99e-13 degree; largest crossing difference 0 ms", then OK. Every `isNight` and null-or-not equal. Simulator-checked.
+  Against 11.4: within 1e-6 (largest about 2 × 10^-13, predicted); crossings equal to the millisecond (predicted, with
+  1000 ms as the bound). The 176 is the probe's own count for macOS arm64 JVM against the simulator (section 8), on the
+  same 768 instants and places.
+- **Its controls** (L 2147 to 2153): the positive control OK; the altitude moved by 2e-6, the crossing moved by 1001 ms
+  and the flipped `isNight` were each refused with one FAIL line naming the row and field. As predicted.
+
+So step 3.1 and 3.2 hold: T red and C green on both jobs; every Android test in the map exists at the pin.
+
+### 12.3 The planted revert, ab41dd6: `shared` run 46982826452, failure as Android's
+
+My predictions in 11.5 covered ±1 minute, not +5. At +5 the same reasoning gives about 300 s on every reference, so
+both SunCrossingTest reds were expected. London 2026-09-12 was predicted at about 293 s from its unchanged 7 s. Hazel's
+Android reds, per the planner: exactly those two SunCrossingTest cases (plus two `ComputeSundownCountdownUseCaseTest`
+cases that are not copied here).
+- **`shared-ios` 143828363045.** `SunCrossingTest[jvm] > sunset matches published times at every latitude checked
+  FAILED` (L 311) and `> a crossing in the window's final partial step is still found FAILED` (L 314); the same two
+  `[iosSimulatorArm64] FAILED` (L 333, 336). From the XML: 31 tests, **2 failures, both in SunCrossingTest**, on the JVM
+  (L 402 to 408) and on the simulator (L 1355 to 1361); the other 29 pass on each. S6 names the same two, "JVM failed,
+  iOS simulator failed" (L 2330, 2331). The failure messages are the same on both targets: every reference off by 289 to
+  309 s, **London 2026-09-12 off by 293 s**, as predicted. The second test fails at its `<= toleranceMillis` assertion
+  (`SunCrossingTest.kt:173` in the copy). Simulator-checked.
+- **`shared-linux` 143828363533.** The same two reds on the JVM (L 394, 397), XML 31 tests / 2 failures (L 448 to 454);
+  S5 OK at 0780f88fe (L 324); every gate control behaved (L 1838).
+- **The comparison on the revert is green**, as predicted, because both targets run the same planted body: 768 rows, 167
+  with different altitude bits, largest 1.42e-13 degree, crossings 0 ms apart (L 2342, 2343); its controls refused each
+  plant (L 2353 to 2359).
+- **`:shared:checkOwnSources FAILED` on `shared-linux`** (L 1418) is not a failure of the build. It is S3's control,
+  `tools/shared-own-sources-control.sh`: it plants a file in this repository's `shared/src/commonMain` and requires the
+  build to refuse it. The next two lines are `REFUSED: 1 file(s) under shared/src outside the test source sets'
+  folders ...` and `OK: the control: a file in this repository's shared/src/commonMain was refused (Gradle exit 1) and
+  :shared:compileKotlinJvm did not run` (L 1419, 1420). The same line appears in every run of this job, on T (L 682)
+  and on C (12.2 lists its OK among the controls); it is the control's expected red.
+
+### 12.4 The reach gate and S1 to S7 (step 3.4)
+
+Green at C (12.2) and on the revert (12.3). At T, everything ran OK except S7's control, for the reason in 12.1.
+
+### 12.5 What this does not show
+
+- Anything on an iPhone. Every iOS result here is simulator-checked; whether a phone gives the simulator's bits is not
+  determined (section 8).
+- The app's screens: nothing in the app reads `:shared` yet.
+- The comparison covers 768 instants at 8 places in words, not the copies' city fixtures. A threshold flip between
+  platforms was not observed and was not sought; at these sizes one needs an altitude within about 2 × 10^-13 degree of
+  a threshold.
+- `brouter` attempt 2 on T: its `jvm` job had not finished.
+
+### 12.6 Disclosures
+
+**Confirmed against inferred.**
+- Confirmed from CI, by run, job and line: T red on both jobs at the test compile; C green on both jobs with 31 tests on
+  each target from the XML; S6 26 of 26 on both; the comparison and its three controls; the revert's two reds on both
+  targets with the same messages; every S1 to S7 control at C and on the revert. Simulator results are
+  simulator-checked.
+- Read: that T's eight files are my drafts and C and the revert change the pin only (git, as above).
+- Inferred: why the S7 control could not plant at T; that 1000 ms bounds any crossing difference (none was observed).
+
+**Could not determine.**
+- `brouter` run 46982723815 attempt 2's `jvm` result; I did not read attempt 1's 429 myself.
+- Whether a phone gives the simulator's bits.
+
+**Premises that were wrong.**
+- None at this stage. 11.4 said only one test compile might run on macOS at T; both did. That was a hedge in a
+  prediction, not a premise.
+- 11.5's figures were for ±1 minute; Hazel's plant is +5. The predicted names held.
+
+**Decided beyond the dispatch's words.**
+- As 11.7. In addition, these commits were made by the planner (on the owner's word), not by me: this session's
+  permission check refused my commit twice. This section is my only commit in this step.
