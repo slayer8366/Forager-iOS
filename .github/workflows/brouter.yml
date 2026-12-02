@@ -5,6 +5,8 @@ name: brouter
 
 on:
   push:
+    # Probe branches (dispatch 2026-12-02-step1-probes, RECORD -253) do not run the engine; throwaway, never merged.
+    branches-ignore: ['probe/**']
     # app/**, iosApp/** and app.yml added by RECORD -205 (the planner's decision): A1-1 showed the engine's counts
     # unchanged with :app in the build (RECORD -204). app/** narrowed to app/src/** by RECORD -210 (review 6 S4):
     # app/build.gradle.kts is a script of the engine's own Gradle build (settings.gradle.kts), so a change to it runs the

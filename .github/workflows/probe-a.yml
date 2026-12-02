@@ -1,0 +1,45 @@
+# Probe A (dispatch 2026-12-02-step1-probes; RECORD -253): what a simulated Core Location fix carries, foreground and
+# background. Throwaway, on probe/a-fix only, never merged. Every result is "simulator-checked".
+name: probe-a
+
+on:
+  push:
+    branches: ['probe/a-fix']
+
+permissions:
+  contents: read
+
+jobs:
+  probe-a-ios:
+    runs-on: macos-26 # arm64; not macos-latest, which moves
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select Xcode 26.4.1 (as K-4, app-k4-xcode), and fail unless it is the one selected
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.4.1.app
+          got=$(xcodebuild -version | head -n 1)
+          [ "$got" = "Xcode 26.4.1" ] || { echo "FAIL: selected '$got'"; exit 1; }
+          echo "OK: the selected Xcode is $got"
+      - name: Build the app, run it on the simulator, feed the walk, background it, print the fixes
+        run: bash probe-fix/build-and-run.sh "$RUNNER_TEMP/probe-a" 2>&1 | tee "$RUNNER_TEMP/probe-a-run.log"
+      - name: Summary of each field, foreground and background
+        if: ${{ !cancelled() }}
+        run: python3 -I probe-fix/summarize.py "$RUNNER_TEMP/probe-a/fixes.tsv"
+      - name: Gating - fixes seen in the foreground and in the background
+        if: ${{ !cancelled() }}
+        run: |
+          f="$RUNNER_TEMP/probe-a/fixes.tsv"
+          fg=$(grep -c $'\tforeground-active\t' "$f" || true)
+          bg=$(grep -c $'\tbackground\t' "$f" || true)
+          echo "foreground fixes $fg, background fixes $bg"
+          [ "$fg" -gt 0 ] && [ "$bg" -gt 0 ] || { echo "FAILED: need fixes in both states"; exit 1; }
+          echo "OK: fixes in both states (simulator-checked)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe-a
+          path: |
+            ${{ runner.temp }}/probe-a/*.txt
+            ${{ runner.temp }}/probe-a/*.tsv
+            ${{ runner.temp }}/probe-a-run.log
