@@ -121,10 +121,17 @@ jobs:
       - name: Probe - this job's java with the test JVM's flags
         if: always()
         run: bash tools/jvm-probe/probe.sh
-      - name: Select Xcode 26.0.1 (Kotlin 2.3.10's published Xcode is 26.0)
+      # K-4 (RECORD -242): 26.4.1, Kotlin 2.4.21's tested 26.4 (was 26.0.1), as app.yml. Fails unless -version names it.
+      - name: Select Xcode 26.4.1 (K-4, RECORD -242), and fail unless it is the one selected
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.0.1.app
-          xcodebuild -version
+          set -o pipefail
+          WANT="Xcode 26.4.1"
+          mkdir -p build
+          sudo xcode-select -s /Applications/Xcode_26.4.1.app
+          xcodebuild -version | tee build/xcodebuild-version.txt
+          got=$(head -n 1 build/xcodebuild-version.txt)
+          if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
+          echo "OK: the selected Xcode is $WANT"
           xcrun simctl list runtimes
           xcrun simctl list devices available
       # Step 10 (RECORD -137, decision 4): the pinned tiles for the simulator's tests, fetched by the build's own fetchTiles
@@ -207,10 +214,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21.0.13+9'
-      - name: Select Xcode 26.0.1 (Kotlin 2.3.10's published Xcode is 26.0)
+      # K-4 (RECORD -242): 26.4.1, Kotlin 2.4.21's tested 26.4 (was 26.0.1), as app.yml. Fails unless -version names it.
+      - name: Select Xcode 26.4.1 (K-4, RECORD -242), and fail unless it is the one selected
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.0.1.app
-          xcodebuild -version
+          set -o pipefail
+          WANT="Xcode 26.4.1"
+          mkdir -p build
+          sudo xcode-select -s /Applications/Xcode_26.4.1.app
+          xcodebuild -version | tee build/xcodebuild-version.txt
+          got=$(head -n 1 build/xcodebuild-version.txt)
+          if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
+          echo "OK: the selected Xcode is $WANT"
           xcrun simctl list runtimes
           xcrun simctl list devices available
       - name: Step 10 - the pinned tiles and profiles for the simulator (fetchTiles, fetchOracle; fetchCosTiles, session 75)
