@@ -8748,3 +8748,32 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Consequence, the planner's reading:** with backup both ways, the iOS database follows Android's schema and migrations exactly, from its first table; backup itself is not in the first release.
 **Dispatched:** research R-1 to Madrone Gauge, `docs/dispatches/2026-12-02-research-step1.md`, branch `research/step1-recording`: the pieces of recording and the walked-track way back, the database as a contract, the fix rule, background recording on iOS, and an order of dispatches for step 1. Read-only.
 **Notes:** Written by the planner session by hand. Next free ID -246.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-246
+**Timestamp:** 2026-12-02T20:34:37Z
+**Continues:** 2026-10-28-241
+**Title:** The owner's four choices for the third shared piece: CivilTwilight with SunCrossing; tolerance plus decisions; public city fixtures allowed in test code; plain epoch arithmetic
+**The owner's words, 2026-12-02, verbatim choices**, asked after the pre-build reports (Forager 2a3af2940 on `shared-civil-twilight`; Forager-iOS 37a7eb9 on `app-shared-3`):
+- What moves into `:shared` with CivilTwilight: **"With SunCrossing (Recommended)"**: `CivilTwilight.kt` and `SunCrossing.kt`, the one `internal` keyword removed (rejected: "CivilTwilight alone", "The whole sundown chain").
+- How the iOS copies compare results: **"Tolerance + decisions (Recommended)"**: altitudes within 1e-6 degree, crossing times within 1 s, night/day and other decisions exactly (rejected: "Decisions only", "Exact equality").
+- The world-city reference places in the tests, against the rule banning coordinates in commits: **"Allow public city fixtures (Recommended)"**: an exception for well-known public reference places in test code, copied as Android has them; the owner's own places stay banned (rejected: "Read from Forager at the pin", "No exception").
+- Replacing `java.time` in the iOS copies: **"Plain epoch arithmetic (Recommended)"**: a date-to-milliseconds helper in the test copies, no new dependency (rejected: "kotlinx-datetime 0.8.0").
+**The planner's readings, labelled:** the exception for public places covers test code copied from Forager's tests only; "no coordinates in anything committed" otherwise stands. The tolerance applies where a result computed on one platform is compared with the other's; each copy keeps Android's own assertions and tolerances, and `CivilTwilightTest.kt:105` (a constant, -6.0) stays exact. The KDoc at `CivilTwilight.kt:60`-`:63` is not edited with the keyword; it becomes a named follow-up.
+**Notes:** Written by the planner session by hand. Next free ID -247.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-247
+**Timestamp:** 2026-12-02T20:35:07Z
+**Continues:** 2026-10-28-246
+**Title:** The third shared piece built on iOS: the pin moved to Forager's move, 15 test copies, a committed cross-platform comparison
+**Change:** on `app-shared-3` (from 37a7eb9): the pin moved to Forager's move commit once the planner has verified its CI evidence; `CivilTwilightTest` (8) and `SunCrossingTest` (7) copied to `commonTest` in kotlin.test, five comma names renamed with map rows; an epoch helper with its own test; a committed comparison of JVM and simulator outputs with the owner's tolerances and a control shown red. Before that, the outside-failed brouter job of run 46958363325 rerun.
+**Scope boundary:** `shared/` tests, the pin, `test-map.tsv`, the comparing step in `shared.yml` and its script. No app code, no other workflow, nothing in Forager.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** T red and C green in CI on both jobs; the comparison and its control; the planted revert red on the simulator; the report completed. Abandoned if Forager's move does not land.
+**Dispatch-file:** docs/dispatches/2026-12-02-shared-third-piece-build-ios.md (Linden Caliper). Forager's half: its RECORD -2233, dispatch 2026-12-02-02 (Hazel).
+**Notes:** Written by the planner session by hand. Next free ID -248.
