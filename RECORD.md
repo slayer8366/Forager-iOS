@@ -8676,3 +8676,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Result:** the planted check of the dispatch's Part B is shown end to end in CI. The review's SF1 is closed. SF2 (`shared-reach.py`'s narrow scan) stays open for the next dispatch.
 **Open for the owner:** the merge of `app-shared-2` into `app`; this record's -237 onward reaching `main` by a pull request.
 **Notes:** Written by the planner session by hand. Next free ID -241.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-241
+**Timestamp:** 2026-12-02T19:51:54Z
+**Continues:** 2026-10-28-240
+**Title:** app-shared-2 merged into app; SF2 to be closed; CivilTwilight as the third shared piece, a pre-build report and a measuring probe first
+**The owner's words, 2026-12-02, verbatim:** "Merge when ready, begin the next part"; "Third shared piece"; "CivilTwilight (Recommended)".
+**Done:** `app-shared-2` at d4da305 merged into `app` with a merge commit, `app` c991a11, its tree equal to d4da305's.
+**Dispatch:** `docs/dispatches/2026-12-02-shared-third-piece-ios.md`, branch `app-shared-3` from c991a11. Part A: SF2, `tools/shared-reach.py` reading every Gradle and TOML file outside `shared/`, each of the review's seven variants shown red. Part B: a report on what the iOS side needs for each of the Forager report's options, the tests' JVM-only APIs, and the trigonometry comparison, with a throwaway probe printing `sunAltitudeDegrees` on the JVM and the simulator; nothing else built.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** SF2 green with its seven controls red in CI; the report and the probe's figures; the choices to the owner.
+**Notes:** Written by the planner session by hand. Next free ID -242.
