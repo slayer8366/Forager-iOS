@@ -697,3 +697,6 @@ a saved copy: 0 `e:` lines, `TOTAL: tests 11, failures 5`, the five at lines 43,
 
 **Not shown, after this:** the planted check on the simulator and in CI; anything on an iPhone; the app's screens do not
 use the shared code; S5 checks the copies' names, not their assertions, so they can still drift from Forager's.
+
+**Correction to the paragraph above:** "these 8 tests' 50 assertions" is wrong. Counted after writing it: 46
+`assertEquals` calls in the copy (`grep -cE '^\s+assertEquals\('`); a 47th match is in a comment (line 26), not a call.
