@@ -23,8 +23,36 @@ val fetchScript = rootProject.layout.projectDirectory.file("tools/fetch-shared.s
 // build/fetched/shared for the script to find.
 val fetchedParent = layout.buildDirectory.dir("fetched")
 val fetchedShared = fetchedParent.map { it.dir("shared") }
+// :shared compiles only what the pin proves (dispatch 2026-12-01-shared-second-piece-ios, S3). The source sets' own folders
+// under src/ are added to by kotlin.srcDir, not replaced, so a file put in src/commonMain here would be compiled beside the
+// fetched code unchecked. This task refuses any file under src/ outside a test source set's folder, and the fetch depends
+// on it, so every build that compiles the module runs it first. It is never up to date.
+val ownSources = layout.projectDirectory.dir("src").asFile
+val checkOwnSources by tasks.registering {
+    description = "Refuses any file under shared/src outside the test source sets' folders: the main code is the pinned fetch only."
+    outputs.upToDateWhen { false }
+    val testFolders = provider { kotlin.sourceSets.names.filter { it.endsWith("Test") }.toSortedSet() }
+    inputs.property("testFolders", testFolders.map { it.joinToString(",") })
+    doLast {
+        val allowed = testFolders.get()
+        val files = if (ownSources.isDirectory) ownSources.walkTopDown().filter { it.isFile }.toList() else emptyList()
+        val outside = files.map { it.relativeTo(ownSources).invariantSeparatorsPath }
+            .filter { !it.contains('/') || it.substringBefore('/') !in allowed }
+            .sorted()
+        if (outside.isNotEmpty()) {
+            throw GradleException(
+                "REFUSED: ${outside.size} file(s) under shared/src outside the test source sets' folders " +
+                    "(${allowed.joinToString(", ")}): ${outside.joinToString(", ") { "src/$it" }}. " +
+                    ":shared compiles only the fetched, pinned folder (S3).",
+            )
+        }
+        println("OK: shared/src holds ${files.size} files, all under test source sets' folders; no main source of this repository's own")
+    }
+}
+
 val fetchForagerShared by tasks.registering(Exec::class) {
     description = "Fetches Forager's shared/ at the commit in forager.pin, refusing it unless the files on disk are the pinned tree."
+    dependsOn(checkOwnSources)
     inputs.file(foragerPin)
     inputs.file(fetchScript)
     outputs.dir(fetchedParent)

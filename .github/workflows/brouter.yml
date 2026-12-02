@@ -14,6 +14,8 @@ on:
     # A2-2 (RECORD -231): this line is the baseline's touch, so the engine runs on app-a2-2's baseline.
     # And this one the change's, whose other files are all ignored below, so the engine's counts are compared on it too.
     # app-shared-1 (RECORD -234): this line is its baseline's touch, so the engine runs on that baseline.
+    # app-shared-2 (RECORD -238): this line is its baseline's touch, so the engine runs on that baseline.
+    # And this one Part B's change's, whose other files are all ignored below, so the engine's counts are compared on it too.
     paths-ignore:
       - 'docs/**'
       - 'app/src/**'
@@ -22,6 +24,9 @@ on:
       # The shared module's files the engine's build never reads (RECORD -234; docs/audits/2026-12-01-shared-first-piece-ios.md
       # section 2), so a planted change made by moving the pin runs shared.yml and not the engine. Not
       # shared/build.gradle.kts, a script of the engine's own Gradle build, by RECORD -210's reasoning for app/.
+      # S1 (RECORD -238): these stay while the engine's build does not depend on :shared, since a pin move cannot change
+      # the engine's result until it does. tools/shared-reach.py (shared.yml) fails the day brouter/build.gradle.kts or the
+      # root build.gradle.kts names :shared while any of them is here; then they must go.
       - 'shared/src/**'
       - 'shared/forager.pin'
       - 'shared/test-map.tsv'
