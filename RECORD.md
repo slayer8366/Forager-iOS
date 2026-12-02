@@ -8860,3 +8860,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** B: the Room version that builds for `jvm` and `iosSimulatorArm64`, the identity hash compared with Android's, the 21 migrations validated on the simulator, a planted control red. A: the printed fields of simulated fixes, foreground and background, with the commands. Then the owner's choice of Room line.
 **Dispatch-file:** docs/dispatches/2026-12-02-step1-probes.md (Plumb Ledger).
 **Notes:** Written by the planner session by hand. Next free ID -254.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-254
+**Timestamp:** 2026-12-02T23:39:27Z
+**Continues:** 2026-10-28-247, 2026-10-28-251
+**Title:** The third shared piece on iOS: Linden's results; the independent review, nothing blocking, five should-fix
+**Linden's results:** `app-shared-3` 2762a98, report section 12. C (run 46982823978): 31 tests on the JVM and the simulator; the comparison 768 rows, 176 altitudes differing in bits, largest 1.99e-13 degree, crossings 0 ms apart, decisions equal (read by the planner in the `shared-ios` log); its three controls refused. The revert's `checkOwnSources FAILED` is S3's control, refused as it must be, in every run.
+**The review:** `docs/audits/2026-12-02-shared-third-piece-review.md`, 34eb2c7, by a fresh session on a different model, from git and CI. Blocking: none. It re-checked the move (two renames, one keyword), the planted reds, the copies against Android's (no tolerance, bound or fixture differs), the epoch helper against a calendar for every day of years 1 to 9999, the comparison's tolerances and that a missing XML or no rows is red, and the pins.
+**Should-fix:** (1) `app.yml` never ran on `app-shared-3` (its branch list stops at `app-shared-2`; read by the planner); (2) brouter run 46982723815 on dddd188 has no conclusion yet (its jvm rerun in progress); (3) `tools/shared-reach.py` fails open when brouter.yml's `paths-ignore` is in flow form; (4) SF2's lexer has bypasses its seven controls do not cover (backticks, templates, `.plus`, `.reversed`, `buildSrc` and `.properties`); (5) the comparison does not pin its row count, so shrinking its lists stays green.
+**Notes kept:** the stale KDoc now on both platforms; the iOS copies catch two of Android's four planted reds (the countdown test is not copied).
+**Open for the owner:** the merges (`shared-civil-twilight` into Forager `pre-main`; `app-shared-3` into `app`) and whether the should-fix items come first.
+**Notes:** Written by the planner session by hand. Next free ID -255.
