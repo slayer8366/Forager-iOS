@@ -1,0 +1,5 @@
+seeds: ['app/src/main/java/com/zynergylabs/forager/app/data/local/TrackDao.kt']
+files reached: 3 of 900 production files
+0	100	app/src/main/java/com/zynergylabs/forager/app/data/local/TrackDao.kt	androidx.room.Dao;androidx.room.Insert;androidx.room.OnConflictStrategy;androidx.room.Query;androidx.room.Transaction
+1	41	app/src/main/java/com/zynergylabs/forager/app/data/local/TrackEntity.kt	androidx.room.ColumnInfo;androidx.room.Entity;androidx.room.Index;androidx.room.PrimaryKey
+1	44	app/src/main/java/com/zynergylabs/forager/app/data/local/TrackPointEntity.kt	androidx.room.Entity;androidx.room.Index;androidx.room.PrimaryKey

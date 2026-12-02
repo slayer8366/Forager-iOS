@@ -1,0 +1,26 @@
+seeds: ['app/src/main/java/com/zynergylabs/forager/app/domain/ReturnWalkingTime.kt']
+files reached: 24 of 900 production files
+0	152	app/src/main/java/com/zynergylabs/forager/app/domain/ReturnWalkingTime.kt	-
+1	114	app/src/main/java/com/zynergylabs/forager/app/domain/ClimbAllowance.kt	-
+1	299	app/src/main/java/com/zynergylabs/forager/app/domain/MovingPace.kt	-
+1	117	app/src/main/java/com/zynergylabs/forager/app/domain/NavigationReadout.kt	-
+1	133	app/src/main/java/com/zynergylabs/forager/app/domain/NetworkProviderFix.kt	-
+1	188	app/src/main/java/com/zynergylabs/forager/app/domain/PathHome.kt	-
+1	13	app/src/main/java/com/zynergylabs/forager/app/domain/model/LatLng.kt	-
+1	57	app/src/main/java/com/zynergylabs/forager/app/domain/model/Track.kt	-
+1	33	app/src/main/java/com/zynergylabs/forager/app/domain/model/Waypoint.kt	-
+2	189	app/src/main/java/com/zynergylabs/forager/app/domain/BarometricHeight.kt	-
+2	116	app/src/main/java/com/zynergylabs/forager/app/domain/ComputeTrackStatisticsUseCase.kt	-
+2	193	app/src/main/java/com/zynergylabs/forager/app/domain/GeoDistance.kt	-
+2	232	app/src/main/java/com/zynergylabs/forager/app/domain/LiveHeight.kt	-
+2	96	app/src/main/java/com/zynergylabs/forager/app/domain/LocationTracker.kt	-
+2	200	app/src/main/java/com/zynergylabs/forager/app/domain/TrackSelfJoin.kt	java.util.PriorityQueue
+2	39	app/src/main/java/com/zynergylabs/forager/app/domain/model/TrackPoint.kt	-
+2	23	app/src/main/java/com/zynergylabs/forager/app/domain/model/WaypointDesignation.kt	-
+3	39	app/src/main/java/com/zynergylabs/forager/app/domain/FixProvider.kt	-
+3	43	app/src/main/java/com/zynergylabs/forager/app/domain/PressureProvider.kt	-
+3	48	app/src/main/java/com/zynergylabs/forager/app/domain/SeaLevelHeight.kt	-
+3	80	app/src/main/java/com/zynergylabs/forager/app/domain/TrackHeights.kt	-
+3	19	app/src/main/java/com/zynergylabs/forager/app/domain/model/GeoBoundingBox.kt	-
+3	21	app/src/main/java/com/zynergylabs/forager/app/domain/model/Region.kt	-
+3	40	app/src/main/java/com/zynergylabs/forager/app/domain/model/TrackStatistics.kt	-

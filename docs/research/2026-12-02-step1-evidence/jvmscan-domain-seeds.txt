@@ -1,0 +1,60 @@
+52	domain/AlertAudibility.kt	-	-
+243	domain/AlertDelivery.kt	-	Math. x2
+189	domain/BarometricHeight.kt	-	-
+33	domain/CameraGridModeRepository.kt	-	-
+114	domain/ClimbAllowance.kt	-	-
+25	domain/ComputeReturnToStartUseCase.kt	-	-
+116	domain/ComputeTrackStatisticsUseCase.kt	-	-
+27	domain/ErrorLog.kt	-	-
+39	domain/FixProvider.kt	-	-
+193	domain/GeoDistance.kt	-	Math. x19
+85	domain/LiveFixGate.kt	-	-
+232	domain/LiveHeight.kt	-	-
+96	domain/LocationTracker.kt	-	-
+299	domain/MovingPace.kt	-	-
+117	domain/NavigationReadout.kt	-	-
+133	domain/NetworkProviderFix.kt	-	-
+139	domain/OffTrackJudge.kt	-	-
+188	domain/PathHome.kt	-	-
+43	domain/PressureProvider.kt	-	-
+17	domain/RecordTrackPointsUseCase.kt	-	-
+152	domain/ReturnWalkingTime.kt	-	-
+398	domain/ReturnWatch.kt	-	synchronized x8; Any() lock x1
+191	domain/RouteHome.kt	-	-
+68	domain/RouteLine.kt	-	-
+44	domain/RouteLookahead.kt	-	-
+48	domain/SeaLevelHeight.kt	-	-
+80	domain/TrackHeights.kt	-	-
+81	domain/TrackRepository.kt	-	-
+200	domain/TrackSelfJoin.kt	java.util.PriorityQueue	-
+124	domain/WayHomeOnCourse.kt	-	-
+19	domain/model/GeoBoundingBox.kt	-	-
+13	domain/model/LatLng.kt	-	-
+21	domain/model/Region.kt	-	-
+60	domain/model/ReturnToStartInfo.kt	-	-
+57	domain/model/Track.kt	-	-
+39	domain/model/TrackPoint.kt	-	-
+33	domain/model/TrackPointRecord.kt	-	-
+30	domain/model/TrackRecordingMode.kt	-	-
+40	domain/model/TrackStatistics.kt	-	-
+33	domain/model/Waypoint.kt	-	-
+23	domain/model/WaypointDesignation.kt	-	-
+33	domain/nextturn/HeldRouteTurns.kt	java.io.File	-
+82	domain/nextturn/NextTurn.kt	-	-
+18	domain/nextturn/PathsPassed.kt	-	-
+186	domain/nextturn/RouteTurns.kt	java.io.File	-
+64	domain/nextturn/RouteTurnsLog.kt	java.io.File	-
+82	domain/nextturn/RouteTurnsLogLine.kt	-	Math. x1
+59	domain/nextturn/RouteTurnsReader.kt	java.io.File	-
+63	domain/nextturn/RouteWaysAlong.kt	java.io.File	-
+132	domain/nextturn/TurnRule.kt	-	-
+107	domain/nextturn/WayBranches.kt	-	-
+24	domain/routing/RouteWays.kt	java.io.File	-
+92	domain/routing/TrailRouter.kt	java.io.File	-
+186	domain/wayhome/WayHome.kt	java.io.File	-
+185	domain/wayhome/WayHomeHeights.kt	-	-
+75	domain/wayhome/WayHomeKeptPoints.kt	-	-
+108	domain/wayhome/WayHomeOffTrail.kt	-	-
+258	domain/wayhome/WayHomeProgress.kt	-	-
+319	domain/wayhome/WayHomeWatch.kt	-	synchronized x9; Any() lock x1
+# files 59: no hit 45, at least one hit 14

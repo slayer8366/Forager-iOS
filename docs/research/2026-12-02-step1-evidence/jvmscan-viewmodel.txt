@@ -1,0 +1,125 @@
+59	domain/AbandonedTrackSweepOnce.kt	-	-
+52	domain/AlertAudibility.kt	-	-
+243	domain/AlertDelivery.kt	-	Math. x2
+32	domain/AutoWaypointName.kt	java.time.Instant;java.time.ZoneId;java.time.format.DateTimeFormatter;java.util.Locale	String.format/.format( x1; Locale x2
+92	domain/BackBy.kt	java.time.Instant;java.time.LocalTime;java.time.ZoneId;java.time.ZonedDateTime	-
+189	domain/BarometricHeight.kt	-	-
+402	domain/CameraCapabilities.kt	-	-
+33	domain/CameraGridModeRepository.kt	-	-
+124	domain/CivilTwilight.kt	-	-
+114	domain/ClimbAllowance.kt	-	-
+25	domain/ComputeReturnToStartUseCase.kt	-	-
+97	domain/ComputeSundownCountdownUseCase.kt	-	-
+116	domain/ComputeTrackStatisticsUseCase.kt	-	-
+44	domain/CreateWaypointUseCase.kt	java.util.UUID	UUID x1
+29	domain/CurrentTimeProvider.kt	-	System. x1
+90	domain/DecideSundownAlertUseCase.kt	-	-
+54	domain/DeleteTrackUseCase.kt	-	-
+8	domain/DeleteWaypointUseCase.kt	-	-
+134	domain/EndAbandonedTracksUseCase.kt	-	-
+94	domain/EntryReferenceCountSource.kt	-	-
+27	domain/ErrorLog.kt	-	-
+39	domain/FixProvider.kt	-	-
+193	domain/GeoDistance.kt	-	Math. x19
+26	domain/GetTrackOriginWaypointUseCase.kt	-	-
+10	domain/GetTracksUseCase.kt	-	-
+10	domain/GetWaypointsUseCase.kt	-	-
+23	domain/KeptTrackPathRepository.kt	-	-
+19	domain/LastKnownLocationSource.kt	-	-
+85	domain/LiveFixGate.kt	-	-
+232	domain/LiveHeight.kt	-	-
+49	domain/LocationSampler.kt	-	-
+96	domain/LocationTracker.kt	-	-
+299	domain/MovingPace.kt	-	-
+117	domain/NavigationReadout.kt	-	-
+133	domain/NetworkProviderFix.kt	-	-
+139	domain/OffTrackJudge.kt	-	-
+114	domain/OffTrackReminder.kt	-	-
+294	domain/OfflineMapRepository.kt	-	-
+188	domain/PathHome.kt	-	-
+88	domain/PendingDelete.kt	-	-
+43	domain/PressureProvider.kt	-	-
+33	domain/RecordingHalts.kt	-	-
+76	domain/RecordingKeptTail.kt	-	-
+152	domain/ReturnWalkingTime.kt	-	-
+398	domain/ReturnWatch.kt	-	synchronized x8; Any() lock x1
+191	domain/RouteHome.kt	-	-
+68	domain/RouteLine.kt	-	-
+44	domain/RouteLookahead.kt	-	-
+48	domain/SeaLevelHeight.kt	-	-
+30	domain/StartTrackUseCase.kt	java.util.UUID	UUID x1
+176	domain/SunCrossing.kt	-	-
+168	domain/SundownLine.kt	-	-
+62	domain/SundownPreferencesRepository.kt	-	-
+482	domain/SundownWatch.kt	-	synchronized x12; Any() lock x1
+80	domain/TrackHeights.kt	-	-
+81	domain/TrackRepository.kt	-	-
+200	domain/TrackSelfJoin.kt	java.util.PriorityQueue	-
+25	domain/WakeUpAlarms.kt	-	-
+124	domain/WayHomeOnCourse.kt	-	-
+43	domain/WaypointRepository.kt	-	-
+62	domain/mapdata/DropOffMap.kt	-	-
+116	domain/mapdata/MapFeatures.kt	-	Math. x2
+230	domain/mapdata/MvtDecoder.kt	-	java./javax. inline x2
+66	domain/model/CapSection.kt	-	-
+155	domain/model/CartographyEntry.kt	java.time.LocalDate	-
+34	domain/model/ContextFleshSection.kt	-	-
+22	domain/model/Feature.kt	-	-
+20	domain/model/GalleryPhoto.kt	-	-
+19	domain/model/GeoBoundingBox.kt	-	-
+51	domain/model/HostSubstrateSection.kt	-	-
+54	domain/model/HymenophoreSection.kt	-	-
+13	domain/model/LatLng.kt	-	-
+46	domain/model/LogPhoto.kt	-	-
+21	domain/model/LogSyncState.kt	java.time.Instant	-
+113	domain/model/MushroomLogEntry.kt	java.time.LocalDate	-
+24	domain/model/Observed.kt	-	-
+21	domain/model/Region.kt	-	-
+60	domain/model/ReturnToStartInfo.kt	-	-
+52	domain/model/SporePrintSection.kt	java.time.LocalDate	-
+53	domain/model/StipeSection.kt	-	-
+78	domain/model/SundownCountdown.kt	-	-
+57	domain/model/Track.kt	-	-
+39	domain/model/TrackPoint.kt	-	-
+33	domain/model/TrackPointRecord.kt	-	-
+30	domain/model/TrackRecordingMode.kt	-	-
+40	domain/model/TrackStatistics.kt	-	-
+31	domain/model/VeilSection.kt	-	-
+33	domain/model/Waypoint.kt	-	-
+23	domain/model/WaypointDesignation.kt	-	-
+33	domain/nextturn/HeldRouteTurns.kt	java.io.File	-
+82	domain/nextturn/NextTurn.kt	-	-
+107	domain/nextturn/NextTurnAhead.kt	-	-
+20	domain/nextturn/NextTurnWayOf.kt	-	-
+18	domain/nextturn/PathsPassed.kt	-	-
+186	domain/nextturn/RouteTurns.kt	java.io.File	-
+64	domain/nextturn/RouteTurnsLog.kt	java.io.File	-
+82	domain/nextturn/RouteTurnsLogLine.kt	-	Math. x1
+59	domain/nextturn/RouteTurnsReader.kt	java.io.File	-
+63	domain/nextturn/RouteWaysAlong.kt	java.io.File	-
+132	domain/nextturn/TurnRule.kt	-	-
+107	domain/nextturn/WayBranches.kt	-	-
+193	domain/routedata/RegionRouteData.kt	java.io.File	Math. x4
+24	domain/routing/RouteWays.kt	java.io.File	-
+92	domain/routing/TrailRouter.kt	java.io.File	-
+186	domain/wayhome/WayHome.kt	java.io.File	-
+87	domain/wayhome/WayHomeAhead.kt	-	-
+185	domain/wayhome/WayHomeHeights.kt	-	-
+75	domain/wayhome/WayHomeKeptPoints.kt	-	-
+108	domain/wayhome/WayHomeOffTrail.kt	-	-
+258	domain/wayhome/WayHomeProgress.kt	-	-
+319	domain/wayhome/WayHomeWatch.kt	-	synchronized x9; Any() lock x1
+240	ui/log/PendingDeleteSnackbar.kt	androidx.compose.material3.SnackbarDuration;androidx.compose.material3.SnackbarHostState;androidx.compose.material3.SnackbarResult;androidx.compose.material3.SnackbarVisuals;androidx.compose.runtime.Composable;androidx.compose.runtime.LaunchedEffect;androidx.compose.runtime.key	-
+147	ui/track/TrackRecordingAutoWaypoints.kt	java.time.ZoneId	-
+23	ui/track/TrackRecordingConstants.kt	-	-
+132	ui/track/TrackRecordingLists.kt	-	-
+140	ui/track/TrackRecordingLocationFixes.kt	-	-
+193	ui/track/TrackRecordingPendingDeletes.kt	-	-
+122	ui/track/TrackRecordingPoller.kt	-	-
+134	ui/track/TrackRecordingRouteTicks.kt	-	-
+76	ui/track/TrackRecordingRowReads.kt	-	-
+137	ui/track/TrackRecordingTakeUp.kt	-	-
+243	ui/track/TrackRecordingUiState.kt	-	-
+860	ui/track/TrackRecordingViewModel.kt	androidx.lifecycle.ViewModel;androidx.lifecycle.viewModelScope;java.time.ZoneId	-
+113	ui/track/TrackRecordingWatchCopies.kt	java.time.ZoneId	-
+# files 124: no hit 93, at least one hit 31

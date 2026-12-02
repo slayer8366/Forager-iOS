@@ -1,0 +1,7 @@
+seeds: ['app/src/main/java/com/zynergylabs/forager/app/domain/RecordTrackPointsUseCase.kt']
+files reached: 5 of 900 production files
+0	17	app/src/main/java/com/zynergylabs/forager/app/domain/RecordTrackPointsUseCase.kt	-
+1	81	app/src/main/java/com/zynergylabs/forager/app/domain/TrackRepository.kt	-
+1	39	app/src/main/java/com/zynergylabs/forager/app/domain/model/TrackPoint.kt	-
+2	57	app/src/main/java/com/zynergylabs/forager/app/domain/model/Track.kt	-
+2	33	app/src/main/java/com/zynergylabs/forager/app/domain/model/TrackPointRecord.kt	-

@@ -1,0 +1,4 @@
+seeds: ['app/src/main/java/com/zynergylabs/forager/app/data/local/WaypointDao.kt']
+files reached: 2 of 900 production files
+0	55	app/src/main/java/com/zynergylabs/forager/app/data/local/WaypointDao.kt	androidx.room.Dao;androidx.room.Insert;androidx.room.OnConflictStrategy;androidx.room.Query
+1	35	app/src/main/java/com/zynergylabs/forager/app/data/local/WaypointEntity.kt	androidx.room.Entity;androidx.room.Index;androidx.room.PrimaryKey
