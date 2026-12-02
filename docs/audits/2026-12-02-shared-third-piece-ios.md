@@ -531,3 +531,8 @@ was drafted; nothing of step 2 is committed here.
   angle in words, as in the probe, not the copies' city fixtures: the owner's exception covers the copies only.
 - The comparison runs inside `shared-ios` (its JVM against the simulator), not Linux's JVM against the simulator.
 - Step 0's rerun waits for the run to finish, since GitHub refuses `rerun-failed-jobs` on a run in progress.
+
+**Correction to 11.5, item 3, appended:** the counts of references past 60 s were miscounted from the offsets printed
+beside them. With a minute added it is **6 of 16** (-62, -65, -62, -62, -70, -64; three more sit at -60 when rounded),
+not 9; with a minute subtracted it is **7 of 16** (67, 70, 62, 70, 64, 71, 73; three at 60), not 13. The predicted
+reds are unchanged: each case has rows well past 60 s.
