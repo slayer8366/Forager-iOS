@@ -8664,3 +8664,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Not verified by anyone:** anything on an iPhone; the app's screens using shared code (they do not yet).
 **Open for the owner:** the merge of `app-shared-2` into `app`; this record's entries -237 onward reaching `main` by a pull request.
 **Notes:** Written by the planner session by hand. Next free ID -240.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-240
+**Timestamp:** 2026-12-02T16:35:43Z
+**Continues:** 2026-10-28-239
+**Title:** The planted check's simulator half: the five 10-degree NavigationWordsTest cases fail on the iOS simulator as on the JVM; the review's SF1 is closed
+**What the planner read:** `app-shared-2-revert` 559ce87, shared run 46882679230, job shared-ios 143589271233 (after hourly reruns for want of a macOS runner): 0 `e:` lines; "11 tests completed, 5 failed" on the JVM and on the iOS simulator; the same five cases on both (the band edge, G2, the rounded band, the wrap, the owner's examples), each the 10-degree case the planted edit moves; NavigationWordsTest 8 tests, 5 failures, 0 errors on each side. Simulator-checked.
+**Result:** the planted check of the dispatch's Part B is shown end to end in CI. The review's SF1 is closed. SF2 (`shared-reach.py`'s narrow scan) stays open for the next dispatch.
+**Open for the owner:** the merge of `app-shared-2` into `app`; this record's -237 onward reaching `main` by a pull request.
+**Notes:** Written by the planner session by hand. Next free ID -241.
