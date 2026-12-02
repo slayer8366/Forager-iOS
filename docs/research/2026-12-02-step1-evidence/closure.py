@@ -26,7 +26,6 @@ for p, s in files.items():
     m = re.search(r"^package\s+([\w.]+)", s, re.M); pkg[p] = m.group(1) if m else ""
     names = set()
     for m in DECL.finditer(strip(s)):
-        line_start = s.rfind("\n", 0, 0)  # top-level only: regex is anchored at column 0
         names.add(m.group(1))
     decls[p] = names
     for n in names: byname.setdefault((pkg[p], n), set()).add(p)

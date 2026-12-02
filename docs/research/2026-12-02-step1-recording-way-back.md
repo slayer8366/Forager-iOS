@@ -76,7 +76,7 @@ the same files.
 | `ui/track/TrackRecordingAutoWaypoints.kt` | 147 | S1 | agrees | `java.time.ZoneId` (`:15`) |
 | `ui/track/TrackRecordingWatchCopies.kt` | 113 | S1 | agrees | `java.time.ZoneId` (`:11`) |
 | `ui/track/TrackRecording{Constants,Lists,LocationFixes,PendingDeletes,Poller,ReturnLeg,RouteTicks,RowReads,TakeUp,UiState}.kt` | 16 to 243 | S0 | agrees for the file; see 1.4 for what they pull in | none by pattern [C] |
-| `service/TrackRecordingService.kt` | 564 | IF | agrees | `android.app` (5), `android.content` (3), `android.os` (3: `Build`, `IBinder`, `SystemClock`), `android.util.Log`, `androidx.core` (2); `@Volatile` (`:100`, `:103`); `Dispatchers.Default` (`:92`) |
+| `service/TrackRecordingService.kt` | 564 | IF | agrees | `android.app` (5), `android.content` (3), `android.os` (3: `Build`, `IBinder`, `SystemClock`), `android.util.Log`, `androidx.core` (2); `@Volatile` (`:100`, `:103`); `Dispatchers.Default` (`:91`) |
 | `service/RecordingWatches.kt` | 47 | S0 | agrees, bound to `AppContainer` | none |
 | `domain/ReturnWatch.kt` | 398 | S1 (`synchronized`) | **incomplete**, see 1.3 | `synchronized(lock)` 8 times, `Any()` as the lock (`:136`) |
 | `domain/ComputeReturnToStartUseCase.kt` | 25 | S0 | agrees | none; needs `GeoDistance` (S1) |
@@ -91,7 +91,7 @@ the same files.
 | `domain/FixProvider.kt`, `NetworkProviderFix.kt`, `LiveFixGate.kt`, `LocationSampler.kt`, `LocationTracker.kt`, `NavigationReadout.kt`, `RecordTrackPointsUseCase.kt`, `TrackRepository.kt`, `RecordingKeptTail.kt`, `RecordingHalts.kt`, the models | 10 to 133 | S0 | agrees | none by pattern [C] |
 | `data/local/TrackDao.kt`, `WaypointDao.kt` | 100, 55 | S1 | agrees | `androidx.room` annotations; every function `suspend` or `Flow` |
 | `data/local/TrackEntity.kt`, `TrackPointEntity.kt`, `WaypointEntity.kt` | 41, 44, 35 | S1 | agrees | `androidx.room` annotations |
-| `data/local/ForagerDatabase.kt` | 289 | S1 | agrees | `android.content.Context`, `Room.databaseBuilder(Context, …)` (`:244-250`, `:267`), `BuildConfig.DEBUG` (`:244`) |
+| `data/local/ForagerDatabase.kt` | 289 | S1 | agrees | `android.content.Context`, `Room.databaseBuilder(Context, …)` (`:245-250`, `:267`), `BuildConfig.DEBUG` (`:245`) |
 | `data/local/Migrations.kt`, `MigrationRouteTrips.kt` | 1,266, 84 | S1 | agrees | `androidx.sqlite.db.SupportSQLiteDatabase` (`:4` in each) |
 | `data/repository/RoomTrackRepository.kt` | 143 | S0 | agrees for the file; moves only with the DAOs | none |
 | `location/AndroidLocationTracker.kt` | 162 | IOS | agrees | `android.location.LocationManager` and the rest; rewritten for Core Location |
@@ -137,8 +137,8 @@ tests only (`:171`).
 | 7 | `ClimbAllowance`, `ComputeTrackStatisticsUseCase`, `PathHome`, `RouteLine`, `TrackHeights` (a reference cycle; they move together) | none found |
 | 8 | `ReturnWalkingTime`, `RouteHome` | none found |
 
-Then, outside `domain`: the recording loop inside `TrackRecordingService` (`:185-287`: collect, hand each fix to the
-watches, sample, buffer, flush every 20 points or 30 s, `:135-136`) is plain coroutines around five Android calls; it
+Then, outside `domain`: the recording loop inside `TrackRecordingService` (`:192-292`: collect, hand each fix to the
+watches, sample, buffer, flush every 20 points or 30 s, `:554-555`) is plain coroutines around five Android calls; it
 would be a new shared class the Android service and an iOS holder both drive, which is a design the planner would have
 to dispatch, not a move. Last, the ViewModel and its 12 files: they reach 124 production files [C:
 `closure-TrackRecordingViewModel.txt`], 31 with a hit, including Back by, sundown, the journal's models
@@ -186,17 +186,17 @@ The three tables step 1 writes, from `24.json` [C]:
 ### 2.2 The backup format, version 1 [R]
 
 `data/backup/BackupArchive.kt:16-22`: a zip whose **first** entry is `manifest.json`, then `forager.db`, then
-`photos/<name>` per photo. The manifest (`:23-44`) carries `formatVersion` (1, `:47`), `appVersionCode`,
+`photos/<name>` per photo. The manifest (`:23-44`) carries `formatVersion` (1, `:44`), `appVersionCode`,
 `schemaVersion` (the snapshot's `PRAGMA user_version`), `createdAtEpochMillis`, and for every other entry `path`,
-`sha256` and `bytes`. Settings are not in it. Entry names are restricted (`isSafeEntryName`, `:89-94`). Photos are
-stored without compression (`:124-125`).
+`sha256` and `bytes`. Settings are not in it. Entry names are restricted (`isSafeEntryName`, `:88-94`). Photos are
+stored without compression (`:121-122`).
 
 `data/backup/RoomJournalBackup.kt`: the snapshot is the database file with its WAL folded in and switched to a rollback
 journal, so it is one file (`:45-49`, `:167-169`). A restore checks the manifest's schema against the file's
 (`:205-206`), refuses a schema newer than the app's (`:223-225`), opens a scratch copy through Room so the registered
 migrations run (`:233`), then Replaces or Merges row by row. `data/backup/JournalTables.kt:42-97` is the table list a
 Merge follows: records by id, owned rows with their owner, soft links set to NULL; `track_points` is inserted without
-its auto id (`:20`, `:63`); `cached_searches` is left out (`:103-105`).
+its auto id (`:20`, `:60`); `cached_searches` is left out (`:103-105`).
 
 So the contract for "both ways" has four parts: the zip layout and manifest fields; the database file at a schema
 version from 4 to 24 with Room's `room_master_table`; the `JournalTables` merge rules; and the photo names. The backup
@@ -307,7 +307,7 @@ Forager: inferred, not legal advice.
 **Rule 1, live fixes, by provider.** `domain/FixProvider.kt:20-27`: `GPS`, `NETWORK`, `UNKNOWN`; "Only [GPS] may act on
 position"; `mayAct` is true for `GPS` alone. `LocationFix.Update.provider` has no default, by the owner's "Must always
 say" (`domain/LocationTracker.kt:45-48`, Forager RECORD -558). Android fills it from the platform's provider name
-(`location/AndroidLocationTracker.kt:138-142`). Callers of `mayAct` [C: `git grep`]: `LiveFixGate.kt:82`,
+(`location/AndroidLocationTracker.kt:144-148`). Callers of `mayAct` [C: `git grep`]: `LiveFixGate.kt:82`,
 `ReturnWatch.kt:314` (arrival), `OffTrackJudge.kt:85`, `BackByWatch.kt:129`, `SundownWatch.kt:230`,
 `wayhome/WayHomeOffTrail.kt:67`, `wayhome/WayHomeWatch.kt:165`, `ui/track/TrackRecordingLocationFixes.kt:115` (the
 origin waypoint and the way back's starting fix).
@@ -317,7 +317,7 @@ origin waypoint and the way back's starting fix).
 `data/repository/RoomTrackRepository.kt:51` and `:98` (every read of a track), `OffTrackJudge.kt:71` (the path a
 return is measured against) and `:85` (a reading with no provider), `RecordingKeptTail.kt:74`,
 `wayhome/WayHomeKeptPoints.kt:60`. The file's own comment states the limit: "Second-aligned GPS time is a property of a
-device's GNSS stack, not a guarantee" (`:29-33`).
+device's GNSS stack, not a guarantee" (`:34-38`).
 
 **Accuracy gates beside them.** The recording's ceiling by mode: 30 m, 50 m, 100 m
 (`domain/model/TrackRecordingMode.kt:27-29`), a fix with no accuracy passing (`LocationSampler.kt:36-37`). The live
@@ -330,9 +330,9 @@ least 3 readings, re-armed after 10 s back on (`OffTrackJudge.kt:8-17`, `:92-99`
 All from one phone, a Galaxy S22 [R]:
 
 - **The timestamp rule:** four tracks exported on one day, one of them an airplane-mode control
-  (`NetworkProviderFix.kt:5-11`; `docs/audits/2026-09-06-starburst-gpx-findings.md` and
+  (`NetworkProviderFix.kt:10-16`; `docs/audits/2026-09-06-starburst-gpx-findings.md` and
   `2026-09-06-timestamp-discriminator-findings.md`, named there, not opened by me). Excluded shares 47, 31, 25 and 0
-  per cent (`:86-88`).
+  per cent (`:91-93`).
 - **The provider rule:** Forager RECORD -519 (the owner: "removing reliance on network data, but not total removal of
   collection at all"), -526, -527, -558, on `records-after-173`. The counts are in
   `docs/navigation/2026-10-05-fix-provider-report.md`, item 5, as distinct fixes:
@@ -501,11 +501,11 @@ What runs on a timer on Android [R]:
 
 | Timer | Period | Where | Step |
 |---|---|---|---|
-| Flush kept points to the database | every 20 points or 30 s | `TrackRecordingService.kt:261-266`, `:135-136` | 1 |
+| Flush kept points to the database | every 20 points or 30 s | `TrackRecordingService.kt:267-272`, `:554-555` | 1 |
 | The screen's poll of the stored track | 15 s | `ui/track/TrackRecordingPoller.kt:104`; `TrackRecordingViewModel.kt:854` | 1, screen only |
 | The way back's route tick, while returning | 5 s | `TrackRecordingRouteTicks.kt:64`; `TrackRecordingViewModel.kt:857` | 1, screen only |
-| Sundown evaluation | 15 s | `TrackRecordingService.kt:267-275`, `:140` | 2 |
-| Back by evaluation | 15 s | `TrackRecordingService.kt:276-285`, `:143` | 2 |
+| Sundown evaluation | 15 s | `TrackRecordingService.kt:273-281`, `:559` | 2 |
+| Back by evaluation | 15 s | `TrackRecordingService.kt:282-291`, `:562` | 2 |
 
 **Step 1's alert is not on a timer.** Off track is judged inside `ReturnWatch.onFix` on every raw fix
 (`TrackRecordingService.kt:224`, `ReturnWatch.kt:269-295`), and the judge counts time from the readings' own timestamps,
@@ -513,7 +513,7 @@ What runs on a timer on Android [R]:
 
 **The 15-second watches** are step 2's, but the mapping is already half written on Android: Back by is evaluated on a
 fix when its time has come, "not only on the timer, which stalls while the processor sleeps"
-(`TrackRecordingService.kt:238-242`, Forager RECORD -797), and sundown once at the first fix (`:229-231`). iOS offers
+(`TrackRecordingService.kt:234-238`, Forager RECORD -797), and sundown once at the first fix (`:228-230`). iOS offers
 no time interval for updates, only `distanceFilter` and `desiredAccuracy` [R-h]; about one fix a second is an Apple
 staff forum statement, not documentation [R-h, secondary:
 `https://developer.apple.com/forums/thread/760242`]. Apple says the app is "kept running" during the session, from
@@ -589,8 +589,11 @@ this whole list: the simulator checks least exactly what G, I and K exist for.
 - **Helper sessions.** The Apple, Room, SQLDelight, Kotlin and licence pages were read by two helper sessions I briefed,
   not by me; their quotes are marked [R-h] and I did not re-open the pages. Their own unverified items are carried as
   [U] here.
-- **Slips.** My first branch-and-commit command failed on an unrelated `git rev-parse` line and wrote nothing; it was
-  rerun as written. `closure.py` has a dead line (`line_start`) that does nothing. The `Math` count in `GeoDistance.kt`
+- **Slips.** Fifteen line citations in the report as first pushed (`8938927`) were wrong against a `grep` of the files:
+  most by one to eight lines, and the service's four constants by far more, because I had cited offsets into an excerpt.
+  They are corrected in the commit after it; that first push went out uncorrected because the correcting script failed
+  on one pattern and the commit ran anyway. Citations I did not re-check should be read as "near". My first branch-and-commit command failed on an unrelated `git rev-parse` line and wrote nothing; it was
+  rerun as written.  The `Math` count in `GeoDistance.kt`
   is 19 by one pattern and 18 by name (13, 4 and 1); one hit is unclassed and I did not chase it.
 - **Decided beyond scope:** nothing. Where a choice appeared (F-A, 2.5, 3.4) it is listed for the planner or the owner.
 - **Not done:** no compile, no simulator run, no test read, no page of Android's `Location.getAccuracy` documentation
