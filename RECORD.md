@@ -8819,3 +8819,30 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-02, verbatim choices:** the two equator points: **"Copy them (Recommended)"** (treated as covered by -246's exception; rejected: "No, rewrite them"). Linden's commit: **"Yes, commit and push"** (Steps 2 to 4 to `app-shared-3`, no merge, no PR; rejected: "Not yet").
 **Pin, verified by the planner (Forager RECORD -2234):** 42bde72ba, tree d59ceb8de2ba….
 **Notes:** Written by the planner session by hand. Next free ID -251.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-251
+**Timestamp:** 2026-12-02T23:33:35Z
+**Continues:** 2026-10-28-250, 2026-10-28-247
+**Title:** The owner: the planner commits Linden's drafts; T, C and the planted revert pushed; CI as predicted
+**Why:** Linden's commit was refused twice by the permission check, the go-ahead of -250 reaching Linden only through the planner. Asked how to proceed, the owner, verbatim choice: **"Planner commits it (Recommended)"** (the planner commits and pushes Linden's drafts exactly as written; Linden reads CI and completes the report; rejected: "Add a permission rule", "Leave it").
+**Done by the planner, after reading the drafts** (the copies against Android's at 42bde72ba: only the asserts' order, the epoch helper and the five comma renames differ): on `app-shared-3`, T dddd188 (the drafts unchanged, pin at 24fca83) and C a7620b7 (`shared/forager.pin` only: 42bde72ba, tree d59ceb8de2ba, the comment's run id updated); `app-shared-3-revert` ab41dd6 from C, pinned at Forager 0780f88fe (tree 050880ab541f), never merged.
+**CI, read by the planner:** T `shared` 46982723965 failure, every `e:` an unresolved `CivilTwilight` or `SunCrossing` in the copies, as predicted; T `brouter` 46982723815 jvm failed on a Maven Central 429, rerun started. C `shared` 46982823978 success. Revert `shared` 46982826452 failure: "31 tests completed, 2 failed" on the JVM and the simulator, exactly `SunCrossingTest` "sunset matches published times at every latitude checked" and "a crossing in the window's final partial step is still found", Hazel's two copied reds; `shared-linux` also shows `checkOwnSources FAILED`, for Linden to explain.
+**Next:** Linden's results section; then an independent review; the merge into `app` on the owner's word.
+**Notes:** Written by the planner session by hand. Next free ID -252.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-252
+**Timestamp:** 2026-12-02T23:33:55Z
+**Continues:** 2026-10-28-242
+**Title:** K-4: every macOS job selects Xcode 26.4.1 and fails otherwise; one informational count moved, 315 to 316
+**Branch:** `app-k4-xcode`: d7dbcad (first report), fafd383 (baseline), 2fc9b50 (the change), 4af4648 (results). Report `docs/audits/2026-12-02-k4-xcode.md` (Plumb Ledger).
+**What the planner verified:** the four commits; runs on 2fc9b50 app 46958040475, brouter 46958040704, shared 46958040456 all success; the app-framework log prints "OK: the selected Xcode is Xcode 26.4.1" and "316 mln_ functions defined".
+**Plumb's findings, not re-derived:** Kotlin 2.4.21's tested Xcode is 26.4 (compatibility guide; `Xcode.kt:46` at v2.4.21); 26.4.1 is the lowest such Xcode on the macos-26 image; every gate line equal to the baseline's but A2-1's count; the app's linked code holds the same 303 `_mln_` symbols both times; `app-diagnose.yml` deliberately left unpinned.
+**The planner's call, technical, the owner may overrule:** 315 to 316 is accepted as an Xcode tool effect, not a change in what ships: the gate asserts only that `_mln_c_version` is defined and prints the count; the framework binary's size and the linked symbols are equal. Follow-up, not blocking: upload the `nm` listing in that job so a future count change can be read.
+**Open:** the merge into `app` (may conflict with `app-shared-3` on `app.yml`'s branch list), on the owner's word.
+**Notes:** Written by the planner session by hand. Next free ID -253.
