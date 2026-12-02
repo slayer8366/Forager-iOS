@@ -492,3 +492,83 @@ fa9f807a..., read back from disk (2 files); fetched` (L 326, M 262). Controls 1 
 - The fetch's proof still rests on git's SHA-1 object ids, and an empty folder inside the fetched folder is still
   invisible to it.
 - Part B is not started.
+
+## 10. Part B, before building: NavigationWords on iOS
+
+Started on the coordinator's word that the Forager half is done and green ("Go ahead with **Part B** of the same
+dispatch now, on `app-shared-2`, under all the same rules"). Written and pushed before Part B's build files are
+committed.
+
+### Premises checked
+
+- **Forager's CI on the pin.** `gh api repos/slayer8366/Forager/actions/runs/46826243937`: `head_sha`
+  24fca83175158fe453e3d165af3bca0fa172c7fe, branch `shared-navigation-words`, workflow "CI", conclusion `success`,
+  attempt 1; seven jobs success, one skipped ("No debug-only sources on pre-main or main"). Read. Green.
+- **The pin commit.** 24fca8317 is a commit, an ancestor of `origin/shared-navigation-words` (head d62d9c54a, which
+  adds only Hazel's report above it). Its one change is the rename of `NavigationWords.kt` into
+  `shared/src/commonMain/kotlin/com/zynergylabs/forager/app/domain/`, 0 lines changed. Its `shared/` is tree
+  3b2cb9ef45347984c765dcdd264b0678ef8ea2c1 and holds three files: `build.gradle.kts`, `NavigationWords.kt` and
+  `SoilMoistureScale.kt`. Read.
+- **The planted commit.** ba4794cb52b5a2b703aab0a104d76127cb6c8e04, head of `shared-navigation-words-revert`, whose
+  parent is 24fca8317; its whole diff is `TURN_SLIGHT_FROM_DEGREES = 10` to `11` in `NavigationWords.kt`; its `shared/`
+  is tree e4492647d80426e7d58e69cfc916bdde3032d04b. Read.
+- **The moved file.** `NavigationWords.kt` at the pin: `turnFor` wraps with `% 360f` on a `Float` and rounds with
+  `roundToInt()` (lines 44 to 60); `turnWords` and `turnDegrees` write the degree sign (80, 88); the four `TURN_*`
+  constants are public `const val`s (35 to 38). Read.
+- **The Android tests.** `app/src/test/java/com/zynergylabs/forager/app/domain/NavigationWordsTest.kt` at the pin: 8
+  `@Test`s (lines 21 to 102), JUnit 4 imports only (3, 4). Three names hold commas and no other character Kotlin/Native
+  refuses; the other five hold only accepted characters (the space, `'`, `-`). Read.
+- **F1** (proposal on `main`, section 4): refused on iOS `, ( ) % & ? # * @ $ | ~ {`; accepted the space and
+  `' " - ° + = ! ^ → — … “ ×`. Read; taken as the rule for renames.
+
+### The design
+
+- `shared/src/commonTest/kotlin/com/zynergylabs/forager/app/domain/NavigationWordsTest.kt`: the Android file with
+  JUnit's `Test` and `assertEquals` imports replaced by kotlin.test's and a header comment added; every assertion, the
+  private `words` helper and every comment unchanged (a `diff` against the Android file shows the imports, the header
+  and three name lines only). **The three renames**, each only the commas dropped:
+  - `G2, the card's turn line reads the degrees alone, no turn words` to `G2 the card's turn line reads the degrees alone no turn words`
+  - `under 180 clockwise is to the right and over 180 to the left, never a number past 180` to `under 180 clockwise is to the right and over 180 to the left never a number past 180`
+  - `the band is chosen on the rounded degrees, so the words and the number shown agree` to `the band is chosen on the rounded degrees so the words and the number shown agree`
+- `shared/test-map.tsv`: 8 rows, Android name to name here, same class name and package on both sides.
+- `shared.yml`: `SHARED_CLASSES` gains `com.zynergylabs.forager.app.domain.NavigationWordsTest`, so both
+  `junit-ran.py` gates require it.
+- `shared/forager.pin`: commit 24fca8317, tree 3b2cb9ef, Forager's run 46826243937 named in its comment.
+- `brouter.yml`: one comment line, because every other file of this change is in its `paths-ignore`, so the engine
+  would not run on it and its counts could not be compared (as A2-2's change did).
+- **The revert,** `app-shared-2-revert`: one commit above the change, `shared/forager.pin` only, naming ba4794cb5 and
+  tree e4492647. Never merged. `shared.yml` runs there (no branch list); `app.yml` (branch list) and `brouter.yml`
+  (the pin is ignored) do not.
+
+### Run locally on Linux, on the working tree that will become the change (uncommitted)
+
+- Every gate of the Linux job OK: the six controls, the three mutations, S1, `OK: the map's 11 Android names in 2
+  classes are exactly the @Test names of those classes in Forager at 24fca8317...`, the fetch (the folder fetched for
+  fafdc9de2 refused on its tree and fetched again), the compile gate over the four tasks and
+  `:shared:compileTestKotlinIosSimulatorArm64` (0 `e:` lines, so Kotlin/Native accepts the three new names), `TOTAL:
+  tests 11, failures 0 ... in 2 files`, `OK: all 2 classes ran`, S3's control, the gate controls.
+- The planted pin on the JVM (pin restored afterwards from a saved copy, and checked): 0 `e:` lines, `TOTAL: tests 11,
+  failures 5`. The five, each at the assertion Hazel's report names for Forager (Android lines 34, 40, 56, 76 and 93;
+  here 43, 49, 65, 85 and 102, the header comment adding nine lines): `G2 ...` `expected:<[slight left] 10°> but
+  was:<[ahead] 10°>`; `the owner's two examples ...` the same; `each band starts ...` `expected:<SLIGHT> but
+  was:<AHEAD>`; `the band is chosen on the rounded degrees ...` `expected:<[slight right] 10°> but was:<[ahead] 10°>`;
+  `out-of-range input wraps ...` `expected:<[slight left] 10°> but was:<[ahead] 10°>`. The other three pass: none of
+  their bearings rounds to 10.
+
+### Predictions
+
+- **The change D:** `shared-linux` and `shared-ios` green. The fetch `OK: ... at 24fca8317..., tree 3b2cb9ef...,
+  read back from disk (3 files); fetched`; `OK: shared/src holds 2 files, ...`; S5 as above with 11 names; JVM
+  `NavigationWordsTest: 8 test cases, 8 ran, 0 failed` and `OK: all 2 classes ran`; simulator `... NavigationWordsTest:
+  on the iOS simulator, 8 test cases, 8 ran, 0 skipped, 0 failed` and `OK on the iOS simulator: all 2 classes ran`;
+  `OK: the 11 mapped tests ran and passed on the JVM and on the iOS simulator (JVM: 11 passed; iOS simulator: 11
+  passed)`. **The degree sign, the `Float` remainder and `roundToInt`** give the same results on both: every
+  assertion passes on both, so each of the 8 cases' outcome is the same. If any differs, that is the finding, and I
+  stop and report both values without touching a test.
+- `app` (S1 matches `shared/**`) and `brouter` (the touch line) run on D. The engine's counts and gate lines as at B
+  and C; `app-bundle`'s A1 and A2-2 lines as at B and C.
+- **The revert:** `shared` only. On both jobs the fetch names ba4794cb5 and tree e4492647; the compile gates OK with
+  0 `e:` lines; the same five tests FAILED on the JVM and on the simulator, with kotlin.test messages naming the same
+  expected and actual values; three pass. The comparison (S6) now fails: five lines `FAIL: ...NavigationWordsTest /
+  <name>: JVM failed, iOS simulator failed; both must have passed`. Both jobs red. The S5 gate OK (ba4794cb5 changes
+  no test).
