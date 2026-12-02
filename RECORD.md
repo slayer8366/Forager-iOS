@@ -8616,3 +8616,35 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Not verified by anyone:** anything on an iPhone.
 **Notes:** Written by the planner session by hand. The seven should-fix items are not dispatched; they belong in the dispatch for the second shared piece, or sooner on the owner's word. Next free ID -237.
 **Correction to -236, appended:** the line "A figure not carried" is wrong on two points. The planner's count is not in any commit message, and the reviewer's figure holds: Forager's `shared-soil-moisture` head is 23 commits above `pre-main` f29db48a2, and the pinned commit fafdc9de2 is 16 above it (`git rev-list --count`, the planner's clone).
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-237
+**Timestamp:** 2026-12-02T06:05:00Z
+**Continues:** 2026-10-28-226, 2026-10-28-236
+**Title:** A planner session on the owner's rig takes over the port; three merges on the owner's word; one held
+**The owner's words, 2026-12-01, verbatim:** "Go ahead and merge"; asked which merges, the owner chose "iOS code into app", "Forager into pre-main" and "iOS record onto main", and not "Timezone fix into pre-main". Then: "Let's continue with the port process. What's next on the agenda for the port? We will take it over."
+**The planner's reading, labelled:** this session, on the owner's rig, is the port's planner from here (the session -226 was written for), working both sides as -221 has it.
+**Done, verified from the remote:**
+- `app-shared-1` at 0dd776a merged into `app` with a merge commit: `app` 5ca09b8, its tree equal to 0dd776a's. It holds `app-kotlin`, `app-a2-1` and `app-a2-2`. CI on 5ca09b8 was started by the push; its result is not in this entry.
+- PR #9 (`ccr-8ee6e614-32enzt`, -199 to -236 and their documents) merged into `main` at b9ef87e.
+- **Held:** Forager PR #517 (`shared-soil-moisture` into `pre-main`). Before merging, the planner found Forager's device check, dispatch 2026-12-01-01 (Forager RECORD -2224, -2225), stopped before B (the upgrade with records) and C (the S22). Asked whether #517 merges now or waits, the owner chose **"Wait for B and C (Recommended)"**.
+**Also today, outside the record until now:**
+- The owner's Linux desktop runs this repository's Linux CI steps locally; the note is `docs/audits/2026-12-01-local-linux-env-note.md` on branch `local-linux-env-note` (60f1063), for the planner to file. Its `:brouter:jvmTest` matched CI run 46559471547 case for case. Not simulator-checked.
+- **A slip, the planner's:** commits made today by this session on `local-linux-env-note` and on Forager's `route-card-sundown-zone` end with a trailer that names a model, against the project's rule ("no model name"). Not rewritten (no amend or force push); later commits use the project trailer.
+**Notes:** Written by the planner session by hand. Next free ID -238.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-238
+**Timestamp:** 2026-12-02T06:06:00Z
+**Continues:** 2026-10-28-237, 2026-10-28-236, 2026-10-28-220
+**Title:** The first piece's seven should-fix items, then NavigationWords as the second shared piece, both sides
+**The owner's words, 2026-12-01, verbatim:** "Start with the should-fix items and second shared piece"; asked which file, with "NavigationWords (Recommended)", "CivilTwilight" and "Logging interface": "NavigationWords (Recommended)". The recommendation is the sharing proposal's (part 5).
+**Dispatches:** `docs/dispatches/2026-12-01-shared-second-piece-ios.md` (branch `app-shared-2` from `app` 5ca09b8: Part A, S1 to S7 against today's pin; Part B, the pin moved and the 8 tests copied, after the Forager half); Forager's dispatch 2026-12-01-02 (`shared-navigation-words` from `shared-soil-moisture` efbe5bf52; Forager RECORD -2226).
+**Prediction (outcome, planner):** the move changes no Android test result; the 8 copied tests pass on the JVM and the simulator with equal results; each of S1 to S7 is seen red once on a compiled build.
+**Finish line:** both reports complete, each reviewed by a fresh session on a different model, before any merge word.
+**Not started by this entry:** A2-3 (waits on the owner's repository variable), K-4.
+**Notes:** Written by the planner session by hand. Next free ID -239.
