@@ -8846,3 +8846,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The planner's call, technical, the owner may overrule:** 315 to 316 is accepted as an Xcode tool effect, not a change in what ships: the gate asserts only that `_mln_c_version` is defined and prints the count; the framework binary's size and the linked symbols are equal. Follow-up, not blocking: upload the `nm` listing in that job so a future count change can be read.
 **Open:** the merge into `app` (may conflict with `app-shared-3` on `app.yml`'s branch list), on the owner's word.
 **Notes:** Written by the planner session by hand. Next free ID -253.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-253
+**Timestamp:** 2026-12-02T23:34:05Z
+**Continues:** 2026-10-28-249
+**Title:** Step 1's two throwaway probes: B, Forager's schema under Room for iOS with the identity hash and all 21 migrations; A, what a simulated Core Location fix carries
+**Change:** none to `app`. Branches `probe/b-schema` and `probe/a-fix`, never merged.
+**Scope boundary:** probe code and CI on those branches only; Forager read, never written.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** B: the Room version that builds for `jvm` and `iosSimulatorArm64`, the identity hash compared with Android's, the 21 migrations validated on the simulator, a planted control red. A: the printed fields of simulated fixes, foreground and background, with the commands. Then the owner's choice of Room line.
+**Dispatch-file:** docs/dispatches/2026-12-02-step1-probes.md (Plumb Ledger).
+**Notes:** Written by the planner session by hand. Next free ID -254.
