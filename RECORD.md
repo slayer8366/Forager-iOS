@@ -8703,3 +8703,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Dispatched:** K-4, `docs/dispatches/2026-12-02-k4-xcode.md`, branch `app-k4-xcode` from `app` c991a11, verify-first, workflow files only.
 **Put to the owner, as decisions a release needs and only he can make:** the tile server's address as a repository variable (A2-3); the app's name and bundle identifier (port plan decision 5); the order of the screens after the map (decision 1); an Apple Developer Program membership for signing and TestFlight (not yet asked anywhere in this record).
 **Notes:** Written by the planner session by hand. Next free ID -243.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-243
+**Timestamp:** 2026-12-02T19:59:28Z
+**Continues:** 2026-10-28-242, 2026-10-28-13
+**Title:** The owner's answers on a release: the bundle identifier; the designer decides the screen order first; the tile server later; on the Apple membership, a question
+**The owner's words, 2026-12-02, verbatim choices:** the bundle identifier: "com.zynergylabs.forager.app" (the same as the Android app's; rejected: "com.zynergylabs.forager", "Decide later"). The order of the screens after the map: "Ask the designer first" (rejected: "Recording and return first", "Android's tab order"). The tile server's address for A2-3: "Later". On the Apple Developer Program membership (99 USD a year for signing and TestFlight), the owner asked: "how do I get this without paying?"
+**The planner's answer to that question, labelled as from general knowledge, not checked against Apple's current terms:** the fee is waived only for qualifying nonprofits, accredited educational institutions and government bodies; a free Apple account allows testing on one's own device through Xcode, which needs a Mac and an iPhone, and cannot use TestFlight or the App Store. Nothing in the port needs the membership before release preparation.
+**Dispatched:** the iOS designer's first job (-13), `docs/dispatches/2026-12-02-design-phase-d.md`, branch `design-d1`: three names for the role; where iOS follows iPhone habits and where it matches Android; the screen order for a first release; what a simulator cannot show. The model is Fable, as -12 has it.
+**Open:** the membership; the bundle identifier is applied to the app at release preparation, not before.
+**Notes:** Written by the planner session by hand. Next free ID -244.
