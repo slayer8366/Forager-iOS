@@ -8716,3 +8716,21 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Dispatched:** the iOS designer's first job (-13), `docs/dispatches/2026-12-02-design-phase-d.md`, branch `design-d1`: three names for the role; where iOS follows iPhone habits and where it matches Android; the screen order for a first release; what a simulator cannot show. The model is Fable, as -12 has it.
 **Open:** the membership; the bundle identifier is applied to the app at release preparation, not before.
 **Notes:** Written by the planner session by hand. Next free ID -244.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-244
+**Timestamp:** 2026-12-02T20:16:43Z
+**Continues:** 2026-10-28-243
+**Title:** The first release, the screen order and the way back ruled from the designer's proposal; the designer is Yarrow Legend
+**The designer's proposal:** `docs/design/2026-12-02-ios-habits-and-screen-order.md` on `design-d1` (bf3692d), 16 questions for the owner.
+**The owner's words, 2026-12-02, verbatim choices:**
+- The designer's name: **"Yarrow Legend"** (rejected: "Juniper Fairlead", "Sorrel Keyline"). Any session working as the iOS designer is Yarrow Legend.
+- The first release: **"Safe outing set (Recommended)"**: the map, recording and the way back, the end-of-day line and Back by, offline maps, Records with GPX sharing, settings and credits.
+- The order of the screens after the map: **"Designer's order (Recommended)"**: recording and the way back; the end-of-day line and Back by; offline maps; Records; settings and credits; navigating to a waypoint; the way back along trails.
+- The way back in the first release: **"Walked track first (Recommended)"**: along the walked track; along trails when the routing adapter is ready, without holding the release.
+**Carried, the designer's warning, for the record:** the two safety screens first in the order are the ones the simulator checks least (a locked phone recording for hours, real fixes under trees, alert delivery); a release on simulator checks alone ships them unseen on any iPhone. The owner's word on simulator checks (-242) is not reopened.
+**On the Apple membership, from the owner's question about the Oregon Mycological Society, the planner's findings (web, cited in the session):** OMS is a registered 501(c)(3) public charity; Apple waives the fee for nonprofit legal entities, for free apps only, enrolled by someone with authority to bind the organization; the app would then be published by OMS, under its account. Open, the owner's.
+**Open:** the designer's other 12 questions (Back, tabs, sheets, toasts, the background prompt, the recording mark, the map controls, font, look, the purpose lines, photos, GPX).
+**Notes:** Written by the planner session by hand. Next free ID -245.
