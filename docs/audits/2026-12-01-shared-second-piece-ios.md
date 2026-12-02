@@ -630,3 +630,14 @@ arm64 runners may experience longer queue times"). **Stop 2: two attempts failed
 - `ios-smoke` and `app-bundle` on D.
 - To finish: rerun the three cancelled macOS jobs when runners are available (`rerun-failed-jobs` on runs 46860191651,
   46860191643 and 46860191655), and, on the owner's word, push `app-shared-2-revert`.
+
+### Note, appended 2026-12-02: the revert push refused a second time
+
+The coordinator relayed the owner's word, 2026-12-02, verbatim choice "Yes, push it (Recommended)" (the option: "Linden
+pushes app-shared-2-revert with that one commit and runs the shared workflow on it. It's the dispatch's planted check,
+never merged."). I made the commit (one commit above D, 2799ed1, changing the pin's `commit=` and `tree=` lines to
+ba4794cb5 and e4492647, the owner's word quoted in its message) and the session's permission check refused the commit and
+push before either ran, the same refusal as before. I did not try another way. Nothing was committed or pushed; the
+local branch was deleted and `app-shared-2` is clean at the commit before this note. **The planted check still needs
+either a permission rule in this session's settings that allows pushing `app-shared-2-revert`, or the push made by
+someone else.** D's three cancelled runs are being retried by the planner, not by me.
