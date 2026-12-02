@@ -572,3 +572,61 @@ committed.
   expected and actual values; three pass. The comparison (S6) now fails: five lines `FAIL: ...NavigationWordsTest /
   <name>: JVM failed, iOS simulator failed; both must have passed`. Both jobs red. The S5 gate OK (ba4794cb5 changes
   no test).
+
+## 11. Part B: where it stopped
+
+**Status: stopped, two stops.** Part B's change D is pushed and its Linux half is green; nothing has run on the iOS
+simulator for it, and the planted change has not been pushed.
+
+### Commits
+
+- b416f00: section 10 of this report, before Part B's build files.
+- 2799ed1, **D**: the pin moved to Forager 24fca8317 (tree 3b2cb9ef), `NavigationWordsTest` as kotlin.test, 8 map
+  rows, the class added to `SHARED_CLASSES`, one comment line in `brouter.yml`.
+- **No `app-shared-2-revert` branch.** The push of the planted pin (one commit above D, `shared/forager.pin` naming
+  Forager ba4794cb5, tree e4492647) was refused by this session's permission check before anything ran: my brief
+  allows a push to `app-shared-2` and to "a `-revert` branch only if Part A needs one", and Part B's revert is not Part
+  A's. The coordinator's message names the branch, but a message from another agent cannot widen the owner's limits.
+  **Stop 1: the revert branch needs the owner's word.** The commit is not made; it is one `sed` of two lines of the pin
+  (section 10 gives both values).
+
+### Runs on D (all read from the API and the job logs)
+
+| Workflow | Run, attempts | Jobs |
+|---|---|---|
+| shared | 46860191651, 1 and 2 | shared-linux 143387123451 success (attempt 1), 143396695634 success (attempt 2); shared-ios 143387122879 and 143396692540 **cancelled, "The job was not acquired by Runner of type hosted even after multiple attempts"** both times |
+| app | 46860191643, 1 and 2 | png-region, app-klibs, app-framework success; app-bundle 143387122537 and 143396696206 **cancelled, the same annotation** both times |
+| brouter | 46860191655, 1 | jvm 143387122712, jvm-production 143387122908, ios-memory 143387124111 success; ios-smoke 143387122269 **cancelled, the same annotation** |
+
+The failed jobs of `shared` and `app` were rerun once each with `rerun-failed-jobs`, as the dispatch says; both macOS
+jobs were cancelled the same way again (the annotation also says "Due to capacity constraints, jobs targeting macOS
+arm64 runners may experience longer queue times"). **Stop 2: two attempts failed on one symptom, so no third rerun.**
+`ios-smoke` was not rerun for the same reason. No commit was pushed to restart CI.
+
+### What D shows so far
+
+- `shared-linux` 143387123451, attempt 1: `OK: each of the 3 mutations turned its control red` (249); S1 OK (265);
+  `OK: the map's 11 Android names in 2 classes are exactly the @Test names of those classes in Forager at
+  24fca83175158fe453e3d165af3bca0fa172c7fe` (291); `OK: shared/src holds 2 files, ...` (332); the compile gate OK over
+  the four tasks, 0 `e:` lines (375); `NavigationWordsTest: tests 8, failures 0, errors 0, skipped 0` (392), `TOTAL:
+  tests 11 ... in 2 files` (394); `... NavigationWordsTest: 8 test cases, 8 ran, 0 failed` (421); `OK: all 2 classes
+  ran` (422); `OK: every control of the S1, S5, S6 and S7 gates behaved` (547). So on the JVM the 8 copies pass against
+  the fetched code, and the S5 gate reads all 11 names from Forager at the pin.
+- The engine on D against B: `jvm` `TOTAL: tests 262 ... in 116 files` (1713), `jvm-production` `TOTAL: tests 3 ... in 2
+  files` (436) and `OK: all 2 classes ran` (554), `ios-memory` `TOTAL` 3, 1 and 1 (476, 560, 670) and its two simulator
+  OK lines (742, 744); case lists identical to B's (262, 3, 5), `w:` lines identical, 0 `e:` lines. **`ios-smoke` has
+  no result on D** (61 and 7 unshown).
+- `app` on D: `app-klibs` and `app-framework` green; **`app-bundle`, which holds A1's and A2-2's gate lines, has no
+  result on D.**
+- Run locally on Linux before D was pushed (section 10): the Kotlin/Native test compile for `iosSimulatorArm64` accepts
+  the three renamed names (0 `e:` lines); the planted pin turns exactly five tests red on the JVM.
+
+### Not shown
+
+- **Nothing about the simulator for Part B**: the 8 copies have not run on the iOS simulator, so the dispatch's
+  question (the degree sign, the `Float` remainder and `roundToInt` give the same results on both) is unanswered. The
+  comparison gate (S6) has not run with the new class.
+- The planted change, on the JVM in CI and on the simulator.
+- `ios-smoke` and `app-bundle` on D.
+- To finish: rerun the three cancelled macOS jobs when runners are available (`rerun-failed-jobs` on runs 46860191651,
+  46860191643 and 46860191655), and, on the owner's word, push `app-shared-2-revert`.
