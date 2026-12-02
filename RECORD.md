@@ -7733,3 +7733,886 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **On 3.** The map-first phase of `docs/plans/2026-11-12-app-port-plan.md` begins.
 
 **Notes:** Written by the planner session by hand. Next free ID -199.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-199
+**Timestamp:** 2026-11-18T03:34:23Z
+**Continues:** -198
+**Title:** PR #8 merged; the `publish-tiles` pin moved in every copy on the owner's word; the dry run on the push is green
+
+**PR #8.** Merged with a merge commit, `5db3adc` on `main`, on the owner's word "1 merge pr 8". It carried -190 to -198.
+
+**The ruling on the pin, verbatim.** Asked which copies should get the new pin, after the correction in -198, the owner answered "Update it, every copy".
+
+**Done.**
+- `brouter-port-5b`: `0f9e0fd`, one line changed in `.github/workflows/publish-tiles.yml`, `TOOLS_SHA` from `5d00761` to `4dc6c23` (full hashes in the file). `scan.sh` 0.
+- `brouter-port`: `382204f`, a merge commit of `brouter-port-5b` at `0f9e0fd`, pushed plainly; its tree is identical to `0f9e0fd`'s.
+- `main`: `d127d66`, the file copied unchanged from `brouter-port`, one line changed.
+- The three copies are byte-identical (same SHA-256, read from each branch on the remote).
+- `tools/tile-pins.tsv` line 1 still names `5d00761`. It is the published release's own pin file, a statement of what captured those tiles, and was left as it is.
+
+**Verified.** `publish-tiles` run 44231205436 on `382204f` (event push): the guard step passed, the capture of F0 and the four tiles passed, `publish` was skipped as it is on every push. No release was made. The `brouter` runs on `382204f` and `0f9e0fd` were still in progress when this was written; the change touches no file they build.
+
+**Not shown.** A real release run of `publish-tiles` from `main` at the new pin. None is wanted; its tag check is still the weak one the owner ruled on in -188 ("Leave it, recorded").
+
+**Notes:** Written by the planner session by hand. Next free ID -200.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-200
+**Timestamp:** 2026-11-18T03:34:23Z
+**Continues:** -198, -153
+**Title:** Phase A of the app begins: the shell and the map, starting with a pre-build report for A1
+
+**The ruling, verbatim.** "3 begin map-first work" (-198), on top of "Map first (Recommended)" (-153).
+
+**What Phase A is,** from `docs/plans/2026-11-12-app-port-plan.md` section 3: A1, the module layout and an Xcode project produced on a runner, with an empty Compose Multiplatform app that launches on the simulator and is screenshotted there; A2, the map through MapLibre, first by the Compose wrapper and, if that fails, by MapLibre's own iOS SDK in a native view; A3, the offline store and the tile archive format tried on the simulator.
+
+**First step (the planner's).** Session 79, a pre-build report for A1 only, building nothing: what the build is today, version choices looked up from primary sources, the module layout as options, how an Xcode project exists with no Mac, how a launch and a screenshot in CI can fail when the app did not draw, and which decisions are the owner's. The report goes to `docs/audits/2026-11-18-app-phase-a/a1-prebuild.md` on `brouter-port-5b`, the only code branch this session may push to.
+
+**Known to be the owner's before any app code is pushed:** the branch the app's code is built on, and the app's bundle identifier and name (the plan's open decision 5). These are asked when the pre-build has laid out the options.
+
+**What Phase A will not show:** anything on a real iPhone; frame rate, memory or battery.
+
+**Notes:** Written by the planner session by hand. Next free ID -201.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-201
+**Timestamp:** 2026-11-18T04:18:36Z
+**Continues:** -200
+**Title:** Session 79b: the A1 pre-build report is in; the planner's technical decisions; two decisions put to the owner
+
+**What landed.** `docs/audits/2026-11-18-app-phase-a/a1-prebuild.md` on `brouter-port-5b`, 659 lines, head `4880b10` (coder: Plumb Ledger). Session 79 was killed by a container restart after a 16-line skeleton (`565faa2`); session 79b continued the same file and pushed after every section. Nothing was built in the product tree.
+
+**Verified by the planner.** `git ls-remote` gives `4880b10`; 11 commits after the skeleton, each with the project trailer only; one file changed in the whole range; `scan.sh` over `565faa2..4880b10` prints 0 (two intermediate commits printed 2 for a version string and two fractions, reworded in the next commit; neither a coordinate, by the coder's account). Read in the tree: Kotlin is pinned at 2.3.10 (`gradle/libs.versions.toml:4`, "moved only together with Forager"); `settings.gradle.kts` lists Maven Central only and includes `:brouter` only. Read from Maven Central's metadata today: the latest stable Compose Multiplatform Gradle plugin is 1.12.2, and 1.13.0 is at beta02.
+
+**The report's findings, the coder's, not rerun by the planner.**
+- Compose Multiplatform 1.12.2 needs "Kotlin 2.3" for iOS, so Kotlin does not move for A1; 1.13 will need Kotlin 2.4.0. In scratch on Linux a throwaway module compiled its iOS code for both iOS targets with 0 errors; the framework link needs macOS and was not run.
+- Google's Maven is required: with Maven Central alone, 13 androidx artifacts did not resolve.
+- In the app module's graph, skiko raises `kotlin-stdlib` to 2.3.20. `:brouter`'s five resolvable dependency graphs were byte-identical with and without an app module beside it; `:brouter`'s tests were not run with it present.
+- Today's `ios-smoke` builds no app and no framework; it runs the engine's tests through the Kotlin plugin. Runner `macos-26-arm64`, Xcode 26.0.1, simulator runtimes iOS 26.2, 26.4 and 26.5.
+- Neither XcodeGen nor Tuist is on the runner image. XcodeGen 2.46.0's zip was fetched and held to a size and SHA-256 by `tools/fetch-pinned.sh`, which refused a wrong pin.
+- A pixel check of a screenshot was prototyped in scratch and passed and failed correctly on synthetic images.
+
+**The planner's technical decisions** (the plan puts the module layout and its kin with the planner; the owner may overrule any), taking the report's T1 to T12:
+- T1: an `:app` module beside `:brouter`, the Xcode side in `iosApp/`. No `:domain` module until B1's proposal, and no dependency from `:app` on `:brouter` until Phase C. Rejected: creating `:domain` now (nothing to put in it before B1), putting the app inside `:brouter` (it would put Compose in the engine's build), an Android app module here (the Android app lives in Forager).
+- T2: Compose Multiplatform 1.12.2, the Compose compiler plugin at Kotlin's version, Kotlin 2.3.10 and Gradle unchanged; `runtime`, `foundation`, `ui` only, no Material3 alpha.
+- T3: Google's Maven filtered to `androidx.*`, so every other group still resolves from Maven Central.
+- T4: the Xcode project is generated on the runner by XcodeGen 2.46.0, pinned by size and SHA-256. Rejected: a hand-written `project.pbxproj` (nobody here can open Xcode to check it), Tuist (not evaluated to a stable pin), no project at all (leaves A2's native-view fallback with nothing to attach to).
+- T5: a new `.github/workflows/app.yml`; `brouter.yml` unchanged during A1, so the engine's four jobs show their counts unchanged on a root build that A1 edits.
+- T6 to T10, T12 as recommended: `macos-26`, Xcode 26.0.1, a created device on iOS 26.2; a static framework; no CI cache in A1; launch shown by a drawn-frame line, a pixel check, and the same check required to fail on a screenshot taken before install; a SwiftUI entry; Kotlin package `com.zynergylabs.forager.app`.
+- T11: deployment target 16.0, provisional, to be revisited when A2's map library names its own floor.
+- The order: A1-1 (the module and the framework link), A1-2 (the Xcode project and the app bundle), A1-3a (launch and observe the colour), A1-3b (gate on it, with a revert run that turns it red). Baseline for each: the engine's counts of -197.
+
+**The owner's, asked now.** O1: the bundle identifier and display name for simulator builds (a placeholder, or the public identity now). O2: the branch the app's code is built on. Flagged for later, not asked: whether A2 may upload a map screenshot as a CI artifact, given "no coordinates are committed"; and that Compose Multiplatform 1.13 would move Kotlin, which moves with Forager.
+
+**Not verified by anyone yet.** Everything that needs a Mac: the framework link, `xcodebuild`, every `simctl` step, the screenshot's colour, the job time. Whether Kotlin/Native uses the 2.3.20 standard library from Maven or its own bundled 2.3.10. A1-1's first CI run is where these start to be answered.
+
+**Notes:** Written by the planner session by hand. Next free ID -202.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-202
+**Timestamp:** 2026-11-18T04:19:52Z
+**Continues:** -201
+**Title:** The owner's two rulings for A1: a placeholder identity, and a new branch `app`
+
+**The rulings, verbatim.** Asked what the simulator builds should use for a bundle identifier and display name, the owner chose "Placeholder for now (Recommended)": identifier `com.zynergylabs.forager.ios.dev`, name "Forager dev", recorded as a placeholder, the public identity decided later, before any signed build. Asked which branch the app's code is built on, the owner chose "New branch \"app\" (Recommended)": cut from `brouter-port` at `382204f`.
+
+**Done.** The branch `app` exists on the remote at `382204f`, the same commit as `brouter-port`. Pushes of app code go there. `main` and `brouter-port` still change only on the owner's word naming them.
+
+**Standing notes.** The identifier and the name are placeholders and must not reach a signed build; the plan's open decision 5 (the app's public identity) is still open. The pre-build report stays on `brouter-port-5b` at `4880b10`; `app` does not contain it.
+
+**Next (the planner's):** A1-1, the `:app` module and the framework link, with a new `app.yml`, on `app`.
+
+**Notes:** Written by the planner session by hand. Next free ID -203.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-203
+**Timestamp:** 2026-11-18T04:57:00Z
+**Continues:** -199
+**Title:** CI on the pin commits: `brouter-port` `382204f` green; `brouter-port-5b` `0f9e0fd` green in three jobs, the fourth failed on a server 503 and was rerun
+
+**`brouter-port`, run 44231205259 on `382204f`, attempt 1, read by the planner.** Four jobs successful, 0 compile-error lines under both patterns in each. `jvm` 262, 0 failures; `jvm-production` 3 with `OK: all 2 classes ran`; simulator-checked 61 and 7 with `OK on the iOS simulator: all 25 classes ran` and `OK: all 2 classes ran`; memory 3, 1, 1 with its two gate lines. Equal to -197's counts.
+
+**`brouter-port-5b`, run 44231196963 on `0f9e0fd`, attempt 1.** `jvm` 262, simulator 61 and 7 with 25 classes, memory 3, 1, 1: all successful, 0 compile-error lines. `jvm-production` failed in the Gradle task `msunReference` with `curl: (22) The requested URL returned error: 503`, 42 seconds in, before any test ran. The two steps after it (the counts and the class-ran gate) failed in turn because no XML existed, which is the gate added in session 78 doing its work. An outside download failure; no test result.
+
+**Done.** The planner reran the failed job with GitHub's "rerun failed jobs" on the same commit and pushed nothing. Its result was not in when this was written. The two commits have identical trees (-199), and the same job passed on `382204f`.
+
+**Notes:** Written by the planner session by hand. Next free ID -204.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-204
+**Timestamp:** 2026-11-18T05:33:10Z
+**Continues:** -203, -202, -201
+**Title:** A1-1: the `:app` module compiles and its iOS framework links on a Mac runner; the engine's counts did not move; the 5b rerun is green
+
+**What landed.** `app` moved from `382204f` to `44d9f84`, four commits (coder: Plumb Ledger, session 80): `3a3fcb2` (findings skeleton and predictions, before any build change), `8c8d323` (the code), two findings commits. A container restart killed the session while it waited for the engine's CI; everything it had done was pushed, and the planner finished the reading. The findings file `docs/audits/2026-11-18-app-phase-a/a1-1-app-module.md` still has its closing sections marked pending.
+
+**Verified by the planner.**
+- `git ls-remote origin app` gives `44d9f84`; clean tree; four commits, each with the project trailer only; `scan.sh` 0 on each.
+- `git diff --stat 382204f 44d9f84`: 8 files, 372 insertions, 2 deletions. Nothing under `brouter/`, `tools/` or `brouter.yml`. Read in the diff: Compose Multiplatform 1.12.2 with `runtime`, `foundation`, `ui`; the Compose compiler plugin at Kotlin's version; Google's Maven filtered to `androidx.*`; `include(":app")`. `App.kt` draws one colour, `0xFFE0218A`, and prints `A1: first frame drawn` once from the same draw lambda.
+- `app.yml` run 44237677080 on `8c8d323`, attempt 1, both jobs successful. `app-klibs` (Linux): both iOS compile tasks ran, `BUILD SUCCESSFUL in 1m 26s`, the job's own counts `lines matching '^e: ': 0` and `' e: ': 0`. `app-framework` (`macos-26-arm64`, image 20261112): `> Task :app:linkDebugFrameworkIosSimulatorArm64` ran, `BUILD SUCCESSFUL in 3m 47s`, the listing shows `ForagerApp.framework/ForagerApp` at 118,978,440 bytes, `lipo -info` says `architecture: arm64`, and the step printed `OK: the framework was linked in this job and its binary is arm64`. This is the first link of Compose Multiplatform in this project. Built on a simulator target; nothing was launched.
+- `brouter.yml` run 44237677010 on `8c8d323`, attempt 1, four jobs successful, 0 compile-error lines under both patterns: `jvm` 262; `jvm-production` 3 with `OK: all 2 classes ran`; simulator-checked 61 and 7 with `OK on the iOS simulator: all 25 classes ran`; memory 3, 1, 1. Equal to -197's baseline with `:app` in the build.
+- The rerun of -203: run 44231196963 attempt 2 on `brouter-port-5b` `0f9e0fd` is successful; `jvm-production` 3 with `OK: all 2 classes ran`, 0 compile-error lines.
+
+**Not settled.** Which Kotlin standard library the native link used. The log shows only the metadata of `kotlin-stdlib` 2.3.20 downloaded and no 2.3.20 artifact, so by elimination the bundled 2.3.10 one (the coder's inference; the link's argument list was not in the log).
+
+**Not shown.** An app bundle, a launch, a drawn frame. Those are A1-2 and A1-3.
+
+**Next (the planner's):** session 81: close the pending sections of the A1-1 findings, then A1-2, the Xcode project generated by XcodeGen and the unsigned app bundle, with the placeholder identity of -202.
+
+**Notes:** Written by the planner session by hand. Next free ID -205.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-205
+**Timestamp:** 2026-11-18T06:08:28Z
+**Continues:** -204, -202
+**Title:** A1-2: the Xcode project is generated on the runner and the unsigned simulator app builds; its check was seen red and restored; a planner decision on the engine's CI for app-only pushes
+
+**What landed.** `app` moved from `44d9f84` to `294d81a`, seven commits (coder: Plumb Ledger, session 81). Code: `4b01c3b` (`iosApp/project.yml`, `iosApp/ForagerApp/ForagerApp.swift`, `iosApp/.gitignore`, a new `app-bundle` job in `app.yml`). `a393570` is a deliberately red commit and `93f8d47` restores it; they stay in history. `bc28b20` closes A1-1's pending findings sections, stating that session 81 wrote them. Findings: `docs/audits/2026-11-18-app-phase-a/a1-2-xcode-project.md`.
+
+**Verified by the planner.**
+- `git ls-remote origin app` gives `294d81a`; clean tree; seven commits with the project trailer only; `scan.sh` 0 on each; 6 files, 478 insertions, 7 deletions. `git diff 4b01c3b 294d81a` over `.github`, `iosApp` and `app` prints nothing, so the head's code is the green commit's.
+- Run 44245585616 on `4b01c3b`, three jobs successful. In `app-bundle`: Xcode 26.0.1; the XcodeGen zip "matches its pins (4278764 bytes, SHA-256 4d9e34b6...)"; `Version: 2.46.0`; `> Task :app:linkDebugFrameworkIosSimulatorArm64` inside the `xcodebuild` log; `** BUILD SUCCEEDED **`; `"CFBundleIdentifier" => "com.zynergylabs.forager.ios.dev"`, `"CFBundleDisplayName" => "Forager dev"`; `architecture: arm64`; the step's OK line. It passed on the first try, with Kotlin's documented Run Script phase and no fallback.
+- Run 44246226134 on `a393570`: `app-bundle` failed with the build itself succeeding and one failure line, `FAIL: CFBundleIdentifier is 'com.zynergylabs.forager.ios.dev', expected 'com.zynergylabs.forager.ios.dex'`. A failure only that edit could cause.
+- Run 44246914973 on `93f8d47`: `app-bundle` successful with the OK line again; `app-klibs` successful; `app-framework` was still queued when read.
+- These are builds on a macOS runner. Nothing was launched, so nothing here is simulator-checked.
+
+**Reported by the coder, to carry into A1-3.**
+- In a Debug build the app's executable is a 39,640-byte stub and the code is in `ForagerApp.debug.dylib`, so "the executable is arm64" says little about the app's code (inferred from names and sizes).
+- The linker warns that an ICU data object inside the Compose framework "was built for newer 'iOS-simulator' version (18.5) than being linked (16.0)". The planner read the warning line in all three logs. It bears on the provisional deployment target of 16.0 (T11); what it means on iOS 16 or 17 is not known. Left at 16.0 and still provisional.
+- `embedAndSignAppleFrameworkForXcode` prints SKIPPED for a static framework, by design; the link task before it is what runs.
+- Only the identifier branch of the check has been seen red.
+- Decided by the coder beyond the brief, accepted: a separate `app-bundle` job, so Gradle is seen linking from inside `xcodebuild`; `PRODUCT_MODULE_NAME: ForagerIOS`, because the target and the Kotlin framework share a name; placeholder version strings 0.0.1 and 1.
+
+**The engine's CI on app-only pushes, the planner's decision.** Every push to `app` outside `docs/**` starts `brouter.yml`, about two hours on four runners, three of them the Mac runners `app.yml` also needs; one `app.yml` job sat queued behind them in the last run. A1-1 has shown the engine's counts unchanged with `:app` in the build (-204). So, from the next step, `brouter.yml` on `app` ignores pushes that touch only `app/**`, `iosApp/**` and `.github/workflows/app.yml`. It still runs on any change to the root build, the catalog, `brouter/`, `tools/` or itself. This is the change the pre-build's T5 proposed for after A1-1. What it gives up: an app-only push no longer re-proves the engine; the next push that touches the build does. The owner may overrule.
+
+**Cancelled by the planner.** `brouter.yml` runs 44246226126 (`a393570`) and 44246914935 (`93f8d47`), whose code under test is identical to `4b01c3b`'s. Run 44245586042 on `4b01c3b` is left to finish and will be read.
+
+**Next (the planner's):** session 82: the `brouter.yml` path change, then A1-3a, launch on the simulator and observe.
+
+**Notes:** Written by the planner session by hand. Next free ID -206.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-206
+**Timestamp:** 2026-11-18T06:59:43Z
+**Continues:** -205
+**Title:** A1-3a: the empty app launches on the iOS simulator in CI, prints its drawn-frame line, and its screenshot is the app's colour exactly
+
+**What landed.** `app` moved from `294d81a` to `ed2fca8`, six commits (coder: Plumb Ledger, session 82): `5cbbf1b` (`brouter.yml`'s `paths-ignore`, the planner's decision of -205, six lines), `08c874c` and `002174c` (`tools/png-region.py`, its self-test, a Linux job), `8a1aafd` (the launch steps in `app-bundle`), two findings commits. Findings: `docs/audits/2026-11-18-app-phase-a/a1-3-launch.md`.
+
+**Verified by the planner.**
+- `git ls-remote origin app` gives `ed2fca8`; clean tree; six commits with the project trailer only; 5 files, 768 insertions, 2 deletions; nothing under `brouter/`, `app/` or the root build.
+- `scan.sh` prints 0 on five commits and 3 on `08c874c`. The planner read the three hits: expected output lines of the self-test carrying the fractions of a synthetic image, not coordinates. `002174c` rewrote them and scans 0. `08c874c` stays in history.
+- Run 44249852981 on `8a1aafd`, attempt 2, four jobs successful. In `app-bundle`, simulator-checked on iPhone 17, iOS 26.2: `OK: iPhone 17 and iOS 26.2 are both listed`; the control `FAIL: 98/2530188 pixels (0.0000) within 24 of E0218A` on `before.png` followed by `OK: the control: the colour check failed on before.png (exit 1)`; `waited 8 s`, `A1: first frame drawn`, `OK: the app printed 'A1: first frame drawn'`; on `after.png`, `PASS: 2530188/2530188 pixels (1.0000) within 24 of E0218A` (printed, not gating in this step).
+- The planner downloaded the artifact `a1-3-simulator` and ran `tools/png-region.py` on its files: `after.png` is E0218A in 2,530,188 of 2,530,188 band pixels, passing at tolerance 8 and at 24; `before.png` has 0 band pixels within 8 and 98 within 24. `app-stdout.txt` is the one line. The planner looked at `after.png`: the app's colour over the whole screen, under the status bar and the Dynamic Island. A copy was sent to the owner.
+- `brouter.yml` run 44245586042 on `4b01c3b` (A1-2's code): four jobs successful, 0 compile-error lines, `jvm` 262, `jvm-production` 3 with its gate line, simulator 61 and 7 with 25 classes, memory 3, 1, 1.
+
+**A failure to carry.** Attempt 1 of the same run went red in A1-2's unchanged build step, before any launch step: `xcodebuild: error: Unable to find a destination matching ... { generic:1, platform:iOS Simulator }`. The coder reran it once unchanged and it passed. Intermittent, 1 of 5 builds on this branch so far, cause not determined (the coder's guess, inferred: simulator runtimes not yet loaded). Not worked around. If it recurs it turns A1's gate red for a reason outside the app.
+
+**Reported by the coder, not rerun.** The self-test is 37 cases, 0 failed, locally and in CI; a planted error in the Average filter failed 10 cases, all filter-3 ones, run locally only. Boot of the simulator took about 4 minutes against a predicted 30 to 90 seconds; the job took 13 min 24 s. The process was alive 23 s after launch with no crash report.
+
+**The planner's decisions for A1-3b.** The colour check on `after.png` becomes gating at tolerance 8 per channel and threshold 0.98 on the middle band, from the observed exact match and 0 home-screen pixels within 8. The control on `before.png` stays at tolerance 24, the harder control. Before the build, the job prints the runtimes and `xcodebuild -showdestinations`, so a recurrence of the destination error arrives with evidence.
+
+**Cancelled by the planner.** `brouter.yml` runs 44249298838 (`5cbbf1b`) and 44249664086 (`08c874c`), superseded by 44249712556 on `002174c`, which holds both changes and is left to finish. Not yet read.
+
+**Not shown.** Any other device or runtime; anything beyond the first frame; a release build; a phone.
+
+**Notes:** Written by the planner session by hand. Next free ID -207.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-207
+**Timestamp:** 2026-11-18T07:11:03Z
+**Continues:** -206
+**Title:** A1-3b is stopped and red: the Xcode build finds no simulator destination; the "intermittent" of -206 was wrong
+
+**State.** `app` is at `5487223`, five commits after `ed2fca8` (coder: Plumb Ledger, session 83): the gating colour check and a diagnostic step in `app.yml` (`f56cbe5`), and findings. The revert run was not pushed. The gating colour check has never executed. The coder stopped after two failures on one symptom, as Forager's rule requires, and gathered data instead of a third attempt.
+
+**Verified by the planner, in the job logs.**
+- Run 44255674662 on `f56cbe5`: `app-bundle` failed in both attempts (jobs 134636660132, 134639110582) at the unchanged build step with `xcodebuild: error: Unable to find a destination matching the provided destination specifier`.
+- The diagnostic step printed, seconds earlier in the same jobs: the runtimes iOS 26.2, 26.4 and 26.5 listed by `simctl`; and from `xcodebuild -showdestinations` only an ineligible entry, `Any iOS Device, error:iOS 26.0 is not installed. Please download and install the platform from Xcode > Settings > Components.` No available destination at all.
+- Both failing jobs ran on image `macos-26-arm64` version 20261112 (build 0504.1). The green A1-3a job 134628156762 ran on the older image 20261102 (build 0473.1). But job 134603625845, A1-2's first green, ran on the newer image too and printed `** BUILD SUCCEEDED **`.
+- Five commits, each with the project trailer only. `scan.sh` prints 0 on four and 1 on `434e288`: the runner image's version string written joined, not a coordinate (read by the planner); the next commit rewrote it. The coder left the pushed history alone, which is the right order of the two rules.
+
+**Corrections.**
+- -206 called the destination error intermittent, "1 of 5 builds", and carried the coder's guess that runtimes had not finished loading. Both are withdrawn. It has now failed 3 of the last 4 build attempts; `simctl` lists the runtimes seconds before `xcodebuild` sees none; and Xcode itself names a cause, that its iOS 26.0 platform is not installed.
+- The coder's A1-3a findings said the green rerun was on the same image. It was on a different one. Recorded in the findings' new section, not edited into the old.
+
+**What is not known.** Why the same image version built green twice earlier the same day. Whether Xcode 26.0.1's iOS platform is present on some machines and absent on others, or was removed. Which of the image's other Xcode versions has a platform matching an installed runtime. The engine's `ios-smoke` is not affected in the runs read so far: it drives `simctl` through the Kotlin plugin and never asks `xcodebuild` for a destination.
+
+**Next (the planner's):** data before any fix. Session 84 adds a diagnostic-only workflow that, on several machines at once and for every Xcode on the image, prints the SDKs, the destinations for the scheme and the runtimes. The choice that follows (which Xcode the app builds with, or how the destination is named) is the planner's and is made from that output. The build step is not changed until then.
+
+**Notes:** Written by the planner session by hand. Next free ID -208.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-208
+**Timestamp:** 2026-11-18T07:28:39Z
+**Continues:** -207
+**Title:** The destination error diagnosed: Xcode 26.0.1 and 26.1.1 have no simulator platform on the runners; the app's CI moves to Xcode 26.2
+
+**What landed.** `app` moved from `5487223` to `f0cd466`, five commits (coder: Plumb Ledger, session 84): a new diagnostic-only workflow `.github/workflows/app-diagnose.yml` and findings (sections 14 and 15 of `a1-3-launch.md`). No existing step changed. `scan.sh` prints 0 on four commits and 2 on `4e090cb` (two release URLs with a dotted tag, by the coder's account; rewritten in the next commit).
+
+**The data, run 44257759986, six machines, eight passes each.** The planner read two of the six job logs in full summary (replica 1 on image 20261102 build 0473.1, replica 5 on image 20261112 build 0504.1); the other four are the coder's reading.
+- Under Xcode 26.0.1: no available destination, `error:iOS 26.0 is not installed`, on every machine, first pass and last.
+- Under Xcode 26.1.1: the same, `error:iOS 26.1 is not installed`.
+- Under Xcode 26.2, 26.3, 26.4.1, 26.5 and 26.6: 34 available iOS Simulator destinations each, on every machine.
+- Machines of one image did not differ in anything measured, and both image versions behave the same. So -207's suggestion that the image version separated green from red is withdrawn.
+- From the runner-images repository, fetched by the coder: its toolset sets `"install_runtimes": "none"` for Xcode 26.0.1, and its README says only three major.minor versions of platform tools and simulator runtimes are kept.
+
+**Not explained.** The same build command was green under Xcode 26.0.1 at 05:38, 05:59 and 06:40 the same day, with the same three runtimes listed and no iOS 26.0. Nothing read says why. The coder's inference, which fits all seven Xcodes on all six machines and is documented nowhere read: Xcode counts its iOS platform as installed only when a runtime of its SDK's major.minor version is present.
+
+**Kotlin's side, the coder's reading of primary sources.** Kotlin's compatibility page lists Xcode 26.0 for Kotlin 2.3.10. A newer Xcode gets a suppressible warning, not an error. Neither of this project's link logs contains that warning's text. The coder also reports a line in Kotlin's source giving a lower tested maximum than the page; the planner has not read it and does not rely on it.
+
+**The planner's decision.** Both macOS jobs of `app.yml` (`app-framework` and `app-bundle`) select Xcode 26.2. Why 26.2: it is the lowest Xcode that offers destinations on every machine sampled, the nearest to what Kotlin documents, and its runtime is the iOS 26.2 the launch already boots. Why both jobs: the app's framework should not be linked by one Xcode in one job and another in the next. Rejected: downloading the iOS 26.0 platform in each job (about 10 GB per run with no cache, untimed); naming a concrete simulator under 26.0.1 (it has no simulator destination of any kind); a retry (12 of 12 diagnostic passes failed).
+- `brouter.yml` stays on Xcode 26.0.1. The engine's results are held to the Java oracle and its toolchain does not move for the app's sake. Its simulator jobs do not ask `xcodebuild` for a destination; the engine run now in progress on `bccce50` shows whether they still pass.
+- What this costs later: when the app depends on `:brouter` (Phase C), the engine will be compiled for the app under a newer Xcode than its own tests use. That is a question for Phase C's pre-build, noted here so it is not met by surprise.
+- The runner keeps only three platform versions, so 26.2 will be dropped in time and this pin will have to move again.
+
+**Cancelled by the planner.** `brouter.yml` run 44249712556 (`002174c`), superseded by 44257759907 on `bccce50`, which the diagnostic workflow's push started and which holds every change. Left to finish; not yet read.
+
+**Next (the planner's):** session 85: the Xcode change with one confirming run, then the rest of A1-3b (the revert run, the restore, A1's closing list).
+
+**Notes:** Written by the planner session by hand. Next free ID -209.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-209
+**Timestamp:** 2026-11-18T08:14:05Z
+**Continues:** -208, -200
+**Title:** A1 is closed: the empty app builds under Xcode 26.2, launches on the simulator, and its colour gate has been seen green, red for the right reason, and green again
+
+**What landed.** `app` moved from `f0cd466` to `df49ee5`, seven commits (coder: Plumb Ledger, session 85): `243f6ec` (both macOS jobs of `app.yml` select Xcode 26.2 and fail unless `xcodebuild -version` says so), `ab933c9` (the revert: the app's colour changed to 1E6FD9) and `c514813` (the restore), and findings. Both the revert and the restore stay in history. A1's closing list is section 19 of `docs/audits/2026-11-18-app-phase-a/a1-3-launch.md`.
+
+**Verified by the planner.**
+- `git ls-remote origin app` gives `df49ee5`; clean tree; seven commits with the project trailer only; `scan.sh` 0 on each. `git diff 243f6ec df49ee5` over `app`, `iosApp`, `.github` and `tools` prints nothing: the head's code is the green commit's.
+- Run 44259385803 on `243f6ec`, four jobs successful. `app-bundle`, simulator-checked on iPhone 17, iOS 26.2: `OK: the selected Xcode is Xcode 26.2`; `** BUILD SUCCEEDED **`; the bundle check's OK line; the control `FAIL: 98/2530188 ... within 24 of E0218A` on `before.png`; `A1: first frame drawn`; and the gate, executing for the first time, `PASS: 2530188/2530188 pixels (1.0000) within 8 of E0218A, threshold 0.9800`.
+- Run 44261245328 on `ab933c9`, the revert: `app-bundle` failed, the other three jobs passed. In that job: 0 compile-error lines under both patterns, `** BUILD SUCCEEDED **`, the control still failed on `before.png`, the drawn-frame line still appeared, then `common colour 1E6FD9: 2530188 pixels` and `FAIL: 0/2530188 pixels (0.0000) within 8 of E0218A`. A failure only that edit could produce, in a build that compiled and an app that ran.
+- Run 44262884089 on `c514813`, the restore: four jobs successful, the gate `PASS: 2530188/2530188` again.
+
+**Reported by the coder, not rerun.** No Kotlin warning naming Xcode in any macOS log under 26.2. The ICU linker warning against deployment target 16.0 is unchanged. Xcode 26.2 built on both runner image versions. Job times: `app-bundle` about 12 to 13 minutes, `app-framework` 4 to 5.
+
+**Open, named.**
+- `simctl launch` took about 86 s in one green run against the step's 120 s wait, so a slow runner could fail a healthy app (the coder's inference; it has not happened).
+- The Xcode version check has been seen red only with local stubs, never on a runner.
+- In run 44262884089 the control's `before.png` was mostly black (commonest colour 000000 at 65%) where the two earlier ones showed the home screen (commonest FFFFFF): read by the planner in the logs. The control failed correctly all three times, but the "before" picture is not always the home screen; it may be taken before the home screen is drawn.
+- Why Xcode 26.0.1 built green three times on 2026-11-18 before failing; why Kotlin's Xcode check prints nothing.
+- `brouter.yml` run 44257759907 on `bccce50` was still in progress when this was written. It is the first engine run since the runners began refusing Xcode 26.0.1's destinations and shows whether the engine's simulator jobs still pass.
+
+**What A1 has not shown.** A real iPhone; any other device or runtime; anything after the first frame; a release or signed build; that the generated project opens in Xcode; the engine inside the app.
+
+**Next (the planner's).** An independent review of A1 by the reviewer. A pre-build report for A2, the map through MapLibre. And one question to the owner before A2 builds: whether a screenshot of a map may be uploaded as a CI artifact, given "no coordinates are committed".
+
+**Notes:** Written by the planner session by hand. Next free ID -210.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-210
+**Timestamp:** 2026-11-18T08:28:43Z
+**Continues:** -209, -208, -205
+**Title:** Review 6 (A1): the claims hold, nothing blocking, six should-fix items; corrections to -205, -208 and -209
+
+**The review.** Samphire Witness, read-only, at `app` `df49ee5`, range `382204f..df49ee5`. Report: `docs/reviews/2026-11-18-review-6-a1-app-shell.md` on `review/changed-comparisons`, remote head `642e593` (checked by the planner). The reviewer ran the pixel script and its self-test, mutated copies of both, twelve hand-made PNGs, Pillow as a second decoder on four downloaded screenshots, and read the CI logs. No Xcode, simulator or Gradle build was run.
+
+**Verdict, the reviewer's.** The six claims of A1 hold; the gate on `after.png` is sound: no way was found for it to pass without the app's colour on the screen of the device this run created, after the app this run built was launched on it. The revert check is sound. The engine's counts on `8c8d323` were read again and equal the baseline.
+
+**Should fix.**
+- **S1.** `tools/png-region.py` exits 1, the same code as an ordinary "colour not found", on three kinds of broken PNG (a file cut inside a chunk's CRC, a short header chunk, zero width or height), and the control reads exit 1 as its pass. Confirmed by the planner in the code: `struct.unpack` on short data at `:40` raises an exception `main` does not catch (`:164` catches two kinds only), and `:175-179` returns 1 when the band holds no pixels. Nothing wrong was measured in any real run; the risk is in what A2 adds.
+- **S2.** The self-test prints `37 cases, 0 failed` unchanged with three parts of the check broken: the per-channel tolerance (`and` made `or`), the threshold (made 0.5), and Paeth's tie rule (the test's encoder calls the tool's own function). Fewer refusals are tested than `app.yml` says. `--band` is not validated.
+- **S3.** "Xcode 26.0.1 has no simulator platform on the runners" (`app.yml:6-7`, and this record's -208 title) is stated without time or scope. See the corrections below.
+- **S4.** `brouter.yml` ignores `app/**`, which includes `app/build.gradle.kts`, a build script of the same Gradle build as the engine. A script there that fails to configure, or configures across projects, would reach the engine and skip its CI; the engine would go red at the next unrelated push. Confirmed by the planner in `brouter.yml:11-15`. The fix is to ignore `app/src/**`, not `app/**`.
+- **S5.** The edited `brouter.yml` had not completed a run, and the findings files do not say who cancelled five engine runs. See below.
+- **S6.** A1's closing list misses eight "not shown" items: the drawn-frame gate, the control's failing branch and the device check have never been seen red on a runner; the gate reads the middle 80% only, so edge-to-edge fill is not gated; tolerance 8 and threshold 0.98 have never been exercised (every real picture is all or nothing); the drawn-frame line shows the draw call ran, not the size drawn or that the frame was presented; `app.yml` runs only on pushes to `app`; the engine has not been tested under the app's Xcode.
+
+**Corrections to this record.**
+- **-208's title and reason.** Supported wording, from the reviewer and confirmed against the logs the planner had read: from 06:31 UTC on 2026-11-18, `xcodebuild` under 26.0.1 offered no iOS Simulator destination in every sample taken; it did in four app builds earlier that day, and why is not known; `simctl` still runs simulators under 26.0.1. The decision for 26.2 stands on its own evidence (destinations on six of six machines). Nothing shows 26.2 is safe from whatever changed for 26.0.1.
+- **-208 and -209 say Xcode 26.0.1 built green "three times".** It was four: the build inside the deliberately red run on `a393570` also succeeded.
+- **-205's choice of `app/**`** for the engine's `paths-ignore` was the planner's and was too wide (S4).
+- **S5, the cancelled runs.** The planner cancelled them and recorded each: 44246226126 and 44246914935 in -205; 44249298838 and 44249664086 in -206; 44249712556 in -208. The coders' findings do not carry this, and the reviewer did not read this record. The gap the reviewer names is real all the same: since `4b01c3b`, no engine run on `app` had finished.
+
+**The engine run on `bccce50`, 44257759907, read by the planner while still in progress.** `jvm` 262, 0 failures; `jvm-production` 3 with `OK: all 2 classes ran`; `ios-smoke`, simulator-checked under `Xcode 26.0.1`: 61 and 7 with `OK on the iOS simulator: all 25 classes ran`. 0 compile-error lines in each. `ios-memory` had not finished. So the engine's simulator job still passes under Xcode 26.0.1 after the hour at which the app's build stopped finding destinations.
+
+**Notes worth carrying to A2,** the reviewer's: decide what a map screenshot asserts before writing its check; use a fixture or a pinned download for tiles, not a live server in the gate; retire A1's colour gate on purpose and in words, given the rule on silencing tests; pin MapLibre's binary by content; the home screen was undrawn a minute after boot in one run and one launch took 85 s.
+
+**Next (the planner's).** A fix session for S1 to S4 and S6 once the A2 pre-build (session 86, same clone) has finished. `ios-memory` of 44257759907 to be read.
+
+**Notes:** Written by the planner session by hand. Next free ID -211.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-211
+**Timestamp:** 2026-11-18T08:40:54Z
+**Continues:** -210, -209
+**Title:** The A2 pre-build is in: the current map wrapper does not compile on our Kotlin; three decisions go to the owner; the engine run on `bccce50` is green
+
+**What landed.** `docs/audits/2026-11-19-app-phase-a2/a2-prebuild.md` on `app`, 751 lines, head `8bce937`, eleven docs-only commits (coder: Plumb Ledger, session 86). Nothing built. The range `df49ee5..8bce937` scans 0 and changes one file (the planner's check); one intermediate commit scanned 1 for a version tag and was fixed by the next, by the coder's account.
+
+**Verified by the planner.** Maven Central's metadata today lists `org.maplibre.compose:maplibre-compose` up to 0.20.0, with 0.14.0 and 0.15.0 present. The repository is public (GitHub's API). The rest below is the coder's reading, with its sources cited in the report.
+
+**The findings that shape A2.**
+- Android's default map loads a hosted vector style by URL from the project's own tile server; the map routes need no key (style, TileJSON, sprite and a zoom-0 tile each returned 200 without one). The style sets no centre and no zoom. Android's own fallback camera is a coordinate in Forager's code; it is cited in the report, not copied, and A2 must not carry it over.
+- The Compose wrapper, MapLibre Compose, is at 0.20.0 and calls its iOS support beta. Since 0.15.0 it no longer wraps MapLibre's iOS SDK; it ships a C interface as Kotlin libraries. 0.20.0 needs Kotlin 2.4.20, and in scratch Kotlin 2.3.10 refused it (`incompatible ABI version`). 0.13.1 and 0.14.0, built on Kotlin 2.3.21 and the classic iOS SDK 6.25.1, compiled with our pins in scratch. They are frozen releases and need MapLibre's framework supplied by our build. Nothing was linked or run; that needs macOS.
+- MapLibre's iOS framework can be fetched as a zip pinned by size and SHA-256, as XcodeGen is. Its minimum iOS is below our provisional 16.0.
+- A trap for later: adding a cinterop of our own makes the Linux iOS compile report SKIPPED with exit 0, so `app-klibs` would go green having compiled nothing.
+- With no camera set, wrapper 0.14.0 shows the whole world at zoom 1 from a default inside the library, so our files would hold no position.
+- A1's screenshots and logs are uploaded as artifacts today; GitHub lets signed-in users with read access download them, kept 90 days by default. Job logs are a second channel: tile addresses in a log would name places.
+
+**The planner's technical decisions for A2** (the owner may overrule), from the report's T1 to T8:
+- A2 sets no camera, so no position is committed and the question of whether a zero point or a whole-world box counts under "no coordinates are committed" does not arise. If a later step needs a camera, that question goes to the owner first.
+- The failure triggers for leaving the wrapper for the native view are fixed before any run: it cannot build with our pins; it does not launch; the map does not render while the network is healthy and the same style renders in the native view; Compose text breaks.
+- MapLibre's iOS framework comes in as a pinned zip through `tools/fetch-pinned.sh`. Rejected: Swift Package Manager and CocoaPods, which add a resolver to a build nobody can open in Xcode.
+- For the native fallback, Swift makes the map view and Kotlin hosts it, so no cinterop of ours.
+- Checks: first a local one-colour style with no network, with a revert run; then a network probe from the runner, the app's own loaded and idle lines, and pixel statistics, observed in one run and gated in the next. Logs carry counts, never tile addresses. A1's colour gate is not dropped silently: the first A2 dispatch says in words what replaces it.
+- Deployment target stays 16.0, provisional.
+
+**The owner's, asked now.** O1: whether the iOS app shares Android's tile server, and whether its address is committed in this public repository (the address carries the owner's Cloudflare account label, which the coder kept out of the report). O2: Kotlin, which decides the wrapper: keep 2.3.10 and try the frozen 0.14.0; move Kotlin with Forager and use the current wrapper; or go to the native view first. O3: what map pictures CI may upload.
+
+**The engine.** `brouter.yml` run 44257759907 on `bccce50` completed successfully; `ios-memory`, read by the planner: 3, 1, 1 with both gate lines, 0 compile-error lines. With -210's reading of the other three jobs, all four are green under Xcode 26.0.1.
+
+**Next.** Session 87 (running): the fixes for review 6. Then A2-1, once the owner has answered.
+
+**Notes:** Written by the planner session by hand. Next free ID -212.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-212
+**Timestamp:** 2026-11-18T11:47:26Z
+**Continues:** -211, -210
+**Title:** Three rulings for the map: Kotlin moves to 2.4.20, the tile server is shared with its address kept out of the repository, world-view pictures only; review 6's fixes are in
+
+**The rulings, verbatim.**
+- Asked how the map should be tried, given that the current wrapper needs Kotlin 2.4.20 and the plan says wrapper first, the owner chose "Move Kotlin to 2.4.20". The planner had recommended keeping Kotlin and trying the frozen wrapper 0.14.0; that recommendation is set aside. The option's text as shown to the owner: "Follows the plan with the current wrapper. Kotlin changes in Forager's Android app and here together, and the routing engine's bit-for-bit tests must be rerun on the new compiler."
+- Asked whether iOS shares Android's tile server and whether its address may be committed here, the owner chose "Share it, keep address out of the repo": CI injects the address at build time from a repository variable; it is not in committed files; the built app still contains it; logs must be kept from printing it.
+- Asked what CI may upload from the map step, the owner chose "World view only (Recommended)": the map step sets no camera, the whole-world picture is uploaded, anything zoomed in is checked by numbers only.
+
+**What the first ruling sets in motion, and what is not yet decided.** The catalog's rule is that Kotlin moves "only together with Forager" (`gradle/libs.versions.toml:3`), and the owner's choice names both. This repository's `CLAUDE.md` says nothing for the iOS app is written to slayer8366/Forager, and the plan's B1 leaves "who dispatches the Android side" as a proposal to the owner. So the planner does not write to Forager on this ruling alone. Next is a read-only pre-build, written here, that says what the move takes on each side: Forager's build (its Android Gradle plugin, annotation processing, Compose compiler and libraries against Kotlin 2.4.20) and this repository (the engine's tests against the Java oracle on the new compiler, Compose Multiplatform's version for Kotlin 2.4, Xcode support, the wrapper 0.20.0). Who makes the Forager change, on which branch, and in which order the two repositories move then goes to the owner.
+
+**What the second ruling needs from the owner later.** A repository variable holding the server's address, which only the owner can create in GitHub's settings. The planner will give the steps when the step that needs it is dispatched. The local one-colour style step does not need it.
+
+**Review 6's fixes, session 87 (coder: Plumb Ledger).** `app` moved from `8bce937` to `8e747fa`, seven commits. The session finished during a container restart and its hand-back was lost; the planner verified from the remote.
+- Verified by the planner: `git ls-remote origin app` gives `8e747fa`; clean tree; seven commits with the project trailer only; `scan.sh` 0 on each; 6 files, 373 insertions, 14 deletions. `brouter.yml` now ignores `app/src/**` in place of `app/**` (S4), one path and its comment. The self-test run by the planner locally: `59 cases, 0 failed` (was 37), including a case recording that alpha is ignored.
+- `app.yml` run 44269898886 on `5de22c2`: four jobs successful; `png-region` 59 cases, 0 failed; in `app-bundle`, simulator-checked, the control `FAIL: 98/2530188 ... within 24 of E0218A` with its OK line, the drawn-frame line, and the gate `PASS: 2530188/2530188 ... within 8 of E0218A`, all as before the fixes.
+- `app.yml` run 44269684940 on `65bed14` failed in `app-klibs` only, at Gradle's `Could not resolve org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.10`, before any compile: an outside resolution failure. The next push's run was green.
+- `brouter.yml` run 44269945505 on `47e25f2`, the first full engine run with the narrowed ignore list: four jobs successful, 0 compile-error lines, `jvm` 262, `jvm-production` 3 with its gate line, simulator-checked 61 and 7 with 25 classes, memory 3, 1, 1. This closes review 6's S5: the edited `brouter.yml` has now completed a run.
+- Not rerun by the planner: the three mutations against the new self-test (the coder's findings, `docs/audits/2026-11-18-app-phase-a/review-6-fixes.md`). Left stale on purpose: a wrong comment in `app-diagnose.yml`, because editing that file starts the engine's run.
+
+**Notes:** Written by the planner session by hand. Next free ID -213.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-213
+**Timestamp:** 2026-11-18T13:25Z
+**Continues:** 2026-10-28-212
+**Title:** Kotlin move pre-build (session 88) received and verified from the remote; nothing found against the ruling; four questions go to the owner
+
+**The ruling this serves, verbatim:** "Move Kotlin to 2.4.20".
+
+**What came back (coder: Plumb Ledger, session 88).** One file, `docs/audits/2026-11-19-app-phase-a2/kotlin-2-4-move-prebuild.md` on `app`, 620 lines, eleven docs-only commits from `8e747fa` to `820224b`. No build file or workflow changed in either repository, and nothing was written to slayer8366/Forager.
+
+**Verified by the planner.**
+- `git ls-remote origin app` gives `820224b`; the diff from `8e747fa` is that one file; all eleven commits end with the project trailer and name no model or session.
+- `scan.sh` prints 0 on ten commits and on the whole range. It prints 1 on `fa4c133`, a runner image tag and not a coordinate, rewritten by the next commit `4d17b08`. The coder pushed both and did not amend, which is the rule. The hit stays in history.
+- Maven Central's listing for `kotlin-stdlib`, read today: the stable 2.4 releases are 2.4.0, 2.4.10, the ruled version and one patch release after it; 2.5.0 is at RC. So the ruled version is stable and is not the newest in its line.
+- Maven Central's listing for KSP's `symbol-processing-api`: the newest is a 2.3 patch release; no 2.4 release exists.
+- Forager at `origin/pre-main` `f29db48`, read only: `gradle/libs.versions.toml` pins Kotlin and KSP to the same 2.3 version (lines 7 and 48) with a comment at line 46 that KSP tracks Kotlin; the Android Gradle plugin is at line 2 and the Gradle wrapper is 9.7.0. The report's reading of those lines matches.
+
+**Not verified by the planner, the coder's findings as reported.** That one changed line compiles the engine's JVM code, both engine iOS klibs and both `:app` iOS klibs with 0 error lines; that `:app` compiles against wrapper 0.20.0 for both iOS targets; that `:brouter:jvmTest` gives 262 tests, 0 failures and the same printed output apart from durations on both compilers; that of 147 engine classes 109 are byte-identical and the other 38 keep identical floating-point instruction sequences; that a Room-through-KSP probe on plain Kotlin/JVM produced byte-identical generated code across three compiler and KSP pairings. JetBrains' compatibility table and the release dates are the coder's reading of pages the planner did not fetch.
+
+**What no scratch run could show, stated by the report and agreed.** Any link, any simulator run, any Android build (no Android SDK in the container), the device binary `iosArm64` (never run by any test), and whether Kotlin/Native's newer LLVM changes floating-point results. Only the Mac runner answers the last three for this repository, and only Forager's own CI answers for Android.
+
+**Premises of the planner's brief that the report corrected.** The ruled version is not the newest 2.4 release. "KSP moves with Kotlin" cannot hold, since no KSP 2.4 exists. The Kotlin minimum the catalog cites for Compose Multiplatform comes from an earlier release's notes. Compose Multiplatform's next minor was at a release candidate today, not beta.
+
+**The report's proposed proof that the move changed nothing in the engine.** A baseline run on the exact parent commit, then the four jobs compared: the same counts, the production record's lines diffed, every test's standard output diffed, no new `e:` or `w:` lines, no SKIPPED compile task, and evidence that the new compiler built what ran. Any difference stops the work and is reported with the ruling quoted; no expected file is updated to absorb it.
+
+**For the owner.** O1 what "together" means in practice (one merge word for both repositories, Forager first, or this repository first). O2 the version: as said, or the later patch release. O3 who does Forager's part. O4 what happens if the comparison shows a difference. The first option of each is what the owner already said or what the standing rules already say.
+
+**Notes:** Written by the planner session by hand. Next free ID -214.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-214
+**Timestamp:** 2026-11-19T05:27Z
+**Continues:** 2026-10-28-213
+**Title:** The owner's three rulings on the Kotlin move: the version, the order, and who does Forager's part
+
+**The rulings, verbatim, each the owner's chosen option.**
+- Version, asked as "2.4.20, as I said" against the later patch: "2.4.21". This changes the owner's earlier "Move Kotlin to 2.4.20", by the owner.
+- Order: "Both on branches, one merge word".
+- Forager's part: "Forager's own planner and coder".
+
+**What follows, the planner's reading, labelled as such.**
+- Nobody has tried the ruled patch release here. Session 88's scratch compiles, its 262-test comparison and its Room probe were all on the earlier patch. They are repeated on the ruled one before anything is cited for it.
+- This repository's move is made on a branch cut from `app` at `820224b`, named `app-kotlin`. The planner takes "Both on branches" as the owner's word for that branch. It merges nowhere, `app` included, until the owner's one word.
+- The planner writes nothing to slayer8366/Forager. A request for Forager's planner is at `docs/requests/2026-11-19-forager-kotlin-move-request.md` on this branch, for the owner to hand over.
+- Not asked: what happens if the engine comparison shows a difference. The standing rules already answer it: stop, report to the owner with the ruling quoted, update no expected file.
+- A2's map steps wait on the one merge word.
+
+**Notes:** Written by the planner session by hand. Next free ID -215.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-215
+**Timestamp:** 2026-11-19T07:37Z
+**Continues:** 2026-10-28-214
+**Title:** This repository's Kotlin move is on `app-kotlin`, green, and matches its baseline on every count and case; merged nowhere; Forager's side not started from here
+
+**The rulings this serves, verbatim:** "2.4.21"; "Both on branches, one merge word".
+
+**What came back (coder: Plumb Ledger, session 89).** Branch `app-kotlin` from `app` at `820224b`, head `e427d84`. Baseline commit B `35a8223` (no version change: `app.yml` also runs on `app-kotlin`; the catalog comment cites -214). Move commit M `6cdab88`: the one pin line. Four docs commits. Findings at `docs/audits/2026-11-19-app-phase-a2/kotlin-2-4-move.md` on that branch.
+
+**Verified by the planner.**
+- `git ls-remote`: `app-kotlin` at `e427d84`, `app` still at `820224b`. Outside `docs/` the branch changes two files: `.github/workflows/app.yml` (the branch list and a comment) and `gradle/libs.versions.toml` (the comment and the pin). Six commits, the project trailer on each, no model or session named, `scan.sh` 0 on each.
+- Runs, read from the API: on B, `brouter` 44465935981 success and `app` 44465935991 success on attempt 2; on M, `brouter` 44473167850 success and `app` 44473167855 success on attempt 2.
+- From the sixteen job logs, downloaded by the planner: 0 lines matching `e: ` as compiler output in any job. Suites and tests summed from the JUnit XML in the logs are the same on B and M: `jvm` 116 suites and 262 tests; `jvm-production` 2 and 3; simulator-checked `ios-smoke` 32 and 68; simulator-checked `ios-memory` 5 and 5; 0 failures, errors or skips. The sorted list of test case names and classes diffs to 0 lines in each of the four jobs, with 262, 3, 68 and 5 cases on each side. The gate lines are present on both: `OK: all 2 classes ran`, `OK on the iOS simulator: all 25 classes ran`, and in `app-bundle`, simulator-checked, the control FAIL at tolerance 24, `A1: first frame drawn`, and the colour gate PASS on all pixels.
+- The compiler that ran, from each run's own log: every job that downloads Kotlin/Native names the 2.3 pin on B and the ruled 2.4 patch on M, on Linux and on macOS. Xcode is 26.0.1 in the engine's jobs and 26.2 in the app's on both. Neither moved.
+- Warnings, B against M: the same source warnings at the same files, lines and columns, four with new wording from the compiler; two new lines that name no source file (the Linux notice that the simulator test task is disabled, and a thread-count notice at a link step).
+
+**Not verified by the planner, the coder's findings as reported.** The line-by-line diff of every test's standard output and of the production record (72 lines a side, 13 differing only in a duration); the scratch repeat at the ruled patch (5 compiles, 262 JVM tests); that each `app` run's first attempt failed on a download before any compile.
+
+**What this does not show.** No job prints the JVM compiler's version, so the JVM side is inferred from the changed diagnostic wording and the plugin line. The `iosArm64` device binary runs nowhere. Nothing here speaks for Forager's Android build. The comparison shows equal test results on the tested cases, which is what the tests can see and no more.
+
+**Corrections.** Session 88's pre-build said the production record has one duration line; it has 13. The brief limited `gh` to reads; the coder reran the two failed jobs with a `gh` POST. The effect is the permitted rerun of a failed job, and no empty commit was pushed, but it departed from the brief's wording and is recorded as such.
+
+**State.** Nothing is merged. Forager's part waits on the owner handing the request (`docs/requests/2026-11-19-forager-kotlin-move-request.md`) to Forager's planner. A2 waits on the one merge word.
+
+**Notes:** Written by the planner session by hand. Next free ID -216.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-216
+**Timestamp:** 2026-11-28T13:06Z
+**Continues:** 2026-10-28-215, 2026-10-28-152
+**Title:** The owner's word to begin port preparations for the whole Forager repository; the planner's reading of it; a whole-repository port map dispatched, read-only
+
+**The owner, verbatim:** "Go ahead and begin port preparations for the entire Forager repo".
+
+**State found first, verified by the planner from the remotes on 2026-11-28.** Forager-iOS: `main` `d127d66`, `app` `820224b`, `app-kotlin` `e427d84`, `brouter-port` `382204f`, the record branch `0e0c591`; nothing has moved since -215. Forager: `pre-main` is still `f29db48` and its Kotlin pin is unchanged (`gradle/libs.versions.toml:7`), so Forager's half of the Kotlin move has not landed and the one merge word has not been given. At `f29db48` the app's main source set holds 900 Kotlin files; the survey (-152) counted 892 on an older export, so its counts are stale by at least eight files.
+
+**The planner's reading, labelled as the planner's.** "Preparations" is read as work that changes nothing in Forager and builds nothing: a port map of every file in Forager at `f29db48`, saying for each where it goes on iOS (shared unchanged, shared after named replacements, iOS-only behind an interface the project owns, or not ported), what blocks it, what it depends on, and which Android tests cover it. It refreshes the survey's counts and gives phases B to F a worklist. It is not read as a word to write into slayer8366/Forager, to merge anything, to change the order the owner ruled ("Map first (Recommended)", "Share the domain now (Recommended)", -153), or to bring the camera back into the first release. Each of those stays the owner's.
+
+**Dispatched.** Four read-only sessions over a fixed export of `f29db48`, one slice each: `domain`; the non-interface packages with the build files, manifest, resources and scripts; `ui/availability` with `ui/log`; `ui/map` with the rest of `ui`. Each writes its own file under `docs/research/2026-11-28-port-map/` on the record branch. No results yet.
+
+**Notes:** Written by the planner session by hand. Next free ID -217.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-217
+**Timestamp:** 2026-11-28T13:26Z
+**Continues:** 2026-10-28-216
+**Title:** The whole-repository port map is in: 900 rows for 900 files; 341 shared as they are, 192 after replacements, 51 split, 35 iOS-only, 232 interface, 49 not ported; fifteen questions for the owner
+
+**The owner's word this serves, verbatim:** "Go ahead and begin port preparations for the entire Forager repo".
+
+**What came back.** Four read-only sessions, one file each under `docs/research/2026-11-28-port-map/` on the record branch: `domain.md` (619 lines), `platform.md` (779), `ui-availability-log.md` (769), `ui-map-rest.md` (650). Branch head after the four, `616df58`. The planner's summary of them is `SUMMARY.md` in the same directory.
+
+**Verified by the planner.**
+- `git ls-remote`: the record branch at `616df58`. From the brief's commit `7074712` the diff is those four files and nothing else. 28 commits that are not merges, each ending with the project trailer; no model or session named in any message. `scan.sh` 0 on each and on the whole range.
+- The rows, parsed by the planner from the four tables and matched by path against `find` over the export: 900 rows, 900 files, none missing, none extra. Per slice 288, 163, 273 and 176. Classes: S0 341, S1 192, IF 51, IOS 35, UI 232, NO 49.
+- A scan by the planner of every S0 row's source for platform imports and for JVM-only calls that need no import: 0 platform imports in any S0 file; one candidate call, a `.format(` in `ui/map/NightColour.kt`, not read further.
+- `ForagerDatabase.kt:219` reads version 24, and `:280` to `:283` list migrations from 3 to 4 through 23 to 24, which is 21. The plan's "19 migrations" is stale.
+
+**Not verified by the planner, the researchers' readings.** Every class beyond the scan above; the blocker counts; the dependency and leaf findings; the test counts; the lists of screens, ViewModels, MapLibre classes and resources; everything said about what Compose Multiplatform, Room, MapLibre or iOS offer, which the researchers themselves mark as from memory. No compile was run by anyone, so "shared as it is" means "no blocker found", not "compiles in common code".
+
+**What the map changes in the plan, the planner's reading.**
+- The unit of movement is the file or the type, not the directory: outside `domain` no directory is a leaf, and inside it only two are.
+- Counting blockers by import line undercounts. `Math`, `String.format`, `synchronized` and `System` block 22 `domain` files, the four safety watches among them, with no import to show for it.
+- Logging is not a `domain` blocker. The owned interface exists; 99 files outside `domain` bypass it.
+- The camera cannot be left out by deleting files: one camera-named file holds a type that 21 map files import.
+
+**A fault in the planner's brief.** It prescribed `git merge --no-edit` and also a trailer on every commit. The two conflict, and 24 merge commits on the record branch carry no trailer or one added by `-m`. History is left as it is.
+
+**The brief quoted a ruling loosely.** It gave the camera ruling as "the camera out of the first release", which is -153's title. The option the owner chose reads "Out of the first release (Recommended)".
+
+**For the owner.** Fifteen questions, listed in `SUMMARY.md`, none answered. Six concern safety and data, six belong with the designer's phase, three are scope and keys.
+
+**What still gates the work.** Sharing the domain (phase B) needs both repositories on one Kotlin. Forager's `pre-main` is still on the 2.3 pin, the request for Forager's planner (-214) has not been acted on as far as the remote shows, and the one merge word has not been given.
+
+**Notes:** Written by the planner session by hand. Next free ID -218.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-218
+**Timestamp:** 2026-11-29T15:44Z
+**Continues:** 2026-10-28-217, 2026-10-28-153
+**Title:** The owner's word to prepare the sharing proposal now; dispatched as a read-only pre-build
+
+**The owner, verbatim:** asked "Do you want me to prepare the sharing proposal now, so it is ready when the Kotlin move lands?", the owner answered "Yes, prepare the sharing proposal now".
+
+**What it is.** The plan's item B1: a proposal to the owner before anything is written into Forager, on which repository holds the shared module, how the Android build uses it, who dispatches the Android side, and the first piece to move. The ruling it serves is "Share the domain now (Recommended)" (-153), which is not reopened.
+
+**What it is not, the planner's reading.** Not a word to write into slayer8366/Forager, and not a change to this repository's rule against doing so. The proposal lays out what the owner would be allowing.
+
+**Dispatched.** `docs/dispatches/2026-11-29-sharing-proposal-prebuild.md` on the record branch, session 90, read-only, one output file `docs/research/2026-11-29-sharing-proposal.md`. No results yet.
+
+**State, from the remotes on 2026-11-29.** Unchanged since -217: Forager `pre-main` `f29db48`; here `app` `820224b`, `app-kotlin` `e427d84`, `main` `d127d66`.
+
+**Notes:** Written by the planner session by hand. Next free ID -219.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-219
+**Timestamp:** 2026-11-29T16:02Z
+**Continues:** 2026-10-28-218
+**Title:** The sharing proposal (session 90) is in and verified from the remote; three options for where the shared module lives; three findings that change how a piece moves; the decisions go to the owner
+
+**The owner's words this serves, verbatim:** "Share the domain now (Recommended)" (-153); "Yes, prepare the sharing proposal now" (-218).
+
+**What came back.** One file, `docs/research/2026-11-29-sharing-proposal.md` (617 lines) on the record branch, five commits from `7150d9a` to `81f9647`. Nothing written to Forager, nothing merged, no code added.
+
+**Verified by the planner.**
+- `git ls-remote`: the record branch at `81f9647`; the diff from `7150d9a` is that one file; every commit ends with the project trailer and names no model or session; `scan.sh` 0 over the range.
+- In the export of Forager `f29db48`: `domain/SoilMoistureScale.kt` is 34 lines with no import line, and its test file holds 3 tests; `domain/NavigationWords.kt` is 106 lines; `domain/CivilTwilight.kt:65` declares `internal fun sunAltitudeDegrees`, a name four domain files contain; `settings.gradle.kts:17` and `:21` include `:app` and `:brouter` and nothing else.
+- Forager's CI reads JUnit XML from `app/build/test-results/` only (`.github/workflows/ci.yml`, the block around lines 276 to 286, read by the planner). A test moved out of `:app` would leave that count without turning the run red.
+- Test names in Forager's domain tests, counted by the planner: 1,341 backticked names, 677 containing one of the characters the report says Kotlin/Native refuses. The count matches the report's 677; the report gives the total as 1,337. That Kotlin/Native refuses those characters is the researcher's trial, not rerun.
+
+**Not verified by the planner, the researcher's findings.** That an Android application can depend on a module with only a `jvm` target (a trial of 2026-10-29 with the real Android Gradle plugin, for a published artifact; today's trials for the project and composite routes simulated Android's request and did not use that plugin); that inside one Gradle build the shared module is compiled by Forager's Kotlin plugin whatever version it declares; that an unpinned module on the newer Kotlin would move Android's shipped standard library; that `SoilMoistureScale.kt` compiles alone for all three targets. No Android SDK is in the container, so no Android build ran. No iOS test was linked or run.
+
+**The options the proposal lays out, the researcher's wording shortened.**
+- Where the module lives: (A) in Forager beside `:app`, with iOS building a pinned Forager commit; (B) in Forager-iOS; (C) a third repository. Under B and C Android reaches it by composite build, published artifact or source copy, each fix is two changes, and Forager's reviewer sees a pin move, not the code.
+- The Android side: under A, Forager's own chain writes, reviews and merges, and the iOS test follows here. Under B or C the code is written outside Forager and Forager's chain moves the pin and deletes its copy.
+- The first piece, the researcher's recommendation: `SoilMoistureScale.kt` to prove the path once, then `NavigationWords.kt`.
+
+**Three findings that change how a piece moves.**
+- F1: about half the domain's test names cannot be used on Kotlin/Native as written, so tests do not move to common code with their names unchanged.
+- F2: `internal` visibility stops a file moving alone when files left behind call into it. The port map's "shared as it is" did not look at this, nor at F1.
+- F3: the CI count above. The researcher recommends the Android tests stay in `:app` by name and iOS gets renamed copies.
+
+**A correction to the plan.** It lists whether Android can build against a module with no Android target as not known. A trial recorded on `brouter-port` (`2026-10-28-brouter-port-verify.md:576` to `:585`, the researcher's citation, not opened by the planner) answered it for a published artifact.
+
+**A disagreement, the planner's.** The hand-back says this repository's rule against writing to Forager has to change under every option. Under A with Forager's own chain doing the work and this side sending request files, as for the Kotlin move, it does not. The proposal's own question 3 lists that as an option.
+
+**For the owner.** Where the module lives; who does the Android side and whether this side may write to Forager; the first piece; and whether the first move starts after the one merge word or before it.
+
+**Notes:** Written by the planner session by hand. Next free ID -220.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-220
+**Timestamp:** 2026-11-29T16:33Z
+**Continues:** 2026-10-28-219, 2026-10-28-153
+**Title:** The owner's four rulings on sharing: the module lives in Forager; Forager's own planner and coder do the Android side; SoilMoistureScale moves first; after the one merge word
+
+**The rulings, verbatim, each the owner's chosen option.**
+- Which repository holds the shared module: "In Forager (Recommended)". Rejected: "In Forager-iOS"; "A third repository".
+- Who writes, reviews and merges the Android side: "Forager's own planner and coder". Rejected: "This session may write to Forager".
+- The first piece: "SoilMoistureScale (Recommended)". Rejected: "NavigationWords"; "Something safety-related first".
+- When the first move starts: "After the one merge word". Rejected: "Before it, on branches".
+
+**What follows, the planner's reading, labelled as such.**
+- This repository's rule that nothing for the iOS app is written to slayer8366/Forager stands unchanged. The planner sends written requests, as for the Kotlin move.
+- A request for Forager's planner is at `docs/requests/2026-11-29-forager-first-shared-piece-request.md` on the record branch. It is not to be started before the Kotlin move has merged in both repositories.
+- The order is now fixed by the owner's words: Forager's Kotlin branch proven; the one merge word; then the shared module and the first piece in Forager; then this side builds a pinned Forager commit and runs the piece in an iOS test.
+- Left to the planner and to Forager's planner, not asked: whether iOS pins Forager's `main` or `pre-main`; where the Android tests live after a move; how Forager's CI count stays honest.
+- Nothing can start on this side until the owner hands the Kotlin request to Forager's planner.
+
+**Notes:** Written by the planner session by hand. Next free ID -221.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-221
+**Timestamp:** 2026-11-30T14:31Z
+**Continues:** 2026-10-28-220, 2026-10-28-214
+**Title:** The owner changes who does Forager's side: "You work both sides"
+
+**The owner, verbatim.** After -220 the planner wrote that nothing could start until the owner handed the Kotlin request to Forager's planner. The owner: "You have access right now, go ahead and do it". Asked which was meant, with the earlier ruling quoted ("Forager's own planner and coder") as the first option, the owner answered in their own words: "You work both sides".
+
+**What this changes.** It replaces "Forager's own planner and coder" (-214 for the Kotlin move, -220 for sharing), by the owner. This session now plans Forager's side of the port as well as this one.
+
+**The planner's reading, labelled as such.**
+- Forager's side is worked under Forager's own rules, not this repository's: a dispatch file in `prompts/preserved/`, an intent in Forager's `RECORD.md` on `records-after-173`, Hazel builds on a branch to green CI, Sorrel reviews on a different model, and a merge only on the owner's word.
+- Forager's own changes (its Kotlin pin, later its shared module) are recorded in Forager's record, because they are Forager's changes. What concerns the iOS app stays recorded here. The line in this repository's `CLAUDE.md`, "Nothing for the iOS app is written to Forager's record or to slayer8366/Forager", is read as still holding for iOS matters; the planner does not edit `CLAUDE.md` on its own reading.
+- Unchanged: "2.4.21"; "Both on branches, one merge word"; "In Forager (Recommended)"; "SoilMoistureScale (Recommended)"; "After the one merge word". So only the Kotlin move starts now in Forager. The shared module waits for the merge word.
+- No pull request is opened in Forager unless the owner asks; CI is started on the branch by hand.
+
+**Notes:** Written by the planner session by hand. Next free ID -222.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-222
+**Timestamp:** 2026-11-30T15:51:16Z
+**Continues:** 2026-10-28-221
+**Title:** Forager's half of the Kotlin move is built on a branch and matches its baseline; under review, nothing merged
+**Result:**
+- **Where it is recorded:** Forager's own record, entries -2209 (intent) and -2210 (outcome), branch `records-after-173` at 5bb44ebd8. This entry points there and repeats only what the port depends on.
+- **State, verified by the planner from Forager's remote and CI:** Forager branch `kotlin-2-4-21` at 29838c112, from pre-main f29db48a2. Only the Kotlin pin moved; the whole difference is the version catalog and a completion report. Baseline run 46440593321 and move run 46444901065 are both green: 7679 tests in 1160 suites, 0 failures, 24 skipped, the per-suite table identical line for line. One job in the move run failed once on an outside download error and passed when run again alone.
+- **Both halves now exist on branches:** Forager `kotlin-2-4-21` and this repository's `app-kotlin` at e427d84 (-215). Neither is merged. The owner: "Both on branches, one merge word".
+- **Open:** Forager's reviewer has the branch now (Forager dispatch 2026-11-30-02). Neither CI log on Forager's side prints the compiler version; the evidence that the new compiler ran is the coder's reading of class metadata, not yet verified by the planner. Whether KSP at its present version is supported with this Kotlin, as distinct from accepted by the build, is not established. Nothing was run on a phone.
+**Notes:** Written by the planner session by hand. Next free ID -223.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-223
+**Timestamp:** 2026-11-30T16:05:31Z
+**Continues:** 2026-10-28-222
+**Title:** Forager's reviewer passes its half of the Kotlin move with no blocking finding; KSP and the merge go to the owner
+**Result:**
+- **Where it is recorded:** Forager's record -2211, branch `records-after-173`. Forager branch `kotlin-2-4-21` is at 9cfdb2d7b with the review file on it.
+- **What the port depends on:** no blocking finding. KSP in Forager stays one patch line behind the one its publisher states for the Kotlin 2.4 line (the planner read the publisher's sentence at source); the build accepts it and the generated database code compared the same. The compiled Android app did change with the compiler (the reviewer's computation, not the planner's), and nothing has run on a phone.
+- **This repository's half** (`app-kotlin` at e427d84, -215) uses no KSP, so the KSP question is Forager's alone today. It returns here when the shared module carries Room.
+**Notes:** Written by the planner session by hand. Next free ID -224.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-224
+**Timestamp:** 2026-11-30T18:02:19Z
+**Continues:** 2026-10-28-223
+**Title:** Forager's branch now carries the KSP move too, built, compared and reviewed; both halves wait for the one merge word
+**Result:**
+- **The owner, 2026-11-30,** on KSP: "Move KSP to 2.3.12 first (Recommended)" (the recommendation was the planner's); on the merge: "Ask me again when ready". Recorded in Forager's record -2212.
+- **State, verified by the planner from Forager's remote and CI:** Forager `kotlin-2-4-21` at 94f219410, from pre-main f29db48a2. Run 46473294310 green with the same 7679 tests in 1160 suites as the two earlier runs, per-suite table identical. Forager's reviewer finds nothing blocking and, by its own computation, that the KSP move left the debug app unchanged apart from its version number (Forager -2213, -2214).
+- **This repository's half:** `app-kotlin` at e427d84, unchanged since -215.
+- **Open for the owner:** the one merge word. Nothing has run on a phone, and the Kotlin move did change the compiled Android app.
+**Notes:** Written by the planner session by hand. Next free ID -225.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-225
+**Timestamp:** 2026-11-30T20:13:56Z
+**Continues:** 2026-10-28-224, 2026-10-28-220
+**Title:** The owner: phone build before the merge word; "Keep going on the port and cascade the branches"; the first shared piece starts now, stacked
+**The owner's words, 2026-11-30, in order.**
+- Asked for the one merge word, with the options "Merge both", "Phone build first" and "Not yet": **"Phone build first"**. Nothing is merged. The steps and the warning about not uninstalling are in Forager's record -2215.
+- Then, unprompted: **"Keep going on the port and cascade the branches so we can cleanly merge"**.
+- Asked whether that changes the ruling of -220 that the first shared piece starts "After the one merge word", with the options "After the one merge word" and "Start it now, stacked": **"Start it now, stacked"**. The owner changed their own ruling; -220's fourth line is superseded by this, and its other three stand.
+
+**The planner's reading of "cascade", labelled as the planner's:** each new branch is cut from the head of the unmerged branch it depends on, so they merge in order without conflict. Here: `app-a2-1` from `app-kotlin` (e427d84). In Forager: `shared-soil-moisture` from `kotlin-2-4-21` (Forager record -2216, dispatch 2026-11-30-05).
+
+**What starts.** A2-1, the map wrapper as a linked dependency with nothing drawn: `docs/dispatches/2026-11-30-a2-1-map-dependency.md`. The iOS test of the shared piece follows once Forager's stacked branch exists to pin.
+
+**A planner's call, for the owner to keep or strike:** while Forager's shared branch is unmerged, this side pins a commit on that branch, not on Forager's `pre-main` or `main`; the pin moves to `pre-main` when the branch merges.
+
+**Notes:** Written by the planner session by hand. Next free ID -226.
+
+---
+
+**Kind:** handoff
+**ID:** 2026-10-28-226
+**Timestamp:** 2026-11-30T20:15:12Z
+**Continues:** 2026-10-28-225
+**Title:** Handoff for the session that resumes the port on the owner's new rig
+**The owner's word, 2026-11-30, verbatim:** "I have a new rig being set up that will resume port work, and I'll merge when emulator results return".
+**The planner's reading, labelled as such:** a new session on other hardware takes over planning the port; the merge word for the Kotlin move waits on Android emulator results from that rig. Not asked: whether the emulator replaces the phone check ("Phone build first", -225).
+**Read first:** this repository's `CLAUDE.md`, then Forager's `CLAUDE.md` on `pre-main` and its `docs/process/planner-profile.md`. The owner's "You work both sides" (-221) means the port's planner also plans Forager's side, under Forager's process, in Forager's record (branch `records-after-173`; handoff entry -2217 there).
+**State, read from the remote at the timestamp above:**
+- `main` d127d66: the record through -198. Entries -199 onward are on `ccr-8ee6e614-32enzt` only and reach `main` by a pull request on the owner's word; none is open.
+- `app` 820224b; `app-kotlin` e427d84: Kotlin 2.4.21, both workflows green, counts identical to its baseline (-215). **Not merged; it merges with Forager's `kotlin-2-4-21` on the owner's one word** ("Both on branches, one merge word").
+- `app-a2-1`: dispatch `docs/dispatches/2026-11-30-a2-1-map-dependency.md` (-225), stacked on `app-kotlin`. A coder session was started at about 2026-11-30T20:15:12Z and had not reported when this was written. If the branch exists, its report is `docs/audits/2026-11-19-app-phase-a2/a2-1.md` on it. **Nothing about its result is known to this entry.** Verify from the remote and CI, record, then a review by a fresh session on a different model, before anything goes to the owner.
+- `brouter-port` 382204f, `brouter-port-5b` 4880b10: unchanged.
+**Next steps in order, each its own dispatch:** A2-2 (a local one-colour style drawn), A2-3 (the project's style over the network; the tile server's address goes in a repository variable the owner sets, never in a file or log: "Share it, keep address out of the repo"), A2-4; and an iOS test of `SoilMoistureScale` against a pinned commit of Forager's `shared-soil-moisture`, simulator-checked. New branches are cut from the head of the unmerged branch they depend on (the owner's "cascade", the planner's reading in -225).
+**Open, carried:** Xcode in CI is below the version Kotlin 2.4.21 was tested with (its own step, K-4); the 15 owner questions in `docs/research/2026-11-28-port-map/SUMMARY.md`; the plan's counts are stale (900 files, 21 migrations); the alpha ruling on `png-region.py` is the planner's and not made.
+**Working rules that cost time when missed:** GitHub through `gh api` REST only; every commit ends with the project trailer and names no model or session; the coordinate scan flags any number with four or more decimals; every iOS result is "simulator-checked"; subagent hand-backs are verified from the remote before they are recorded; the owner's words are quoted verbatim and a planner's reading is labelled.
+**Notes:** Written by the planner session by hand. This session keeps working until the new one takes over; later entries supersede this one where they differ. Next free ID -227.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-227
+**Timestamp:** 2026-11-30T21:35:46Z
+**Continues:** 2026-10-28-226, 2026-10-28-225
+**Title:** A2-1 built on `app-a2-1` but not finished: GitHub gave no macOS runner to the job that launches the app; and Forager's first shared piece is built and under review
+**A2-1, state read from the remote and GitHub by the planner.**
+- `app-a2-1` at 272e607, four commits above `app-kotlin` e427d84 (unmoved; `app` 820224b unmoved): the first report abf02aa, baseline B 89807be (the branch added to `app.yml`'s list; a comment in `brouter.yml`), change C cb5ee99, the report 272e607. Eight files differ from `app-kotlin`: the two workflows, the catalog (the wrapper at the 0.20 line's first release), `app/build.gradle.kts`, `MainViewController.kt`, a new `MapEngineLink.kt`, `iosApp/project.yml`, and `docs/audits/2026-11-19-app-phase-a2/a2-1.md` (449 lines). Project trailer on each commit. `app-a2-1-revert` at e0f2937 is the control branch, never to merge.
+- **Runs:** B, app 46506713317 and brouter 46506713338; C, app 46507169504 and brouter 46507169530. On both B and C: `png-region`, `app-klibs`, `app-framework`, `jvm` and `jvm-production` succeeded; **`app-bundle` was cancelled twice and `ios-smoke` once**, and `ios-memory` was still running at the timestamp. The planner read the job states; the coder reports GitHub's note on each cancelled job, that no hosted macOS runner acquired it. An outside failure, not a result.
+- **So, not simulator-checked on the change:** that the app's code holds the engine, that the app prints the engine's version line at launch, and A1's own gate lines with the wrapper present. Not compared: the engine's two simulator jobs.
+- **The planner's action:** the coder stopped at two cancelled attempts, as its dispatch says. Waiting for a runner is not a fix attempt, so the planner reran C's `app-bundle` alone (attempt 3 of run 46507169504, queued at the timestamp), by the rule that a failed job is rerun and no commit is pushed to restart CI.
+- **The coder's claims, not verified by the planner:** on C the framework gate prints `OK: the framework defines _mln_c_version` with 315 engine functions defined; on the revert branch the three new gates fail on builds that compiled, while A1's lines stay OK; `jvm` (262 in 116) and `jvm-production` (3) identical B against C; the engine module's dependency resolution unchanged in all 55 configurations; in `:app` coroutines, serialization-core, atomicfu and five lifecycle artifacts are lifted and 49 modules added; the framework binary grows from about 215 MB to about 319 MB and its link from about three and a half minutes to about fourteen.
+- **Wrong premises in the pre-build, found by the coder:** the 0.20 wrapper ships the engine as a static library inside its Maven package, so there is no framework to fetch or embed and `fetch-pinned.sh` is not used; and a static Kotlin framework links the engine only if something calls it, so one call was added that prints the engine's version. That line is scaffolding; the coder proposes A2-2 replaces it.
+- **The planner's calls, for the owner to keep or strike:** the lifted libraries are accepted, on the condition (met, by the coder's account) that the engine module's resolution does not change and no catalog pin resolves away from its pin; the wrapper's engine package is not pinned separately in the catalog, since the wrapper's own metadata fixes it.
+**Forager's first shared piece.** Forager branch `shared-soil-moisture` at bc99ea373, stacked on `kotlin-2-4-21`: a `:shared` module with `SoilMoistureScale.kt` moved unchanged, CI identical to its baseline, a planted change turning five app tests red. Verified by the planner; under Forager's review (Forager record -2218). **For this side:** the commit to pin for an iOS test of the piece is on that branch. Not shown anywhere yet: that `:shared` compiles for iOS.
+**Notes:** Written by the planner session by hand. Supersedes -226 where they differ. Next free ID -228.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-228
+**Timestamp:** 2026-11-30T22:07:31Z
+**Continues:** 2026-10-28-227
+**Title:** A2-1's app job ran on its third attempt: the app launches with the map engine linked, simulator-checked; the engine's simulator smoke job still to run
+**Result, read by the planner from job 142199840316's log (run 46507169504, attempt 3, commit cb5ee99; 2462 lines, 0 compile-error lines):**
+- A1's lines, unchanged in kind: `OK: the selected Xcode is Xcode 26.2` (179); `** BUILD SUCCEEDED **` (1298); `OK: ForagerApp.app built unsigned for the simulator, com.zynergylabs.forager.ios.dev, 'Forager dev', arm64, framework linked inside xcodebuild` (1387); the control, `png-region: FAIL: 98/2530188 pixels … within 24 of E0218A` then `OK: the control: the colour check failed on before.png (exit 1)` (2055, 2056); `A1: first frame drawn` (2094) and its OK (2096); `png-region: PASS: 2530188/2530188 pixels (a share of one, printed to four decimals) within 8 of E0218A` and its OK (2127, 2128).
+- A2-1's new lines: the app's stdout holds `A2-1: MapLibre Native C ABI version 0` (2093), printed before the first frame; `OK: the app's code defines _mln_c_version (in ForagerApp.debug.dylib)` (2155); `OK: the app printed 'A2-1: MapLibre Native C ABI version 0'` (2172).
+- **So, simulator-checked:** with the wrapper linked, the app builds, launches, draws A1's screen and calls into the map engine. Not shown: any map drawn; a full link of the engine (one small function is pulled in); anything on an iPhone.
+- **The coder's revert run stands as the control** (the same three new gates failing on builds that compiled); its lines were not re-read by the planner.
+- **Still to run:** the engine's `ios-smoke` on B and C, cancelled once each for lack of a macOS runner; `ios-memory` succeeded on both. B's `app-bundle` never ran. The planner started a rerun of the failed jobs on runs 46506713338, 46507169530 and 46506713317 at the timestamp. No commit was pushed.
+**Notes:** Written by the planner session by hand. Next: the smoke comparison, then a review by a fresh session on a different model. Next free ID -229.
+**Correction, appended:** the PASS line above was first committed (176baa5) with the share as the log prints it, a number with four decimals, which the coordinate scan flags. It is a pixel share, not a coordinate. The token is reworded in a following commit so the scan prints 0; nothing else in the entry changed.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-229
+**Timestamp:** 2026-11-30T23:31:20Z
+**Continues:** 2026-10-28-228
+**Title:** A2-1: every job has now run on baseline and change, and the engine's tests are the same on both; sent to review
+**Result, read by the planner from GitHub and the job logs:**
+- All four runs end success after reruns of jobs that had been cancelled for lack of a macOS runner: B app 46506713317 (attempt 3) and brouter 46506713338 (attempt 2); C app 46507169504 (attempt 3) and brouter 46507169530 (attempt 3). No commit was pushed to restart any of them.
+- **Engine smoke on the simulator, B job 142219338556 against C job 142243980578:** 32 suites and 68 tests on each, no suite with a failure or error, the suite lines identical and the 68 case lines identical (the planner's extraction from the XML the logs print); both print `OK on the iOS simulator: all 25 classes ran` and `OK: all 2 classes ran`; no compile-error line in either. Simulator-checked.
+- `ios-memory`, `jvm` and `jvm-production` succeeded on both; their case lists were compared by the coder for the two JVM jobs and not by the planner; `ios-memory` was compared by nobody yet. That goes to the reviewer.
+- **Review dispatched:** `docs/dispatches/2026-11-30-a2-1-review.md`, a fresh session on a different model from the coder.
+**Notes:** Written by the planner session by hand. Next free ID -230.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-230
+**Timestamp:** 2026-11-30T23:47:06Z
+**Continues:** 2026-10-28-229
+**Title:** The review of A2-1: no blocking finding; a correction to -228 (the app already holds most of the map engine); ready for the owner's word after `app-kotlin`
+**Result:**
+- **Where:** `docs/audits/2026-11-19-app-phase-a2/a2-1-review.md` (493 lines) on `app-a2-1`, now at 6411ae8 (read from the remote by the planner); three commits above 272e607, that one file only, project trailer on each, no run started by them. `app` 820224b and `app-kotlin` e427d84 unmoved.
+- **Verdict, the reviewer's:** blocking, none. One line: the evidence supports merging `app-a2-1` into `app` after `app-kotlin`, on the owner's word, with caveats.
+- **A correction to -228 and to the coder's report.** -228 said "a full link of the engine (one small function is pulled in)" was not shown. By the reviewer's reading of the change's own build artifact, the app's debug library defines 303 of the engine's 315 C functions and about twelve and a half thousand engine C++ symbols, against none on the revert, and grew by about twelve and a half megabytes. So a near-full link of the engine against the Xcode in use has already happened with no linker error, and the app loaded on the simulator. Why the linker kept so much is not determined. **Not verified by the planner.**
+- **The link-time figure in -227 is not an effect of the change:** it rested on one job each on runners of different speed; the same link inside the app job took about four and a half minutes on the change against about five and a half on the baseline (the reviewer's reading). The build-time cost is unknown.
+- **Confirmed by the reviewer's own extraction, baseline against change:** `jvm` 262 in 116 suites, `jvm-production` 3 in 2, `ios-smoke` 68 in 32, `ios-memory` 5 in 5, lists identical, nothing failed or skipped; A1's eight gate lines identical in text; the three new gates pass on the change and fail on the revert on builds that compiled. Simulator-checked. The engine module's dependency resolution is unchanged.
+- **Should-fix, none needing a code change before a merge:** the coder's report still says the app job never ran, and is to be marked superseded; **licence notices are owed before any release** (every licence read is permissive, none copyleft; the app has no notices file or acknowledgements screen).
+- **Notes carried:** the device build is compiled but never linked, so the engine's device library is untested; the engine binary arrives through Maven with no pin or dependency verification here; coroutines, atomicfu and lifecycle under A1's screen moved to newer versions and only A1's one-colour screen vouches for them; the wrapper's publisher states no supported Kotlin or Compose range, so the pairing is accepted by the tools, not stated as supported; the planner's acceptance of the lifted libraries came before the app job had run.
+- **Not verified by anyone:** anything on an iPhone; release size; any map drawn.
+**Notes:** Written by the planner session by hand. Open for the owner: the merge word for `app-a2-1`, after `app-kotlin`. Next step when started: A2-2, cut from `app-a2-1`. Next free ID -231.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-231
+**Timestamp:** 2026-11-30T23:47:40Z
+**Continues:** 2026-10-28-230
+**Title:** A2-2 dispatched on `app-a2-2`, stacked on `app-a2-1`: a map drawn from a local one-colour style
+**Why now:** the owner, 2026-11-30: "Keep going on the port and cascade the branches so we can cleanly merge". A2-1 is built and reviewed with nothing blocking (-230), unmerged; the next step is cut from its head.
+**Dispatch:** `docs/dispatches/2026-11-30-a2-2-local-style.md`. Needs no network; the tile server's address is not involved until A2-3.
+**Prediction (the planner's):** the baseline lines unchanged; `A2: style loaded`; the map's colour gate green and its revert red. Not known: how the 0.20 wrapper takes a style without network, and which events it reports.
+**Also open, not started:** the iOS test of Forager's first shared piece. Both repositories are private (read from GitHub by the planner at the timestamp), so this repository's CI cannot read Forager's code without a credential the owner would have to create. That is the owner's to decide; nothing is done about it here.
+**Notes:** Written by the planner session by hand. Next free ID -232.
+**Correction, 2026-11-30T23:48:08Z (appended, nothing above changed):** the paragraph "Also open, not started" above is wrong. The planner wrote it before reading the answer. GitHub reports both repositories as public (`private=false` for slayer8366/Forager and for slayer8366/Forager-iOS, read at 2026-11-30T23:48:08Z). So this repository's CI can read Forager's code at a pinned commit with no credential, and nothing is needed from the owner for that. The iOS test of the first shared piece is open only because it has not been dispatched; how this build takes in Forager's `shared/` folder at a pinned commit is a choice still to be made and put to the owner if it is architectural.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-232
+**Timestamp:** 2026-12-01T01:18:39Z
+**Continues:** 2026-10-28-231
+**Title:** A2-2 built on `app-a2-2`: launched with an argument, the app draws a map from a style it carries, one colour, no network; simulator-checked; sent to review
+**Result, read by the planner from the remote, GitHub and two job logs:**
+- `app-a2-2` at 9c4c181, seven commits above `app-a2-1` 6411ae8 (unmoved; `app-kotlin` e427d84 and `app` 820224b unmoved). Seven files differ from `app-a2-1`: the two workflows, a new `A2LocalMap.kt` (98 lines), `MainViewController.kt`, `MapEngineLink.kt` deleted, a note added to `a2-1.md`, and the report `a2-2.md` (379 lines). Project trailer on each commit; the coordinate scan prints 0 over the range. `app-a2-2-revert` at 941b5e4 differs from the branch's app code in one line of one file.
+- **Runs:** baseline B (15949cf) app 46540766027 and brouter 46540766000; change C (a69db17) app 46540881939 and brouter 46540881983; all four success on attempt 1.
+- **Gate lines on C, job 142278912127, no compile-error line:** A1's lines as before (Xcode at 179, `** BUILD SUCCEEDED **` at 1299, the bundle line at 1388, the control at 2217, `A1: first frame drawn` at 2254 and its OK at 2256, the E0218A colour check OK at 2288), and the symbol gate (2315). Then the second launch: `A2: launched with a2-local` (2537), `A2: style loaded` (2540), a printed count of zero resource requests (2541, 2543), `OK: the app printed 'A2: style loaded' (a2-local launch)` (2548); the map screenshot's band is one colour, 0000FF, every one of its 2530188 pixels (2589), and its colour gate is OK (2591); the E0218A check on the same screenshot fails as intended (2611, 2612), so A1's screen was not what was photographed; `OK: no 'A2: map failed' line` (2637).
+- **The revert, job 142306392648:** `** BUILD SUCCEEDED **` (1298), A1's check passing (2254), `A2: style loaded` (2507), then the band is all 00FF00 (2556) and the gate fails naming 0000FF as expected and not found (2557, 2558). The failure is the one this edit causes.
+- **So, simulator-checked:** the wrapper's map composable draws a style held in the app, with no source, and the screenshot's colour follows the style.
+- **A gate was removed,** as the dispatch allowed on a condition: A2-1's printed version line and its stdout gate went in the commit that added `A2: style loaded`; the two symbol gates stay. Whether the new gate is stronger is the reviewer's question 2.
+- **The coder's claims, not verified by the planner:** the engine's four jobs identical B against C; the debug library grew by about 21 MB over A2-1 and the bundle from about 52 MB to about 72 MB, cause not found; the interceptor that counted zero requests was never shown able to count one; the `map failed` gate has only been seen passing; the map has no overlay controls, so A2-3 must restore attribution. A pre-build premise was wrong: the callback it named does not exist in this release of the wrapper.
+- **Not shown:** tiles, network, gestures, a camera, a device build, anything on an iPhone.
+- **Review dispatched:** `docs/dispatches/2026-12-01-a2-2-review.md`.
+**Notes:** Written by the planner session by hand. Next free ID -233.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-233
+**Timestamp:** 2026-12-01T01:33:05Z
+**Continues:** 2026-10-28-232
+**Title:** The review of A2-2: no blocking finding; the size growth explained (corrects -232); three controls and attribution owed in A2-3
+**Result:**
+- **Where:** `docs/audits/2026-11-19-app-phase-a2/a2-2-review.md` (470 lines) on `app-a2-2`, now at 2497a2f (read from the remote by the planner); three commits above 9c4c181, that one file only, project trailer on each, no run started. `app-a2-1` 6411ae8, `app-kotlin` e427d84 and `app` 820224b unmoved.
+- **Verdict, the reviewer's:** blocking, none. One line: the evidence supports merging `app-a2-2` into `app` after `app-a2-1`, on the owner's word, with caveats.
+- **A correction to -232, which carried "cause not found" for the debug library's growth of about 21 MB.** By the reviewer's computation from the build's own symbol listings: about 11 MB is Kotlin code and data (the wrapper, more of Compose and its graphics library, the engine's Kotlin binding, serialization, smaller libraries); none of it is the engine, whose symbols are the same on both sides; about seven and a half MB is debug symbol table, which a release build strips; about two and a half MB is not attributed. Release size is still unmeasured. **Not verified by the planner.**
+- **The removed gate (the reviewer's question 2):** the coder's argument holds on the wrapper's source as the reviewer read it. Creating the map runtime calls the engine's version function and refuses any other value, with no debug-only guard, and the log shows that path ran. So `A2: style loaded` covers the claim A2-1's printed line covered.
+- **That the engine drew the frame:** the revert moves every band pixel with the gate text unchanged; the wrapper logs that it rendered the first map frame with Metal; the reviewer's own pixel read finds the whole screenshot the style's colour apart from the status bar.
+- **Owed in A2-3, to go into its dispatch:** (1) a planted broken style that turns the `A2: map failed` gate red, since it has only been seen passing; (2) the request counter shown above zero, or removed; (3) the wrapper's own loading placeholder colour never set equal to a style colour (it is transparent by default and unset here; set to the style's colour it would let the colour gate pass with no engine frame; the coder's report does not mention the placeholder); (4) **attribution restored on the map, visible without a tap, and checked on screen**, before any map data is shown.
+- **Notes carried:** the wrapper's default map state fetches a third-party demo style, so later code must always pass a style; `A2LocalMap.kt` calls the wrapper directly from common code, acceptable for this trial and against CLAUDE.md's owned-interface rule for real map screens; licence notices are owed before any release and the list of linked libraries grew; no tile or map host appears in any log or artifact of the five runs (the reviewer's search).
+- **Confirmed by the reviewer's own parser:** the engine's four jobs identical baseline against change; A1's eight gate lines identical in text. Simulator-checked.
+- **Not verified by anyone:** anything on an iPhone, a device link, a Release build, the map with the network off.
+**Notes:** Written by the planner session by hand. Open for the owner: merge words, in order, `app-kotlin` (with Forager's `kotlin-2-4-21`), `app-a2-1`, `app-a2-2`. A2-3 needs the tile server's address in a repository variable, which only the owner can set. Next free ID -234.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-234
+**Timestamp:** 2026-12-01T02:03:33Z
+**Continues:** 2026-10-28-233, 2026-10-28-231
+**Title:** The owner: Forager's shared code comes in by a pin file and a fetch script; the iOS test of the first piece is dispatched on `app-shared-1`
+**The owner's word, 2026-12-01:** asked how Forager-iOS takes in Forager's shared code, with the options "Pin file plus fetch script (Recommended)", "Git submodule" and "Published artifact", the owner chose **"Pin file plus fetch script (Recommended)"**. The recommendation was the planner's.
+**What starts:** `docs/dispatches/2026-12-01-shared-first-piece-ios.md`, branch `app-shared-1` cut from `app-a2-2` at 2497a2f. The pin is Forager commit fafdc9de2 on `shared-soil-moisture`, the commit Forager's CI ran on (Forager record -2218), unmerged there.
+**The planner's calls, for the owner to keep or strike:** this repository declares its own Gradle module over the fetched sources, with its own build file; nothing fetched is committed; the iOS tests live here as renamed copies with a mapping file to the Android names.
+**A consequence to watch, the planner's:** the Android tests stay in Forager and the iOS tests are copies here, so the two test sets can drift. The mapping file makes the pairing checkable; nothing yet fails when Forager changes a test and this side does not.
+**A2-3 is not started:** it needs the tile server's address in a repository variable that only the owner can set ("Share it, keep address out of the repo"), and the four items the A2-2 review says it owes (-233).
+**Notes:** Written by the planner session by hand. Next free ID -235.
+
+---
+
+**Kind:** result
+**ID:** 2026-10-28-235
+**Timestamp:** 2026-12-01T03:23:14Z
+**Continues:** 2026-10-28-234
+**Title:** The first shared piece builds and tests on the iOS simulator from a pinned Forager commit, on `app-shared-1`; simulator-checked; not yet reviewed
+**The owner's words this serves:** "Keep going on the port and cascade the branches so we can cleanly merge"; "Pin file plus fetch script (Recommended)".
+**What the planner verified from the remote and CI, not from the coder's report:**
+- **Branches:** `app-shared-1` at 4da0f2f, six commits above `app-a2-2` 2497a2f (merge base 2497a2f): 5ec0792 (first report), b5f326d (baseline B), b875956 (change C), a719bcb, cace444, 4da0f2f (documents). `app-shared-1-revert` at 566d2d2, one commit above, changing `shared/forager.pin` only; never to merge. All seven commits carry the project trailer only; the scan prints 0 on each.
+- **The pin on the real branch:** Forager commit fafdc9de2, path `shared`, with git's tree id of that folder (`git show origin/app-shared-1:shared/forager.pin`).
+- **Runs, all on attempt 1:** B app 46558869549 and brouter 46558869546, all eight jobs success. C app 46559472182, brouter 46559471547 and shared 46559471643, all ten jobs success. Revert shared 46559485114, both jobs failure, and it is the only run on that branch.
+- **Gate lines on C, job `shared-ios` 142342914534:** the three fetch controls print OK (log lines 203, 208, 213); the fetch names fafdc9de2 and its tree, read back from disk, 2 files (245); the compile gate reports 0 error lines and names the jvm, iosArm64 and iosSimulatorArm64 compile tasks (315); `OK on the iOS simulator: all 1 classes ran` (365); the 3 mapped tests ran on the JVM and on the iOS simulator with the same results, 3 passed each (389).
+- **The revert, job `shared-ios` 142342962437:** the fetch names Forager's planted commit a82598b7c (245); the compile gate is OK with 0 error lines (349), so the build compiled; one test fails on the JVM (284) and the same one on the simulator (302), with a message specific to this edit, expected 0.3 and actual 0.25 (373, 440); the other two pass on each side (508). The Linux job 142342962132 fails the same test on the JVM (246, 301).
+**Carried from the coder's report, not verified by the planner:** the engine's and the app's counts and gate lines identical B against C; dependency resolution of `:brouter` and `:app` identical (a local check only); nothing in the app depends on `:shared`; one new Kotlin plugin task appears in the engine's task list and changes no count; the coder's first fetch design accepted a folder for a different commit when the tree matched, found by a local test and fixed with a stamp naming the whole pin.
+**The planner's observation, for the review:** the Linux job's compile gate names three compile tasks and no test compile task (job 142342914163, line 265), while its JVM tests ran (293). Whether that gate would see a test compile error on Linux is not established.
+**Calls the coder made beyond the dispatch:** `brouter.yml` ignores changes to the shared sources, the pin, the map file and `shared.yml`; a new workflow `shared.yml` with no branch list; the controls run in both jobs; two reads of slayer8366/Forager (a run and a repository flag), nothing written there.
+**Not verified by anyone:** anything on an iPhone (`iosArm64` compiled, never linked or run); that no credential reached the fetch on the runners (inferred); CI here does not read Forager's Android test file, so the two test sets can drift with nothing failing; one file that compares numbers says nothing about trigonometry or number formatting across platforms.
+**Next:** independent review, `docs/dispatches/2026-12-01-shared-first-piece-ios-review.md`.
+**Notes:** Written by the planner session by hand. Next free ID -236.
+
+---
+
+**Kind:** review
+**ID:** 2026-10-28-236
+**Timestamp:** 2026-12-01T03:46:58Z
+**Continues:** 2026-10-28-235
+**Title:** Independent review of the first shared piece on iOS: nothing blocking, seven should-fix items, and a condition on the order of merges across the two repositories
+**The owner's words this serves:** "Keep going on the port and cascade the branches so we can cleanly merge"; "Pin file plus fetch script (Recommended)".
+**What the planner verified:** the reviewer's five commits fec4fc2, 3342a0c, 709ddcb, 2614704, 0dd776a on `app-shared-1` (head now 0dd776a; code under review 4da0f2f) change one file only, `docs/audits/2026-12-01-shared-first-piece-ios-review.md`; project trailer only; scan 0 on each; no CI run started by them; `app-a2-2` and the revert branch unmoved. In Forager, the pinned commit fafdc9de2 is contained only in `origin/shared-soil-moisture` and `origin/shared-soil-moisture-revert` (`git branch -r --contains`, the planner's clone). The reviewer's findings below are the reviewer's, not re-run by the planner.
+**Verdict (the reviewer's):** blocking none. The evidence supports merging `app-shared-1` into `app` after `app-a2-2`, on the owner's word. Simulator-checked.
+**The condition on merge order:** the pin names a Forager commit that exists only on Forager's unmerged `shared-soil-moisture` and its throwaway revert branch. A merge there that keeps the commits breaks nothing. A squash, a rebase or deleting the branch makes every cold build of `:shared` here fail, loudly but late (only at the next push that touches the shared workflow's paths), while a warm machine keeps building. So: Forager's `shared-soil-moisture` reaches `pre-main` by a merge commit, not a squash, or the pin is moved first; neither Forager branch is deleted before then.
+**Should-fix, none holding the merge:**
+- S1, to close before anything depends on `:shared`: a pin move would run neither `app.yml` nor `brouter.yml`. Safe today, since nothing names `:shared` but the include line.
+- S2: files under a folder named `.git` inside the fetched folder pass the tree check; only Gradle's default excludes keep them out of the JVM compile (Kotlin/Native not tried).
+- S3: `:shared` also compiles this repository's own `shared/src/commonMain/kotlin`, which the pin does not check.
+- S4: no control exercises the stamp check or the commit check; removing either leaves all three controls green. The stamp check is the fix for the defect the coder found. A fourth control needs no new Forager commit.
+- S5: the map file's Android columns are checked against nothing in CI.
+- S6: the comparison line prints OK on a red build and for tests skipped on both sides; it means "same", not "passed".
+- S7: answers the planner's observation in -235: the Linux gate would still see a test compile error (the reviewer ran it); only the "task ran here" half is missing.
+**Confirmed by the reviewer's own code:** the engine's four jobs identical baseline against change; the app's gate lines identical; dependency resolution identical; the test copy holds eight assertions in three tests with nothing dropped or loosened; the revert fails one test for this edit's reason on the JVM and the simulator, on a build that compiled.
+**Could not be determined (the reviewer's):** whether any runner request carried a credential (a header in global git configuration would be sent); whether GitHub serves an unreachable commit by id and for how long.
+**A figure not carried:** the reviewer counts the Forager branch as 23 commits above `pre-main`; the planner's own count is in the commit message of this entry's commit and is not relied on for anything.
+**Not verified by anyone:** anything on an iPhone.
+**Notes:** Written by the planner session by hand. The seven should-fix items are not dispatched; they belong in the dispatch for the second shared piece, or sooner on the owner's word. Next free ID -237.
+**Correction to -236, appended:** the line "A figure not carried" is wrong on two points. The planner's count is not in any commit message, and the reviewer's figure holds: Forager's `shared-soil-moisture` head is 23 commits above `pre-main` f29db48a2, and the pinned commit fafdc9de2 is 16 above it (`git rev-list --count`, the planner's clone).
