@@ -641,3 +641,59 @@ push before either ran, the same refusal as before. I did not try another way. N
 local branch was deleted and `app-shared-2` is clean at the commit before this note. **The planted check still needs
 either a permission rule in this session's settings that allows pushing `app-shared-2-revert`, or the push made by
 someone else.** D's three cancelled runs are being retried by the planner, not by me.
+
+### Section 11 completed, 2026-12-02: D's runs after the planner's retries
+
+The planner, not this session, reran D's three runs on the owner's word "Retry now, and then once per hour after that".
+Read here from the API and the job logs (latest attempts):
+
+| Workflow | Run, attempt | Jobs (all success) |
+|---|---|---|
+| shared | 46860191651, attempt 3 | shared-ios 143429521806, shared-linux 143429525245 |
+| app | 46860191643, attempt 3 | app-bundle 143429530227, app-klibs 143429532741, png-region 143429533942, app-framework 143429605836 |
+| brouter | 46860191655, attempt 2 | ios-smoke 143429533903, ios-memory 143429537719, jvm-production 143429592367, jvm 143429617790 |
+
+**The simulator (simulator-checked), `shared-ios` 143429521806, attempt 3:** 0 `e:` lines in the log; the fetch names
+24fca8317 and tree 3b2cb9ef (262); `OK: shared/src holds 2 files, ...` (259); `OK: 0 lines match '^e: ', and these
+tasks ran: :shared:compileKotlinJvm :shared:compileKotlinIosArm64 :shared:compileKotlinIosSimulatorArm64
+:shared:compileTestKotlinJvm :shared:compileTestKotlinIosSimulatorArm64` (332), so Kotlin/Native compiled the three
+renamed names; `com.zynergylabs.forager.app.domain.NavigationWordsTest: tests 8, failures 0, errors 0, skipped 0`
+from the simulator's XML (377); `... NavigationWordsTest: on the iOS simulator, 8 test cases, 8 ran, 0 skipped, 0
+failed` (415); `OK on the iOS simulator: all 2 classes ran (shared/build/test-results/iosSimulatorArm64Test)` (416). On
+the JVM in the same job: `NavigationWordsTest: 8 test cases, 8 ran, 0 failed` (427), `OK: all 2 classes ran` (428).
+
+**The comparison (S6), all 11 mapped tests:** one line per row (441 to 451), every one ending `JVM passed, iOS simulator
+passed` (11 of 11 counted), then `OK: the 11 mapped tests ran and passed on the JVM and on the iOS simulator (JVM: 11
+passed; iOS simulator: 11 passed)` (449). So **the degree sign, the `Float` remainder and `roundToInt` gave the same
+results on the simulator and on the JVM** in every assertion of the 8 tests: each test passed on both, and each
+asserts exact strings with the degree sign, exact bands and exact whole degrees (including the wrap of -10, 405 and
+360 and the rounding of 9.4, 9.6 and 350.4). The finding the dispatch asked to stop on, a case that differs, did not
+occur. The sample is these 8 tests' 50 assertions, not every input.
+
+**A1 and A2-2 against B,** `app-bundle` 143429530227 (attempt 3) against B's 143263241680: every OK, FAIL, PASS and
+png-region line identical in text except the before-launch screenshot's three most common colours (printed, not gated).
+`OK: the app printed 'A1: first frame drawn'` (2340); `OK: the colour check passed on after.png (E0218A, tolerance 8,
+threshold 0.98)` (2372); `OK: the app printed 'A2: style loaded' (a2-local launch)` (2632); `OK: the colour check
+passed on after-a2-local.png (0000FF, ...)` (2675); `OK: the E0218A check failed on after-a2-local.png (exit 1): the
+map, not A1's screen, was photographed` (2696); `OK: no 'A2: map failed' line in the a2-local launch's stdout` (2721).
+No fetch or check line in the app's log.
+
+**`ios-smoke` against B,** 143429533903 (attempt 2) against 143263242170: `TOTAL: tests 61 ... in 30 files` (565), `OK
+on the iOS simulator: all 25 classes ran` (2231), `TOTAL: tests 7 ... in 2 files` (2367), `OK: all 2 classes ran`
+(2370); 68 case names identical; gate lines identical apart from durations; 0 `e:` lines; `w:` lines identical. With
+`jvm`, `jvm-production` and `ios-memory` read from D's attempt 1 (section 11 above), **the engine's counts are
+unchanged on D: jvm 262 in 116; jvm-production 3; ios-smoke 61 and 7 in 32; ios-memory 3, 1 and 1.**
+
+**The planted check: run locally on Linux only, not in CI and not on the simulator.** The revert branch was not pushed:
+the session's permission check refused the push twice, and that decision is with the owner. What exists is the local
+JVM run of section 10, at D's tree with the pin changed to Forager ba4794cb5 (tree e4492647) and restored afterwards from
+a saved copy: 0 `e:` lines, `TOTAL: tests 11, failures 5`, the five at lines 43, 49, 65, 85 and 102 of the copy
+(Forager's 34, 40, 56, 76 and 93):
+- `G2 the card's turn line reads the degrees alone no turn words`: `expected:<[slight left] 10°> but was:<[ahead] 10°>`
+- `the owner's two examples read as the owner wrote them`: `expected:<[slight left] 10°> but was:<[ahead] 10°>`
+- `each band starts at its own constant and ends one degree before the next`: `expected:<SLIGHT> but was:<AHEAD>`
+- `the band is chosen on the rounded degrees so the words and the number shown agree`: `expected:<[slight right] 10°> but was:<[ahead] 10°>`
+- `out-of-range input wraps rather than reading past 180`: `expected:<[slight left] 10°> but was:<[ahead] 10°>`
+
+**Not shown, after this:** the planted check on the simulator and in CI; anything on an iPhone; the app's screens do not
+use the shared code; S5 checks the copies' names, not their assertions, so they can still drift from Forager's.
