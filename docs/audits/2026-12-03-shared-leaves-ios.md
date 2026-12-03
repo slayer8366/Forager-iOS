@@ -343,7 +343,7 @@ The independent review (ebd8388, c63676b) found nothing blocking. The owner's ch
 - So 1e-8 m sits above the arithmetic bound for every case here, and two orders of magnitude above what CI shows. A case
   added later past 1,000 km would need the bound read again.
 
-**CI on 3513b46: green on `shared` and `app`; brouter was still running when this was written.**
+**CI on 3513b46: green on all three workflows** (brouter run 47219891822 success, all four jobs).
 - `shared` run 47219891856: shared-ios 144659032105 and shared-linux 144659032795 success. The comparison printed:
   - metres: 3,236 fields, 11 with different bits, largest difference 1.1641532182693481e-10 m;
   - box degrees: 480 fields, 0 different, largest 0.0;
