@@ -8962,3 +8962,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-03, verbatim choice:** asked which Room line the shared database uses after probes B (2.8.4) and B2 (3.0.3) both matched Android's schema and files crossed both ways, knowing 3.0 means first migrating Forager Android's database code: **"Room 3.0 now"** (rejected: "2.8.4 now, 3.0 later (Recommended)").
 **Consequence:** step 1's database work waits for Forager's Room 3 piece (Forager RECORD -2235, -2236, dispatch 2026-12-03-01). Step 1's pieces that do not touch the database (leaves, the fix rule, the way back) need not wait.
 **Notes:** Written by the planner session by hand. Next free ID -262.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-262
+**Timestamp:** 2026-12-03T03:28:49Z
+**Continues:** 2026-10-28-255, 2026-10-28-254
+**Title:** The review's should-fix 1, 3 and 5 done; `app-shared-3` merged into `app`; Forager's half merged into `pre-main`
+**Linden's fixes** (`app-shared-3` f861771 controls, cb49be0 the reach check fails closed, 460faea 768 rows pinned, 07d0ea5 the branch in `app.yml`, 0b57644 report section 13): each control red over the gate as it was, refused after the fix. Verified by the planner: `shared` 47000806239 and `app` 47000806310 success on 07d0ea5 (the app workflow's first run on the branch); brouter 47000782354 on 460faea success on all four jobs; brouter 46982723815 (should-fix 2) success on attempt 2.
+**Merged by the planner on -255's word:** `app-shared-3` at 0b57644 into `app` with a merge commit, 0c2fe0a, its tree equal to the branch's. On 0c2fe0a: `app` 47023982275 and `shared` 47023982173 success; brouter 47023982171 in progress. Forager PR #519 merged into `pre-main` at e2e7e3f18 (Forager RECORD -2238); `pre-main:shared` equals this pin's tree.
+**Not merged:** `app-k4-xcode` (its own word; it will need `app.yml`'s branch list reconciled), the probe branches, the revert branches.
+**Open:** should-fix 4 (the SF2 lexer's bypasses) for the next piece.
+**Notes:** Written by the planner session by hand. Next free ID -263.
