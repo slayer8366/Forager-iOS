@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
  * The cross-platform comparison of step 1's leaves (dispatch 2026-12-03-shared-leaves-ios; the owner's "Tolerance +
  * decisions", RECORD -246, as the planner carries it). Prints, on each target, one LEAVES line per case with every
  * double as its raw bits, and a LEAVES-COUNT line; tools/leaves-compare.py compares the JVM's lines with the simulator's:
- * metres within 1e-6 m, degrees within 1e-9 degree (bearings on the circle), and every decision exactly (joins found,
+ * metres within 1e-8 m (the owner, RECORD -278), degrees within 1e-9 degree (bearings on the circle), and every decision exactly (joins found,
  * joins on the route, the route's order). Tolerances: docs/audits/2026-12-03-shared-leaves-ios.md, section 3.
  *
  * The points are fractions of a right angle and of half a turn, as CrossPlatformComparisonTest's places are: no place of
