@@ -6,7 +6,7 @@
     tools/shared-compare.py --controls <jvm-results-dir>
 
 Reads the COMPARE lines CrossPlatformComparisonTest prints into its JUnit XML in each folder. Fails (exit 1) unless both
-hold the same rows, as many as the COMPARE-COUNT line says and at least one; every altitude (raw bits in hex) within
+hold the same rows, as many as the COMPARE-COUNT line says and exactly EXPECTED_ROWS; every altitude (raw bits in hex) within
 1e-6 degree of the other side's; every night decision equal; every crossing null on both sides or a millisecond on both,
 within 1000 ms. Every difference is a FAIL line naming the row and the field.
 
@@ -29,6 +29,10 @@ import xml.etree.ElementTree as ET
 CLASS = "com.zynergylabs.forager.app.domain.CrossPlatformComparisonTest"
 ALTITUDE_TOLERANCE = 1e-6
 CROSSING_TOLERANCE_MS = 1000
+# SF-5 (RECORD -255, the owner's "Fix 1, 3, 5, then merge both"): the rows the comparison must read on each target, 6
+# dates x 16 instants x 8 places in CrossPlatformComparisonTest. Stated here only, so a shrunk list is red, not a smaller
+# green; a change to the test's lists changes this line in the same commit.
+EXPECTED_ROWS = 768
 
 
 def read(results):
@@ -49,6 +53,8 @@ def read(results):
             rows[key] = dict(p.split("=", 1) for p in parts[3:])
     if count is None or count != len(rows) or count == 0:
         return None, f"{path}: {len(rows)} rows against COMPARE-COUNT {count}"
+    if len(rows) != EXPECTED_ROWS:
+        return None, f"{path}: {len(rows)} rows, not the {EXPECTED_ROWS} the comparison is pinned to (EXPECTED_ROWS, RECORD -255)"
     return rows, str(path)
 
 
