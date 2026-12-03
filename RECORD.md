@@ -8900,3 +8900,13 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Side effects, Plumb's:** `branches-ignore: ['probe/**']` added to `brouter.yml` on the probe branches only; it triggered `shared` runs 46996909404 and 46997252407, unread.
 **Open for the owner:** the Room line.
 **Notes:** Written by the planner session by hand. Next free ID -257.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-257
+**Timestamp:** 2026-12-03T00:07:40Z
+**Continues:** 2026-10-28-256, 2026-10-28-249
+**Title:** The owner: the shared database stays on Room 2.8.4
+**The owner's words, 2026-12-02, verbatim choice:** **"Stay on 2.8.4 (Recommended)"** (proven by probe B on both platforms; no change to Android's database code; a move to 3.0 can come later as its own piece; rejected: "Probe Room 3.0 first").
+**Notes:** Written by the planner session by hand. Next free ID -258.
