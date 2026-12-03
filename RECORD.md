@@ -9011,3 +9011,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Forager:** PR #520 merged (Room 3.0.3, no schema change; Forager RECORD -2243). The S22 upgrade check is required before Forager's `pre-main` reaches `main`.
 **The owner's words, 2026-12-03, verbatim choice:** **"Leaves + shared database (Recommended)"** (R-1's steps C and the Forager half of H; rejected: "Leaves only first", "Shared database first"). Both Forager halves dispatched (Forager RECORD -2245, -2246); the iOS halves (pin, test copies) follow each.
 **Notes:** Written by the planner session by hand. Next free ID -266.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-266
+**Timestamp:** 2026-12-03T12:53:49Z
+**Continues:** 2026-10-28-264, 2026-10-28-263
+**Title:** CI cache merged into `app`; `app` made the default branch; only `app` to write
+**Plumb's report:** `docs/audits/2026-12-03-ci-dependency-cache.md` on `ci-cache` (2061f86 the change, `actions/cache` keyed per job; 55f4c6f evidence). Verified by the planner: cold and warm runs 47055359767, 47055359835, 47055359725 success; offline runs 47065366785, 47065366567, 47065366676 success with `--offline` and the dependency hosts blocked. Every gate line and test count equal to the cold baseline; no task from cache. About 5.3 GB per branch. Correction: T8 was A1's decision (RECORD -201), not A2's; and this repository alone had 15 failed download jobs on 2026-12-02 and -03.
+**The owner's words, 2026-12-03, verbatim choices:** "Delete them (Recommended)" (`ci-cache-offline-check` and its 11 cache entries; done by the planner); **"Merge; make app the default (Recommended)"**: merge `ci-cache` into `app`, then set `app` as the default branch so only `app` writes and every branch and PR reads it (rejected: "Merge as built", "Hold").
+**Done by the planner:** `ci-cache` at 55f4c6f merged into `app`, 76ca334, tree equal; the repository's default branch set to `app`.
+**Next:** Plumb restricts cache saves to pushes to `app` (today every branch writes); `ci-cache`'s own 11 entries deleted once `app` has written its set.
+**Notes:** Written by the planner session by hand. Next free ID -267.
