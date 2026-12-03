@@ -9107,3 +9107,31 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-03, verbatim choice:** **"One SQLite: androidx's (Recommended)"**: `sqlite3.c.o` stripped from MapLibre's static library at build time by a scripted, gated step, so Room and MapLibre both use androidx's 3.50.1 (rejected: "One SQLite: MapLibre's", "Rename one copy").
 **Carried:** MapLibre on 3.50.1 is shown only by the map gates on the simulator.
 **Notes:** Written by the planner session by hand. Next free ID -274.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-274
+**Timestamp:** 2026-12-03T19:57:00Z
+**Continues:** 2026-10-28-273
+**Title:** One SQLite in the app; the owner accepts a narrowed gate; `app-shared-db` merged into `app`
+**Linden's build:** `app-shared-db` 8e5f907 (T), 2effff4 (C: `tools/strip-maplibre-sqlite.sh` after every framework link, refusing unless exactly MapLibre's `sqlite3.c.o` and androidx's `sqlite3.o` are found), 1d16289 (a gate correction), dd5fbcb (report section 7). Control `app-shared-db-strip-control` 731dac8, never merged.
+**What the planner verified:** at 1d16289 app 47175997494 and shared 47175997365 success; app-bundle 144501882958: "ForagerApp.debug.dylib: _sqlite3_ defined 269, undefined 0", "SQLite source ids in the app's code: androidx 3.50.1 2, MapLibre Native's 3.45.3 0", "duplicate-symbol lines in the app's link: 0", "A2: style loaded"; the strip control 47172357476 failure; brouter 47172329114 on 2effff4 success. Framework +809,352 bytes against 5dd99dd.
+**The gate correction:** a gate added in this piece (948e881) counted only code symbols as defined; it now counts data symbols too and names 18 functions androidx's build omits (cinterop bridges name them); any other unresolved name still fails; the app's link must still leave no `_sqlite3_` undefined.
+**The owner's words, 2026-12-03, verbatim choice:** **"Accept and merge (Recommended)"** (rejected: "Review the gate first").
+**Merged by the planner:** `app-shared-db` at dd5fbcb into `app`, 7dcbc9e, tree equal.
+**Carried:** MapLibre on SQLite 3.50.1 is shown only by its gates on the simulator; the iosArm64 framework is never linked in CI.
+**Notes:** Written by the planner session by hand. Next free ID -275.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-275
+**Timestamp:** 2026-12-03T19:57:20Z
+**Continues:** 2026-10-28-274, 2026-10-28-267
+**Title:** Step 1's leaves on iOS: the pin at Forager `pre-main` 3ee68aaa5, the leaves' tests copied, GeoDistance compared across platforms
+**Change:** on `app-shared-leaves` from `app`: both pin files at 3ee68aaa5; test copies; a cross-platform comparison.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** T red, C green on all three workflows; the comparison and its control; the planted revert red on the simulator as on Android.
+**Dispatch-file:** docs/dispatches/2026-12-03-shared-leaves-ios.md (Linden Caliper).
+**Notes:** Written by the planner session by hand. Next free ID -276.
