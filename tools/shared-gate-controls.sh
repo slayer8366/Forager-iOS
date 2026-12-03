@@ -6,6 +6,12 @@
 #   tools/shared-gate-controls.sh <workdir> <gradle-log> <android-dir> <compile-task>...
 #
 # S1  tools/shared-reach.py: (a) app.yml without 'shared/**'; (b) the engine's build script naming :shared.
+# SF2 tools/shared-reach.py again: a positive control (the real tree's scripts, unplanted, pass), and V1 to V7, the seven
+#     ways to depend on :shared of the second piece's review, each planted in its own copy and each refused.
+# SF-3 (RECORD -255; review 2026-12-02-shared-third-piece-review.md): tools/shared-reach.py once more, brouter.yml's push
+#     ignore list reshaped and settings.gradle.kts naming :shared, each in its own copy and each refused: R, the review's
+#     reproduction (the list in flow form); Q, the key quoted; I, the key indented differently; G, the shared/ lines
+#     written as globs that still cover shared/.
 # S5  tools/android-test-names.py on <android-dir> (from tools/fetch-android-tests.sh): (a) a misspelt Android test
 #     name in the map; (b) a misspelt Android class.
 # S6  tools/shared-tests.py on JUnit XML written here for the map's classes: (a) a mapped test failed on both sides
@@ -65,11 +71,32 @@ nl='
 '
 rows() { grep -vE '^(#|[[:space:]]*$)' "$map"; }
 
+# copy_tree <dir>: the two workflows, and every tracked *.kts, *.gradle and *.toml outside shared/ at its own path
+# (SF2: the gate reads all of them, so a copy of two would hide what it misses).
 copy_tree() {
-  mkdir -p "$1/.github/workflows" "$1/brouter"
+  mkdir -p "$1/.github/workflows"
   cp .github/workflows/app.yml .github/workflows/brouter.yml "$1/.github/workflows/"
-  cp brouter/build.gradle.kts "$1/brouter/"
-  cp build.gradle.kts "$1/"
+  git ls-files -z -- '*.kts' '*.gradle' '*.toml' | while IFS= read -r -d '' f; do
+    case $f in shared/*) continue ;; esac
+    mkdir -p "$1/$(dirname "$f")"
+    cp "$f" "$1/$f"
+  done
+}
+
+# expect_at <name> <file> <command...>: as expect, and the FAIL line must start "FAIL: <file>:" and say it names :shared.
+expect_at() {
+  local name=$1 file=$2 out code line
+  shift 2
+  out=$("$@" 2>&1)
+  code=$?
+  printf '%s\n' "$out" | sed 's/^/  /'
+  line=$(printf '%s\n' "$out" | grep -F -- "FAIL: $file:" | grep -F -- " names :shared while brouter.yml ignores" | head -n 1)
+  if [ "$code" = 1 ] && [ -n "$line" ]; then
+    echo "OK: the control '$name' was refused (exit 1): $line"
+  else
+    echo "FAIL: the control '$name' was not refused as it must be (exit $code; expected a FAIL line naming $file and :shared)"
+    status=1
+  fi
 }
 
 echo "== S1 (a): app.yml without 'shared/**'"
@@ -82,6 +109,78 @@ echo "== S1 (b): the engine's build script names :shared"
 copy_tree "$work/s1b"
 printf '\ndependencies { "commonMainImplementation"(project(":shared")) }\n' >> "$work/s1b/brouter/build.gradle.kts"
 expect "S1 the engine depends on :shared" "names :shared while brouter.yml ignores" python3 -I "$here/shared-reach.py" "$work/s1b"
+
+echo "== SF2 positive: a copy of the real tree's build scripts, unplanted, passes"
+copy_tree "$work/sf2p"
+out=$(python3 -I "$here/shared-reach.py" "$work/sf2p" 2>&1)
+code=$?
+printf '%s\n' "$out" | sed 's/^/  /'
+if [ "$code" = 0 ] && printf '%s\n' "$out" | grep -q '^OK: '; then
+  echo "OK: the SF2 positive control: the unplanted copy passed (exit 0)"
+else
+  echo "FAIL: the SF2 positive control: the unplanted copy did not pass (exit $code)"
+  status=1
+fi
+
+# sf2 <name> <file> <text>: appends <text> to <file> (created if absent) in a fresh copy; the gate must refuse it there.
+sf2() {
+  copy_tree "$work/$1"
+  mkdir -p "$(dirname "$work/$1/$2")"
+  printf '\n%s\n' "$3" >> "$work/$1/$2"
+  expect_at "$1" "$2" python3 -I "$here/shared-reach.py" "$work/$1"
+}
+# SF2 (dispatch 2026-12-02-shared-third-piece-ios): the review's seven ways to depend on :shared, each in its own copy.
+echo "== SF2 V1: project(\":shared\") in app/build.gradle.kts"
+sf2 V1 app/build.gradle.kts 'dependencies { "commonMainImplementation"(project(":shared")) }'
+echo "== SF2 V2: project(path = \":shared\") in settings.gradle.kts"
+sf2 V2 settings.gradle.kts 'gradle.beforeProject { if (path == ":brouter") dependencies.add("commonMainImplementation", project(path = ":shared")) }'
+echo "== SF2 V3: projects.shared in a new brouter/engine-deps.gradle.kts"
+sf2 V3 brouter/engine-deps.gradle.kts 'dependencies { "commonMainImplementation"(projects.shared) }'
+echo "== SF2 V4: project(\":shared:x\") in brouter/build.gradle.kts"
+sf2 V4 brouter/build.gradle.kts 'dependencies { "commonMainImplementation"(project(":shared:x")) }'
+echo "== SF2 V5: project(\":\" + \"shared\") in brouter/build.gradle.kts"
+sf2 V5 brouter/build.gradle.kts 'dependencies { "commonMainImplementation"(project(":" + "shared")) }'
+echo "== SF2 V6: project(\":sh\" + \"ared\") across two lines in a new Groovy gradle/engine.gradle"
+sf2 V6 gradle/engine.gradle 'dependencies { commonMainImplementation project(":sh" +
+    "ared") }'
+echo "== SF2 V7: a file dependency on a shared/ jar in brouter/build.gradle.kts"
+sf2 V7 brouter/build.gradle.kts 'dependencies { "commonMainImplementation"(files("../shared/build/libs/x.jar")) }'
+
+# sf3 <name> <want> <python-regex> <replacement>: in a fresh copy, brouter.yml's text matching <python-regex> (exactly
+# once, or the control is FAIL) becomes <replacement>, and settings.gradle.kts gets a line naming :shared. The gate must
+# refuse it: with a FAIL line holding <want> if given, else (expect_at) one naming settings.gradle.kts and :shared.
+sf3() {
+  copy_tree "$work/$1"
+  if python3 -I -c '
+import re, sys
+path, pattern, new = sys.argv[1], sys.argv[2], sys.argv[3]
+text = open(path, encoding="utf-8").read()
+found = len(re.findall(pattern, text, flags=re.M | re.S))
+if found != 1:
+    print(f"the text to plant matches {found} times in {path}, not once")
+    sys.exit(1)
+open(path, "w", encoding="utf-8").write(re.sub(pattern, lambda m: new, text, flags=re.M | re.S))
+' "$work/$1/.github/workflows/brouter.yml" "$3" "$4"; then
+    printf '\nval a = project(":shared")\n' >> "$work/$1/settings.gradle.kts"
+    if [ -n "$2" ]; then
+      expect "$1" "$2" python3 -I "$here/shared-reach.py" "$work/$1"
+    else
+      expect_at "$1" settings.gradle.kts python3 -I "$here/shared-reach.py" "$work/$1"
+    fi
+  else
+    echo "FAIL: the control could not be planted in $work/$1/.github/workflows/brouter.yml"
+    status=1
+  fi
+}
+echo "== SF-3 R: the review's reproduction, brouter.yml's push paths-ignore in flow form, settings.gradle.kts naming :shared"
+sf3 SF3-R "brouter.yml: the gate cannot read" '^    paths-ignore:\n.*?(?=^  pull_request:)' "    paths-ignore: ['docs/**', 'shared/src/**']$nl"
+echo "== SF-3 Q: the key quoted, 'paths-ignore':"
+sf3 SF3-Q "brouter.yml: the gate cannot read" '^    paths-ignore:$' "    'paths-ignore':"
+echo "== SF-3 I: the key indented six spaces, as its entries"
+sf3 SF3-I "brouter.yml: the gate cannot read" '^    paths-ignore:$' "      paths-ignore:"
+echo "== SF-3 G: the three shared/ lines written as globs that still cover shared/"
+sf3 SF3-G "" "^      - 'shared/src/\*\*'\n      - 'shared/forager.pin'\n      - 'shared/test-map.tsv'\n" \
+  "      - '*/src/**'$nl      - '*/forager.pin'$nl      - '*/test-map.tsv'$nl"
 
 echo "== S5 (a): a misspelt Android test name in the map"
 cp "$map" "$work/s5a.tsv"
@@ -161,5 +260,5 @@ if plant "$work/s7b.log" "> Task :shared:compileTestKotlinJvm$nl" ""; then
   expect "S7 test compile absent" "no header for :shared:compileTestKotlinJvm" bash "$here/compile-gate.sh" "$work/s7b.log" "$@"
 fi
 
-if [ "$status" = 0 ]; then echo "OK: every control of the S1, S5, S6 and S7 gates behaved"; else echo "FAIL: the gates' controls"; fi
+if [ "$status" = 0 ]; then echo "OK: every control of the S1, SF2, SF-3, S5, S6 and S7 gates behaved"; else echo "FAIL: the gates' controls"; fi
 exit $status

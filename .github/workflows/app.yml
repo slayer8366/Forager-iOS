@@ -18,7 +18,9 @@ on:
     # app-shared-1 added for the first shared piece, stacked on app-a2-2 (RECORD -234, dispatch 2026-12-01-shared-first-piece-ios).
     # app-shared-2 added for the first piece's should-fix items and the second shared piece (RECORD -238, dispatch
     # 2026-12-01-shared-second-piece-ios).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2]
+    # app-shared-3 added for the third shared piece, so the app runs on its pin move (RECORD -255, the review's should-fix 1,
+    # docs/audits/2026-12-02-shared-third-piece-review.md).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3]
     paths:
       - 'app/**'
       - 'build.gradle.kts'

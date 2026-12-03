@@ -23,6 +23,7 @@ on:
       - 'tools/shared-reach.py'
       - 'tools/shared-own-sources-control.sh'
       - 'tools/shared-gate-controls.sh'
+      - 'tools/shared-compare.py'
       - '.github/workflows/app.yml'
       - '.github/workflows/brouter.yml'
       - 'brouter/build.gradle.kts'
@@ -31,6 +32,11 @@ on:
       - 'gradle/**'
       - 'gradle.properties'
       - 'gradlew'
+      # SF2 (dispatch 2026-12-02-shared-third-piece-ios): tools/shared-reach.py reads every *.kts, *.gradle and *.toml
+      # outside shared/, so a change to any of them runs it.
+      - '**/*.kts'
+      - '**/*.gradle'
+      - '**/*.toml'
       - '.github/workflows/shared.yml'
 
 permissions:
@@ -40,6 +46,10 @@ env:
   SHARED_CLASSES: >-
     com.zynergylabs.forager.app.domain.SoilMoistureScaleTest
     com.zynergylabs.forager.app.domain.NavigationWordsTest
+    com.zynergylabs.forager.app.domain.CivilTwilightTest
+    com.zynergylabs.forager.app.domain.SunCrossingTest
+    com.zynergylabs.forager.app.domain.EpochMillisTest
+    com.zynergylabs.forager.app.domain.CrossPlatformComparisonTest
 
 jobs:
   # Linux: the fetch's controls, the module's three compiles (no iOS link on Linux) and its JVM tests.
@@ -66,7 +76,7 @@ jobs:
       - name: Gating - the fetch script's mutations (stamp, commit and .git checks), each turning its control red
         if: ${{ !cancelled() }}
         run: bash tools/fetch-shared-mutations.sh shared/forager.pin "$RUNNER_TEMP/fetch-shared-mutations"
-      - name: Gating - S1, a push changing only shared/ runs every workflow whose result it could change
+      - name: Gating - S1 and SF2, a push changing only shared/ runs every workflow whose result it could change
         if: ${{ !cancelled() }}
         run: python3 -I tools/shared-reach.py .
       - name: Gating - S5, the map's Android classes and test names are Forager's at the pinned commit
@@ -96,7 +106,7 @@ jobs:
       - name: Gating - S3's control, a main source file of this repository's own refused by the build
         if: ${{ !cancelled() }}
         run: bash tools/shared-own-sources-control.sh build/shared-own-sources-control.log
-      - name: Gating - the controls of the S1, S5, S6 and S7 gates
+      - name: Gating - the controls of the S1, SF2, S5, S6 and S7 gates
         if: ${{ !cancelled() }}
         run: >-
           bash tools/shared-gate-controls.sh "$RUNNER_TEMP/shared-gate-controls" build/shared-linux.log
@@ -155,6 +165,17 @@ jobs:
         run: >-
           python3 -I tools/shared-tests.py shared/test-map.tsv
           shared/build/test-results/jvmTest shared/build/test-results/iosSimulatorArm64Test
+      # The owner's "Tolerance + decisions" (RECORD -246): CrossPlatformComparisonTest's lines on this job's JVM against
+      # the simulator's; altitudes within 1e-6 degree, crossings within 1000 ms, decisions and nulls exactly.
+      - name: Gating - the cross-platform comparison, the JVM against the iOS simulator
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 -I tools/shared-compare.py
+          shared/build/test-results/jvmTest shared/build/test-results/iosSimulatorArm64Test
+      # Its controls: an altitude moved past 1e-6, a crossing past 1000 ms and a flipped decision, each refused.
+      - name: Gating - the comparison's controls, each planted difference refused
+        if: ${{ !cancelled() }}
+        run: python3 -I tools/shared-compare.py --controls shared/build/test-results/jvmTest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

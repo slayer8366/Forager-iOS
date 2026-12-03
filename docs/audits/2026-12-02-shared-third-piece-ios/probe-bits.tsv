@@ -1,0 +1,773 @@
+# The probe's sunAltitudeDegrees results, raw IEEE 754 bits in hex, side by side (branch app-shared-3-probe, 79fbb91).
+# jvm_x64: shared run 46958286395 attempt 2, job shared-linux 143756445503 (Temurin 21.0.13, Linux x64).
+# jvm_arm64 and simulator: the same run, job shared-ios 143738737931 (macos-26-arm64, Temurin 21.0.13 aarch64;
+# iosSimulatorArm64, Xcode 26.0.1; simulator-checked). Places in words; dates as printed (year-month-day), minutes after UTC midnight.
+date	minute	place	jvm_x64	jvm_arm64	simulator	isNight	all_equal
+2026-3-20	0	the equator on the prime meridian	c05605bb52325026	c05605bb52325026	c05605bb52325026	true	yes
+2026-3-20	0	the equator a quarter turn east	bffe52a19cc8c880	bffe52a19cc8c880	bffe52a19cc8c840	false	no
+2026-3-20	0	a third of the way to the north pole, on the prime meridian	c04e17d97a4a099c	c04e17d97a4a099c	c04e17d97a4a09a0	true	no
+2026-3-20	0	halfway to the north pole, a quarter turn west	3ff2b671b6f64640	3ff2b671b6f64640	3ff2b671b6f64640	false	yes
+2026-3-20	0	two thirds of the way to the north pole, a third of a quarter turn east	c03a672a301992cc	c03a672a301992cc	c03a672a301992cc	true	yes
+2026-3-20	0	halfway to the south pole, a half turn west	40469ad0ca16704e	40469ad0ca16704e	40469ad0ca16704e	false	yes
+2026-3-20	0	the north pole	bfced7d31cf46c00	bfced7d31cf46c00	bfced7d31cf46c00	false	yes
+2026-3-20	0	the south pole	3fced7d31cf46a00	3fced7d31cf46a00	3fced7d31cf46c00	false	no
+2026-3-20	90	the equator on the prime meridian	c05158ed7a72cffe	c05158ed7a72cffe	c05158ed7a72cffe	true	yes
+2026-3-20	90	the equator a quarter turn east	40349bf8e985f6f8	40349bf8e985f6f8	40349bf8e985f6f8	false	yes
+2026-3-20	90	a third of the way to the north pole, on the prime meridian	c04b2b6af7944f08	c04b2b6af7944f08	c04b2b6af7944f08	true	yes
+2026-3-20	90	halfway to the north pole, a quarter turn west	c02d23ed303ab820	c02d23ed303ab820	c02d23ed303ab820	true	yes
+2026-3-20	90	two thirds of the way to the north pole, a third of a quarter turn east	c032b28138301da4	c032b28138301da4	c032b28138301da4	true	yes
+2026-3-20	90	halfway to the south pole, a half turn west	4044d299304d0ed1	4044d299304d0ed1	4044d299304d0ed1	false	yes
+2026-3-20	90	the north pole	bfcbae1d50a0ca00	bfcbae1d50a0ca00	bfcbae1d50a0ca00	false	yes
+2026-3-20	90	the south pole	3fcbae1d50a0c800	3fcbae1d50a0c800	3fcbae1d50a0ca00	false	no
+2026-3-20	180	the equator on the prime meridian	c047715c282b1b08	c047715c282b1b08	c047715c282b1b08	true	yes
+2026-3-20	180	the equator a quarter turn east	40458e8ed0bbae18	40458e8ed0bbae18	40458e8ed0bbae18	false	yes
+2026-3-20	180	a third of the way to the north pole, on the prime meridian	c043aaf642717320	c043aaf642717320	c043aaf642717320	true	yes
+2026-3-20	180	halfway to the north pole, a quarter turn west	c03d0dd90793d528	c03d0dd90793d528	c03d0dd90793d528	true	yes
+2026-3-20	180	two thirds of the way to the north pole, a third of a quarter turn east	c021097513329550	c021097513329550	c021097513329548	true	no
+2026-3-20	180	halfway to the south pole, a half turn west	403f3c16ffc6babc	403f3c16ffc6babc	403f3c16ffc6babc	false	yes
+2026-3-20	180	the north pole	bfc8846cfa6b3200	bfc8846cfa6b3200	bfc8846cfa6b3200	false	yes
+2026-3-20	180	the south pole	3fc8846cfa6b3000	3fc8846cfa6b3000	3fc8846cfa6b3200	false	no
+2026-3-20	270	the equator on the prime meridian	c03861991230569c	c03861991230569c	c03861991230569c	true	yes
+2026-3-20	270	the equator a quarter turn east	4050678f25fd02ca	4050678f25fd02ca	4050678f25fd02ca	false	yes
+2026-3-20	270	a third of the way to the north pole, on the prime meridian	c035093fd9aac954	c035093fd9aac954	c035093fd9aac950	true	no
+2026-3-20	270	halfway to the north pole, a quarter turn west	c0441fc984619b78	c0441fc984619b78	c0441fc984619b78	true	yes
+2026-3-20	270	two thirds of the way to the north pole, a third of a quarter turn east	40054a5131587860	40054a5131587860	40054a5131587880	false	no
+2026-3-20	270	halfway to the south pole, a half turn west	40311852648a085c	40311852648a085c	40311852648a0860	false	no
+2026-3-20	270	the north pole	bfc55ac24f4af800	bfc55ac24f4af800	bfc55ac24f4af800	false	yes
+2026-3-20	270	the south pole	3fc55ac24f4af800	3fc55ac24f4af800	3fc55ac24f4af800	false	yes
+2026-3-20	360	the equator on the prime meridian	bffe07155b3f3100	bffe07155b3f3100	bffe07155b3f3100	false	yes
+2026-3-20	360	the equator a quarter turn east	4056078b8f22b2e4	4056078b8f22b2e4	4056078b8f22b2e4	false	yes
+2026-3-20	360	a third of the way to the north pole, on the prime meridian	bffb241a83dbc0c0	bffb241a83dbc0c0	bffb241a83dbc0c0	false	yes
+2026-3-20	360	halfway to the north pole, a quarter turn west	c0468e3fcd703d9c	c0468e3fcd703d9c	c0468e3fcd703d9c	true	yes
+2026-3-20	360	two thirds of the way to the north pole, a third of a quarter turn east	402b02bcb569a840	402b02bcb569a840	402b02bcb569a848	false	no
+2026-3-20	360	halfway to the south pole, a half turn west	3ff6d6db253a5bc0	3ff6d6db253a5bc0	3ff6d6db253a5bc0	false	yes
+2026-3-20	360	the north pole	bfc2311d84339600	bfc2311d84339600	bfc2311d84339600	false	yes
+2026-3-20	360	the south pole	3fc2311d84339600	3fc2311d84339600	3fc2311d84339600	false	yes
+2026-3-20	450	the equator on the prime meridian	4034a0ba05b8da74	4034a0ba05b8da74	4034a0ba05b8da78	false	no
+2026-3-20	450	the equator a quarter turn east	405157cb8417063e	405157cb8417063e	405157cb8417063e	false	yes
+2026-3-20	450	a third of the way to the north pole, on the prime meridian	4031b3d099266ef8	4031b3d099266ef8	4031b3d099266efc	false	no
+2026-3-20	450	halfway to the north pole, a quarter turn west	c044c5e1eb73d39c	c044c5e1eb73d39c	c044c5e1eb73d39c	true	yes
+2026-3-20	450	two thirds of the way to the north pole, a third of a quarter turn east	4036a0c152ac5b20	4036a0c152ac5b20	4036a0c152ac5b24	false	no
+2026-3-20	450	halfway to the south pole, a half turn west	c02cadad0cf57d70	c02cadad0cf57d70	c02cadad0cf57d70	true	yes
+2026-3-20	450	the north pole	bfbe0efd9c255800	bfbe0efd9c255800	bfbe0efd9c255400	false	no
+2026-3-20	450	the south pole	3fbe0efd9c255400	3fbe0efd9c255400	3fbe0efd9c255800	false	no
+2026-3-20	540	the equator on the prime meridian	404590f39c0a2fd1	404590f39c0a2fd1	404590f39c0a2fcf	false	no
+2026-3-20	540	the equator a quarter turn east	40476f0776e542b6	40476f0776e542b6	40476f0776e542b6	false	yes
+2026-3-20	540	a third of the way to the north pole, on the prime meridian	40421fbdedff7abe	40421fbdedff7abe	40421fbdedff7abe	false	yes
+2026-3-20	540	halfway to the north pole, a quarter turn west	c03f248af4c39d48	c03f248af4c39d48	c03f248af4c39d40	true	no
+2026-3-20	540	two thirds of the way to the north pole, a third of a quarter turn east	403c7ece73fe7a9e	403c7ece73fe7a9e	403c7ece73fe7a9e	false	yes
+2026-3-20	540	halfway to the south pole, a half turn west	c03cd5df22d7f33c	c03cd5df22d7f33c	c03cd5df22d7f33c	true	yes
+2026-3-20	540	the north pole	bfb7bbccc3abf000	bfb7bbccc3abf000	bfb7bbccc3abec00	false	no
+2026-3-20	540	the south pole	3fb7bbccc3abf000	3fb7bbccc3abf000	3fb7bbccc3abf000	false	yes
+2026-3-20	630	the equator on the prime meridian	405068c53c920143	405068c53c920140	405068c53c920143	false	no
+2026-3-20	630	the equator a quarter turn east	40385ce403fb027c	40385ce403fb028c	40385ce403fb0280	false	no
+2026-3-20	630	a third of the way to the north pole, on the prime meridian	404a039989ba6561	404a039989ba655f	404a039989ba6561	false	no
+2026-3-20	630	halfway to the north pole, a quarter turn west	c03102701d6ca67c	c03102701d6ca680	c03102701d6ca67c	true	no
+2026-3-20	630	two thirds of the way to the north pole, a third of a quarter turn east	403dc5b2c96db214	403dc5b2c96db218	403dc5b2c96db218	false	no
+2026-3-20	630	halfway to the south pole, a half turn west	c04404e83e2fe8d0	c04404e83e2fe8cc	c04404e83e2fe8d0	true	no
+2026-3-20	630	the north pole	bfb168a8e8cbb800	bfb168a8e8cbb800	bfb168a8e8cbb400	false	no
+2026-3-20	630	the south pole	3fb168a8e8cbb400	3fb168a8e8cbb400	3fb168a8e8cbb800	false	no
+2026-3-20	720	the equator on the prime meridian	4056090a356a2fad	4056090a356a2fad	4056090a356a2fad	false	yes
+2026-3-20	720	the equator a quarter turn east	3ffdbb616a17ae80	3ffdbb616a17ae80	3ffdbb616a17ae80	false	yes
+2026-3-20	720	a third of the way to the north pole, on the prime meridian	404df3caab0fcdce	404df3caab0fcdce	404df3caab0fcdce	false	yes
+2026-3-20	720	halfway to the north pole, a quarter turn west	bff583065ae51e00	bff583065ae51e00	bff583065ae51e00	false	yes
+2026-3-20	720	two thirds of the way to the north pole, a third of a quarter turn east	403a1e778c75558c	403a1e778c75558c	403a1e778c75558c	false	yes
+2026-3-20	720	halfway to the south pole, a half turn west	c046769ae0f7a5b8	c046769ae0f7a5b8	c046769ae0f7a5bc	true	no
+2026-3-20	720	the north pole	bfa62b24eaa03000	bfa62b24eaa03000	bfa62b24eaa03000	false	yes
+2026-3-20	720	the south pole	3fa62b24eaa03000	3fa62b24eaa03000	3fa62b24eaa03000	false	yes
+2026-3-20	810	the equator on the prime meridian	405156a19878fce2	405156a19878fce2	405156a19878fce2	false	yes
+2026-3-20	810	the equator a quarter turn east	c034a57904b4f064	c034a57904b4f064	c034a57904b4f064	true	yes
+2026-3-20	810	a third of the way to the north pole, on the prime meridian	404b0f4eddaf8ec3	404b0f4eddaf8ec3	404b0f4eddaf8ec3	false	yes
+2026-3-20	810	halfway to the north pole, a quarter turn west	402cd91875e72128	402cd91875e72128	402cd91875e72130	false	no
+2026-3-20	810	two thirds of the way to the north pole, a third of a quarter turn east	403277c08718b218	403277c08718b21c	403277c08718b21c	false	no
+2026-3-20	810	halfway to the south pole, a half turn west	c044b4ad5c01d294	c044b4ad5c01d294	c044b4ad5c01d294	true	yes
+2026-3-20	810	the north pole	bf930a274becd000	bf930a274becd000	bf930a274becc000	false	no
+2026-3-20	810	the south pole	3f930a274becd000	3f930a274becd000	3f930a274becd000	false	yes
+2026-3-20	900	the equator on the prime meridian	40476cabc5937240	40476cabc5937240	40476cabc593723f	false	no
+2026-3-20	900	the equator a quarter turn east	c045935434f24c84	c045935434f24c84	c045935434f24c84	true	yes
+2026-3-20	900	a third of the way to the north pole, on the prime meridian	4043980c7187a072	4043980c7187a072	4043980c7187a072	false	yes
+2026-3-20	900	halfway to the north pole, a quarter turn west	403ced1a32ac421e	403ced1a32ac421e	403ced1a32ac421e	false	yes
+2026-3-20	900	two thirds of the way to the north pole, a third of a quarter turn east	4020ad34a0ddd928	4020ad34a0ddd928	4020ad34a0ddd928	false	yes
+2026-3-20	900	halfway to the south pole, a half turn west	c03f0f9256b58fec	c03f0f9256b58fec	c03f0f9256b58ff4	true	no
+2026-3-20	900	the north pole	3f7907094753c000	3f7907094753c000	3f7907094753c000	false	yes
+2026-3-20	900	the south pole	bf7907094753c000	bf7907094753c000	bf7907094753c000	false	yes
+2026-3-20	990	the equator on the prime meridian	40385827db4639e4	40385827db4639e4	40385827db4639e4	false	yes
+2026-3-20	990	the equator a quarter turn east	c05069f5aca67e2a	c05069f5aca67e2a	c05069f5aca67e2a	true	yes
+2026-3-20	990	a third of the way to the north pole, on the prime meridian	4034ee9fc6a353cc	4034ee9fc6a353cc	4034ee9fc6a353cc	false	yes
+2026-3-20	990	halfway to the north pole, a quarter turn west	4044118107907fd1	4044118107907fd1	4044118107907fd1	false	yes
+2026-3-20	990	two thirds of the way to the north pole, a third of a quarter turn east	c00661992abd6ee0	c00661992abd6ee0	c00661992abd6ee0	false	yes
+2026-3-20	990	halfway to the south pole, a half turn west	c030f8358c73f4c8	c030f8358c73f4c8	c030f8358c73f4c8	true	yes
+2026-3-20	990	the north pole	3f9f8d715d2c4000	3f9f8d715d2c4000	3f9f8d715d2c4000	false	yes
+2026-3-20	990	the south pole	bf9f8d715d2c4000	bf9f8d715d2c4000	bf9f8d715d2c3000	false	no
+2026-3-20	1080	the equator on the prime meridian	3ffd6f875a158400	3ffd6f875a158400	3ffd6f875a158400	false	yes
+2026-3-20	1080	the equator a quarter turn east	c0560a3427d7854c	c0560a3427d7854c	c0560a3427d7854c	true	yes
+2026-3-20	1080	a third of the way to the north pole, on the prime meridian	3ff9ef6b05b7af00	3ff9ef6b05b7af00	3ff9ef6b05b7af40	false	no
+2026-3-20	1080	halfway to the north pole, a quarter turn west	40468352a9922f9c	40468352a9922f9c	40468352a9922f9c	false	yes
+2026-3-20	1080	two thirds of the way to the north pole, a third of a quarter turn east	c02b32d9e56cd5c8	c02b32d9e56cd5c8	c02b32d9e56cd5c8	true	yes
+2026-3-20	1080	halfway to the south pole, a half turn west	bff570cbe7d5da80	bff570cbe7d5da80	bff570cbe7d5da80	false	yes
+2026-3-20	1080	the north pole	3fac6c7217afa800	3fac6c7217afa800	3fac6c7217afb000	false	no
+2026-3-20	1080	the south pole	bfac6c7217afb000	bfac6c7217afb000	bfac6c7217afb000	false	yes
+2026-3-20	1170	the equator on the prime meridian	c034aa35cd7aea00	c034aa35cd7aea00	c034aa35cd7aea00	true	yes
+2026-3-20	1170	the equator a quarter turn east	c051556fc35c285a	c051556fc35c285a	c051556fc35c285a	true	yes
+2026-3-20	1170	a third of the way to the north pole, on the prime meridian	c031c0e1ec259270	c031c0e1ec259270	c031c0e1ec259270	true	yes
+2026-3-20	1170	halfway to the north pole, a quarter turn west	4044bfd0896d7379	4044bfd0896d7379	4044bfd0896d7379	false	yes
+2026-3-20	1170	two thirds of the way to the north pole, a third of a quarter turn east	c036acf46ce4f54c	c036acf46ce4f54c	c036acf46ce4f548	true	no
+2026-3-20	1170	halfway to the south pole, a half turn west	402cc888b858a2e8	402cc888b858a2e8	402cc888b858a2e8	false	yes
+2026-3-20	1170	the north pole	3fb489064870a800	3fb489064870a800	3fb489064870ac00	false	no
+2026-3-20	1170	the south pole	bfb489064870a800	bfb489064870a800	bfb489064870a800	false	yes
+2026-3-20	1260	the equator on the prime meridian	c04595b08e417ab4	c04595b08e417ab4	c04595b08e417ab4	true	yes
+2026-3-20	1260	the equator a quarter turn east	c0476a4922e14cf0	c0476a4922e14cf0	c0476a4922e14cf0	true	yes
+2026-3-20	1260	a third of the way to the north pole, on the prime meridian	c042227c4e2c426a	c042227c4e2c426a	c042227c4e2c426a	true	yes
+2026-3-20	1260	halfway to the north pole, a quarter turn west	403f21c39d942c38	403f21c39d942c38	403f21c39d942c38	false	yes
+2026-3-20	1260	two thirds of the way to the north pole, a third of a quarter turn east	c03c7d49ad2cf03c	c03c7d49ad2cf03c	c03c7d49ad2cf034	true	no
+2026-3-20	1260	halfway to the south pole, a half turn west	403cd8ee0ab5fad4	403cd8ee0ab5fad0	403cd8ee0ab5fad0	false	no
+2026-3-20	1260	the north pole	3fbadbc3a3763800	3fbadbc3a3763800	3fbadbc3a3763800	false	yes
+2026-3-20	1260	the south pole	bfbadbc3a3763800	bfbadbc3a3763800	bfbadbc3a3763800	false	yes
+2026-3-20	1350	the equator on the prime meridian	c0506b206d3b109e	c0506b206d3b109e	c0506b206d3b10a0	true	no
+2026-3-20	1350	the equator a quarter turn east	c0385364b22b2bec	c0385364b22b2bec	c0385364b22b2bec	true	yes
+2026-3-20	1350	a third of the way to the north pole, on the prime meridian	c049ffed2b1676f4	c049ffed2b1676f4	c049ffed2b1676f4	true	yes
+2026-3-20	1350	halfway to the north pole, a quarter turn west	403107b3f174c2d4	403107b3f174c2d4	403107b3f174c2d4	false	yes
+2026-3-20	1350	two thirds of the way to the north pole, a third of a quarter turn east	c03db569b72bf73c	c03db569b72bf73c	c03db569b72bf73c	true	yes
+2026-3-20	1350	halfway to the south pole, a half turn west	4043ff6b5f82d17d	4043ff6b5f82d17d	4043ff6b5f82d17d	false	yes
+2026-3-20	1350	the north pole	3fc0973859a66e00	3fc0973859a66e00	3fc0973859a67000	false	no
+2026-3-20	1350	the south pole	bfc0973859a67000	bfc0973859a67000	bfc0973859a67000	false	yes
+2026-6-21	0	the equator on the prime meridian	c050a3bfce401c2c	c050a3bfce401c2c	c050a3bfce401c2c	true	yes
+2026-6-21	0	the equator a quarter turn east	bfd92ee3b2b62900	bfd92ee3b2b62900	bfd92ee3b2b62900	false	yes
+2026-6-21	0	a third of the way to the north pole, on the prime meridian	c04247c4e53011bc	c04247c4e53011c0	c04247c4e53011bc	true	no
+2026-6-21	0	halfway to the north pole, a quarter turn west	4030a00aa7d48a20	4030a00aa7d48a20	4030a00aa7d48a20	false	yes
+2026-6-21	0	two thirds of the way to the north pole, a third of a quarter turn east	c00901a87d6b5200	c00901a87d6b5200	c00901a87d6b5200	false	yes
+2026-6-21	0	halfway to the south pole, a half turn west	40358fa87863413c	40358fa87863413c	40358fa87863413c	false	yes
+2026-6-21	0	the north pole	4037700e266760d8	4037700e266760d8	4037700e266760d8	false	yes
+2026-6-21	0	the south pole	c037700e266760dc	c037700e266760dc	c037700e266760dc	true	yes
+2026-6-21	90	the equator on the prime meridian	c04d1ef37abe5cb0	c04d1ef37abe5cb0	c04d1ef37abe5cb0	true	yes
+2026-6-21	90	the equator a quarter turn east	403429e99642bd50	403429e99642bd50	403429e99642bd50	false	yes
+2026-6-21	90	a third of the way to the north pole, on the prime meridian	c040419b5d552756	c040419b5d552756	c040419b5d552756	true	yes
+2026-6-21	90	halfway to the north pole, a quarter turn west	400132c72ec54fa0	400132c72ec54fa0	400132c72ec54fa0	false	yes
+2026-6-21	90	two thirds of the way to the north pole, a third of a quarter turn east	400ca5fd1781ac00	400ca5fd1781ac00	400ca5fd1781ac20	false	no
+2026-6-21	90	halfway to the south pole, a half turn west	4032a96dfd88cee8	4032a96dfd88cee8	4032a96dfd88cee8	false	yes
+2026-6-21	90	the north pole	4037701713268cb4	4037701713268cb4	4037701713268cb8	false	no
+2026-6-21	90	the south pole	c037701713268cb8	c037701713268cb8	c037701713268cb8	true	yes
+2026-6-21	180	the equator on the prime meridian	c04468e6956afb0c	c04468e6956afb0c	c04468e6956afb08	true	no
+2026-6-21	180	the equator a quarter turn east	404409d11b6d3c6e	404409d11b6d3c6e	404409d11b6d3c6d	false	no
+2026-6-21	180	a third of the way to the north pole, on the prime meridian	c0358b67124a0b18	c0358b67124a0b18	c0358b67124a0b18	true	yes
+2026-6-21	180	halfway to the north pole, a quarter turn west	c0240a21849ebf48	c0240a21849ebf48	c0240a21849ebf48	true	yes
+2026-6-21	180	two thirds of the way to the north pole, a third of a quarter turn east	4029b246216a3a10	4029b246216a3a10	4029b246216a3a10	false	yes
+2026-6-21	180	halfway to the south pole, a half turn west	4024da1763d6afe0	4024da1763d6afe0	4024da1763d6afe0	false	yes
+2026-6-21	180	the north pole	4037701e3c459150	4037701e3c459150	4037701e3c459150	false	yes
+2026-6-21	180	the south pole	c037701e3c459154	c037701e3c459154	c037701e3c459154	true	yes
+2026-6-21	270	the equator on the prime meridian	c034f3d75708ae04	c034f3d75708ae04	c034f3d75708ae04	true	yes
+2026-6-21	270	the equator a quarter turn east	404cd51f29966809	404cd51f29966809	404cd51f29966809	false	yes
+2026-6-21	270	a third of the way to the north pole, on the prime meridian	c0197283286d7840	c0197283286d7840	c0197283286d7840	true	yes
+2026-6-21	270	halfway to the north pole, a quarter turn west	c0326ef5c093cd4c	c0326ef5c093cd4c	c0326ef5c093cd4c	true	yes
+2026-6-21	270	two thirds of the way to the north pole, a third of a quarter turn east	4037a1c355bb7fe0	4037a1c355bb7fe0	4037a1c355bb7fe0	false	yes
+2026-6-21	270	halfway to the south pole, a half turn west	bffa09d6b3c84e40	bffa09d6b3c84e40	bffa09d6b3c84e40	false	yes
+2026-6-21	270	the north pole	40377023a1c68b0c	40377023a1c68b0c	40377023a1c68b0c	false	yes
+2026-6-21	270	the south pole	c0377023a1c68b10	c0377023a1c68b10	c0377023a1c68b0c	true	no
+2026-6-21	360	the equator on the prime meridian	bfd9fb58ae10b500	bfd9fb58ae10b500	bfd9fb58ae10b500	false	yes
+2026-6-21	360	the equator a quarter turn east	4050a3b59eaedc1e	4050a3b59eaedc1e	4050a3b59eaedc1e	false	yes
+2026-6-21	360	a third of the way to the north pole, on the prime meridian	402639ce24a41bf8	402639ce24a41bf0	402639ce24a41bf8	false	no
+2026-6-21	360	halfway to the north pole, a quarter turn west	c0358f8aa0b80490	c0358f8aa0b80494	c0358f8aa0b80490	true	no
+2026-6-21	360	two thirds of the way to the north pole, a third of a quarter turn east	404166dee9bdbe7c	404166dee9bdbe7c	404166dee9bdbe7c	false	yes
+2026-6-21	360	halfway to the south pole, a half turn west	c030094ed5c3b540	c030094ed5c3b53c	c030094ed5c3b53c	true	no
+2026-6-21	360	the north pole	4037702743abc43c	4037702743abc43c	4037702743abc43c	false	yes
+2026-6-21	360	the south pole	c037702743abc440	c037702743abc43c	c037702743abc43c	true	no
+2026-6-21	450	the equator on the prime meridian	403426bf55d29fac	403426bf55d29fac	403426bf55d29fac	false	yes
+2026-6-21	450	the equator a quarter turn east	404d2010fb3d21cc	404d2010fb3d21cc	404d2010fb3d21cc	false	yes
+2026-6-21	450	a third of the way to the north pole, on the prime meridian	403dd11026ca39ac	403dd11026ca39ac	403dd11026ca39ac	false	yes
+2026-6-21	450	halfway to the north pole, a quarter turn west	c032aa41e80002c0	c032aa41e80002c0	c032aa41e80002bc	true	no
+2026-6-21	450	two thirds of the way to the north pole, a third of a quarter turn east	404676ede9994380	404676ede9994380	404676ede9994380	false	yes
+2026-6-21	450	halfway to the south pole, a half turn west	c03fa89af91f53cc	c03fa89af91f53cc	c03fa89af91f53cc	true	yes
+2026-6-21	450	the north pole	4037702921f7b514	4037702921f7b514	4037702921f7b518	false	no
+2026-6-21	450	the south pole	c037702921f7b518	c037702921f7b518	c037702921f7b518	true	yes
+2026-6-21	540	the equator on the prime meridian	404408526a1866ac	404408526a1866ac	404408526a1866ac	false	yes
+2026-6-21	540	the equator a quarter turn east	40446a5f9b581247	40446a5f9b581247	40446a5f9b581247	false	yes
+2026-6-21	540	a third of the way to the north pole, on the prime meridian	404891d3c92a02a7	404891d3c92a02a7	404891d3c92a02a7	false	yes
+2026-6-21	540	halfway to the north pole, a quarter turn west	c024dd3d5e605320	c024dd3d5e605320	c024dd3d5e605320	true	yes
+2026-6-21	540	two thirds of the way to the north pole, a third of a quarter turn east	4049efabfd7388f5	4049efabfd7388f5	4049efabfd7388f3	false	no
+2026-6-21	540	halfway to the south pole, a half turn west	c047b6644f7fbd24	c047b6644f7fbd24	c047b6644f7fbd24	true	yes
+2026-6-21	540	the north pole	403770293cad03bc	403770293cad03bc	403770293cad03bc	false	yes
+2026-6-21	540	the south pole	c03770293cad03b8	c03770293cad03b8	c03770293cad03b8	true	yes
+2026-6-21	630	the equator on the prime meridian	404cd3f3e3b4c51d	404cd3f3e3b4c51e	404cd3f3e3b4c51c	false	no
+2026-6-21	630	the equator a quarter turn east	4034f6fce70e5d28	4034f6fce70e5d28	4034f6fce70e5d2c	false	no
+2026-6-21	630	a third of the way to the north pole, on the prime meridian	4051213b9aae45cc	4051213b9aae45cc	4051213b9aae45cc	false	yes
+2026-6-21	630	halfway to the north pole, a quarter turn west	3ff9e8bd57968780	3ff9e8bd57968740	3ff9e8bd57968780	false	no
+2026-6-21	630	two thirds of the way to the north pole, a third of a quarter turn east	404a8d930ea280e3	404a8d930ea280e3	404a8d930ea280e3	false	yes
+2026-6-21	630	halfway to the south pole, a half turn west	c04ebd892060c618	c04ebd892060c618	c04ebd892060c618	true	yes
+2026-6-21	630	the north pole	4037702793ce8430	4037702793ce842c	4037702793ce8430	false	no
+2026-6-21	630	the south pole	c037702793ce8430	c037702793ce842c	c037702793ce842c	true	no
+2026-6-21	720	the equator on the prime meridian	4050a3b25e8bdaf4	4050a3b25e8bdaf4	4050a3b25e8bdaf4	false	yes
+2026-6-21	720	the equator a quarter turn east	3fdac7b57fbc1200	3fdac7b57fbc1200	3fdac7b57fbc1300	false	no
+2026-6-21	720	a third of the way to the north pole, on the prime meridian	4054db3a75caaa16	4054db3a75caaa16	4054db3a75caaa16	false	yes
+2026-6-21	720	halfway to the north pole, a quarter turn west	403006f35626d1a0	403006f35626d1a0	403006f35626d1a0	false	yes
+2026-6-21	720	two thirds of the way to the north pole, a third of a quarter turn east	4048049ecdb02365	4048049ecdb02365	4048049ecdb02365	false	yes
+2026-6-21	720	halfway to the south pole, a half turn west	c0511bd48b1c22de	c0511bd48b1c22de	c0511bd48b1c22de	true	yes
+2026-6-21	720	the north pole	40377024275f385c	40377024275f385c	40377024275f385c	false	yes
+2026-6-21	720	the south pole	c0377024275f385c	c0377024275f385c	c0377024275f3858	true	no
+2026-6-21	810	the equator on the prime meridian	404d21381934aa94	404d21381934aa94	404d21381934aa94	false	yes
+2026-6-21	810	the equator a quarter turn east	c034239a0a1ae694	c034239a0a1ae694	c034239a0a1ae694	true	yes
+2026-6-21	810	a third of the way to the north pole, on the prime meridian	4051528a3d35278b	4051528a3d35278c	4051528a3d35278b	false	no
+2026-6-21	810	halfway to the north pole, a quarter turn west	403fa61f3407bea2	403fa61f3407bea2	403fa61f3407bea2	false	yes
+2026-6-21	810	two thirds of the way to the north pole, a third of a quarter turn east	404366c4e1fc8a72	404366c4e1fc8a72	404366c4e1fc8a72	false	yes
+2026-6-21	810	halfway to the south pole, a half turn west	c04efab182f35904	c04efab182f35904	c04efab182f35904	true	yes
+2026-6-21	810	the north pole	4037701ef7625014	4037701ef7625018	4037701ef7625018	false	no
+2026-6-21	810	the south pole	c037701ef7625014	c037701ef7625018	c037701ef7625014	true	no
+2026-6-21	900	the equator on the prime meridian	40446bdda7fb76c5	40446bdda7fb76c5	40446bdda7fb76c5	false	yes
+2026-6-21	900	the equator a quarter turn east	c04406d91443a498	c04406d91443a498	c04406d91443a498	true	yes
+2026-6-21	900	a third of the way to the north pole, on the prime meridian	4048f6e118215517	4048f6e118215517	4048f6e118215517	false	yes
+2026-6-21	900	halfway to the north pole, a quarter turn west	4047b52e3c29a77a	4047b52e3c29a77a	4047b52e3c29a77a	false	yes
+2026-6-21	900	two thirds of the way to the north pole, a third of a quarter turn east	403bd336859caf36	403bd336859caf36	403bd336859caf36	false	yes
+2026-6-21	900	halfway to the south pole, a half turn west	c04805ff3f63d94c	c04805ff3f63d94c	c04805ff3f63d950	true	no
+2026-6-21	900	the north pole	4037701803db2914	4037701803db2914	4037701803db2914	false	yes
+2026-6-21	900	the south pole	c037701803db2910	c037701803db2910	c037701803db2910	true	yes
+2026-6-21	990	the equator on the prime meridian	4034fa269de75bbc	4034fa269de75bbc	4034fa269de75bbc	false	yes
+2026-6-21	990	the equator a quarter turn east	c04cd2d2604cf134	c04cd2d2604cf134	c04cd2d2604cf134	true	yes
+2026-6-21	990	a third of the way to the north pole, on the prime meridian	403e9759c9ef0962	403e9759c9ef0962	403e9759c9ef0962	false	yes
+2026-6-21	990	halfway to the north pole, a quarter turn west	404ebc933dfe16f2	404ebc933dfe16f2	404ebc933dfe16f2	false	yes
+2026-6-21	990	two thirds of the way to the north pole, a third of a quarter turn east	4030c168cae1b2d8	4030c168cae1b2d8	4030c168cae1b2d8	false	yes
+2026-6-21	990	halfway to the south pole, a half turn west	c04026c3dbb939c2	c04026c3dbb939c2	c04026c3dbb939c6	true	no
+2026-6-21	990	the north pole	4037700f4ccd4ee0	4037700f4ccd4ee0	4037700f4ccd4ee0	false	yes
+2026-6-21	990	the south pole	c037700f4ccd4edc	c037700f4ccd4edc	c037700f4ccd4edc	true	yes
+2026-6-21	1080	the equator on the prime meridian	3fdb93f4bfc30e00	3fdb93f4bfc30e00	3fdb93f4bfc30f00	false	no
+2026-6-21	1080	the equator a quarter turn east	c050a3b60dc50eba	c050a3b60dc50ebc	c050a3b60dc50eba	true	no
+2026-6-21	1080	a third of the way to the north pole, on the prime meridian	4027b454826d3f48	4027b454826d3f48	4027b454826d3f48	false	yes
+2026-6-21	1080	halfway to the north pole, a quarter turn west	40511bc989929826	40511bc989929826	40511bc989929826	false	yes
+2026-6-21	1080	two thirds of the way to the north pole, a third of a quarter turn east	401b3021df437c70	401b3021df437c60	401b3021df437c70	false	no
+2026-6-21	1080	halfway to the south pole, a half turn west	c030a71615de9584	c030a71615de9584	c030a71615de9584	true	yes
+2026-6-21	1080	the north pole	40377004d23c7aec	40377004d23c7aec	40377004d23c7af0	false	no
+2026-6-21	1080	the south pole	c0377004d23c7af0	c0377004d23c7af0	c0377004d23c7af0	true	yes
+2026-6-21	1170	the equator on the prime meridian	c0342079c80be184	c0342079c80be184	c0342079c80be184	true	yes
+2026-6-21	1170	the equator a quarter turn east	c04d2268ce91ea80	c04d2268ce91ea80	c04d2268ce91ea80	true	yes
+2026-6-21	1170	a third of the way to the north pole, on the prime meridian	c016c15ec62dd370	c016c15ec62dd370	c016c15ec62dd360	false	no
+2026-6-21	1170	halfway to the north pole, a quarter turn west	404efb882003a808	404efb882003a808	404efb882003a808	false	yes
+2026-6-21	1170	two thirds of the way to the north pole, a third of a quarter turn east	bfef7c71db926080	bfef7c71db926080	bfef7c71db926080	false	yes
+2026-6-21	1170	halfway to the south pole, a half turn west	c001644fbe7e73c0	c001644fbe7e73c0	c001644fbe7e73c0	false	yes
+2026-6-21	1170	the north pole	40376ff8942c9494	40376ff8942c9494	40376ff8942c9494	false	yes
+2026-6-21	1170	the south pole	c0376ff8942c9494	c0376ff8942c9494	c0376ff8942c9494	true	yes
+2026-6-21	1260	the equator on the prime meridian	c044056523287514	c044056523287514	c044056523287514	true	yes
+2026-6-21	1260	the equator a quarter turn east	c0446d60b1d6331c	c0446d60b1d6331c	c0446d60b1d63320	true	no
+2026-6-21	1260	a third of the way to the north pole, on the prime meridian	c034feb90f3740ec	c034feb90f3740ec	c034feb90f3740ec	true	yes
+2026-6-21	1260	halfway to the north pole, a quarter turn west	4048071ee4368317	4048071ee4368317	4048071ee4368319	false	no
+2026-6-21	1260	two thirds of the way to the north pole, a third of a quarter turn east	c0166adbc105a0d0	c0166adbc105a0d0	c0166adbc105a0d0	false	yes
+2026-6-21	1260	halfway to the south pole, a half turn west	402400ad334320f8	402400ad334320f8	402400ad33432100	false	no
+2026-6-21	1260	the north pole	40376fea92a1b100	40376fea92a1b100	40376fea92a1b100	false	yes
+2026-6-21	1260	the south pole	c0376fea92a1b100	c0376fea92a1b100	c0376fea92a1b100	true	yes
+2026-6-21	1350	the equator on the prime meridian	c04cd1baa51c39a0	c04cd1baa51c39a0	c04cd1baa51c39a0	true	yes
+2026-6-21	1350	the equator a quarter turn east	c034fd54665d66a0	c034fd54665d66a0	c034fd54665d66a0	true	yes
+2026-6-21	1350	a third of the way to the north pole, on the prime meridian	c04017a6d3a0d880	c04017a6d3a0d880	c04017a6d3a0d87c	true	no
+2026-6-21	1350	halfway to the north pole, a quarter turn west	404027ed8cb7920a	404027ed8cb7920a	404027ed8cb7920a	false	yes
+2026-6-21	1350	two thirds of the way to the north pole, a third of a quarter turn east	c019758326584820	c019758326584830	c019758326584820	true	no
+2026-6-21	1350	halfway to the south pole, a half turn west	40326c72d4288fc0	40326c72d4288fc0	40326c72d4288fc0	false	yes
+2026-6-21	1350	the north pole	40376fdacda0132c	40376fdacda0132c	40376fdacda0132c	false	yes
+2026-6-21	1350	the south pole	c0376fdacda0132c	c0376fdacda0132c	c0376fdacda0132c	true	yes
+2026-9-22	0	the equator on the prime meridian	c0560beaa1ba9002	c0560beaa1ba9002	c0560beaa1ba9002	true	yes
+2026-9-22	0	the equator a quarter turn east	3ffc55efe0382640	3ffc55efe0382640	3ffc55efe0382640	false	yes
+2026-9-22	0	a third of the way to the north pole, on the prime meridian	c04dc7df3bb06644	c04dc7df3bb06644	c04dc7df3bb06644	true	yes
+2026-9-22	0	halfway to the north pole, a quarter turn west	bfef34849a389100	bfef34849a389100	bfef34849a389100	false	yes
+2026-9-22	0	two thirds of the way to the north pole, a third of a quarter turn east	c038c7e8cd720458	c038c7e8cd720458	c038c7e8cd720458	true	yes
+2026-9-22	0	halfway to the south pole, a half turn west	40464a62cf84d9c1	40464a62cf84d9c1	40464a62cf84d9c1	false	yes
+2026-9-22	0	the north pole	3fd91153f2d0a000	3fd91153f2d0a000	3fd91153f2d0a000	false	yes
+2026-9-22	0	the south pole	bfd91153f2d0a100	bfd91153f2d0a100	bfd91153f2d0a000	false	no
+2026-9-22	90	the equator on the prime meridian	c0506e223a1e55f8	c0506e223a1e55f8	c0506e223a1e55f8	true	yes
+2026-9-22	90	the equator a quarter turn east	403846a926859490	403846a926859490	403846a926859490	false	yes
+2026-9-22	90	a third of the way to the north pole, on the prime meridian	c049eabb5dd7653c	c049eabb5dd7653c	c049eabb5dd7653c	true	yes
+2026-9-22	90	halfway to the north pole, a quarter turn west	c030a123d9d39c20	c030a123d9d39c20	c030a123d9d39c20	true	yes
+2026-9-22	90	two thirds of the way to the north pole, a third of a quarter turn east	c030a427ccc387a4	c030a427ccc387a4	c030a427ccc387a0	true	no
+2026-9-22	90	halfway to the south pole, a half turn west	4043e5a6fae74c82	4043e5a6fae74c82	4043e5a6fae74c82	false	yes
+2026-9-22	90	the north pole	3fd78310a243e700	3fd78310a243e700	3fd78310a243e700	false	yes
+2026-9-22	90	the south pole	bfd78310a243e800	bfd78310a243e800	bfd78310a243e700	false	no
+2026-9-22	180	the equator on the prime meridian	c0459bc55071a6e4	c0459bc55071a6e4	c0459bc55071a6e8	true	no
+2026-9-22	180	the equator a quarter turn east	404763f73ef4d874	404763f73ef4d876	404763f73ef4d876	false	no
+2026-9-22	180	a third of the way to the north pole, on the prime meridian	c042145a7b587b8a	c042145a7b587b8a	c042145a7b587b8a	true	yes
+2026-9-22	180	halfway to the north pole, a quarter turn west	c03ebc17a09e85a4	c03ebc17a09e85a4	c03ebc17a09e85a8	true	no
+2026-9-22	180	two thirds of the way to the north pole, a third of a quarter turn east	c0191022dde5b170	c0191022dde5b170	c0191022dde5b170	true	yes
+2026-9-22	180	halfway to the south pole, a half turn west	403caee780a583b2	403caee780a583b2	403caee780a583ae	false	no
+2026-9-22	180	the north pole	3fd5f4c84f75f000	3fd5f4c84f75f000	3fd5f4c84f75f100	false	no
+2026-9-22	180	the south pole	bfd5f4c84f75f100	bfd5f4c84f75f100	bfd5f4c84f75f100	false	yes
+2026-9-22	270	the equator on the prime meridian	c034b649d7d5ea04	c034b649d7d5ea04	c034b649d7d5ea00	true	no
+2026-9-22	270	the equator a quarter turn east	40515241a0e99fa4	40515241a0e99fa4	40515241a0e99fa4	false	yes
+2026-9-22	270	a third of the way to the north pole, on the prime meridian	c031ab1a5f9c0394	c031ab1a5f9c0394	c031ab1a5f9c0394	true	yes
+2026-9-22	270	halfway to the north pole, a quarter turn west	c0448da18c2b02cc	c0448da18c2b02cc	c0448da18c2b02cc	true	yes
+2026-9-22	270	two thirds of the way to the north pole, a third of a quarter turn east	40139f30506ec7e0	40139f30506ec7e0	40139f30506ec7e0	false	yes
+2026-9-22	270	halfway to the south pole, a half turn west	402c7fe59d726a68	402c7fe59d726a68	402c7fe59d726a68	false	yes
+2026-9-22	270	the north pole	3fd4667b13148100	3fd4667b13148100	3fd4667b13148100	false	yes
+2026-9-22	270	the south pole	bfd4667b13148100	bfd4667b13148100	bfd4667b13148100	false	yes
+2026-9-22	360	the equator on the prime meridian	3ffcb0897dfc2540	3ffcb0897dfc2540	3ffcb0897dfc2580	false	no
+2026-9-22	360	the equator a quarter turn east	40560bb4253c74af	40560bb4253c74af	40560bb4253c74af	false	yes
+2026-9-22	360	a third of the way to the north pole, on the prime meridian	3ffb338e7f90ff80	3ffb338e7f90ff80	3ffb338e7f90ff80	false	yes
+2026-9-22	360	halfway to the north pole, a quarter turn west	c04656bd3f51f79c	c04656bd3f51f79c	c04656bd3f51f7a0	true	no
+2026-9-22	360	two thirds of the way to the north pole, a third of a quarter turn east	402f135958876210	402f135958876210	402f135958876210	false	yes
+2026-9-22	360	halfway to the south pole, a half turn west	bff79dfd07152e00	bff79dfd07152e00	bff79dfd07152dc0	false	no
+2026-9-22	360	the north pole	3fd2d82905ce4700	3fd2d82905ce4700	3fd2d82905ce4700	false	yes
+2026-9-22	360	the south pole	bfd2d82905ce4800	bfd2d82905ce4800	bfd2d82905ce4700	false	no
+2026-9-22	450	the equator on the prime meridian	40384c61297b5c08	40384c61297b5c08	40384c61297b5c08	false	yes
+2026-9-22	450	the equator a quarter turn east	40506ccbe43426be	40506ccbe43426be	40506ccbe43426be	false	yes
+2026-9-22	450	a third of the way to the north pole, on the prime meridian	4035057a5b373d1c	4035057a5b373d1c	4035057a5b373d1c	false	yes
+2026-9-22	450	halfway to the north pole, a quarter turn west	c043f019d65195b8	c043f019d65195b8	c043f019d65195b8	true	yes
+2026-9-22	450	two thirds of the way to the north pole, a third of a quarter turn east	40383642c0ff9778	40383642c0ff9778	40383642c0ff9778	false	yes
+2026-9-22	450	halfway to the south pole, a half turn west	c0311d955733ebb4	c0311d955733ebb4	c0311d955733ebb0	true	no
+2026-9-22	450	the north pole	3fd149d24053e900	3fd149d24053e900	3fd149d24053ea00	false	no
+2026-9-22	450	the south pole	bfd149d24053e900	bfd149d24053e900	bfd149d24053e800	false	no
+2026-9-22	540	the equator on the prime meridian	404766dc79f55756	404766dc79f55756	404766dc79f55756	false	yes
+2026-9-22	540	the equator a quarter turn east	40459900e5a16534	40459900e5a16534	40459900e5a16534	false	yes
+2026-9-22	540	a third of the way to the north pole, on the prime meridian	4043a769cc71fe21	4043a769cc71fe21	4043a769cc71fe21	false	yes
+2026-9-22	540	halfway to the north pole, a quarter turn west	c03cbfb959e9b148	c03cbfb959e9b148	c03cbfb959e9b148	true	yes
+2026-9-22	540	two thirds of the way to the north pole, a third of a quarter turn east	403d5fc0470acb60	403d5fc0470acb60	403d5fc0470acb60	false	yes
+2026-9-22	540	halfway to the south pole, a half turn west	c03f3bb40c2c8c28	c03f3bb40c2c8c28	c03f3bb40c2c8c28	true	yes
+2026-9-22	540	the north pole	3fcf76edb6b05800	3fcf76edb6b05800	3fcf76edb6b05800	false	yes
+2026-9-22	540	the south pole	bfcf76edb6b05800	bfcf76edb6b05800	bfcf76edb6b05800	false	yes
+2026-9-22	630	the equator on the prime meridian	405153bf475c0dbc	405153bf475c0dbc	405153bf475c0dbc	false	yes
+2026-9-22	630	the equator a quarter turn east	4034b0adfe6bffb4	4034b0adfe6bffb4	4034b0adfe6bffb8	false	no
+2026-9-22	630	a third of the way to the north pole, on the prime meridian	404b269185f7c936	404b269185f7c936	404b269185f7c936	false	yes
+2026-9-22	630	halfway to the north pole, a quarter turn west	c02c9c92582b7ab0	c02c9c92582b7ab0	c02c9c92582b7aa8	true	no
+2026-9-22	630	two thirds of the way to the north pole, a third of a quarter turn east	403dc9288bd21e2a	403dc9288bd21e2a	403dc9288bd21e2a	false	yes
+2026-9-22	630	halfway to the south pole, a half turn west	c044cfc6f9512754	c044cfc6f9512754	c044cfc6f9512754	true	yes
+2026-9-22	630	the north pole	3fcc5a2ddf1c6400	3fcc5a2ddf1c6400	3fcc5a2ddf1c6400	false	yes
+2026-9-22	630	the south pole	bfcc5a2ddf1c6200	bfcc5a2ddf1c6200	bfcc5a2ddf1c6200	false	yes
+2026-9-22	720	the equator on the prime meridian	40560b24dbd0bfb1	40560b24dbd0bfb1	40560b24dbd0bfb1	false	yes
+2026-9-22	720	the equator a quarter turn east	bffd0b03f7bfc240	bffd0b03f7bfc240	bffd0b03f7bfc200	false	no
+2026-9-22	720	a third of the way to the north pole, on the prime meridian	404e12d50bf5d089	404e12d50bf5d089	404e12d50bf5d088	false	no
+2026-9-22	720	halfway to the north pole, a quarter turn west	3ff6c42e3163db80	3ff6c42e3163db80	3ff6c42e3163dbc0	false	no
+2026-9-22	720	two thirds of the way to the north pole, a third of a quarter turn east	403954db3fc996c4	403954db3fc996c4	403954db3fc996c4	false	yes
+2026-9-22	720	halfway to the south pole, a half turn west	c046958c40c0aad0	c046958c40c0aad0	c046958c40c0aad0	true	yes
+2026-9-22	720	the north pole	3fc93d652b574800	3fc93d652b574800	3fc93d652b574800	false	yes
+2026-9-22	720	the south pole	bfc93d652b574800	bfc93d652b574800	bfc93d652b574800	false	yes
+2026-9-22	810	the equator on the prime meridian	40506b6ff2ed0674	40506b6ff2ed0674	40506b6ff2ed0674	false	yes
+2026-9-22	810	the equator a quarter turn east	c0385212aa3fdff0	c0385212aa3fdff0	c0385212aa3fdff0	true	yes
+2026-9-22	810	a third of the way to the north pole, on the prime meridian	404a1fd1a9f4c5c0	404a1fd1a9f4c5c0	404a1fd1a9f4c5c0	false	yes
+2026-9-22	810	halfway to the north pole, a quarter turn west	40310f00a6d2a524	40310f00a6d2a524	40310f00a6d2a524	false	yes
+2026-9-22	810	two thirds of the way to the north pole, a third of a quarter turn east	40311c97df6ba404	40311c97df6ba404	40311c97df6ba404	false	yes
+2026-9-22	810	halfway to the south pole, a half turn west	c04423777d77dba8	c04423777d77dba8	c04423777d77dba8	true	yes
+2026-9-22	810	the north pole	3fc62093cccd8400	3fc62093cccd8400	3fc62093cccd8400	false	yes
+2026-9-22	810	the south pole	bfc62093cccd8400	bfc62093cccd8400	bfc62093cccd8400	false	yes
+2026-9-22	900	the equator on the prime meridian	40459638389f6f82	40459638389f6f82	40459638389f6f82	false	yes
+2026-9-22	900	the equator a quarter turn east	c04769bb21efde2c	c04769bb21efde2c	c04769bb21efde28	true	no
+2026-9-22	900	a third of the way to the north pole, on the prime meridian	4042370accce10c2	4042370accce10c2	4042370accce10c2	false	yes
+2026-9-22	900	halfway to the north pole, a quarter turn west	403f2a5dcf50532a	403f2a5dcf50532a	403f2a5dcf50532a	false	yes
+2026-9-22	900	two thirds of the way to the north pole, a third of a quarter turn east	401ab0d8f4391140	401ab0d8f4391140	401ab0d8f4391150	false	no
+2026-9-22	900	halfway to the south pole, a half turn west	c03d0dfd50fce2e4	c03d0dfd50fce2e4	c03d0dfd50fce2e4	true	yes
+2026-9-22	900	the north pole	3fc303b9f4f17000	3fc303b9f4f17000	3fc303b9f4f17200	false	no
+2026-9-22	900	the south pole	bfc303b9f4f17200	bfc303b9f4f17200	bfc303b9f4f17000	false	no
+2026-9-22	990	the equator on the prime meridian	4034ab0fbc557bd8	4034ab0fbc557bd8	4034ab0fbc557bd8	false	yes
+2026-9-22	990	the equator a quarter turn east	c05155356256a6d6	c05155356256a6d6	c05155356256a6d6	true	yes
+2026-9-22	990	a third of the way to the north pole, on the prime meridian	4031dd17ea77e0bc	4031dd17ea77e0bc	4031dd17ea77e0bc	false	yes
+2026-9-22	990	halfway to the north pole, a quarter turn west	4044c4fbc042d3c4	4044c4fbc042d3c4	4044c4fbc042d3c4	false	yes
+2026-9-22	990	two thirds of the way to the north pole, a third of a quarter turn east	c0122b72054d7450	c0122b72054d7450	c0122b72054d7450	false	yes
+2026-9-22	990	halfway to the south pole, a half turn west	c02d1623b63c0ee0	c02d1623b63c0ee0	c02d1623b63c0ee0	true	yes
+2026-9-22	990	the north pole	3fbfcdafaa6b9000	3fbfcdafaa6b9000	3fbfcdafaa6b9000	false	yes
+2026-9-22	990	the south pole	bfbfcdafaa6b9000	bfbfcdafaa6b9000	bfbfcdafaa6b9000	false	yes
+2026-9-22	1080	the equator on the prime meridian	bffd655db8952d40	bffd655db8952d40	bffd655db8952d40	false	yes
+2026-9-22	1080	the equator a quarter turn east	c0560a3e071563fe	c0560a3e0715640c	c0560a3e071563fe	true	no
+2026-9-22	1080	a third of the way to the north pole, on the prime meridian	bff8a82e9a6cd500	bff8a82e9a6cd500	bff8a82e9a6cd500	false	yes
+2026-9-22	1080	halfway to the north pole, a quarter turn west	4046890356667001	4046890356667001	4046890356667001	false	yes
+2026-9-22	1080	two thirds of the way to the north pole, a third of a quarter turn east	c02e680d77d3ab80	c02e680d77d3ab80	c02e680d77d3ab80	true	yes
+2026-9-22	1080	halfway to the south pole, a half turn west	3ff3a7558046f480	3ff3a7558046f480	3ff3a7558046f480	false	yes
+2026-9-22	1080	the north pole	3fb993db3e232000	3fb993db3e232000	3fb993db3e232000	false	yes
+2026-9-22	1080	the south pole	bfb993db3e232000	bfb993db3e232000	bfb993db3e232000	false	yes
+2026-9-22	1170	the equator on the prime meridian	c03857bd8e347aac	c03857bd8e347aac	c03857bd8e347ab0	true	no
+2026-9-22	1170	the equator a quarter turn east	c0506a0e6f898428	c0506a0e6f898428	c0506a0e6f898428	true	yes
+2026-9-22	1170	a third of the way to the north pole, on the prime meridian	c034dfb1b156c534	c034dfb1b156c534	c034dfb1b156c534	true	yes
+2026-9-22	1170	halfway to the north pole, a quarter turn west	404416e177f1e574	404416e177f1e574	404416e177f1e574	false	yes
+2026-9-22	1170	two thirds of the way to the north pole, a third of a quarter turn east	c037e5ff43051700	c037e5ff43051700	c037e5ff43051700	true	yes
+2026-9-22	1170	halfway to the south pole, a half turn west	4030e3cbb4f1fe8c	4030e3cbb4f1fe8c	4030e3cbb4f1fe90	false	no
+2026-9-22	1170	the north pole	3fb359f708012000	3fb359f708012000	3fb359f708012000	false	yes
+2026-9-22	1170	the south pole	bfb359f708012000	bfb359f708012000	bfb359f708012000	false	yes
+2026-9-22	1260	the equator on the prime meridian	c0476c93279c2f94	c0476c93279c2f94	c0476c93279c2f94	true	yes
+2026-9-22	1260	the equator a quarter turn east	c045936b56bd5064	c045936b56bd5064	c045936b56bd5068	true	no
+2026-9-22	1260	a third of the way to the north pole, on the prime meridian	c043933d08a9691c	c043933d08a96918	c043933d08a9691c	true	no
+2026-9-22	1260	halfway to the north pole, a quarter turn west	403cf68ced60c132	403cf68ced60c132	403cf68ced60c132	false	yes
+2026-9-22	1260	two thirds of the way to the north pole, a third of a quarter turn east	c03d15d281ca5e38	c03d15d281ca5e38	c03d15d281ca5e38	true	yes
+2026-9-22	1260	halfway to the south pole, a half turn west	403f0357387d75fa	403f0357387d75fa	403f0357387d75fa	false	yes
+2026-9-22	1260	the north pole	3faa4006d5f87000	3faa4006d5f87000	3faa4006d5f87000	false	yes
+2026-9-22	1260	the south pole	bfaa4006d5f87000	bfaa4006d5f87800	bfaa4006d5f87000	false	no
+2026-9-22	1350	the equator on the prime meridian	c05156a3e4c2fa26	c05156a3e4c2fa26	c05156a3e4c2fa26	true	yes
+2026-9-22	1350	the equator a quarter turn east	c034a56f2abe1b8c	c034a56f2abe1b8c	c034a56f2abe1b8c	true	yes
+2026-9-22	1350	a third of the way to the north pole, on the prime meridian	c04b0e67c21545d0	c04b0e67c21545d0	c04b0e67c21545d0	true	yes
+2026-9-22	1350	halfway to the north pole, a quarter turn west	402cea1179b788a8	402cea1179b788a8	402cea1179b788a8	false	yes
+2026-9-22	1350	two thirds of the way to the north pole, a third of a quarter turn east	c03d88c7a3e7bd78	c03d88c7a3e7bd78	c03d88c7a3e7bd78	true	yes
+2026-9-22	1350	halfway to the south pole, a half turn west	4044b3acd15d5aa5	4044b3acd15d5aa5	4044b3acd15d5aa5	false	yes
+2026-9-22	1350	the north pole	3f9b98032858f000	3f9b98032858f000	3f9b980328590000	false	no
+2026-9-22	1350	the south pole	bf9b980328590000	bf9b980328590000	bf9b980328590000	false	yes
+2026-12-21	0	the equator on the prime meridian	c050a3c9aeb28a3a	c050a3c9aeb28a3a	c050a3c9aeb28a3a	true	yes
+2026-12-21	0	the equator a quarter turn east	3fdfdd6c51fd6100	3fdfdd6c51fd6100	3fdfdd6c51fd6100	false	yes
+2026-12-21	0	a third of the way to the north pole, on the prime meridian	c054dab0fd00b696	c054dab0fd00b696	c054dab0fd00b696	true	yes
+2026-12-21	0	halfway to the north pole, a quarter turn west	c030b347287ca228	c030b347287ca228	c030b347287ca224	true	no
+2026-12-21	0	two thirds of the way to the north pole, a third of a quarter turn east	c047d87b3ba0ad88	c047d87b3ba0ad88	c047d87b3ba0ad88	true	yes
+2026-12-21	0	halfway to the south pole, a half turn west	40511b8ae3ec7da8	40511b8ae3ec7da8	40511b8ae3ec7da8	false	yes
+2026-12-21	0	the north pole	c0376f54cb0e8e88	c0376f54cb0e8e88	c0376f54cb0e8e84	true	no
+2026-12-21	0	the south pole	40376f54cb0e8e84	40376f54cb0e8e84	40376f54cb0e8e84	false	yes
+2026-12-21	90	the equator on the prime meridian	c04ccd26af8e4174	c04ccd26af8e4174	c04ccd26af8e4174	true	yes
+2026-12-21	90	the equator a quarter turn east	40350a27e0b04898	40350a27e0b04898	40350a27e0b04898	false	yes
+2026-12-21	90	a third of the way to the north pole, on the prime meridian	c0511cb5775991f8	c0511cb5775991f8	c0511cb5775991f8	true	yes
+2026-12-21	90	halfway to the north pole, a quarter turn west	c0402cc6e8c460fc	c0402cc6e8c460fc	c0402cc6e8c460fc	true	yes
+2026-12-21	90	two thirds of the way to the north pole, a third of a quarter turn east	c0432b31ea0fcc58	c0432b31ea0fcc58	c0432b31ea0fcc58	true	yes
+2026-12-21	90	halfway to the south pole, a half turn west	404eb7a8a646f653	404eb7a8a646f653	404eb7a8a646f653	false	yes
+2026-12-21	90	the north pole	c0376f6fa82f7254	c0376f6fa82f7254	c0376f6fa82f7250	true	no
+2026-12-21	90	the south pole	40376f6fa82f7250	40376f6fa82f7250	40376f6fa82f7254	false	no
+2026-12-21	180	the equator on the prime meridian	c043ffea46d2db0c	c043ffea46d2db0c	c043ffea46d2db0c	true	yes
+2026-12-21	180	the equator a quarter turn east	404472f903f0c521	404472f903f0c521	404472f903f0c523	false	no
+2026-12-21	180	a third of the way to the north pole, on the prime meridian	c0488917a0f46f14	c0488917a0f46f14	c0488917a0f46f18	true	no
+2026-12-21	180	halfway to the north pole, a quarter turn west	c0480b695f671a04	c0480b695f671a04	c0480b695f671a04	true	yes
+2026-12-21	180	two thirds of the way to the north pole, a third of a quarter turn east	c03b54058ec4a76c	c03b54058ec4a76c	c03b54058ec4a76c	true	yes
+2026-12-21	180	halfway to the south pole, a half turn west	4047af5deafff836	4047af5deafff836	4047af5deafff836	false	yes
+2026-12-21	180	the north pole	c0376f8883543444	c0376f8883543444	c0376f8883543444	true	yes
+2026-12-21	180	the south pole	40376f8883543444	40376f8883543444	40376f8883543444	false	yes
+2026-12-21	270	the equator on the prime meridian	c03415c5c074a30c	c03415c5c074a30c	c03415c5c074a30c	true	yes
+2026-12-21	270	the equator a quarter turn east	404d266a25cd098e	404d266a25cd098e	404d266a25cd098e	false	yes
+2026-12-21	270	a third of the way to the north pole, on the prime meridian	c03dc0dfaea07d24	c03dc0dfaea07d24	c03dc0dfaea07d24	true	yes
+2026-12-21	270	halfway to the north pole, a quarter turn west	c04efe75c4509264	c04efe75c4509264	c04efe75c4509264	true	yes
+2026-12-21	270	two thirds of the way to the north pole, a third of a quarter turn east	c0304954b044f778	c0304954b044f774	c0304954b044f774	true	no
+2026-12-21	270	halfway to the south pole, a half turn west	403f9af53cd567d2	403f9af53cd567d2	403f9af53cd567d2	false	yes
+2026-12-21	270	the north pole	c0376f9f5c761804	c0376f9f5c761804	c0376f9f5c761804	true	yes
+2026-12-21	270	the south pole	40376f9f5c761804	40376f9f5c761800	40376f9f5c761804	false	no
+2026-12-21	360	the equator on the prime meridian	3fde0c1b93019200	3fde0c1b93019200	3fde0c1b93019200	false	yes
+2026-12-21	360	the equator a quarter turn east	4050a3bc98d80717	4050a3bc98d80717	4050a3bc98d80717	false	yes
+2026-12-21	360	a third of the way to the north pole, on the prime meridian	c0261caf1a5b5190	c0261caf1a5b5190	c0261caf1a5b5190	true	yes
+2026-12-21	360	halfway to the north pole, a quarter turn west	c0511baaf8e2ee6c	c0511baaf8e2ee6c	c0511baaf8e2ee6c	true	yes
+2026-12-21	360	two thirds of the way to the north pole, a third of a quarter turn east	c0199d2f1a488020	c0199d2f1a488020	c0199d2f1a488020	true	yes
+2026-12-21	360	halfway to the south pole, a half turn west	402ffa1572dd8318	402ffa1572dd8318	402ffa1572dd8320	false	no
+2026-12-21	360	the north pole	c0376fb4338ea76c	c0376fb4338ea76c	c0376fb4338ea768	true	no
+2026-12-21	360	the south pole	40376fb4338ea768	40376fb4338ea768	40376fb4338ea768	false	yes
+2026-12-21	450	the equator on the prime meridian	403502ee31eca158	403502ee31eca158	403502ee31eca158	false	yes
+2026-12-21	450	the equator a quarter turn east	404ccfb030e21125	404ccfb030e21125	404ccfb030e21125	false	yes
+2026-12-21	450	a third of the way to the north pole, on the prime meridian	4019a44a321fb420	4019a44a321fb420	4019a44a321fb420	false	yes
+2026-12-21	450	halfway to the north pole, a quarter turn west	c04eb9e691a60ca0	c04eb9e691a60ca0	c04eb9e691a60ca0	true	yes
+2026-12-21	450	two thirds of the way to the north pole, a third of a quarter turn east	3ff41e92b9617cc0	3ff41e92b9617cc0	3ff41e92b9617cc0	false	yes
+2026-12-21	450	halfway to the south pole, a half turn west	3ff9669fabdd4b80	3ff9669fabdd4b80	3ff9669fabdd4b80	false	yes
+2026-12-21	450	the north pole	c0376fc70897b278	c0376fc70897b278	c0376fc70897b278	true	yes
+2026-12-21	450	the south pole	40376fc70897b27c	40376fc70897b27c	40376fc70897b27c	false	yes
+2026-12-21	540	the equator on the prime meridian	40446f8b7b391fbf	40446f8b7b391fbf	40446f8b7b391fbf	false	yes
+2026-12-21	540	the equator a quarter turn east	4044033eb479fe23	4044033eb479fe23	4044033eb479fe23	false	yes
+2026-12-21	540	a third of the way to the north pole, on the prime meridian	403594e61b3a82cc	403594e61b3a82cc	403594e61b3a82cc	false	yes
+2026-12-21	540	halfway to the north pole, a quarter turn west	c047b22db91b9cfc	c047b22db91b9cfc	c047b22db91b9cfc	true	yes
+2026-12-21	540	two thirds of the way to the north pole, a third of a quarter turn east	4016e1e8ee7e5430	4016e1e8ee7e5430	4016e1e8ee7e5430	false	yes
+2026-12-21	540	halfway to the south pole, a half turn west	c024e8e8d0f57ad8	c024e8e8d0f57ad8	c024e8e8d0f57ad8	true	yes
+2026-12-21	540	the north pole	c0376fd7db8b4f84	c0376fd7db8b4f84	c0376fd7db8b4f84	true	yes
+2026-12-21	540	the south pole	40376fd7db8b4f84	40376fd7db8b4f84	40376fd7db8b4f88	false	no
+2026-12-21	630	the equator on the prime meridian	404d23b9e4ddccc2	404d23b9e4ddccc2	404d23b9e4ddccc2	false	yes
+2026-12-21	630	the equator a quarter turn east	40341ce86b1f0b38	40341ce86b1f0b38	40341ce86b1f0b38	false	yes
+2026-12-21	630	a third of the way to the north pole, on the prime meridian	4040443d04cbdd15	4040443d04cbdd15	4040443d04cbdd15	false	yes
+2026-12-21	630	halfway to the north pole, a quarter turn west	c03fa0bbf8984f68	c03fa0bbf8984f68	c03fa0bbf8984f70	true	no
+2026-12-21	630	two thirds of the way to the north pole, a third of a quarter turn east	4019398e2fd9bac0	4019398e2fd9bac0	4019398e2fd9bad0	false	no
+2026-12-21	630	halfway to the south pole, a half turn west	c032ad4f12b12454	c032ad4f12b12454	c032ad4f12b12450	true	no
+2026-12-21	630	the north pole	c0376fe6ac63db10	c0376fe6ac63db10	c0376fe6ac63db10	true	yes
+2026-12-21	630	the south pole	40376fe6ac63db10	40376fe6ac63db10	40376fe6ac63db10	false	yes
+2026-12-21	720	the equator on the prime meridian	4050a3b6e9e2dbfb	4050a3b6e9e2dbfb	4050a3b6e9e2dbfb	false	yes
+2026-12-21	720	the equator a quarter turn east	bfdc3a9edb2fd500	bfdc3a9edb2fd500	bfdc3a9edb2fd500	false	yes
+2026-12-21	720	a third of the way to the north pole, on the prime meridian	404247c4e2141364	404247c4e2141364	404247c4e2141364	false	yes
+2026-12-21	720	halfway to the north pole, a quarter turn west	c030028f09dd31a8	c030028f09dd31a8	c030028f09dd31a8	true	yes
+2026-12-21	720	two thirds of the way to the north pole, a third of a quarter turn east	4007563dba60caa0	4007563dba60caa0	4007563dba60caa0	false	yes
+2026-12-21	720	halfway to the south pole, a half turn west	c0358fb050e7ccf0	c0358fb050e7ccf0	c0358fb050e7ccec	true	no
+2026-12-21	720	the north pole	c0376ff37b1bf7e4	c0376ff37b1bf7e4	c0376ff37b1bf7e4	true	yes
+2026-12-21	720	the south pole	40376ff37b1bf7e4	40376ff37b1bf7e4	40376ff37b1bf7e8	false	no
+2026-12-21	810	the equator on the prime meridian	404cd24474932519	404cd24474932517	404cd24474932518	false	no
+2026-12-21	810	the equator a quarter turn east	c034fbb90799e8f0	c034fbb90799e8f0	c034fbb90799e8f0	true	yes
+2026-12-21	810	a third of the way to the north pole, on the prime meridian	404017e8b045fa65	404017e8b045fa63	404017e8b045fa65	false	no
+2026-12-21	810	halfway to the north pole, a quarter turn west	bff9b5066583b240	bff9b5066583b240	bff9b5066583b200	false	no
+2026-12-21	810	two thirds of the way to the north pole, a third of a quarter turn east	c00f49a9166120c0	c00f49a9166120c0	c00f49a9166120c0	false	yes
+2026-12-21	810	halfway to the south pole, a half turn west	c0326cc88464989c	c0326cc88464989c	c0326cc88464989c	true	yes
+2026-12-21	810	the north pole	c0376ffe47ae8f10	c0376ffe47ae8f10	c0376ffe47ae8f10	true	yes
+2026-12-21	810	the south pole	40376ffe47ae8f14	40376ffe47ae8f14	40376ffe47ae8f14	false	yes
+2026-12-21	900	the equator on the prime meridian	4044069931bec287	4044069931bec287	4044069931bec287	false	yes
+2026-12-21	900	the equator a quarter turn east	c0446c238215a9ec	c0446c238215a9f0	c0446c238215a9f0	true	no
+2026-12-21	900	a third of the way to the north pole, on the prime meridian	40350060919b220c	40350060919b220c	40350060919b220c	false	yes
+2026-12-21	900	halfway to the north pole, a quarter turn west	4024e141ba1c9780	4024e141ba1c9780	4024e141ba1c9780	false	yes
+2026-12-21	900	two thirds of the way to the north pole, a third of a quarter turn east	c02a83f310e32a98	c02a83f310e32a98	c02a83f310e32a98	true	yes
+2026-12-21	900	halfway to the south pole, a half turn west	c024032cf586b4b8	c024032cf586b4b8	c024032cf586b4b8	true	yes
+2026-12-21	900	the north pole	c03770071216cfe0	c03770071216cfe0	c03770071216cfe0	true	yes
+2026-12-21	900	the south pole	403770071216cfe4	403770071216cfe4	403770071216cfe4	false	yes
+2026-12-21	990	the equator on the prime meridian	40342410d0723024	40342410d0723024	40342410d0723024	false	yes
+2026-12-21	990	the equator a quarter turn east	c04d21142b21a890	c04d21142b21a890	c04d21142b21a890	true	yes
+2026-12-21	990	a third of the way to the north pole, on the prime meridian	4016ccf37116c0e0	4016ccf37116c0e0	4016ccf37116c0e0	false	yes
+2026-12-21	990	halfway to the north pole, a quarter turn west	4032ab20271910cc	4032ab20271910cc	4032ab20271910cc	false	yes
+2026-12-21	990	two thirds of the way to the north pole, a third of a quarter turn east	c03813d52606ecac	c03813d52606ecac	c03813d52606ecac	true	yes
+2026-12-21	990	halfway to the south pole, a half turn west	400151a999295e40	400151a999295e40	400151a999295e40	false	yes
+2026-12-21	990	the north pole	c037700dda502ffc	c037700dda502ffc	c037700dda502ffc	true	yes
+2026-12-21	990	the south pole	4037700dda502ffc	4037700dda502ffc	4037700dda502ffc	false	yes
+2026-12-21	1080	the equator on the prime meridian	bfda68fd2ce43100	bfda68fd2ce43100	bfda68fd2ce43100	false	yes
+2026-12-21	1080	the equator a quarter turn east	c050a3b8a1fa74d6	c050a3b8a1fa74d4	c050a3b8a1fa74d6	true	no
+2026-12-21	1080	a third of the way to the north pole, on the prime meridian	c027ac1d2522ed08	c027ac1d2522ed08	c027ac1d2522ed00	true	no
+2026-12-21	1080	halfway to the north pole, a quarter turn west	40358f9cab66bce4	40358f9cab66bce0	40358f9cab66bce4	false	no
+2026-12-21	1080	two thirds of the way to the north pole, a third of a quarter turn east	c0419e3cd1ae3e40	c0419e3cd1ae3e40	c0419e3cd1ae3e40	true	yes
+2026-12-21	1080	halfway to the south pole, a half turn west	4030a3acdd1d0080	4030a3acdd1d0084	4030a3acdd1d0084	false	no
+2026-12-21	1080	the north pole	c0377012a0566b44	c0377012a0566b44	c0377012a0566b44	true	yes
+2026-12-21	1080	the south pole	40377012a0566b40	40377012a0566b40	40377012a0566b44	false	no
+2026-12-21	1170	the equator on the prime meridian	c034f4887cee1834	c034f4887cee1834	c034f4887cee1834	true	yes
+2026-12-21	1170	the equator a quarter turn east	c04cd4e375708788	c04cd4e375708788	c04cd4e375708788	true	yes
+2026-12-21	1170	a third of the way to the north pole, on the prime meridian	c03e921624fb5ab8	c03e921624fb5ab8	c03e921624fb5ab8	true	yes
+2026-12-21	1170	halfway to the north pole, a quarter turn west	40326ecfe2e1f590	40326ecfe2e1f590	40326ecfe2e1f590	false	yes
+2026-12-21	1170	two thirds of the way to the north pole, a third of a quarter turn east	c046a3dd2b23e4a4	c046a3dd2b23e4a4	c046a3dd2b23e4a8	true	no
+2026-12-21	1170	halfway to the south pole, a half turn west	40402494858d6c95	40402494858d6c95	40402494858d6c95	false	yes
+2026-12-21	1170	the north pole	c0377015642583f0	c0377015642583f0	c0377015642583ec	true	no
+2026-12-21	1170	the south pole	40377015642583ec	40377015642583ec	40377015642583ec	false	yes
+2026-12-21	1260	the equator on the prime meridian	c04468c124085d68	c04468c124085d68	c04468c124085d68	true	yes
+2026-12-21	1260	the equator a quarter turn east	c04409f9b392e1c0	c04409f9b392e1c0	c04409f9b392e1c0	true	yes
+2026-12-21	1260	a third of the way to the north pole, on the prime meridian	c048f3b5d9444c38	c048f3b5d9444c38	c048f3b5d9444c38	true	yes
+2026-12-21	1260	halfway to the north pole, a quarter turn west	40240a85645e80f8	40240a85645e80f8	40240a85645e80f8	false	yes
+2026-12-21	1260	two thirds of the way to the north pole, a third of a quarter turn east	c04a056f8ae4876c	c04a056f8ae4876c	c04a056f8ae4876c	true	yes
+2026-12-21	1260	halfway to the south pole, a half turn west	40480380ff558cd4	40480380ff558cd4	40480380ff558cd4	false	yes
+2026-12-21	1260	the north pole	c037701625b9c284	c037701625b9c284	c037701625b9c284	true	yes
+2026-12-21	1260	the south pole	4037701625b9c284	4037701625b9c284	4037701625b9c284	false	yes
+2026-12-21	1350	the equator on the prime meridian	c04d1e78fe42e03c	c04d1e78fe42e038	c04d1e78fe42e03c	true	no
+2026-12-21	1350	the equator a quarter turn east	c0342b3ed5b2df0c	c0342b3ed5b2df0c	c0342b3ed5b2df0c	true	yes
+2026-12-21	1350	a third of the way to the north pole, on the prime meridian	c05150c23ad3986c	c05150c23ad3986a	c05150c23ad3986c	true	no
+2026-12-21	1350	halfway to the north pole, a quarter turn west	c0012ba689a8cac0	c0012ba689a8cac0	c0012ba689a8caa0	false	no
+2026-12-21	1350	two thirds of the way to the north pole, a third of a quarter turn east	c04a82582d99190c	c04a82582d99190c	c04a82582d991910	true	no
+2026-12-21	1350	halfway to the south pole, a half turn west	404ef87e32c1bbdb	404ef87e32c1bbdb	404ef87e32c1bbda	false	no
+2026-12-21	1350	the north pole	c0377014e50fb5e0	c0377014e50fb5e0	c0377014e50fb5e0	true	yes
+2026-12-21	1350	the south pole	40377014e50fb5dc	40377014e50fb5dc	40377014e50fb5dc	false	yes
+1969-6-21	0	the equator on the prime meridian	c050a359b6b17c8c	c050a359b6b17c8c	c050a359b6b17c8c	true	yes
+1969-6-21	0	the equator a quarter turn east	bfd69ab2b51bcb00	bfd69ab2b51bcb00	bfd69ab2b51bcb00	false	yes
+1969-6-21	0	a third of the way to the north pole, on the prime meridian	c04246eb3a7f83aa	c04246eb3a7f83aa	c04246eb3a7f83aa	true	yes
+1969-6-21	0	halfway to the north pole, a quarter turn west	403099a278e40274	403099a278e40274	403099a278e40274	false	yes
+1969-6-21	0	two thirds of the way to the north pole, a third of a quarter turn east	c008df7794de5980	c008df7794de5980	c008df7794de5960	false	no
+1969-6-21	0	halfway to the south pole, a half turn west	40358def2bf52b38	40358def2bf52b38	40358def2bf52b3c	false	no
+1969-6-21	0	the north pole	403771d5b522f768	403771d5b522f768	403771d5b522f768	false	yes
+1969-6-21	0	the south pole	c03771d5b522f768	c03771d5b522f768	c03771d5b522f768	true	yes
+1969-6-21	90	the equator on the prime meridian	c04d1aa323667744	c04d1aa323667744	c04d1aa323667744	true	yes
+1969-6-21	90	the equator a quarter turn east	403433ce172b661c	403433ce172b661c	403433ce172b661c	false	yes
+1969-6-21	90	a third of the way to the north pole, on the prime meridian	c0403ec89014cdc4	c0403ec89014cdc4	c0403ec89014cdc4	true	yes
+1969-6-21	90	halfway to the north pole, a quarter turn west	40010797175fc020	40010797175fc020	40010797175fc020	false	yes
+1969-6-21	90	two thirds of the way to the north pole, a third of a quarter turn east	400cd3dbf805d9c0	400cd3dbf805d9a0	400cd3dbf805d9c0	false	no
+1969-6-21	90	halfway to the south pole, a half turn west	4032a4cda1add0a0	4032a4cda1add0a4	4032a4cda1add0a4	false	no
+1969-6-21	90	the north pole	403771e51b149a28	403771e51b149a28	403771e51b149a2c	false	no
+1969-6-21	90	the south pole	c03771e51b149a2c	c03771e51b149a2c	c03771e51b149a2c	true	yes
+1969-6-21	180	the equator on the prime meridian	c04463c6b66ab918	c04463c6b66ab918	c04463c6b66ab918	true	yes
+1969-6-21	180	the equator a quarter turn east	40440e48a215c68e	40440e48a215c68e	40440e48a215c68e	false	yes
+1969-6-21	180	a third of the way to the north pole, on the prime meridian	c0358346f44952dc	c0358346f44952dc	c0358346f44952dc	true	yes
+1969-6-21	180	halfway to the north pole, a quarter turn west	c0241188d887f868	c0241188d887f868	c0241188d887f860	true	no
+1969-6-21	180	two thirds of the way to the north pole, a third of a quarter turn east	4029bfa76c9894c8	4029bfa76c9894c8	4029bfa76c9894c8	false	yes
+1969-6-21	180	halfway to the south pole, a half turn west	4024cc856c3cfcf0	4024cc856c3cfcf0	4024cc856c3cfcf0	false	yes
+1969-6-21	180	the north pole	403771f2bd5fb208	403771f2bd5fb208	403771f2bd5fb208	false	yes
+1969-6-21	180	the south pole	c03771f2bd5fb210	c03771f2bd5fb210	c03771f2bd5fb20c	true	no
+1969-6-21	270	the equator on the prime meridian	c034e95c7491efd0	c034e95c7491efd0	c034e95c7491efd0	true	yes
+1969-6-21	270	the equator a quarter turn east	404cd83dfb68a333	404cd83dfb68a331	404cd83dfb68a333	false	no
+1969-6-21	270	a third of the way to the north pole, on the prime meridian	c0194cf852a76490	c0194cf852a76490	c0194cf852a76490	true	yes
+1969-6-21	270	halfway to the north pole, a quarter turn west	c032702da8924d54	c032702da8924d54	c032702da8924d54	true	yes
+1969-6-21	270	two thirds of the way to the north pole, a third of a quarter turn east	4037a8e8f413b060	4037a8e8f413b060	4037a8e8f413b060	false	yes
+1969-6-21	270	halfway to the south pole, a half turn west	bffa8be4d4d6cc00	bffa8be4d4d6cc00	bffa8be4d4d6cc00	false	yes
+1969-6-21	270	the north pole	403771fe9c057f74	403771fe9c057f74	403771fe9c057f74	false	yes
+1969-6-21	270	the south pole	c03771fe9c057f70	c03771fe9c057f74	c03771fe9c057f70	true	no
+1969-6-21	360	the equator on the prime meridian	bfd766bb5e0a7700	bfd766bb5e0a7700	bfd766bb5e0a7700	false	yes
+1969-6-21	360	the equator a quarter turn east	4050a3497506cd94	4050a3497506cd94	4050a3497506cd94	false	yes
+1969-6-21	360	a third of the way to the north pole, on the prime meridian	40264dc8dd970538	40264dc8dd970540	40264dc8dd970540	false	no
+1969-6-21	360	halfway to the north pole, a quarter turn west	c0358db7ebf5a1c8	c0358db7ebf5a1c4	c0358db7ebf5a1c4	true	no
+1969-6-21	360	two thirds of the way to the north pole, a third of a quarter turn east	40416a6687641fef	40416a6687641fef	40416a6687641fef	false	yes
+1969-6-21	360	halfway to the south pole, a half turn west	c030122c208503b0	c030122c208503b0	c030122c208503ac	true	no
+1969-6-21	360	the north pole	40377208b70770b8	40377208b70770b8	40377208b70770b8	false	yes
+1969-6-21	360	the south pole	c0377208b70770bc	c0377208b70770bc	c0377208b70770b8	true	no
+1969-6-21	450	the equator on the prime meridian	403430a1553facdc	403430a1553facdc	403430a1553facdc	false	yes
+1969-6-21	450	the equator a quarter turn east	404d1bb749b829fa	404d1bb749b829fa	404d1bb749b829fa	false	yes
+1969-6-21	450	a third of the way to the north pole, on the prime meridian	403ddb551efb9e48	403ddb551efb9e48	403ddb551efb9e46	false	no
+1969-6-21	450	halfway to the north pole, a quarter turn west	c032a588a898829c	c032a588a898829c	c032a588a898829c	true	yes
+1969-6-21	450	two thirds of the way to the north pole, a third of a quarter turn east	40467a0713ccc17c	40467a0713ccc17a	40467a0713ccc17c	false	no
+1969-6-21	450	halfway to the south pole, a half turn west	c03fb1c4238755c0	c03fb1c4238755c0	c03fb1c4238755c0	true	yes
+1969-6-21	450	the north pole	403772110e672218	403772110e672218	403772110e672218	false	yes
+1969-6-21	450	the south pole	c03772110e67221c	c03772110e672218	c03772110e672218	true	no
+1969-6-21	540	the equator on the prime meridian	40440cc608707df6	40440cc608707df6	40440cc608707df5	false	no
+1969-6-21	540	the equator a quarter turn east	4044653a3b243ea2	4044653a3b243ea2	4044653a3b243ea2	false	yes
+1969-6-21	540	a third of the way to the north pole, on the prime meridian	40489703e503da17	40489703e503da17	40489703e503da17	false	yes
+1969-6-21	540	halfway to the north pole, a quarter turn west	c024cf7db03e3018	c024cf7db03e3018	c024cf7db03e3018	true	yes
+1969-6-21	540	two thirds of the way to the north pole, a third of a quarter turn east	4049f1b9fdc6ebe9	4049f1b9fdc6ebe9	4049f1b9fdc6ebe9	false	yes
+1969-6-21	540	halfway to the south pole, a half turn west	c047bae10c60216c	c047bae10c60216c	c047bae10c60216c	true	yes
+1969-6-21	540	the north pole	40377217a2265db4	40377217a2265db4	40377217a2265db4	false	yes
+1969-6-21	540	the south pole	c0377217a2265db4	c0377217a2265db4	c0377217a2265db0	true	no
+1969-6-21	630	the equator on the prime meridian	404cd70abbd94307	404cd70abbd94307	404cd70abbd94307	false	yes
+1969-6-21	630	the equator a quarter turn east	4034ec7c3f226ea8	4034ec7c3f226ea8	4034ec7c3f226ea8	false	yes
+1969-6-21	630	a third of the way to the north pole, on the prime meridian	405123cd3340e968	405123cd3340e968	405123cd3340e968	false	yes
+1969-6-21	630	halfway to the north pole, a quarter turn west	3ffa6c12e08a3600	3ffa6c12e08a3600	3ffa6c12e08a3600	false	yes
+1969-6-21	630	two thirds of the way to the north pole, a third of a quarter turn east	404a8e04c1362683	404a8e04c1362683	404a8e04c1362683	false	yes
+1969-6-21	630	halfway to the south pole, a half turn west	c04ec150457fd704	c04ec150457fd704	c04ec150457fd704	true	yes
+1969-6-21	630	the north pole	4037721c72471b8c	4037721c72471b8c	4037721c72471b8c	false	yes
+1969-6-21	630	the south pole	c037721c72471b88	c037721c72471b88	c037721c72471b88	true	yes
+1969-6-21	720	the equator on the prime meridian	4050a34022f62cd2	4050a34022f62cd2	4050a34022f62cd2	false	yes
+1969-6-21	720	the equator a quarter turn east	3fd832b2a338fc00	3fd832b2a338fc00	3fd832b2a338fd00	false	no
+1969-6-21	720	a third of the way to the north pole, on the prime meridian	4054dbdef91b98e8	4054dbdef91b98e4	4054dbdef91b98e8	false	no
+1969-6-21	720	halfway to the north pole, a quarter turn west	40300fe32ab0ca7c	40300fe32ab0ca7c	40300fe32ab0ca7c	false	yes
+1969-6-21	720	two thirds of the way to the north pole, a third of a quarter turn east	404803a31de44998	404803a31de44998	404803a31de44998	false	yes
+1969-6-21	720	halfway to the south pole, a half turn west	c0511c5cfef42d7c	c0511c5cfef42d7c	c0511c5cfef42d7c	true	yes
+1969-6-21	720	the north pole	4037721f7ecb8188	4037721f7ecb8188	4037721f7ecb8188	false	yes
+1969-6-21	720	the south pole	c037721f7ecb8188	c037721f7ecb8188	c037721f7ecb8188	true	yes
+1969-6-21	810	the equator on the prime meridian	404d1cd514a916a8	404d1cd514a916a8	404d1cd514a916a8	false	yes
+1969-6-21	810	the equator a quarter turn east	c0342d796e2ea864	c0342d796e2ea864	c0342d796e2ea864	true	yes
+1969-6-21	810	a third of the way to the north pole, on the prime meridian	4051505d919f7dee	4051505d919f7dee	4051505d919f7dee	false	yes
+1969-6-21	810	halfway to the north pole, a quarter turn west	403faf59fbeb69fc	403faf59fbeb69fc	403faf59fbeb69fc	false	yes
+1969-6-21	810	two thirds of the way to the north pole, a third of a quarter turn east	40436505dfe7308c	40436505dfe7308c	40436505dfe7308c	false	yes
+1969-6-21	810	halfway to the south pole, a half turn west	c04ef89b21202998	c04ef89b21202998	c04ef89b21202998	true	yes
+1969-6-21	810	the north pole	40377220c7b5e374	40377220c7b5e374	40377220c7b5e378	false	no
+1969-6-21	810	the south pole	c0377220c7b5e374	c0377220c7b5e374	c0377220c7b5e374	true	yes
+1969-6-21	900	the equator on the prime meridian	404466b2d26e9c1d	404466b2d26e9c1d	404466b2d26e9c1d	false	yes
+1969-6-21	900	the equator a quarter turn east	c0440b48bf4640ec	c0440b48bf4640ec	c0440b48bf4640ec	true	yes
+1969-6-21	900	a third of the way to the north pole, on the prime meridian	4048f25832d2adb2	4048f25832d2adb2	4048f25832d2adb2	false	yes
+1969-6-21	900	halfway to the north pole, a quarter turn west	4047b9b42dc55ef0	4047b9b42dc55ef0	4047b9b42dc55ef0	false	yes
+1969-6-21	900	two thirds of the way to the north pole, a third of a quarter turn east	403bcf4a6b4b6b1c	403bcf4a6b4b6b1c	403bcf4a6b4b6b1c	false	yes
+1969-6-21	900	halfway to the south pole, a half turn west	c04802d9128f70e8	c04802d9128f70e8	c04802d9128f70e8	true	yes
+1969-6-21	900	the north pole	403772204d08c304	403772204d08c304	403772204d08c304	false	yes
+1969-6-21	900	the south pole	c03772204d08c304	c03772204d08c304	c03772204d08c304	true	yes
+1969-6-21	990	the equator on the prime meridian	4034efa04b382300	4034efa04b382300	4034efa04b382300	false	yes
+1969-6-21	990	the equator a quarter turn east	c04cd5e138a73240	c04cd5e138a73240	c04cd5e138a73240	true	yes
+1969-6-21	990	a third of the way to the north pole, on the prime meridian	403e8e8f95b42092	403e8e8f95b42092	403e8e8f95b42092	false	yes
+1969-6-21	990	halfway to the north pole, a quarter turn west	404ec06591639598	404ec06591639596	404ec06591639598	false	no
+1969-6-21	990	two thirds of the way to the north pole, a third of a quarter turn east	4030bdd16e063720	4030bdd16e063720	4030bdd16e063724	false	no
+1969-6-21	990	halfway to the south pole, a half turn west	c0402371ac66c25e	c0402371ac66c25e	c0402371ac66c25e	true	yes
+1969-6-21	990	the north pole	4037721e0ec6cfb8	4037721e0ec6cfb8	4037721e0ec6cfb8	false	yes
+1969-6-21	990	the south pole	c037721e0ec6cfb8	c037721e0ec6cfb8	c037721e0ec6cfb8	true	yes
+1969-6-21	1080	the equator on the prime meridian	3fd8fe931ccd5400	3fd8fe931ccd5400	3fd8fe931ccd5400	false	yes
+1969-6-21	1080	the equator a quarter turn east	c050a33dc076ea48	c050a33dc076ea48	c050a33dc076ea48	true	yes
+1969-6-21	1080	a third of the way to the north pole, on the prime meridian	4027a3febfadecd0	4027a3febfadecd0	4027a3febfadecd0	false	yes
+1969-6-21	1080	halfway to the north pole, a quarter turn west	40511c58c42d5239	40511c58c42d5239	40511c58c42d5239	false	yes
+1969-6-21	1080	two thirds of the way to the north pole, a third of a quarter turn east	401b2586ec12b760	401b2586ec12b760	401b2586ec12b760	false	yes
+1969-6-21	1080	halfway to the south pole, a half turn west	c030a0dec00b6298	c030a0dec00b6298	c030a0dec00b6298	true	yes
+1969-6-21	1080	the north pole	4037721a0cf2e708	4037721a0cf2e708	4037721a0cf2e708	false	yes
+1969-6-21	1080	the south pole	c037721a0cf2e708	c037721a0cf2e708	c037721a0cf2e708	true	yes
+1969-6-21	1170	the equator on the prime meridian	c0342a5676fe1eb0	c0342a5676fe1eb0	c0342a5676fe1eb0	true	yes
+1969-6-21	1170	the equator a quarter turn east	c04d1dfc7e433868	c04d1dfc7e433864	c04d1dfc7e433868	true	no
+1969-6-21	1170	a third of the way to the north pole, on the prime meridian	c016ddb70aae2fb0	c016ddb70aae2fb0	c016ddb70aae2fb0	false	yes
+1969-6-21	1170	halfway to the north pole, a quarter turn west	404ef97c5c292bf6	404ef97c5c292bf6	404ef97c5c292bf6	false	yes
+1969-6-21	1170	two thirds of the way to the north pole, a third of a quarter turn east	bfefa1e6be292600	bfefa1e6be292600	bfefa1e6be292580	false	no
+1969-6-21	1170	halfway to the south pole, a half turn west	c0013ad93d6216a0	c0013ad93d6216a0	c0013ad93d6216a0	false	yes
+1969-6-21	1170	the north pole	4037721447901434	4037721447901434	4037721447901434	false	yes
+1969-6-21	1170	the south pole	c037721447901434	c037721447901434	c037721447901434	true	yes
+1969-6-21	1260	the equator on the prime meridian	c04409d0cfe6e938	c04409d0cfe6e938	c04409d0cfe6e934	true	no
+1969-6-21	1260	the equator a quarter turn east	c044683072e16834	c044683072e16838	c044683072e16838	true	no
+1969-6-21	1260	a third of the way to the north pole, on the prime meridian	c03503f3b299f850	c03503f3b299f850	c03503f3b299f84c	true	no
+1969-6-21	1260	halfway to the north pole, a quarter turn west	40480400fe7267e5	40480400fe7267e5	40480400fe7267e5	false	yes
+1969-6-21	1260	two thirds of the way to the north pole, a third of a quarter turn east	c01667eee1037e30	c01667eee1037e30	c01667eee1037e30	false	yes
+1969-6-21	1260	halfway to the south pole, a half turn west	4024079550bb0058	4024079550bb0058	4024079550bb0058	false	yes
+1969-6-21	1260	the north pole	4037720cbea19064	4037720cbea19064	4037720cbea19064	false	yes
+1969-6-21	1260	the south pole	c037720cbea19068	c037720cbea19068	c037720cbea19068	true	yes
+1969-6-21	1350	the equator on the prime meridian	c04cd4c177ad8c08	c04cd4c177ad8c08	c04cd4c177ad8c08	true	yes
+1969-6-21	1350	the equator a quarter turn east	c034f2c883b2c294	c034f2c883b2c294	c034f2c883b2c294	true	yes
+1969-6-21	1350	a third of the way to the north pole, on the prime meridian	c04018b94ed6678e	c04018b94ed6678e	c04018b94ed6678e	true	yes
+1969-6-21	1350	halfway to the north pole, a quarter turn west	404024a3209e4efc	404024a3209e4efc	404024a3209e4efc	false	yes
+1969-6-21	1350	two thirds of the way to the north pole, a third of a quarter turn east	c0196a5843a3e910	c0196a5843a3e910	c0196a5843a3e910	true	yes
+1969-6-21	1350	halfway to the south pole, a half turn west	40326d62f04922dc	40326d62f04922dc	40326d62f04922dc	false	yes
+1969-6-21	1350	the north pole	40377203722ac2a0	40377203722ac2a0	40377203722ac2a0	false	yes
+1969-6-21	1350	the south pole	c0377203722ac2a0	c0377203722ac2a0	c0377203722ac2a0	true	yes
+2000-1-1	0	the equator on the prime meridian	c050baac4d1c6446	c050baac4d1c6446	c050baac4d1c6446	true	yes
+2000-1-1	0	the equator a quarter turn east	bfe68d600ca75000	bfe68d600ca75000	bfe68d600ca75000	false	yes
+2000-1-1	0	a third of the way to the north pole, on the prime meridian	c054c265ff4cdb22	c054c265ff4cdb22	c054c265ff4cdb2a	true	no
+2000-1-1	0	halfway to the north pole, a quarter turn west	c02f235e60804cc8	c02f235e60804cc8	c02f235e60804cc8	true	yes
+2000-1-1	0	two thirds of the way to the north pole, a third of a quarter turn east	c047e6454dd141dc	c047e6454dd141dc	c047e6454dd141e0	true	no
+2000-1-1	0	halfway to the south pole, a half turn west	405103fca8050578	405103fca8050578	405103fca8050578	false	yes
+2000-1-1	0	the north pole	c037123b1bc42c0c	c037123b1bc42c0c	c037123b1bc42c0c	true	yes
+2000-1-1	0	the south pole	4037123b1bc42c0c	4037123b1bc42c0c	4037123b1bc42c0c	false	yes
+2000-1-1	90	the equator on the prime meridian	c04d5ce2d7a0fa10	c04d5ce2d7a0fa10	c04d5ce2d7a0fa10	true	yes
+2000-1-1	90	the equator a quarter turn east	4033e98e27609980	4033e98e27609980	4033e98e27609984	false	no
+2000-1-1	90	a third of the way to the north pole, on the prime meridian	c05159db0473ebf0	c05159db0473ebf0	c05159db0473ebf0	true	yes
+2000-1-1	90	halfway to the north pole, a quarter turn west	c03f30882c5dc544	c03f30882c5dc544	c03f30882c5dc544	true	yes
+2000-1-1	90	two thirds of the way to the north pole, a third of a quarter turn east	c04350520ce4d698	c04350520ce4d698	c04350520ce4d698	true	yes
+2000-1-1	90	halfway to the south pole, a half turn west	404ee7ed8166b74a	404ee7ed8166b74a	404ee7ed8166b74a	false	yes
+2000-1-1	90	the north pole	c0371104f7d1c848	c0371104f7d1c848	c0371104f7d1c844	true	no
+2000-1-1	90	the south pole	40371104f7d1c840	40371104f7d1c840	40371104f7d1c840	false	yes
+2000-1-1	180	the equator on the prime meridian	c044a08ff1d874b4	c044a08ff1d874b4	c044a08ff1d874b4	true	yes
+2000-1-1	180	the equator a quarter turn east	4043f54eeed0b825	4043f54eeed0b826	4043f54eeed0b825	false	no
+2000-1-1	180	a third of the way to the north pole, on the prime meridian	c0490a037a056f58	c0490a037a056f58	c0490a037a056f58	true	yes
+2000-1-1	180	halfway to the north pole, a quarter turn west	c047792d6dcb9bac	c047792d6dcb9bac	c047792d6dcb9bb0	true	no
+2000-1-1	180	two thirds of the way to the north pole, a third of a quarter turn east	c03bab1e5c6c57f0	c03bab1e5c6c57f0	c03bab1e5c6c57f0	true	yes
+2000-1-1	180	halfway to the south pole, a half turn west	4048013e5b9b0230	4048013e5b9b0230	4048013e5b9b0230	false	yes
+2000-1-1	180	the north pole	c0370fccdc8542d0	c0370fccdc8542d0	c0370fccdc8542d0	true	yes
+2000-1-1	180	the south pole	40370fccdc8542cc	40370fccdc8542cc	40370fccdc8542cc	false	yes
+2000-1-1	270	the equator on the prime meridian	c035550cb8605534	c035550cb8605534	c035550cb8605530	true	no
+2000-1-1	270	the equator a quarter turn east	404cd816b487ecfb	404cd816b487ecfb	404cd816b487ecfb	false	yes
+2000-1-1	270	a third of the way to the north pole, on the prime meridian	c03eb8a1ca85380c	c03eb8a1ca85380c	c03eb8a1ca85380c	true	yes
+2000-1-1	270	halfway to the north pole, a quarter turn west	c04e7ee9309be968	c04e7ee9309be968	c04e7ee9309be968	true	yes
+2000-1-1	270	two thirds of the way to the north pole, a third of a quarter turn east	c0309548890c224c	c0309548890c224c	c0309548890c224c	true	yes
+2000-1-1	270	halfway to the south pole, a half turn west	404024c2181ef206	404024c2181ef206	404024c2181ef206	false	yes
+2000-1-1	270	the north pole	c0370e92ca058614	c0370e92ca058614	c0370e92ca058614	true	yes
+2000-1-1	270	the south pole	40370e92ca058610	40370e92ca058610	40370e92ca058614	false	no
+2000-1-1	360	the equator on the prime meridian	bfe76debaeec1b80	bfe76debaeec1b80	bfe76debaeec1b80	false	yes
+2000-1-1	360	the equator a quarter turn east	4050bbd5a481c223	4050bbd5a481c223	4050bbd5a481c223	false	yes
+2000-1-1	360	a third of the way to the north pole, on the prime meridian	c027e02d21b40878	c027e02d21b40878	c027e02d21b40878	true	yes
+2000-1-1	360	halfway to the north pole, a quarter turn west	c05102b8229f8066	c05102b8229f8066	c05102b8229f8066	true	yes
+2000-1-1	360	two thirds of the way to the north pole, a third of a quarter turn east	c01a540605701a80	c01a540605701a80	c01a540605701a80	true	yes
+2000-1-1	360	halfway to the south pole, a half turn west	40309d1611df43d8	40309d1611df43d8	40309d1611df43dc	false	no
+2000-1-1	360	the north pole	c0370d56c079be18	c0370d56c079be18	c0370d56c079be18	true	yes
+2000-1-1	360	the south pole	40370d56c079be1c	40370d56c079be1c	40370d56c079be1c	false	yes
+2000-1-1	450	the equator on the prime meridian	4033e3690eef8a40	4033e3690eef8a40	4033e3690eef8a40	false	yes
+2000-1-1	450	the equator a quarter turn east	404d611a48fd02f4	404d611a48fd02f4	404d611a48fd02f4	false	yes
+2000-1-1	450	a third of the way to the north pole, on the prime meridian	4016b21020ae79f0	4016b21020ae79f0	4016b21020ae7a00	false	no
+2000-1-1	450	halfway to the north pole, a quarter turn west	c04ee7d013081418	c04ee7d013081418	c04ee7d013081418	true	yes
+2000-1-1	450	two thirds of the way to the north pole, a third of a quarter turn east	3ff42e711661e900	3ff42e711661e900	3ff42e711661e900	false	yes
+2000-1-1	450	halfway to the south pole, a half turn west	4000a1a4eb5b2b00	4000a1a4eb5b2b00	4000a1a4eb5b2b00	false	yes
+2000-1-1	450	the north pole	c0370c18c00958a4	c0370c18c00958a4	c0370c18c00958a4	true	yes
+2000-1-1	450	the south pole	40370c18c00958a4	40370c18c00958a4	40370c18c00958a4	false	yes
+2000-1-1	540	the equator on the prime meridian	4043f2ed548c5dc8	4043f2ed548c5dc8	4043f2ed548c5dc8	false	yes
+2000-1-1	540	the equator a quarter turn east	4044a4b9d8e90a02	4044a4b9d8e90a02	4044a4b9d8e90a02	false	yes
+2000-1-1	540	a third of the way to the north pole, on the prime meridian	40351635637c74bc	40351635637c74bc	40351635637c74bc	false	yes
+2000-1-1	540	halfway to the north pole, a quarter turn west	c04802247f8342e4	c04802247f8342e4	c04802247f8342e4	true	yes
+2000-1-1	540	two thirds of the way to the north pole, a third of a quarter turn east	4017d0cf38cf94c0	4017d0cf38cf94c0	4017d0cf38cf94c0	false	yes
+2000-1-1	540	halfway to the south pole, a half turn west	c0245d6a5a0d1868	c0245d6a5a0d1868	c0245d6a5a0d1860	true	no
+2000-1-1	540	the north pole	c0370ad8c8dc04f4	c0370ad8c8dc04f4	c0370ad8c8dc04f4	true	yes
+2000-1-1	540	the south pole	40370ad8c8dc04f4	40370ad8c8dc04f4	40370ad8c8dc04f4	false	yes
+2000-1-1	630	the equator on the prime meridian	404cd72ec95b3a85	404cd72ec95b3a85	404cd72ec95b3a84	false	no
+2000-1-1	630	the equator a quarter turn east	40355cc27e38e0b8	40355cc27e38e0b8	40355cc27e38e0b8	false	yes
+2000-1-1	630	a third of the way to the north pole, on the prime meridian	4040366f7aae8dbe	4040366f7aae8dc0	4040366f7aae8dbe	false	no
+2000-1-1	630	halfway to the north pole, a quarter turn west	c04025d7e9e08c60	c04025d7e9e08c60	c04025d7e9e08c60	true	yes
+2000-1-1	630	two thirds of the way to the north pole, a third of a quarter turn east	401b20ef59c8b9a0	401b20ef59c8b9b0	401b20ef59c8b9b0	false	no
+2000-1-1	630	halfway to the south pole, a half turn west	c032b6e587129df0	c032b6e587129df0	c032b6e587129dec	true	no
+2000-1-1	630	the north pole	c0370996db19b3d8	c0370996db19b3d8	c0370996db19b3d8	true	yes
+2000-1-1	630	the south pole	40370996db19b3d8	40370996db19b3d8	40370996db19b3d8	false	yes
+2000-1-1	720	the equator on the prime meridian	4050bd0641fd005d	4050bd0641fd005d	4050bd0641fd005d	false	yes
+2000-1-1	720	the equator a quarter turn east	3fe84dfadd658500	3fe84dfadd658500	3fe84dfadd658500	false	yes
+2000-1-1	720	a third of the way to the north pole, on the prime meridian	40427b143ca9cf59	40427b143ca9cf59	40427b143ca9cf59	false	yes
+2000-1-1	720	halfway to the north pole, a quarter turn west	c0309ed8e9a55ae8	c0309ed8e9a55ae8	c0309ed8e9a55ae8	true	yes
+2000-1-1	720	two thirds of the way to the north pole, a third of a quarter turn east	400cdd5c135f7b20	400cdd5c135f7b20	400cdd5c135f7b20	false	yes
+2000-1-1	720	halfway to the south pole, a half turn west	c035f69bb396875c	c035f69bb396875c	c035f69bb396875c	true	yes
+2000-1-1	720	the north pole	c0370852f6ea978c	c0370852f6ea978c	c0370852f6ea978c	true	yes
+2000-1-1	720	the south pole	40370852f6ea978c	40370852f6ea978c	40370852f6ea978c	false	yes
+2000-1-1	810	the equator on the prime meridian	404d655b23bc082a	404d655b23bc082a	404d655b23bc082a	false	yes
+2000-1-1	810	the equator a quarter turn east	c033dd4c8c3b7224	c033dd4c8c3b7224	c033dd4c8c3b7224	true	yes
+2000-1-1	810	a third of the way to the north pole, on the prime meridian	4040842d15b06310	4040842d15b06310	4040842d15b06310	false	yes
+2000-1-1	810	halfway to the north pole, a quarter turn west	c000a7e50d751c00	c000a7e50d751be0	c000a7e50d751be0	false	no
+2000-1-1	810	two thirds of the way to the north pole, a third of a quarter turn east	c00878c2161be9a0	c00878c2161be9a0	c00878c2161be9a0	false	yes
+2000-1-1	810	halfway to the south pole, a half turn west	c033288a39a6beec	c033288a39a6beec	c033288a39a6bee8	true	no
+2000-1-1	810	the north pole	c037070d1c7723a8	c037070d1c7723a8	c037070d1c7723a8	true	yes
+2000-1-1	810	the south pole	4037070d1c7723a8	4037070d1c7723a8	4037070d1c7723a8	false	yes
+2000-1-1	900	the equator on the prime meridian	4044a8e79c7601a5	4044a8e79c7601a5	4044a8e79c7601a5	false	yes
+2000-1-1	900	the equator a quarter turn east	c043f092cb2769e0	c043f092cb2769e0	c043f092cb2769e0	true	yes
+2000-1-1	900	a third of the way to the north pole, on the prime meridian	40361a1120b73204	40361a1120b73204	40361a1120b73208	false	no
+2000-1-1	900	halfway to the north pole, a quarter turn west	40245ef01a834be8	40245ef01a834be8	40245ef01a834be8	false	yes
+2000-1-1	900	two thirds of the way to the north pole, a third of a quarter turn east	c0289b6568ec1150	c0289b6568ec1150	c0289b6568ec1148	true	no
+2000-1-1	900	halfway to the south pole, a half turn west	c025f1a3291053b8	c025f1a3291053b8	c025f1a3291053b8	true	yes
+2000-1-1	900	the north pole	c03705c54be80d14	c03705c54be80d14	c03705c54be80d14	true	yes
+2000-1-1	900	the south pole	403705c54be80d14	403705c54be80d14	403705c54be80d14	false	yes
+2000-1-1	990	the equator on the prime meridian	40356479406dc1b0	40356479406dc1b0	40356479406dc1b0	false	yes
+2000-1-1	990	the equator a quarter turn east	c04cd651da7085f4	c04cd651da7085f4	c04cd651da7085f0	true	no
+2000-1-1	990	a third of the way to the north pole, on the prime meridian	401ba7ff68ef46d0	401ba7ff68ef46d0	401ba7ff68ef46d0	false	yes
+2000-1-1	990	halfway to the north pole, a quarter turn west	4032b9b76c1453c8	4032b9b76c1453c8	4032b9b76c1453c8	false	yes
+2000-1-1	990	two thirds of the way to the north pole, a third of a quarter turn east	c0371340b69e86d8	c0371340b69e86d8	c0371340b69e86d8	true	yes
+2000-1-1	990	halfway to the south pole, a half turn west	3ff105a798d89cc0	3ff105a798d89cc0	3ff105a798d89cc0	false	yes
+2000-1-1	990	the north pole	c037047b856649fc	c037047b856649fc	c037047b856649fc	true	yes
+2000-1-1	990	the south pole	4037047b856649fc	4037047b856649fc	4037047b856649fc	false	yes
+2000-1-1	1080	the equator on the prime meridian	3fe92d8a3e33b280	3fe92d8a3e33b280	3fe92d8a3e33b280	false	yes
+2000-1-1	1080	the equator a quarter turn east	c050be3e23cfbd3c	c050be3e23cfbd3c	c050be3e23cfbd3c	true	yes
+2000-1-1	1080	a third of the way to the north pole, on the prime meridian	c02527eafd1235f8	c02527eafd1235f8	c02527eafd1235f8	true	yes
+2000-1-1	1080	halfway to the north pole, a quarter turn west	4035fbaae359d2c0	4035fbaae359d2c0	4035fbaae359d2c4	false	no
+2000-1-1	1080	two thirds of the way to the north pole, a third of a quarter turn east	c0411ef9e38ee166	c0411ef9e38ee166	c0411ef9e38ee166	true	yes
+2000-1-1	1080	halfway to the south pole, a half turn west	402ef038e92bc520	402ef038e92bc520	402ef038e92bc520	false	yes
+2000-1-1	1080	the north pole	c037032fc91b11b0	c037032fc91b11b0	c037032fc91b11ac	true	no
+2000-1-1	1080	the south pole	4037032fc91b11b0	4037032fc91b11b0	4037032fc91b11b0	false	yes
+2000-1-1	1170	the equator on the prime meridian	c033d738b4bfeaf0	c033d738b4bfeaf0	c033d738b4bfeaf0	true	yes
+2000-1-1	1170	the equator a quarter turn east	c04d69a55c80b828	c04d69a55c80b828	c04d69a55c80b828	true	yes
+2000-1-1	1170	a third of the way to the north pole, on the prime meridian	c03d4c6886a69588	c03d4c6886a69588	c03d4c6886a69588	true	yes
+2000-1-1	1170	halfway to the north pole, a quarter turn west	40332f6d68f650a4	40332f6d68f650a4	40332f6d68f650a8	false	no
+2000-1-1	1170	two thirds of the way to the north pole, a third of a quarter turn east	c0462ffebdf8c228	c0462ffebdf8c228	c0462ffebdf8c228	true	yes
+2000-1-1	1170	halfway to the south pole, a half turn west	403f16c7c8771366	403f16c7c8771366	403f16c7c8771366	false	yes
+2000-1-1	1170	the north pole	c03701e2172fdca4	c03701e2172fdca4	c03701e2172fdca4	true	yes
+2000-1-1	1170	the south pole	403701e2172fdca4	403701e2172fdca4	403701e2172fdca4	false	yes
+2000-1-1	1260	the equator on the prime meridian	c043ee3f5925888c	c043ee3f5925888c	c043ee3f5925888c	true	yes
+2000-1-1	1260	the equator a quarter turn east	c044ad192cef9fc4	c044ad192cef9fc4	c044ad192cef9fc4	true	yes
+2000-1-1	1260	a third of the way to the north pole, on the prime meridian	c048508517a72f10	c048508517a72f10	c048508517a72f10	true	yes
+2000-1-1	1260	halfway to the north pole, a quarter turn west	4026019a617537a8	4026019a617537a8	4026019a617537a8	false	yes
+2000-1-1	1260	two thirds of the way to the north pole, a third of a quarter turn east	c049ae770705c7a8	c049ae770705c7a8	c049ae770705c7a8	true	yes
+2000-1-1	1260	halfway to the south pole, a half turn west	40476c51ec3eb6ad	40476c51ec3eb6ad	40476c51ec3eb6ad	false	yes
+2000-1-1	1260	the north pole	c03700926fce6440	c03700926fce6440	c03700926fce6440	true	yes
+2000-1-1	1260	the south pole	403700926fce6440	403700926fce6440	403700926fce6440	false	yes
+2000-1-1	1350	the equator on the prime meridian	c04cd57fe78aae5c	c04cd57fe78aae5c	c04cd57fe78aae5c	true	yes
+2000-1-1	1350	the equator a quarter turn east	c0356c30e0b68f9c	c0356c30e0b68f9c	c0356c30e0b68f9c	true	yes
+2000-1-1	1350	a third of the way to the north pole, on the prime meridian	c050ff31b253bf82	c050ff31b253bf82	c050ff31b253bf82	true	yes
+2000-1-1	1350	halfway to the north pole, a quarter turn west	bff07de35c51ff40	bff07de35c51ff40	bff07de35c51ff40	false	yes
+2000-1-1	1350	two thirds of the way to the north pole, a third of a quarter turn east	c04a5a52d9136c30	c04a5a52d9136c30	c04a5a52d9136c34	true	no
+2000-1-1	1350	halfway to the south pole, a half turn west	404e72a1a7883b7e	404e72a1a7883b7e	404e72a1a7883b7e	false	yes
+2000-1-1	1350	the north pole	c036ff40d320a308	c036ff40d320a308	c036ff40d320a304	true	no
+2000-1-1	1350	the south pole	4036ff40d320a300	4036ff40d320a300	4036ff40d320a304	false	no
