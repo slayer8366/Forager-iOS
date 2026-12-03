@@ -9160,3 +9160,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Linden's findings, not re-derived:** the comparison (3,403 rows): 103 rows' fields differ in the last bits, largest 1.2e-10 m against a 1e-6 m tolerance; every decision and route equal; its controls refused. The 9 simulator reds are Forager's in the copied classes with Android's messages; the JVM adds the tie-order copy. `JdkRandom` uses `StrictMath.log` on the JVM (`Math.log` differed in the last place). Framework +951,936 bytes. Two of Linden's predictions wrong and harmless (S5 at T; bit-identical comparison).
 **Next:** an independent review; the merge into `app` on the owner's word.
 **Notes:** Written by the planner session by hand. Next free ID -278.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-278
+**Timestamp:** 2026-12-03T22:39:47Z
+**Continues:** 2026-10-28-277
+**Title:** The iOS leaves' review, nothing blocking; the owner: print every field's largest difference, distances tightened to 1e-8 m, then merge
+**The review:** `docs/audits/2026-12-03-shared-leaves-ios-review.md` on `app-shared-leaves`, ebd8388 and c63676b, a fresh session on a different model, from git and CI. The 8 copies faithful to Android's at 3ee68aaa5 (no tolerance, bound, fixture or expected value changed); `JdkRandom` matches JDK 21 (seeding, `next(bits)`, `nextDouble`, `nextGaussian` with its cached value; checked by raw bits on 6 seeds); the comparison's row count pinned and its controls refused; the JVM-only gate red on the revert; no gate loosened; no conflict with `app`. Should-fix: (1) `tools/leaves-compare.py` prints the largest difference for metres and box degrees only, not bearings or ring lists; (2) the 1e-6 m tolerance is about four orders above the observed 1.16e-10 m.
+**The owner's words, 2026-12-03, verbatim choice:** **"Print all, tighten to 1e-8 m, merge (Recommended)"**: every field's largest difference printed; distances to 1e-8 m (about 86 times the observed drift), justified in the report; controls re-run; the merge into `app` when green (rejected: "Print all, keep 1e-6 m, merge", "Merge as is").
+**Notes:** Written by the planner session by hand. Next free ID -279.
