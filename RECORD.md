@@ -9147,3 +9147,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-03, verbatim choice:** **"Extend the exception"**: the fixtures copied exactly as Forager has them (rejected: "Use other values", "Copy only the safe three"). Read with -246: the exception covers test code copied from Forager's tests.
 **The planner's call on the revert (technical):** Forager cuts a throwaway revert from `pre-main` 3ee68aaa5 with the same two planted lines, so the control pins a commit holding the database.
 **Notes:** Written by the planner session by hand. Next free ID -277.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-277
+**Timestamp:** 2026-12-03T22:36:10Z
+**Continues:** 2026-10-28-275, 2026-10-28-276
+**Title:** Step 1's leaves on iOS: pins at Forager `pre-main` 3ee68aaa5, 85 test copies green on the JVM and the simulator, the leaves' comparison within tolerance, the planted revert red as on Android
+**Branch:** `app-shared-leaves`: 3faadf7 (pre-build report), 7c3eb7c (T), 74e47b5 (C), c3bb9f0 (the branch in `app.yml`), 1b52252 and 259b31e (results). Report `docs/audits/2026-12-03-shared-leaves-ios.md`. Control `app-shared-leaves-revert` 9eb8e67, pinned at Forager `shared-leaves-revert-pm` 5acc819da (shared tree 9472a2bc), never merged.
+**What the planner verified from CI:** T shared 47198239492 failure; C shared 47199052423 success, app 47199110260 success, brouter 47199052413 success on attempt 2; the revert's shared run 47199056409: "120 tests completed, 9 failed" on the simulator and "123 tests completed, 10 failed" on the JVM. Simulator-checked.
+**Linden's findings, not re-derived:** the comparison (3,403 rows): 103 rows' fields differ in the last bits, largest 1.2e-10 m against a 1e-6 m tolerance; every decision and route equal; its controls refused. The 9 simulator reds are Forager's in the copied classes with Android's messages; the JVM adds the tie-order copy. `JdkRandom` uses `StrictMath.log` on the JVM (`Math.log` differed in the last place). Framework +951,936 bytes. Two of Linden's predictions wrong and harmless (S5 at T; bit-identical comparison).
+**Next:** an independent review; the merge into `app` on the owner's word.
+**Notes:** Written by the planner session by hand. Next free ID -278.
