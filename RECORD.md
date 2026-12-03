@@ -8935,3 +8935,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** the identity hash and exported schema against Android's, the 21 migrations on the simulator and the JVM, a planted control red, and the list of what moving Android to 3.0 would change; then the owner's choice.
 **Dispatch-file:** docs/dispatches/2026-12-02-room3-probe.md (Plumb Ledger).
 **Notes:** Written by the planner session by hand. Next free ID -260.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-260
+**Timestamp:** 2026-12-03T00:50:20Z
+**Continues:** 2026-10-28-259
+**Title:** Probe B2: Room 3.0.3 matches 2.8.4 on everything probed; files cross both ways; moving Android to 3.0 is a real migration
+**Branches, never merged:** `probe/b-schema-room3` e7e83eb, `probe/b-schema-room3-planted` b399c68 (Plumb Ledger).
+**What the planner verified from CI:** run 47001722209 success: `24.json` "bytes: EQUAL (43099 and 43099)"; a file written by Room 2.8.4 opened by 3.0.3 and the reverse, each at version 24 with Android's identity hash and both lines' rows (JVM, bundled driver). Planted run 47001726105 failure on attempt 2; its macOS job red as predicted, its Linux job red twice on "Plugin com.google.devtools.ksp 2.3.12 was not found" (outside, not the plant; Plumb stopped there). Forager `app/src/main` has 5 `openHelper` uses at d4475197b (`git grep`), not 4.
+**Room 3.0.3:** KSP 2.3.12 and Kotlin 2.4.21 unchanged; androidx.sqlite 2.7.1; the same identity hash; the 21 migrations validate on the simulator and the JVM.
+**What moving Forager's Android code to 3.0 would change** (Plumb's reading of the 3.0.3 artifacts and sources, and the release page read by a helper of this session, developer.android.com/jetpack/androidx/releases/room3: 3.0.0 stable 2026-07-01, 3.0.3 2026-09-09; "SupportSQLite APIs are no longer supported, unless you are using the `androidx.room3:room3-sqlite-wrapper`"; "A `SQLiteDriver` is now *required* to build a `RoomDatabase`"): the package `androidx.room3` in 69 files; no `room3-ktx`; all 21 migrations to `suspend migrate(connection: SQLiteConnection)`; the 5 `openHelper` uses and 4 `runInTransaction` calls (backup and offline-region code) rewritten or moved to `getSupportWrapper()`; suspend migration tests; minimum SDK 23 on both lines. The migration guide pages linked from the release page answered 404.
+**Not shown:** an Android app reading a file through the framework's SQLite (no Android build here); inferred equal.
+**Open for the owner:** the Room line, again.
+**Notes:** Written by the planner session by hand. Next free ID -261.
