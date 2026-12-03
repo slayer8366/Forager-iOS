@@ -348,3 +348,80 @@ log whose test compile failed.
 - Not merging `app` into the revert branch, since it was not pushed again.
 - No `RECORD.md` or `CLAUDE.md` edit, no pull request, no merge into `app`, no force push.
 
+
+## 6. The review's S1, S2 and N2 (RECORD -272): stopped on a finding for the owner
+
+The owner chose "Bundled SQLite (Recommended)" and "Fix S1 and S2 first (Recommended)". Commits: 948e881 (S1 T: gates),
+145c000 (S1 C: androidx's bundled SQLite in the app, `-lsqlite3` dropped, the tests opening the database through the app's
+own builder), 2cd38dc (S2's control and N2's text). Link control `app-shared-db-link-control` f7936e1 (from 145c000,
+the bundled driver removed from `:app`), never merged. Every iOS result here is simulator-checked.
+
+### 6.1 The finding: MapLibre Native already links its own SQLite, under the same names
+
+- (read) MapLibre Native FFI 0.202610.0's `libmaplibre-native-c.a` (the app's MapLibre, A2-1) has a member `sqlite3.c.o`
+  defining 267 `_sqlite3_*` functions, source id `2024-04-15 13:34:05 8653b758...`: SQLite 3.45.3. androidx.sqlite
+  2.7.1's `libandroidXBundledSqlite.a` has a member `sqlite3.o` with the same names, source id `2025-06-06 14:52:32
+  b77dc5e0...`: SQLite 3.50.1. Neither renames its symbols.
+- (CI) So the app already carried a SQLite before this round. At 948e881 (with `-lsqlite3`, no androidx driver),
+  app-bundle 144452549686 printed "ForagerApp.debug.dylib: _sqlite3_ defined 267, undefined 0": MapLibre's. Room's
+  `sqlite-framework` references went to MapLibre's 3.45.3, not to iOS's system SQLite. The framework step 144469863628
+  counted 22 `_sqlite3_` names that MapLibre's 3.45.3 does not define (newer APIs). Section 1.4's reading of the 349
+  undefined symbols as "the system SQLite" was wrong.
+- (CI) At 145c000, with androidx's driver in the app: app-bundle 144471272538 **failure**. The app linked, but ld printed
+  **260 `warning: duplicate symbol '_sqlite3_...'`**, each in `ForagerApp[4537](sqlite3.c.o)` (MapLibre's) and
+  `ForagerApp[4579](sqlite3.o)` (androidx's). The new gate found both SQLite source ids in the debug dylib ("androidx
+  3.50.1 1, MapLibre Native's 3.45.3 1") and failed: "the app's code carries MapLibre Native's SQLite, so Room may not run
+  androidx's". When ld meets two definitions it warns and keeps one, so for those 260 functions the app runs one build of
+  SQLite and the other build for the rest (279 defined). Which copy wins for each name I have not established. That is
+  the mixed state the gate exists to refuse.
+- (CI) The simulator tests are on androidx's SQLite, through the app's own builder. shared 47167452276, shared-ios
+  144471342542: `DB iosSimulatorArm64 fresh: user_version=24 identity_hash=e8c001f1... sqlite_version=3.50.1`, all 7
+  classes, S6 26 of 26. But the test executable has no MapLibre, so it cannot show the app's link.
+
+**Why I stopped.** The owner's choice assumed the app could ship androidx's SQLite as the one SQLite. With MapLibre's copy
+under the same names, the choices I can see each need the owner or the planner:
+(a) androidx's SQLite for both Room and MapLibre: take `sqlite3.c.o` out of MapLibre's library at build time, or ask
+MapLibre for a build without it;
+(b) MapLibre's SQLite for Room too: no androidx driver, `NativeSQLiteDriver` resolving to MapLibre's 3.45.3, and the
+tests would then need a SQLite of that build;
+(c) renaming one copy's symbols.
+None is a fix I should choose alone.
+
+### 6.2 S2 and N2: done, green
+
+- shared 47167452276, shared-linux 144471341770: "OK: the control: a schemas pin naming another commit was refused (Gradle
+  exit 1) and nothing was fetched for it", with the build's line "REFUSED: forager-schemas.pin names commit 42bde72bae...,
+  forager.pin 57e6ae5a8...". Then "OK: the mutation: with the check removed, the mismatched schemas pin was accepted and
+  fetched (exit 0), so the check is what refuses it". The planted commit's schemas are the same tree, so only the check
+  can refuse it.
+- N2: `tools/shared-reach.py`'s docstring item 2 and its OK line, text only. The new line reads "OK: a push changing only
+  shared/** runs app.yml, and no build file outside shared/ names :shared while brouter.yml ignores a path under shared/".
+  Every gate control OK (same job).
+
+### 6.3 Runs still open when this was written
+
+- 145c000: shared-ios 144471271675 and app-framework 144471271999 queued. The framework's size after is not measured yet.
+- f7936e1 (link control): app-framework 144471463330 and app-bundle 144471463341 queued. Prediction (inferred): the link
+  succeeds, because MapLibre's SQLite defines the names, so removing the driver neither fails the link nor leaves
+  symbols undefined. The source-id gates go red: androidx's id absent, MapLibre's present.
+- brouter 47167452349 (2cd38dc) in progress. brouter runs on 145c000 (47167433583) and f7936e1 (47167486805) were
+  cancelled by me as redundant: brouter reads neither change.
+
+### 6.4 Disclosures
+
+**Confirmed against inferred.** Confirmed: the two SQLite builds and their source ids (read from the klibs); the 260
+duplicate-symbol warnings and both ids in the app at 145c000; MapLibre's SQLite as the app's only one at 948e881; the
+simulator tests on 3.50.1; S2's control and mutation. Inferred: the link control's outcome; that a mix of two SQLite
+builds in one process is unsafe (not demonstrated: the app opens no database).
+
+**Could not determine.** Which copy each duplicated name resolved to; whether MapLibre's runtime would work on SQLite
+3.50.1; anything on an iPhone.
+
+**Premises that were wrong.** The review's and my section 1.4 reading that the 349 undefined symbols meant the system
+SQLite: MapLibre's static SQLite answered them before `libsqlite3` in every app link. The owner's choice's premise that
+androidx's SQLite could be shipped as the app's SQLite without touching MapLibre's.
+
+**Decided beyond the words.** The source-id gates (framework and app), because a defined `sqlite3_open_v2` alone was
+satisfied by MapLibre's copy. The test's assertion `sqlite_version() == 3.50.1`. The builder file compiled into both
+`:app` and `:shared`'s iOS tests. The S2 mutation half of the control. Cancelling two redundant brouter runs. Stopping
+here rather than choosing (a), (b) or (c).
