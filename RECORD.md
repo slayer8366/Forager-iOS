@@ -8975,3 +8975,28 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Not merged:** `app-k4-xcode` (its own word; it will need `app.yml`'s branch list reconciled), the probe branches, the revert branches.
 **Open:** should-fix 4 (the SF2 lexer's bypasses) for the next piece.
 **Notes:** Written by the planner session by hand. Next free ID -263.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-263
+**Timestamp:** 2026-12-03T06:56:45Z
+**Continues:** 2026-10-28-262
+**Supersedes:** the planner's T8 among A2's technical decisions ("No cache (T8): every run is cold", `app.yml:2`)
+**Title:** The owner: cache dependencies in CI to end the 429 and plugin-download failures
+**The owner's words, 2026-12-03, verbatim:** "Go ahead and cache dependencies in CI to end those" (seven Maven Central 429 or plugin-download failures across the two repositories on 2026-12-02 and -03, each before any test ran; here the brouter `jvm` job on `kotlin-native-prebuilt` and `kotlin-gradle-plugins-bom`, and probe B2's KSP plugin).
+**Notes:** Written by the planner session by hand. Next free ID -264.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-264
+**Timestamp:** 2026-12-03T06:57:05Z
+**Continues:** 2026-10-28-263
+**Title:** CI caches Gradle dependencies and the Kotlin/Native toolchain, every cold-run gate shown still biting
+**Change:** workflow files on `ci-cache` from `app`.
+**Scope boundary:** workflow files only; Gradle's build and configuration caches stay off.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** warm runs whose Linux and macOS Gradle invocations succeed with `--offline`; every gate line and test count equal to a cold baseline; the caches' sizes.
+**Dispatch-file:** docs/dispatches/2026-12-03-ci-dependency-cache.md (Plumb Ledger).
+**Notes:** Written by the planner session by hand. Next free ID -265.
