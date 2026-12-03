@@ -9135,3 +9135,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** T red, C green on all three workflows; the comparison and its control; the planted revert red on the simulator as on Android.
 **Dispatch-file:** docs/dispatches/2026-12-03-shared-leaves-ios.md (Linden Caliper).
 **Notes:** Written by the planner session by hand. Next free ID -276.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-276
+**Timestamp:** 2026-12-03T20:38:56Z
+**Continues:** 2026-10-28-275, 2026-10-28-246
+**Title:** The leaves' test fixtures: the owner extends the public-fixture exception; a Forager revert cut from `pre-main` for the control
+**Linden's pre-build report:** `docs/audits/2026-12-03-shared-leaves-ios.md` on `app-shared-leaves`, 3faadf7: 8 whole classes copyable (85 tests, 22 renamed); the tie-order test on the JVM only, the simulator's tie order shown through an exact JVM-to-simulator comparison of 3,000 lattice walks; tolerances 1e-6 m and 1e-9 degree, decisions exact. Two questions: fixture coordinates in the copyable tests that are not named public places (a round origin in four classes; several points in `GeoDistanceTest`); and the planted revert e77d2e683 predates the database, so pinned here it cannot compile.
+**The owner's words, 2026-12-03, verbatim choice:** **"Extend the exception"**: the fixtures copied exactly as Forager has them (rejected: "Use other values", "Copy only the safe three"). Read with -246: the exception covers test code copied from Forager's tests.
+**The planner's call on the revert (technical):** Forager cuts a throwaway revert from `pre-main` 3ee68aaa5 with the same two planted lines, so the control pins a commit holding the database.
+**Notes:** Written by the planner session by hand. Next free ID -277.
