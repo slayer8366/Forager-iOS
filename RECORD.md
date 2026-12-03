@@ -8910,3 +8910,28 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Title:** The owner: the shared database stays on Room 2.8.4
 **The owner's words, 2026-12-02, verbatim choice:** **"Stay on 2.8.4 (Recommended)"** (proven by probe B on both platforms; no change to Android's database code; a move to 3.0 can come later as its own piece; rejected: "Probe Room 3.0 first").
 **Notes:** Written by the planner session by hand. Next free ID -258.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-258
+**Timestamp:** 2026-12-03T00:10:06Z
+**Continues:** 2026-10-28-257
+**Supersedes:** 2026-10-28-257
+**Title:** The owner: probe Room 3.0 before choosing the Room line
+**The owner's words, 2026-12-02, verbatim:** "Probe Room 3.0 first" (the option offered in -257's question, then rejected; now chosen instead of "Stay on 2.8.4 (Recommended)").
+**Consequence:** the Room line is open again until probe B2 reports; nothing built depends on it yet.
+**Notes:** Written by the planner session by hand. Next free ID -259.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-259
+**Timestamp:** 2026-12-03T00:10:26Z
+**Continues:** 2026-10-28-258, 2026-10-28-256
+**Title:** Probe B2: Forager's schema under Room 3.0, beside probe B's 2.8.4 result
+**Change:** none to `app`. Branch `probe/b-schema-room3` from `probe/b-schema` 6590572, never merged.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** the identity hash and exported schema against Android's, the 21 migrations on the simulator and the JVM, a planted control red, and the list of what moving Android to 3.0 would change; then the owner's choice.
+**Dispatch-file:** docs/dispatches/2026-12-02-room3-probe.md (Plumb Ledger).
+**Notes:** Written by the planner session by hand. Next free ID -260.
