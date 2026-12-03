@@ -9171,3 +9171,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The review:** `docs/audits/2026-12-03-shared-leaves-ios-review.md` on `app-shared-leaves`, ebd8388 and c63676b, a fresh session on a different model, from git and CI. The 8 copies faithful to Android's at 3ee68aaa5 (no tolerance, bound, fixture or expected value changed); `JdkRandom` matches JDK 21 (seeding, `next(bits)`, `nextDouble`, `nextGaussian` with its cached value; checked by raw bits on 6 seeds); the comparison's row count pinned and its controls refused; the JVM-only gate red on the revert; no gate loosened; no conflict with `app`. Should-fix: (1) `tools/leaves-compare.py` prints the largest difference for metres and box degrees only, not bearings or ring lists; (2) the 1e-6 m tolerance is about four orders above the observed 1.16e-10 m.
 **The owner's words, 2026-12-03, verbatim choice:** **"Print all, tighten to 1e-8 m, merge (Recommended)"**: every field's largest difference printed; distances to 1e-8 m (about 86 times the observed drift), justified in the report; controls re-run; the merge into `app` when green (rejected: "Print all, keep 1e-6 m, merge", "Merge as is").
 **Notes:** Written by the planner session by hand. Next free ID -279.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-279
+**Timestamp:** 2026-12-03T23:33:03Z
+**Continues:** 2026-10-28-278, 2026-10-28-277
+**Title:** The leaves' comparison prints every field kind and holds distances to 1e-8 m; `app-shared-leaves` merged into `app`
+**Linden's change:** 3513b46 (`tools/leaves-compare.py` prints count, differing fields and largest difference per kind; `METERS_TOLERANCE` 1e-8 m; controls at 2e-8 m refused and 5e-9 m passing; new controls for a missing field and a one-sided key), report section 8 (9827600, a037c33).
+**What the planner verified from CI:** on 3513b46 shared 47219891856, app 47219892071 and brouter 47219891822 success; shared-ios printed "metres (m): 3236 fields, 11 with different bits or text, largest difference 1.1641532182693481e-10" and "OK: the JVM and the iOS simulator agree within 1e-8 m and 1e-9 degree, every decision and route exactly (simulator-checked)". Linden's other maxima, not re-derived: bearings 9.2e-12 degree, ring lists 2.8e-14 degree, box degrees, integers and routes 0.
+**Carried:** the 1e-8 m bound rests on a relative difference of about 1e-14 between the maths libraries and cases under about 780 km; a case beyond 1,000 km needs it reworked.
+**Merged by the planner on -278's word:** `app-shared-leaves` at a037c33 into `app`, a879e0f, tree equal. `app` now pins Forager `pre-main` 3ee68aaa5 (the leaves and the database).
+**Next for step 1 (R-1's order):** D (the fix rule and the judge, under -249's answers), E (`ReturnWatch`), F (the way back), G (the iOS location adapter), H (the iOS repositories), on the owner's word.
+**Notes:** Written by the planner session by hand. Next free ID -280.
