@@ -60,7 +60,7 @@ val MIGRATION_22_23: Migration = object : Migration(22, 23) {
             `meters` REAL NOT NULL,
             `trailFrom` INTEGER,
             `trailTo` INTEGER,
-            `straightReason` TEXT,
+            `straightReasons` TEXT,
             PRIMARY KEY(`tripId`, `legIndex`))
             """.trimIndent(),
         )
