@@ -425,3 +425,126 @@ androidx's SQLite could be shipped as the app's SQLite without touching MapLibre
 satisfied by MapLibre's copy. The test's assertion `sqlite_version() == 3.50.1`. The builder file compiled into both
 `:app` and `:shared`'s iOS tests. The S2 mutation half of the control. Cancelling two redundant brouter runs. Stopping
 here rather than choosing (a), (b) or (c).
+
+## 7. One SQLite: androidx's (RECORD -273)
+
+The owner chose "One SQLite: androidx's (Recommended)": MapLibre Native's SQLite is taken out at build time, so Room and
+MapLibre both run androidx's 3.50.1. Commits:
+- 8e5f907: T, the gates.
+- 2effff4: C, `tools/strip-maplibre-sqlite.sh` and its hook in `app/build.gradle.kts`.
+- 1d16289: the framework gate corrected; the script added to app.yml's paths.
+
+Strip control: `app-shared-db-strip-control` 731dac8, from 2effff4 with the hook removed, never merged. Every iOS
+result here is simulator-checked.
+
+### 7.1 The step
+
+- (read, both libraries) MapLibre's SQLite is the member `sqlite3.c.o` of `libmaplibre-native-c.a`. MapLibre's other
+  members call 31 SQLite functions, plus the data symbol `sqlite3_temp_directory`; androidx's `sqlite3.o` defines every
+  one. Ten functions defined only by MapLibre's copy (deprecated APIs) are called by none of them.
+- `tools/strip-maplibre-sqlite.sh` runs after every framework link task (`KotlinNativeLink` with a `Framework` binary)
+  on the framework's binary, a static archive.
+  - It refuses unless there is exactly one `sqlite3.c.o` carrying MapLibre's source id and one `sqlite3.o` carrying
+    androidx's.
+  - It runs `ar d` and then `ranlib`.
+  - It then checks that the member list is the old one less that single entry, that MapLibre's id is gone and that
+    androidx's is still there.
+  - It prints the removed member's checksum and the archive's checksum before and after.
+  - Its lines go through Gradle's output, so they reach both the link log and the xcodebuild log.
+- Tried locally (run, not evidence) on an archive built from both libraries with llvm-ar: 514 members to 513, and a
+  second run was refused ("0 members named sqlite3.c.o").
+- CI, at 2effff4, app-framework 144488765056: "removed MapLibre Native's SQLite 3.45.3 (member sqlite3.c.o, sha256
+  508507d9...); members 4898 to 4897, every other member kept; archive sha256 79d943c5... before, 7cd84828... after".
+
+### 7.2 T (8e5f907): red, as predicted
+
+app run 47172323539.
+- **app-framework 144488745433 failure:** no strip line; MapLibre's id 1 and androidx's 2 in the framework.
+- **app-bundle 144488746138 failure:** no strip line, "duplicate-symbol lines in the app's link: 260", and both SQLite ids
+  in the debug dylib. MapLibre's gates still passed there.
+
+### 7.3 C (2effff4, then 1d16289): green, with one gate corrected
+
+**At 2effff4** (app run 47172329346):
+- **app-bundle 144488764864 success:**
+  - The strip line printed inside xcodebuild.
+  - "ForagerApp.debug.dylib: _sqlite3_ defined 269, undefined 0".
+  - "SQLite source ids in the app's code: androidx 3.50.1 2, MapLibre Native's 3.45.3 0".
+  - "duplicate-symbol lines in the app's link: 0".
+  - No libsqlite3 loaded.
+  - MapLibre's gates on 3.50.1: A1's first frame and colour check, MapLibre in the app's code, "A2: style loaded", the
+    A2-2 blue pixel check and its control, and no "map failed" line. "A2: map idle" was printed; app.yml records it and
+    does not gate on it.
+- **app-framework 144488765056 failure,** on my own gate from 948e881. It counted only code symbols (T) as defined, so
+  androidx's data symbols `sqlite3_temp_directory` and `sqlite3_data_directory` (S) read as unresolved. It also failed on
+  18 functions that androidx's build omits:
+  - (read: the undefined names of sqlite-framework's `cstubs.bc`; none defined in `libandroidXBundledSqlite.a`) the 18 are
+    named only by sqlite-framework's cinterop bridges;
+  - (CI) the app's link leaves no `_sqlite3_` name undefined.
+- **1d16289** counts code and data as defined and names those 18 functions in `SQLITE_OMITTED_BY_ANDROIDX`. Any other
+  unresolved name still fails, and the app-bundle gate (no `_sqlite3_` undefined in the linked code) is unchanged. This
+  narrows a gate I added in this round; it is not a pre-existing gate.
+- shared 47172329126 success. shared-ios 144488765150 on the simulator, through the app's builder:
+  - `DB iosSimulatorArm64 fresh: user_version=24 identity_hash=e8c001f1... sqlite_version=3.50.1`;
+  - the helper and room-open paths migrated to 24 with that hash;
+  - `ForagerDatabaseTest` 3 of 3 on both sides, all 7 classes, S6 26 of 26.
+
+**At 1d16289:**
+- app run 47175997494 success:
+  - app-framework 144501882454: "undefined and defined by no member: 18", "unresolved outside the named omissions: 0",
+    MapLibre's id 0, androidx's 2.
+  - app-bundle 144501882958: the same lines as 2effff4's.
+  - app-klibs and png-region success.
+- shared 47175997365 success. On the simulator, `sqlite_version=3.50.1`. On Linux, S2's control is OK and every gate
+  control is OK.
+
+**brouter** 47172329114 (2effff4): jvm, jvm-production and ios-smoke success; ios-memory 144488766282 still running when
+this was written.
+
+**The framework's size:**
+
+| Commit | `ForagerApp` binary |
+|---|---|
+| 5dd99dd (before S1) | 324,721,488 bytes |
+| 8e5f907 (both SQLites) | 327,141,048 bytes |
+| 2effff4 / 1d16289 (MapLibre's SQLite stripped) | 325,530,840 bytes |
+
+That is 809,352 bytes over 5dd99dd: androidx's driver and SQLite, less MapLibre's.
+
+### 7.4 The controls
+
+- **Strip control, 731dac8,** app run 47172357476:
+  - app-bundle 144488873454 failure: "duplicate-symbol lines in the app's link: 260", "androidx 3.50.1 1, MapLibre
+    Native's 3.45.3 1", no strip line, and the one-SQLite gate failed ("the app's code carries MapLibre Native's SQLite").
+  - app-framework 144488874079 failure: no strip line; MapLibre's SQLite is still in the framework.
+  - As predicted. I cancelled its shared and brouter runs (47172357203, 47172357297), which read nothing it changes.
+- **Link control, f7936e1** (bundled driver removed, before the strip existed), app run 47167487036. Attempt 1's
+  app-bundle was cancelled before it ran; I reran the failed jobs once.
+  - app-framework 144502039769 failure: androidx's id 0, MapLibre's 1, 22 unresolved.
+  - app-bundle 144502039051 failure: **the link succeeded**, with "ForagerApp.debug.dylib: _sqlite3_ defined 267,
+    undefined 0" and "androidx 3.50.1 0, MapLibre Native's 3.45.3 1". It failed only on the source-id gates. So removing
+    the driver neither fails the link nor leaves symbols undefined, because MapLibre's SQLite answers them; only the
+    source-id gates catch it.
+
+### 7.5 Disclosures
+
+**Confirmed against inferred.**
+- Confirmed from CI: the strip and its checksums; no duplicate symbol; one SQLite id, androidx's, in the app; MapLibre's
+  gates passing with it; the simulator tests on 3.50.1; both controls red for the predicted reason; the sizes.
+- Read: that MapLibre's calls are all defined by androidx's build.
+- Inferred: that MapLibre behaves the same on 3.50.1 beyond what its gates check (style loaded, pixels, map idle printed).
+  The app still opens no database of its own.
+
+**Could not determine.** Anything on an iPhone. The `iosArm64` framework: the hook runs on its link task too, but nothing
+links it in CI.
+
+**Premises that were wrong.**
+- My gate from 948e881 counted only code symbols as defined (7.3).
+- The dispatch's expectation for the link control (7.4).
+
+**Decided beyond the words.**
+- The step runs on the framework's binary after Kotlin/Native's link, not on MapLibre's library in Gradle's cache.
+- The 18 named omissions.
+- Cancelling the redundant runs: shared on 8e5f907 (47172323570); app 145c000 (47167433458); brouter 2cd38dc
+  (47167452349); the strip control's shared and brouter.
+- `tools/strip-maplibre-sqlite.sh` added to app.yml's paths.
