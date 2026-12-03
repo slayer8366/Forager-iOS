@@ -9057,3 +9057,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** T red, C green on both jobs and the app workflow; the hash and the 21 migrations on the simulator; the planted control red.
 **Dispatch-file:** docs/dispatches/2026-12-03-shared-database-ios.md (Linden Caliper).
 **Notes:** Written by the planner session by hand. Next free ID -270.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-270
+**Timestamp:** 2026-12-03T15:12:16Z
+**Continues:** 2026-10-28-266
+**Title:** CI caches saved only by green pushes to `app`; merged into `app`
+**Plumb's change:** `ci-cache-app-only` 4f65636, workflow files only: `actions/cache/restore` in every job, `actions/cache/save` last, only on `success()`, a push to `app`, and a miss. (`actions/cache`'s own post-step already declared `post-if: success()`, so the earlier design never saved from a red job either.)
+**What the planner verified:** on 4f65636, app 47110385897, shared 47110385719 and brouter 47110385798 success on attempt 2 (macOS "not acquired by Runner" on attempt 1). Plumb's reading, not re-derived: every restore from `app`'s entries where they exist, every save step skipped, every gate line and test count equal to the cold baseline, 0 FROM-CACHE.
+**Merged by the planner on -266's word:** `ci-cache-app-only` into `app`, b2e4717, tree equal. `ci-cache`'s 11 entries deleted by Plumb.
+**Open:** `app` has no brouter `ios-smoke` and `ios-memory` entries yet (their jobs were "not acquired by Runner" twice on 76ca334's push run); the push run on b2e4717 should write them. Branches cut from `app` before b2e4717 (`app-shared-db`, `app-shared-db-revert`) still write their own entries until they merge `app`.
+**Notes:** Written by the planner session by hand. Next free ID -271.
