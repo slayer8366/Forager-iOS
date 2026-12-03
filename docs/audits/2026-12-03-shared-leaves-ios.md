@@ -218,3 +218,103 @@ fail is shown by its controls.
 - The tie-order copy in `jvmTest`, ungated by S6 and with a JVM gate of its own.
 - The comparison's rows and the 3,000 walks in it.
 - The direct coroutines dependency.
+
+## 7. The planner's answers, and results against sections 4 and 5
+
+**The answers.** Q1: the owner chose "Extend the exception" (RECORD -276), so the fixtures are copied exactly as Forager has
+them. Q2: option (a). Forager cut `shared-leaves-revert-pm` 5acc819da from 3ee68aaa5 with the same two lines.
+- (read) `git rev-parse 5acc819da:shared` is 9472a2bc0b3d7290e576d6218e87410c6d409ced, and `git diff --stat 3ee68aaa5
+  5acc819da` shows only `GeoDistance.kt` and `TrackSelfJoin.kt`, one line each.
+- Its schema folder (`app/schemas/...ForagerDatabase`, the path the pin names) is c16a3d47, the same as at 3ee68aaa5. The
+  planner's 1d84915c is the whole `app/schemas` tree, and it is the same at both commits too.
+
+**Commits.** On `app-shared-leaves`:
+- 3faadf7: the report.
+- 7c3eb7c: T.
+- 74e47b5: C, both pins at 3ee68aaa5.
+- c3bb9f0: `app-shared-leaves` added to app.yml's branch list.
+
+The revert is `app-shared-leaves-revert` 9eb8e67, from 74e47b5, both pins at 5acc819da. It is never merged. Every iOS
+result below is simulator-checked.
+
+### 7.1 T (7c3eb7c): red, for the predicted reason, with one prediction wrong
+
+shared run 47198239492.
+- **shared-linux 144582290179 failure.** 428 `e:` lines at `:shared:compileTestKotlinJvm`, every one an unresolved moved
+  declaration or its knock-on: unresolved `LatLng`, `GeoDistance`, `TrackPoint`, `joinedTrackHome` and the rest;
+  "Cannot infer type", argument mismatches, and parameters not found on the unresolved types. The fetch controls, the
+  reach gate, S3 and the 24.json step passed. The compile gate and junit-ran (16 of 16 classes and 2 of 2 JVM-only
+  classes not run) were red.
+- **Wrong: I predicted S5 red at T.** It was **OK**: "the map's 111 Android names in 12 classes are exactly the @Test
+  names … at 57e6ae5a8". The Android tests never moved: they are in Forager's `app/src/test` at 57e6ae5a8 too.
+- **shared-ios 144582289638 failure:** 811 `e:` lines, at the JVM and simulator test compiles.
+- I cancelled T's brouter run 47198239337 as uninformative. The app did not run at T: `app-shared-leaves` was not yet in
+  its branch list (c3bb9f0 added it).
+
+### 7.2 C (74e47b5, the app at c3bb9f0): green on all three workflows (brouter: see 7.4)
+
+**`shared` run 47199052423 success.**
+- shared-linux 144585235651: 0 `e:` lines; all 16 classes and the 2 JVM-only classes ran; JVM "TOTAL: tests 123, failures
+  0"; S5 111 names in 12 classes; every gate control OK; S2's control OK; three `24.json` equal.
+- shared-ios 144585235017:
+  - Simulator "TOTAL: tests 120, failures 0": the 34 earlier tests, 85 copies and the comparison.
+  - JVM 123: the same plus the tie-order copy and the 2 stand-in checks.
+  - "OK on the iOS simulator: all 16 classes ran"; S6 "111 mapped tests … JVM: 111 passed; iOS simulator: 111 passed";
+    the CivilTwilight comparison OK.
+  - **The leaves' comparison: OK.** "rows: 3403; fields with different bits: 103; largest metres difference
+    1.1641532182693481e-10 m; largest degrees difference 0.0 degree". Every decision and route equal. Every control
+    refused, and the positive controls passed.
+  - **Wrong: I predicted 0 bit-differences.** 103 fields differ in the last bits: the largest is 1.2e-10 m, 8,600 times
+    inside the 1e-6 m tolerance. The box and polygon degrees were identical. Bearings differ in a few fields: the script
+    does not report a largest bearing difference, but every one is within 1e-9 degree, since the step passed.
+  - `DB iosSimulatorArm64 fresh … sqlite_version=3.50.1`, as before.
+
+**`app` run 47199110260 (c3bb9f0) success.**
+- app-framework 144585452148: `ForagerApp` 326,482,776 bytes (951,936 more than 1d16289's 325,530,840, which `app`
+  carries unchanged), `ForagerApp.h` 618,668 bytes. "unresolved outside the named omissions: 0"; "OK: the framework
+  carries ForagerDatabase, …, Room, and the bundled SQLite".
+- app-bundle 144585452165: "SQLite source ids in the app's code: androidx 3.50.1 2, MapLibre Native's 3.45.3 0";
+  "duplicate-symbol lines in the app's link: 0"; A1's colour check, "A2: style loaded", A2-2's pixel check and the rest OK.
+- app-klibs and png-region success.
+
+### 7.3 The planted revert (9eb8e67, pins at 5acc819da): red on the simulator as on Android
+
+`shared` run 47199056409. shared-ios 144585249491 and shared-linux 144585249967 both failed. 0 `e:` lines; every class ran.
+- **On the simulator: "120 tests completed, 9 failed"**, with Android's messages:
+  - `GeoDistanceTest` "every circlePolygonPoints ring point sits the requested radius from the centre": "Expected
+    <10000.0> with absolute tolerance <1.0>, actual <10010.000000000877>". This is Android's 10010.000000000877 to the
+    last digit.
+  - `TrackSelfJoinTest`: "the switchback closes at 10 m and not below …", "the loop reads its full retrace …", "on the
+    return leg …", "the patch collapses …", "a patch 100 m from the car …" and "parallel legs join at 9 point 5 m …":
+    "Expected <1>, actual <2>". "at 12 m the switchback reads the report's 228 m …": 20 against 40. "the distant
+    walker's outbound track …": 272 against 544.
+  - These are the 9 of Forager's 12 that are in copied classes, as predicted. The other 3 are `:app`'s.
+- **On the JVM, in the same job: the same 9, and `TrackSelfJoinTieOrderTest` red too** ("123 tests completed, 10
+  failed"), as Forager inferred and the planner asked to be predicted. The moved search doubles `joinsOnRoute`; the JDK
+  copy does not.
+- **The leaves' comparison: OK** ("agree within 1e-6 m and 1e-9 degree, every decision and route exactly"), as
+  predicted: both sides ran the same planted build. Its controls: OK.
+- S6 named each red as "JVM failed, iOS simulator failed; both must have passed".
+- I cancelled the revert's brouter run 47199056614: brouter reads neither change. The app does not run on that branch.
+
+### 7.4 Still open when this was written
+
+brouter run 47199052413 on 74e47b5: jvm-production and ios-smoke success; jvm running; ios-memory 144585235438
+cancelled before it started (not acquired). I rerun the failed jobs once when the run ends, and report the result.
+
+### 7.5 Disclosures
+
+**Confirmed against inferred.**
+- Confirmed from CI, by the runs and jobs above: T red, with its reason; C green on `shared` and `app`; the revert's named
+  reds, matching Android's messages; the comparison and its controls; the sizes.
+- Inferred: that the 103 differing fields come from `sin`, `cos`, `asin` and `atan2` differing in the last place between
+  the JVM and Apple's libm (not traced field by field).
+
+**Could not determine.** Anything on an iPhone. The `iosArm64` test compile is local only.
+
+**Premises that were wrong.** Two of my predictions: S5 at T, and "0 bit-differences". The comparison's tolerances absorb
+the latter, as designed.
+
+**Decided beyond the dispatch's words.**
+- The app.yml branch entry.
+- Cancelling uninformative brouter runs (T, revert) and a duplicate shared run on c3bb9f0 (47199110064).
