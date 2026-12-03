@@ -9000,3 +9000,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** warm runs whose Linux and macOS Gradle invocations succeed with `--offline`; every gate line and test count equal to a cold baseline; the caches' sizes.
 **Dispatch-file:** docs/dispatches/2026-12-03-ci-dependency-cache.md (Plumb Ledger).
 **Notes:** Written by the planner session by hand. Next free ID -265.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-265
+**Timestamp:** 2026-12-03T11:37:48Z
+**Continues:** 2026-10-28-261, 2026-10-28-256
+**Title:** Room 3 on Forager `pre-main`; the owner: step 1's leaves and the shared database start in parallel
+**Forager:** PR #520 merged (Room 3.0.3, no schema change; Forager RECORD -2243). The S22 upgrade check is required before Forager's `pre-main` reaches `main`.
+**The owner's words, 2026-12-03, verbatim choice:** **"Leaves + shared database (Recommended)"** (R-1's steps C and the Forager half of H; rejected: "Leaves only first", "Shared database first"). Both Forager halves dispatched (Forager RECORD -2245, -2246); the iOS halves (pin, test copies) follow each.
+**Notes:** Written by the planner session by hand. Next free ID -266.
