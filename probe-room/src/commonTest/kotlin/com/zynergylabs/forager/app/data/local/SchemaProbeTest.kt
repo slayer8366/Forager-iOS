@@ -1,8 +1,8 @@
 package com.zynergylabs.forager.app.data.local
 
-import androidx.room.RoomDatabase
-import androidx.room.testing.MigrationTestHelper
-import androidx.room.useReaderConnection
+import androidx.room3.RoomDatabase
+import androidx.room3.testing.MigrationTestHelper
+import androidx.room3.useReaderConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
@@ -57,7 +57,7 @@ class SchemaProbeTest {
      * validated against Forager's 24.json (every table, column, index and primary key).
      */
     @Test
-    fun version4MigratesThroughAll21StepsAndValidatesAgainstAndroids24Json() {
+    fun version4MigratesThroughAll21StepsAndValidatesAgainstAndroids24Json() = runTest {
         val path = freshDatabasePath("probe-helper.db")
         val helper = migrationHelper(ANDROID_SCHEMA_DIR, path)
         // The helper's own cleanup is finished() on native and a protected JUnit TestWatcher hook on the JVM, so the

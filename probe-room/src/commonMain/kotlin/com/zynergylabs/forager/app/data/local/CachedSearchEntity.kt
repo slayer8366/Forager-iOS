@@ -1,7 +1,7 @@
 package com.zynergylabs.forager.app.data.local
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
 
 /**
  * Room's on-disk shape for one cached ranked species list.

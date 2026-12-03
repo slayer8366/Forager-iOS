@@ -1,8 +1,8 @@
 package com.zynergylabs.forager.app.data.local
 
-import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.room.testing.MigrationTestHelper
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.room3.testing.MigrationTestHelper
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.io.File
 import java.nio.file.Path

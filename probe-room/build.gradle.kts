@@ -2,6 +2,8 @@
 // code, built for jvm and iosSimulatorArm64. Throwaway, never merged. Versions exactly as Forager pins them at d4475197b
 // (gradle/libs.versions.toml there: room 2.8.4, ksp 2.3.12, kotlin 2.4.21, kotlinx-coroutines 1.11.0). androidx.sqlite
 // 2.6.2 is the version room-runtime 2.8.4's own module metadata requires.
+// Probe B2 (dispatch 2026-12-02-room3-probe; RECORD -259): Room 3.0.3 (androidx.room3) in place of 2.8.4, and
+// androidx.sqlite 2.7.1, the version room3-runtime 3.0.3's own module metadata requires. KSP and Kotlin unchanged.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -9,8 +11,8 @@ plugins {
     id("com.google.devtools.ksp") version "2.3.12"
 }
 
-val room = "2.8.4"
-val sqlite = "2.6.2"
+val room = "3.0.3"
+val sqlite = "2.7.1"
 val coroutines = "1.11.0"
 
 kotlin {
@@ -24,7 +26,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
-                implementation("androidx.room:room-runtime:$room")
+                implementation("androidx.room3:room3-runtime:$room")
                 implementation("androidx.sqlite:sqlite-bundled:$sqlite")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutines")
             }
@@ -33,7 +35,7 @@ kotlin {
             kotlin.srcDir(layout.buildDirectory.dir("generated/probe-paths"))
             dependencies {
                 implementation(kotlin("test"))
-                implementation("androidx.room:room-testing:$room")
+                implementation("androidx.room3:room3-testing:$room")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutines")
             }
         }
@@ -41,14 +43,15 @@ kotlin {
 }
 
 dependencies {
-    add("kspJvm", "androidx.room:room-compiler:$room")
-    add("kspIosSimulatorArm64", "androidx.room:room-compiler:$room")
+    add("kspJvm", "androidx.room3:room3-compiler:$room")
+    add("kspIosSimulatorArm64", "androidx.room3:room3-compiler:$room")
 }
 
 // Where Room writes the exported schema. A property, so CI can run each target's KSP into its own folder and compare both
 // with Android's 24.json.
 ksp {
-    arg("room.schemaLocation", providers.gradleProperty("probe.schemaOut").getOrElse("$projectDir/build/room-schemas"))
+    val schemaOut = providers.gradleProperty("probe.schemaOut").getOrElse("$projectDir/build/room-schemas")
+    arg("room.schemaLocation", schemaOut)
 }
 
 // The tests read Forager's schema files (the committed copies, checked against Forager by tools/copies.py) by absolute

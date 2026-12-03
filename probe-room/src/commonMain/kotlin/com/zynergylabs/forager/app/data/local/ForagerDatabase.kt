@@ -1,12 +1,13 @@
 package com.zynergylabs.forager.app.data.local
 
-import androidx.room.ConstructedBy
-import androidx.room.Database
-import androidx.room.RoomDatabase
-import androidx.room.RoomDatabaseConstructor
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
 
 /**
- * Probe B only (dispatch 2026-12-02-step1-probes; RECORD -253). Not a copy: written by hand from Forager's
+ * Probe B only (dispatch 2026-12-02-step1-probes; RECORD -253); under Room 3.0 for probe B2 (RECORD -259), only the
+ * imports changed (androidx.room3). Not a copy: written by hand from Forager's
  * `ForagerDatabase.kt` at d4475197b, keeping the `@Database` annotation's entity list (same order), `version = 24` and
  * `exportSchema = true`. Left out: the Android `create`/`openForRestore` builders (Context, BuildConfig) and the eight DAO
  * accessors, which Room does not need to generate the schema. Added: `@ConstructedBy`, which Room requires for a

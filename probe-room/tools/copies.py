@@ -13,6 +13,9 @@ The transforms are the only differences, and each is named here:
   extension, and each `override fun migrate(db: SupportSQLiteDatabase)` becomes `override fun migrate(db: SQLiteConnection)`.
   Nothing else changes, so every SQL statement is unchanged character for character.
 - The 21 schema files: byte for byte.
+- Room 3.0 (probe B2, dispatch 2026-12-02-room3-probe; RECORD -259), two transforms more: every `import androidx.room.`
+  line in every copied .kt file becomes `import androidx.room3.` (Room 3's package), and each migrate signature is
+  `override suspend fun migrate(db: SQLiteConnection)` (Room 3's Migration.migrate is a suspend function).
 - ForagerDatabase.kt is not a copy: it is written by hand in the probe (no Context, no BuildConfig, no DAOs, @ConstructedBy).
 """
 import pathlib
@@ -33,7 +36,7 @@ MIGRATION_FILES = ["Migrations.kt", "MigrationRouteTrips.kt"]
 OLD_IMPORT = "import androidx.sqlite.db.SupportSQLiteDatabase\n"
 NEW_IMPORT = "import androidx.sqlite.SQLiteConnection\nimport androidx.sqlite.execSQL\n"
 OLD_SIG = "override fun migrate(db: SupportSQLiteDatabase)"
-NEW_SIG = "override fun migrate(db: SQLiteConnection)"
+NEW_SIG = "override suspend fun migrate(db: SQLiteConnection)"
 
 
 def fail(msg):
@@ -41,7 +44,18 @@ def fail(msg):
     sys.exit(1)
 
 
+def room3_imports(name, text):
+    """Room 3's package: `import androidx.room.X` becomes `import androidx.room3.X`, and nothing else changes."""
+    lines = text.split("\n")
+    out = [("import androidx.room3." + l[len("import androidx.room."):]) if l.startswith("import androidx.room.") else l
+           for l in lines]
+    if out == lines:
+        fail(f"{name}: no `import androidx.room.` line")
+    return "\n".join(out)
+
+
 def transform_entity(name, text):
+    text = room3_imports(name, text)
     if name != "CachedSearchEntity.kt":
         return text
     for imp in ("import com.zynergylabs.forager.app.domain.model.Region\n",
@@ -63,7 +77,7 @@ def transform_migration(name, text):
         fail(f"{name}: no migrate(db: SupportSQLiteDatabase)")
     if text.count("SupportSQLiteDatabase") != n + 1:
         fail(f"{name}: SupportSQLiteDatabase appears outside the import and the {n} signatures")
-    return text.replace(OLD_IMPORT, NEW_IMPORT).replace(OLD_SIG, NEW_SIG), n
+    return room3_imports(name, text.replace(OLD_IMPORT, NEW_IMPORT).replace(OLD_SIG, NEW_SIG)), n
 
 
 def pairs(forager, probe):

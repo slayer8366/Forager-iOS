@@ -1,5 +1,7 @@
 # Probe B (dispatch 2026-12-02-step1-probes; RECORD -253): Forager's 18 entities and 21 migrations under Room 2.8.4 in
 # common code. Throwaway, on probe/ branches only, never merged. Every iOS result is "simulator-checked".
+# On probe/b-schema-room3 (probe B2, dispatch 2026-12-02-room3-probe; RECORD -259) the same under Room 3.0.3, plus a
+# file-compatibility chain on the JVM between Room 2.8.4 (probe B's build at 6590572) and Room 3.0.3.
 name: probe-b
 
 on:
@@ -48,6 +50,24 @@ jobs:
       - name: Gating - the three tests ran and passed on the JVM
         if: ${{ !cancelled() }}
         run: python3 -I probe-room/tools/junit-gate.py probe-room/build/test-results/jvmTest
+      - name: File compatibility on the JVM, bundled driver - 2.8.4 writes, 3.0.3 reads and writes, 2.8.4 reads
+        if: ${{ !cancelled() && hashFiles('probe-room/compat/FileCompatTest28.kt') != '' }}
+        run: |
+          set -euo pipefail
+          T=com/zynergylabs/forager/app/data/local
+          C="$RUNNER_TEMP/compat"; mkdir -p "$C" probe-room/compat-results
+          git fetch --quiet --depth 1 origin 65905721b78886d954732d1e12958d19b6a6c51c
+          git worktree add --detach "$RUNNER_TEMP/b28" 65905721b78886d954732d1e12958d19b6a6c51c
+          cp probe-room/compat/FileCompatTest28.kt "$RUNNER_TEMP/b28/probe-room/src/jvmTest/kotlin/$T/FileCompatTest.kt"
+          run28() { (cd "$RUNNER_TEMP/b28" && ./gradlew --no-daemon --console=plain -p probe-room jvmTest --tests '*FileCompatTest*' --rerun) ; cp "$RUNNER_TEMP"/b28/probe-room/build/test-results/jvmTest/*FileCompat*.xml "probe-room/compat-results/$1.xml"; }
+          run3() { ./gradlew --no-daemon --console=plain -p probe-room jvmTest --tests '*FileCompatTest*' --rerun ; cp probe-room/build/test-results/jvmTest/*FileCompat*.xml "probe-room/compat-results/$1.xml"; }
+          PROBE_COMPAT_WRITE="$C/by-room28.db" run28 1-room28-writes
+          PROBE_COMPAT_READ="$C/by-room28.db" PROBE_COMPAT_WRITE="$C/by-room3.db" run3 2-room3-reads-and-writes
+          PROBE_COMPAT_READ="$C/by-room3.db" run28 3-room28-reads
+          grep -h "COMPAT" probe-room/compat-results/*.xml | sed 's/.*CDATA\[//'
+          n=$(grep -h "COMPAT Room .* opened .*user_version=24 identity_hash=e8c001f1a8a70ffbc9b34c7818d045c5" probe-room/compat-results/*.xml | wc -l | tr -d ' ')
+          [ "$n" = 2 ] || { echo "FAILED: $n of 2 cross-line opens read version 24 with Android's hash"; exit 1; }
+          echo "OK: Room 3.0.3 opened Room 2.8.4's file and Room 2.8.4 opened Room 3.0.3's, each reading the other's row (JVM, bundled driver)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -56,6 +76,7 @@ jobs:
             probe-room/build/schemas-*/
             probe-room/build/test-results/
             probe-room/build/generated/ksp/
+            probe-room/compat-results/
             probe-room/*.log
 
   probe-b-ios:
