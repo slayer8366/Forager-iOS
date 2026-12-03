@@ -677,3 +677,96 @@ Green at C (12.2) and on the revert (12.3). At T, everything ran OK except S7's 
 **Decided beyond the dispatch's words.**
 - As 11.7. In addition, these commits were made by the planner (on the owner's word), not by me: this session's
   permission check refused my commit twice. This section is my only commit in this step.
+
+## 13. The review's should-fix 1, 3 and 5 (RECORD -255), results
+
+The owner's word (RECORD -255, verbatim): "Fix 1, 3, 5, then merge both (Recommended)". Item 4 (SF2's lexer) is the next
+piece's and is not touched; nor are the copies, the pin or `CivilTwilight`. Every commit below is mine (author slayer8366,
+trailer `Co-Authored-By: Claude <noreply@anthropic.com>`), pushed to `app-shared-3` one at a time. Line numbers are in
+each job's log as `gh api .../actions/jobs/<id>/logs` returns it. iOS results are simulator-checked.
+
+| Commit | What | `shared` run | `app` run |
+|---|---|---|---|
+| T, f861771 | the controls only, gates unchanged (expected red) | 47000571502: failure, both jobs | none (no app path) |
+| F3, cb49be0 | `tools/shared-reach.py` fails closed | 47000753611: linux success, ios failure (5's control, expected) | none |
+| F5, 460faea | `EXPECTED_ROWS = 768` in `tools/shared-compare.py` | 47000782333: success, both jobs | none |
+| F1, 07d0ea5 | `app-shared-3` in `app.yml`'s `branches:` | 47000806239: success, both jobs | 47000806310: success |
+
+### 13.1 Should-fix 3: the reach gate fails closed
+
+- **Controls (T, `tools/shared-gate-controls.sh`).** Four copies of the tree, each with `settings.gradle.kts` given
+  `val a = project(":shared")` and brouter.yml's push ignore list reshaped: **R**, the review's reproduction (`paths-ignore:
+  ['docs/**', 'shared/src/**']`); **Q**, the key quoted (`'paths-ignore':`); **I**, the key indented six spaces, as its
+  entries; **G**, the three `shared/` lines written as `*/src/**`, `*/forager.pin`, `*/test-map.tsv`.
+- **Red over the gate as it was** (T, `shared-linux` 143891752319): the gate printed `brouter.yml: push paths-ignore lists
+  under shared/: none` and OK for each (L 1557, 1563, 1569, 1575), and each control `was not refused as it must be` (L 1559,
+  1565, 1571, 1577); `FAIL: the gates' controls` (L 1740). The job's only failing step is the controls step.
+- **The fix (F3).** `push_lists` reads one shape of `on.push` and returns every place it cannot read; each is a FAIL line
+  `brouter.yml: the gate cannot read its push trigger (...)` (or `app.yml: ...`): a missing file, no `on:`/`push:`, a line
+  inside `push:` it cannot place, `paths`/`paths-ignore` other than a bare key with `- ` entries, or any other non-comment
+  line naming either key. While brouter.yml is unreadable the build-file scan still runs. An ignore entry counts as
+  covering `shared/` when it starts with `shared` or its first segment holds `*`, `?`, `[` or `{`.
+- **Refused in CI** (F3 `shared-linux` 143892410664, and again at F1 143892603611): R, Q and I each `refused (exit 1): FAIL:
+  brouter.yml: the gate cannot read its push trigger` (L 1579, 1613, 1647), G `refused (exit 1): FAIL:
+  settings.gradle.kts:26 names :shared while brouter.yml ignores ['*/src/**', ...]` (L 1672); `OK: every control of the S1,
+  SF2, SF-3, S5, S6 and S7 gates behaved` (L 1835). The real tree still passes (L 262, 281), as does the SF2 positive
+  control and V1 to V7.
+
+### 13.2 Should-fix 5: the comparison pins 768 rows
+
+- **Control (T, in `tools/shared-compare.py --controls`).** The JVM's real rows less one place's (672 rows), written the same
+  on both sides with `COMPARE-COUNT|672`, as a shrunk `places` list would print; the comparison itself (`main`) is run on
+  them and must exit 1 with a FAIL line on the row count. A positive control runs the JVM's whole file against itself.
+- **Red over the gate as it was** (T `shared-ios` 143891752824, and F3 `shared-ios` 143892410800): `672 rows compared ...`
+  then `OK: the JVM and the iOS simulator agree` (L 2157, 2158), and `FAIL: the control 'a shrunk row set, the place 'two
+  thirds of the way to the north pole a third of a quarter turn east' dropped on both sides (672 rows, COMPARE-COUNT 672)'
+  was not refused as it must be (exit 0 ...)` (L 2159). The failing step is the comparison's controls step only.
+- **The fix (F5).** `EXPECTED_ROWS = 768`, stated once (a comment citing RECORD -255 and 6 dates x 16 instants x 8 places);
+  `read` refuses any other count.
+- **Refused in CI** (F5 `shared-ios` 143892515313, and F1 143892603344): the real comparison `768 rows compared;
+  altitudes with different bits: 176; largest altitude difference 1.99e-13 degree; largest crossing difference 0 ms` and
+  OK (L 2136, 2137); the three earlier controls refused (L 2149, 2151, 2153); `OK: the row-count positive control` (L 2156);
+  the shrunk set `refused: FAIL: ...: 672 rows, not the 768 the comparison is pinned to (EXPECTED_ROWS, RECORD -255)` (L 2159).
+
+### 13.3 Should-fix 1: the app runs on the branch
+
+- **Before:** `gh api .../actions/runs?branch=app-shared-3` listed 0 runs named `app` (only `shared` and `brouter`).
+- **F1, 07d0ea5:** `app-shared-3` appended to `branches:` with a comment line in the existing style citing RECORD -255.
+  The push changed `app.yml`, which is in its own `paths`, so `app` ran on the branch's final code tree (pin 42bde72ba):
+  run 47000806310, **success**: `app-klibs` 143892604320 success; `png-region` 143892604429 success; `app-framework`
+  143892604008 success (`:shared` among the included projects, L 231; `OK: the framework was linked in this job and its
+  binary is arm64`, L 1534); `app-bundle` 143892604353 success (`** BUILD SUCCEEDED **` L 1299, the bundle OK L 1388,
+  `OK: the app printed 'A1: first frame drawn'` L 2189, after.png's colour OK L 2221, the A2 local-style launch OK L 2481 to
+  2570). Simulator-checked.
+
+### 13.4 Other runs
+
+- **`brouter` 46982723815 (T of the third piece, dddd188), should-fix 2:** concluded **success** on attempt 2 at
+  2026-12-03T00:12:28Z; `jvm` 143873726774 success (23:32:20Z to 00:12:27Z), `jvm-production`, `ios-smoke`, `ios-memory`
+  success. Attempt 1's `jvm` 143827984707 is the failure.
+- **`brouter` on these commits** (tools/ is not in its ignore list; app.yml is, so F1 has none): f861771 47000571590,
+  cb49be0 47000753637, 460faea 47000782354. On cb49be0 `jvm` 143892411117 and `jvm-production` 143892411193 failed at
+  Gradle configuration on `Received status code 429 from server: Too Many Requests` from repo.maven.apache.org (L 185 to
+  200 in the first), no compile involved: an outside failure, not rerun. On f861771 and 460faea `jvm`, `jvm-production` and
+  `ios-smoke` succeeded; `ios-memory` was still running when this was written.
+
+### 13.5 Disclosures
+
+**Confirmed against inferred.** Confirmed from CI by run, job and line: each control red over the gate as it was, then
+refused after the fix; the real tree and the real 768-row comparison still OK; the app run green on the branch. Read: the
+"before" listing of no app run. Inferred: that the cb49be0 brouter failures are only the 429 (both stop at configuration,
+before any compile, on that line).
+
+**Could not determine.** The final conclusions of the three new brouter runs' `ios-memory` jobs, and a cb49be0 brouter
+result free of the 429 (not rerun). Anything on an iPhone.
+
+**Premises that were wrong.** None. The review's reproduction behaved exactly as it said over the old script (OK, scan
+skipped).
+
+**Decided beyond the dispatch's words.** (1) Three SF-3 controls beyond the review's reproduction (quoted, indented, globs),
+since the review names quoting and indentation and the dispatch says "any other form" and "otherwise would skip its scan";
+the glob rule (an ignore entry with a glob in its first segment counts as covering `shared/`) answers the last. (2) The strict
+reader is shared by app.yml's check too, so an app.yml push trigger in a form it cannot read is now also a FAIL. (3) The
+row-count control lives in `--controls`, beside the comparison's other three, and runs the real `main`; it also adds a
+positive control (the whole file passes). (4) No gate was added for `app.yml`'s branch list (the review's "also consider");
+the dispatch asked only for the branch entry.
