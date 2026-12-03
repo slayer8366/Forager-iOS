@@ -5,6 +5,7 @@ import androidx.room3.RoomDatabase
 import androidx.room3.testing.MigrationTestHelper
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import java.nio.file.Path
 
 // ForagerDatabaseTest's platform half on the JVM (probe B2's Platform.jvm.kt, e7e83eb).
@@ -24,7 +25,11 @@ actual fun migrationHelper(schemaDir: String, databasePath: String): MigrationTe
         databaseClass = ForagerDatabase::class,
     )
 
+// The iOS app's settings (app/src/iosDatabase/kotlin), with the JVM's bundled driver; Dispatchers.IO is the JVM's own.
 actual fun roomBuilder(path: String): RoomDatabase.Builder<ForagerDatabase> =
     Room.databaseBuilder<ForagerDatabase>(name = path, factory = { ForagerDatabaseConstructor.initialize() })
+        .setDriver(BundledSQLiteDriver())
+        .setQueryCoroutineContext(Dispatchers.IO)
+        .addMigrations(*ForagerDatabase.ALL_MIGRATIONS)
 
 actual fun platformName(): String = "jvm"

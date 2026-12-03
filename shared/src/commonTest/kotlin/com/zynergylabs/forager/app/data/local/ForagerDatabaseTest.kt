@@ -4,11 +4,9 @@ import androidx.room3.RoomDatabase
 import androidx.room3.testing.MigrationTestHelper
 import androidx.room3.useReaderConnection
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 
 /** A fresh database path in the platform's temporary folder, any old file and its journals removed. */
@@ -17,13 +15,23 @@ expect fun freshDatabasePath(name: String): String
 /** MigrationTestHelper's constructor differs per platform (java.nio.Path on the JVM, String on native). */
 expect fun migrationHelper(schemaDir: String, databasePath: String): MigrationTestHelper
 
-/** Room's builder for a file database, with the generated constructor. */
+/**
+ * Room's builder for a file database, configured in full: driver, query context and the 21 migrations. On iOS it is the
+ * app's own `foragerDatabaseBuilder` (app/src/iosDatabase/kotlin; RECORD -272); on the JVM the same settings with the JVM's
+ * bundled driver.
+ */
 expect fun roomBuilder(path: String): RoomDatabase.Builder<ForagerDatabase>
 
 expect fun platformName(): String
 
 /** Android's identity hash for version 24: Forager's app/schemas/.../24.json at 7f5e50e50 (its `identityHash`). */
 const val ANDROID_IDENTITY_HASH_24 = "e8c001f1a8a70ffbc9b34c7818d045c5"
+
+/**
+ * The SQLite of androidx.sqlite:sqlite-bundled 2.7.1 (its libandroidXBundledSqlite.a's source id, 2025-06-06), the one the
+ * app ships (RECORD -272). MapLibre Native's own SQLite is 3.45.3, and iOS's system one varies with the iOS version.
+ */
+const val BUNDLED_SQLITE_VERSION = "3.50.1"
 
 /** Android's identity hash for version 4: Forager's 4.json at 7f5e50e50. */
 const val ANDROID_IDENTITY_HASH_4 = "b72e6fa12fdcbd79e9526e3ca760683d"
@@ -35,9 +43,6 @@ const val ANDROID_IDENTITY_HASH_4 = "b72e6fa12fdcbd79e9526e3ca760683d"
  * `ForagerDatabase.ALL_MIGRATIONS`. Each prints a `DB` line with what it read, so the log and the XML carry the values.
  */
 class ForagerDatabaseTest {
-    private fun builder(path: String): RoomDatabase.Builder<ForagerDatabase> =
-        roomBuilder(path).setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.Default)
-
     private suspend fun ForagerDatabase.versionAndHash(): Pair<Long, String> = useReaderConnection { c ->
         val v = c.usePrepared("PRAGMA user_version") { it.step(); it.getLong(0) }
         val h = c.usePrepared("SELECT identity_hash FROM room_master_table WHERE id = 42") { it.step(); it.getText(0) }
@@ -53,12 +58,14 @@ class ForagerDatabaseTest {
     /** Room creates a new database from the generated code: the hash it writes is the generated one. */
     @Test
     fun freshDatabaseHasVersion24AndAndroidsIdentityHash() = runTest {
-        val db = builder(freshDatabasePath("shared-db-fresh.db")).build()
+        val db = roomBuilder(freshDatabasePath("shared-db-fresh.db")).build()
         val (version, hash) = db.versionAndHash()
+        val sqlite = db.useReaderConnection { c -> c.usePrepared("SELECT sqlite_version()") { it.step(); it.getText(0) } }
         db.close()
-        println("DB ${platformName()} fresh: user_version=$version identity_hash=$hash")
+        println("DB ${platformName()} fresh: user_version=$version identity_hash=$hash sqlite_version=$sqlite")
         assertEquals(24L, version)
         assertEquals(ANDROID_IDENTITY_HASH_24, hash)
+        assertEquals(BUNDLED_SQLITE_VERSION, sqlite)
     }
 
     /**
@@ -97,7 +104,7 @@ class ForagerDatabaseTest {
 
     /**
      * Room's own open path: a version-4 file from Forager's 4.json, opened by the generated database with the 21
-     * migrations registered. Room runs them, validates with the generated code's expectations, then writes the generated
+     * migrations registered (by [roomBuilder]; on iOS the app's builder). Room runs them, validates with the generated code's expectations, then writes the generated
      * identity hash.
      */
     @Test
@@ -105,7 +112,7 @@ class ForagerDatabaseTest {
         val path = freshDatabasePath("shared-db-open.db")
         val helper = migrationHelper(FORAGER_SCHEMA_DIR, path)
         helper.createDatabase(4).close()
-        val db = builder(path).addMigrations(*ForagerDatabase.ALL_MIGRATIONS).build()
+        val db = roomBuilder(path).build()
         val (version, hash) = db.versionAndHash()
         db.close()
         println("DB ${platformName()} room-open migrated: user_version=$version identity_hash=$hash")

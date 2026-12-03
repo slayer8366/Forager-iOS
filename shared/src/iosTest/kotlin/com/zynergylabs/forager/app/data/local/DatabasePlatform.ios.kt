@@ -1,6 +1,5 @@
 package com.zynergylabs.forager.app.data.local
 
-import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.room3.testing.MigrationTestHelper
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
@@ -26,8 +25,8 @@ actual fun migrationHelper(schemaDir: String, databasePath: String): MigrationTe
         databaseFactory = { ForagerDatabaseConstructor.initialize() },
     )
 
-actual fun roomBuilder(path: String): RoomDatabase.Builder<ForagerDatabase> =
-    Room.databaseBuilder<ForagerDatabase>(name = path, factory = { ForagerDatabaseConstructor.initialize() })
+/** The app's own builder (app/src/iosDatabase/kotlin, compiled into this test source set; RECORD -272). */
+actual fun roomBuilder(path: String): RoomDatabase.Builder<ForagerDatabase> = foragerDatabaseBuilder(path)
 
 /** "iosSimulatorArm64" only where the simulator's own variable is set, so a line printed elsewhere cannot claim it. */
 actual fun platformName(): String =

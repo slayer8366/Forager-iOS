@@ -30,5 +30,13 @@ kotlin {
             // Forager's shared code, the database among it (RECORD -269). api, as the framework's export requires.
             api(project(":shared"))
         }
+        iosMain {
+            // How the app opens the database (RECORD -272): one file, also compiled into :shared's iOS tests.
+            kotlin.srcDir("src/iosDatabase/kotlin")
+            dependencies {
+                // androidx's bundled SQLite, shipped in the app (the owner: "Bundled SQLite (Recommended)", RECORD -272).
+                implementation(libs.sqlite.bundled)
+            }
+        }
     }
 }

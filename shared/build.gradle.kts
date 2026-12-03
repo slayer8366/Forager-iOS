@@ -149,6 +149,12 @@ kotlin {
                 api(libs.room.runtime)
             }
         }
+        // RECORD -272: the iOS tests open the database through the app's own builder file, compiled here too, so the
+        // simulator runs the driver and configuration the app ships (app/src/iosDatabase/kotlin; outside shared/src, so
+        // checkOwnSources does not see it, and it is test code here).
+        iosTest {
+            kotlin.srcDir(rootProject.layout.projectDirectory.dir("app/src/iosDatabase/kotlin"))
+        }
         commonTest {
             kotlin.srcDir(files(generatedTestPaths).builtBy(generateSchemaPaths))
             dependencies {

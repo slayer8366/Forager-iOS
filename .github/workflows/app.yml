@@ -46,6 +46,13 @@ on:
 permissions:
   contents: read
 
+env:
+  # RECORD -272: the source ids embedded in the two SQLite builds that can reach the app (read from their static libraries:
+  # androidx.sqlite:sqlite-bundled 2.7.1's libandroidXBundledSqlite.a, SQLite 3.50.1; MapLibre Native FFI 0.202610.0's
+  # libmaplibre-native-c.a, member sqlite3.c.o, SQLite 3.45.3).
+  ANDROIDX_SQLITE_ID: '2025-06-06 14:52:32 b77dc5e0f596d2140d9ac682b2893ff65d3a4140aa86067a3efebe29dc914c95'
+  MAPLIBRE_SQLITE_ID: '2024-04-15 13:34:05 8653b758870e6ef0c98d46b3ace27849054af85da891eb121e9aaa537f1e8355'
+
 jobs:
   # A1-3a: the pixel check's self-test on synthetic PNGs (every row filter, the verdicts, the refusals). Standard library
   # only, so no setup step; the runner's python3 is printed.
@@ -258,6 +265,12 @@ jobs:
           echo "_sqlite3_ symbols defined in the framework: $(wc -l < build/db-sqlite-defined.txt | tr -d ' '); undefined in a member: $(wc -l < build/db-sqlite-undefined.txt | tr -d ' '); undefined and defined by no member: $(wc -l < build/db-sqlite-unresolved.txt | tr -d ' ')"
           head -20 build/db-sqlite-unresolved.txt
           grep -qx '_sqlite3_open_v2' build/db-sqlite-defined.txt || { echo "FAIL: the framework does not define _sqlite3_open_v2 (no bundled SQLite in it)"; fail=1; }
+          # MapLibre Native's C library carries a SQLite of its own under the same names (3.45.3), so a defined
+          # sqlite3_open_v2 alone does not show androidx's. Each SQLite build embeds its source id; androidx.sqlite 2.7.1's
+          # bundled SQLite is 3.50.1 (sqlite-bundled's klib, libandroidXBundledSqlite.a).
+          strings -a "$BIN" > build/db-framework-strings.txt
+          for id in "$ANDROIDX_SQLITE_ID" "$MAPLIBRE_SQLITE_ID"; do echo "SQLite source id '$id': $(grep -cF "$id" build/db-framework-strings.txt || true) in the framework"; done
+          grep -qF "$ANDROIDX_SQLITE_ID" build/db-framework-strings.txt || { echo "FAIL: the framework does not carry androidx's bundled SQLite (source id of 3.50.1 absent)"; fail=1; }
           [ -s build/db-sqlite-unresolved.txt ] && { echo "FAIL: the framework leaves _sqlite3_ symbols that nothing in it defines"; fail=1; }
           echo "Recorded, not gating: the framework's binary, in bytes: $(stat -f%z "$BIN" 2>/dev/null || echo absent)"
           [ "$fail" = 0 ] && echo "OK: the framework carries ForagerDatabase, its generated constructor and implementation, Room, and the bundled SQLite"
@@ -501,7 +514,7 @@ jobs:
           exit 1
       # RECORD -272 (the owner: "Bundled SQLite (Recommended)"): the app's code carries androidx's bundled SQLite and not the
       # system one. Fails unless its executable or debug dylib defines _sqlite3_open_v2, neither leaves a _sqlite3_ symbol
-      # undefined, and neither loads libsqlite3.
+      # undefined, neither loads libsqlite3, and the SQLite linked is androidx's, not MapLibre Native's.
       - name: The bundled SQLite in the app's code, no system SQLite (RECORD -272, gating)
         if: ${{ !cancelled() }}
         run: |
@@ -522,7 +535,20 @@ jobs:
             if grep -q 'libsqlite3' "build/a1-3/otool-$b.txt"; then echo "FAIL: $b loads the system libsqlite3"; fail=1; fi
           done
           [ -n "$defines" ] || { echo "FAIL: neither the app's executable nor its debug dylib defines _sqlite3_open_v2"; fail=1; }
-          [ "$fail" = 0 ] && echo "OK: the app's code defines the bundled SQLite (in$defines), leaves no _sqlite3_ symbol undefined and loads no libsqlite3"
+          # Which SQLite the linker took: androidx's (3.50.1, the one the simulator tests run) and MapLibre Native's (3.45.3)
+          # define the same names, and a SQLite object is linked whole, so exactly one of their source ids is in the app.
+          # Fails unless androidx's is there and MapLibre's is not: then Room, and MapLibre, run androidx's SQLite.
+          a=0; m=0
+          for f in "$APP/ForagerApp" "$APP/ForagerApp.debug.dylib"; do
+            [ -f "$f" ] || continue
+            strings -a "$f" > "build/a1-3/strings-$(basename "$f").txt"
+            a=$((a + $(grep -cF "$ANDROIDX_SQLITE_ID" "build/a1-3/strings-$(basename "$f").txt" || true)))
+            m=$((m + $(grep -cF "$MAPLIBRE_SQLITE_ID" "build/a1-3/strings-$(basename "$f").txt" || true)))
+          done
+          echo "SQLite source ids in the app's code: androidx 3.50.1 $a, MapLibre Native's 3.45.3 $m"
+          [ "$a" -gt 0 ] || { echo "FAIL: the app's code does not carry androidx's bundled SQLite"; fail=1; }
+          [ "$m" = 0 ] || { echo "FAIL: the app's code carries MapLibre Native's SQLite, so Room may not run androidx's"; fail=1; }
+          [ "$fail" = 0 ] && echo "OK: the app's code defines androidx's bundled SQLite (in$defines), not MapLibre Native's, leaves no _sqlite3_ symbol undefined and loads no libsqlite3"
           exit "$fail"
       # A2-1's step "The app printed MapLibre Native's C ABI version" is removed by A2-2 (docs/audits/2026-11-19-app-phase-a2/
       # a2-2.md, section 2), in the commit that adds the stronger gate below: 'A2: style loaded' prints only after the

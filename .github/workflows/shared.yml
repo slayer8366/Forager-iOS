@@ -24,6 +24,8 @@ on:
       - 'tools/shared-own-sources-control.sh'
       - 'tools/shared-gate-controls.sh'
       - 'tools/shared-compare.py'
+      # RECORD -272: the app's database builder, compiled into :shared's iOS tests (shared/build.gradle.kts, iosTest).
+      - 'app/src/iosDatabase/**'
       - '.github/workflows/app.yml'
       - '.github/workflows/brouter.yml'
       - 'brouter/build.gradle.kts'
