@@ -8950,3 +8950,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Not shown:** an Android app reading a file through the framework's SQLite (no Android build here); inferred equal.
 **Open for the owner:** the Room line, again.
 **Notes:** Written by the planner session by hand. Next free ID -261.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-261
+**Timestamp:** 2026-12-03T00:52:41Z
+**Continues:** 2026-10-28-260
+**Supersedes:** 2026-10-28-257
+**Title:** The owner: the shared database on Room 3.0; Forager Android's database code migrates first
+**The owner's words, 2026-12-03, verbatim choice:** asked which Room line the shared database uses after probes B (2.8.4) and B2 (3.0.3) both matched Android's schema and files crossed both ways, knowing 3.0 means first migrating Forager Android's database code: **"Room 3.0 now"** (rejected: "2.8.4 now, 3.0 later (Recommended)").
+**Consequence:** step 1's database work waits for Forager's Room 3 piece (Forager RECORD -2235, -2236, dispatch 2026-12-03-01). Step 1's pieces that do not touch the database (leaves, the fix rule, the way back) need not wait.
+**Notes:** Written by the planner session by hand. Next free ID -262.
