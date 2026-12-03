@@ -9084,3 +9084,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Not shown:** DAO queries; the app opening the database (no driver in the framework yet); anything on an iPhone.
 **Next:** an independent review; the merge into `app` on the owner's word; then the pin to Forager's `pre-main` (3ee68aaa5 holds the leaves and the database) with the leaves' test copies.
 **Notes:** Written by the planner session by hand. Next free ID -272.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-272
+**Timestamp:** 2026-12-03T17:23:28Z
+**Continues:** 2026-10-28-271
+**Title:** The iOS database's review, nothing blocking; the owner: the bundled SQLite; S1 and S2 fixed before the merge
+**The review:** `docs/audits/2026-12-03-shared-database-ios-review.md` on `app-shared-db`, daeebee, a fresh session on a different model, from git and CI (no Gradle run). No gate loosened (`shared-reach.py` unchanged; a put-back ignore line refused on a copy; the removed ignore lines only widen what runs); the tests use the fetched classes; the control failed exactly the two migration tests on the simulator and the JVM; no conflict with `app`. Should-fix: S1, the app's driver is never tested (every database result ran on the test-only bundled driver; the app links the system SQLite through `-lsqlite3`, with no test on that path and no link control); S2, the second pin file's mismatch refusal has no CI control. Notes: the merge commit's claim that caches restored from `app`'s entries is not supported (the branch's entries predate RECORD -270); `shared-reach.py`'s text still says brouter.yml ignores parts of `shared/`; the 21 `w:` lines on the migrations' parameter name not read.
+**The owner's words, 2026-12-03, verbatim choices:** the SQLite under Room on iOS: **"Bundled SQLite (Recommended)"**: androidx's bundled SQLite shipped in the app, the engine the tests already prove; `-lsqlite3` dropped (rejected: "System SQLite"). The merge: **"Fix S1 and S2 first (Recommended)"**: the chosen driver with simulator tests on it and a link control, and a CI control showing the second pin file refuses a mismatch; then the merge when green (rejected: "Merge now").
+**Notes:** Written by the planner session by hand. Next free ID -273.
