@@ -25,7 +25,7 @@ on:
     # ci-cache added for the dependency cache (RECORD -263, -264; dispatch 2026-12-03-ci-dependency-cache).
     # ci-cache-app-only added for the save-only-on-app change (RECORD -266), so the app runs on that branch.
     # app-shared-db added for the shared database (RECORD -269, dispatch 2026-12-03-shared-database-ios).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db]
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-db-link-control]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
