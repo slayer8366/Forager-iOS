@@ -297,10 +297,12 @@ shared run 47198239492.
 - S6 named each red as "JVM failed, iOS simulator failed; both must have passed".
 - I cancelled the revert's brouter run 47199056614: brouter reads neither change. The app does not run on that branch.
 
-### 7.4 Still open when this was written
+### 7.4 brouter on C
 
-brouter run 47199052413 on 74e47b5: jvm-production and ios-smoke success; jvm running; ios-memory 144585235438
-cancelled before it started (not acquired). I rerun the failed jobs once when the run ends, and report the result.
+brouter run 47199052413 on 74e47b5. Attempt 1: jvm 144585236164, jvm-production 144585236035 and ios-smoke 144585236214
+success; ios-memory 144585235438 was cancelled before it started (not acquired). I reran the failed jobs once. Attempt 2:
+ios-memory 144617500681 success (the rerun ran all four jobs, all success: ios-smoke 144617502676, jvm 144617503566,
+jvm-production 144617561839). So all three workflows are green at C.
 
 ### 7.5 Disclosures
 
