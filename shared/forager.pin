@@ -3,6 +3,6 @@
 # files on disk on every build of :shared. Forager's CI ran on this commit (pre-main; Forager RECORD -2255, RECORD -275).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=3ee68aaa50eba24c7935801ee3c526489d2abd43
+commit=5acc819da177701692babeaedd0a39a415ee032a
 path=shared
-tree=c5672c53d07a6cca44243ecef31b7f20ebc497f7
+tree=9472a2bc0b3d7290e576d6218e87410c6d409ced
