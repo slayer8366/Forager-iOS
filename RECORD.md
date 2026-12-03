@@ -8874,3 +8874,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Notes kept:** the stale KDoc now on both platforms; the iOS copies catch two of Android's four planted reds (the countdown test is not copied).
 **Open for the owner:** the merges (`shared-civil-twilight` into Forager `pre-main`; `app-shared-3` into `app`) and whether the should-fix items come first.
 **Notes:** Written by the planner session by hand. Next free ID -255.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-255
+**Timestamp:** 2026-12-03T00:04:25Z
+**Continues:** 2026-10-28-254
+**Title:** The owner: fix the review's should-fix 1, 3 and 5 on `app-shared-3`, then merge both halves
+**The owner's words, 2026-12-02, verbatim choice:** **"Fix 1, 3, 5, then merge both (Recommended)"**: `app-shared-3` added to `app.yml` so the app workflow runs; the reach check made to fail closed; the comparison's 768 rows pinned; then Forager `shared-civil-twilight` into `pre-main` and `app-shared-3` into `app`. The lexer bypasses (4) go in the next piece (rejected: "Merge both now", "Fix all five first", "Forager only for now").
+**The planner's reading:** the merges follow once the three fixes are green in CI, with the app workflow's run on `app-shared-3` and brouter's open rerun (should-fix 2) concluded; this word is the merge word for both. Commits by the planner if a coder's commit is refused, as in -251.
+**Notes:** Written by the planner session by hand. Next free ID -256.
