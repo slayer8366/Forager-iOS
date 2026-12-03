@@ -9024,3 +9024,13 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Done by the planner:** `ci-cache` at 55f4c6f merged into `app`, 76ca334, tree equal; the repository's default branch set to `app`.
 **Next:** Plumb restricts cache saves to pushes to `app` (today every branch writes); `ci-cache`'s own 11 entries deleted once `app` has written its set.
 **Notes:** Written by the planner session by hand. Next free ID -267.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-267
+**Timestamp:** 2026-12-03T12:56:14Z
+**Continues:** 2026-10-28-265
+**Title:** Step 1's two Forager halves go ahead: the leaves with four additions, the database as shape B
+**Recorded in full in Forager's RECORD -2248.** The owner's verbatim choices: "Accept all four (Recommended)" (the leaves' coroutines, stability configuration, test line, clock), "Add it (Recommended)" (a metadata compile of `:shared` in Forager's CI), "Shape B (Recommended)" (the database's classes, DAOs and migrations in `:shared` with Room and KSP; jvm target only, which the probe showed serves the Android app). The iOS halves (pins, test copies, the iOS database) follow each merge.
+**Notes:** Written by the planner session by hand. Next free ID -268.
