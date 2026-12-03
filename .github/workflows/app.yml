@@ -271,6 +271,11 @@ jobs:
           strings -a "$BIN" > build/db-framework-strings.txt
           for id in "$ANDROIDX_SQLITE_ID" "$MAPLIBRE_SQLITE_ID"; do echo "SQLite source id '$id': $(grep -cF "$id" build/db-framework-strings.txt || true) in the framework"; done
           grep -qF "$ANDROIDX_SQLITE_ID" build/db-framework-strings.txt || { echo "FAIL: the framework does not carry androidx's bundled SQLite (source id of 3.50.1 absent)"; fail=1; }
+          # RECORD -273 (the owner: "One SQLite: androidx's (Recommended)"): tools/strip-maplibre-sqlite.sh ran after the link
+          # (its OK line, with the checksums, in the link's log) and MapLibre Native's SQLite is not in the framework.
+          grep -E 'strip-maplibre-sqlite' build/app-framework.log | grep -vE '^\s*(\$|\+)' | cut -c1-400 || true
+          grep -qE '^OK: strip-maplibre-sqlite: removed' build/app-framework.log || { echo "FAIL: the link's log has no OK line of tools/strip-maplibre-sqlite.sh"; fail=1; }
+          grep -qF "$MAPLIBRE_SQLITE_ID" build/db-framework-strings.txt && { echo "FAIL: the framework still carries MapLibre Native's SQLite 3.45.3"; fail=1; }
           [ -s build/db-sqlite-unresolved.txt ] && { echo "FAIL: the framework leaves _sqlite3_ symbols that nothing in it defines"; fail=1; }
           echo "Recorded, not gating: the framework's binary, in bytes: $(stat -f%z "$BIN" 2>/dev/null || echo absent)"
           [ "$fail" = 0 ] && echo "OK: the framework carries ForagerDatabase, its generated constructor and implementation, Room, and the bundled SQLite"
@@ -546,9 +551,16 @@ jobs:
             m=$((m + $(grep -cF "$MAPLIBRE_SQLITE_ID" "build/a1-3/strings-$(basename "$f").txt" || true)))
           done
           echo "SQLite source ids in the app's code: androidx 3.50.1 $a, MapLibre Native's 3.45.3 $m"
+          # RECORD -273: the framework the app linked was stripped inside xcodebuild too, and the app's link printed no
+          # duplicate-symbol warning (with two SQLites it printed 260).
+          grep -qE '^OK: strip-maplibre-sqlite: removed' build/xcodebuild.log || { echo "FAIL: the xcodebuild log has no OK line of tools/strip-maplibre-sqlite.sh"; fail=1; }
+          d=$(grep -cE 'duplicate symbol' build/xcodebuild.log || true)
+          echo "duplicate-symbol lines in the app's link: $d"
+          grep -m 5 -E 'duplicate symbol' build/xcodebuild.log || true
+          [ "$d" = 0 ] || { echo "FAIL: the app's link printed $d duplicate-symbol lines"; fail=1; }
           [ "$a" -gt 0 ] || { echo "FAIL: the app's code does not carry androidx's bundled SQLite"; fail=1; }
           [ "$m" = 0 ] || { echo "FAIL: the app's code carries MapLibre Native's SQLite, so Room may not run androidx's"; fail=1; }
-          [ "$fail" = 0 ] && echo "OK: the app's code defines androidx's bundled SQLite (in$defines), not MapLibre Native's, leaves no _sqlite3_ symbol undefined and loads no libsqlite3"
+          [ "$fail" = 0 ] && echo "OK: the app's code defines androidx's bundled SQLite (in$defines), not MapLibre Native's, leaves no _sqlite3_ symbol undefined, loads no libsqlite3, and its link printed no duplicate symbol"
           exit "$fail"
       # A2-1's step "The app printed MapLibre Native's C ABI version" is removed by A2-2 (docs/audits/2026-11-19-app-phase-a2/
       # a2-2.md, section 2), in the commit that adds the stronger gate below: 'A2: style loaded' prints only after the
