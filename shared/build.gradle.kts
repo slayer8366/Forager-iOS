@@ -147,6 +147,9 @@ kotlin {
             dependencies {
                 // Room 3 at Forager's version (RECORD -268). api: the database's public types extend Room's.
                 api(libs.room.runtime)
+                // Step 1's leaves (RECORD -275): PressureProvider, RecordingHalts and LiveHeight import kotlinx.coroutines.flow.
+                // Named here, as Forager's own build file names it, rather than reached through Room's dependencies.
+                implementation(libs.coroutines.core)
             }
         }
         // RECORD -272: the iOS tests open the database through the app's own builder file, compiled here too, so the

@@ -24,6 +24,8 @@ on:
       - 'tools/shared-own-sources-control.sh'
       - 'tools/shared-gate-controls.sh'
       - 'tools/shared-compare.py'
+      # RECORD -275: the leaves' comparison.
+      - 'tools/leaves-compare.py'
       - 'tools/shared-schemas-pin-control.sh'
       # RECORD -272: the app's database builder, compiled into :shared's iOS tests (shared/build.gradle.kts, iosTest).
       - 'app/src/iosDatabase/**'
@@ -54,6 +56,20 @@ env:
     com.zynergylabs.forager.app.domain.EpochMillisTest
     com.zynergylabs.forager.app.domain.CrossPlatformComparisonTest
     com.zynergylabs.forager.app.data.local.ForagerDatabaseTest
+    com.zynergylabs.forager.app.domain.model.RegionTest
+    com.zynergylabs.forager.app.domain.AlertAudibilityWarningTest
+    com.zynergylabs.forager.app.domain.GeoDistanceTest
+    com.zynergylabs.forager.app.domain.LocationSamplerTest
+    com.zynergylabs.forager.app.domain.NetworkProviderFixTest
+    com.zynergylabs.forager.app.domain.MovingPaceTest
+    com.zynergylabs.forager.app.domain.LiveHeightTest
+    com.zynergylabs.forager.app.domain.TrackSelfJoinTest
+    com.zynergylabs.forager.app.domain.LeavesComparisonTest
+  # RECORD -275: JVM-only classes. The tie-order copy compares the moved search with java.util.PriorityQueue, which only the
+  # JVM has; the stand-ins' check compares JdkRandom and jdkToRadians with java.util.Random and Math.toRadians.
+  JVM_ONLY_CLASSES: >-
+    com.zynergylabs.forager.app.domain.TrackSelfJoinTieOrderTest
+    com.zynergylabs.forager.app.domain.JvmTestStandInsJvmTest
 
 jobs:
   # Linux: the fetch's controls, the module's three compiles (no iOS link on Linux) and its JVM tests.
@@ -136,6 +152,10 @@ jobs:
           python3 tools/junit-counts.py shared/build/test-results/jvmTest || true
           for f in shared/build/test-results/jvmTest/*.xml; do echo "== $f"; cat "$f"; done
           python3 tools/junit-ran.py shared/build/test-results/jvmTest $SHARED_CLASSES
+      # RECORD -275: the JVM-only classes ran too (the tie order against java.util.PriorityQueue; the stand-ins' check).
+      - name: Gating - the JVM-only classes ran on the JVM
+        if: ${{ !cancelled() }}
+        run: python3 tools/junit-ran.py shared/build/test-results/jvmTest $JVM_ONLY_CLASSES
       # RECORD -269: each Room KSP target's export of ForagerDatabase's schema, byte for byte Forager's 24.json at the pin
       # (one folder per KSP task, shared/build.gradle.kts).
       - name: Gating - each KSP target's exported 24.json equals Forager's at the pin, byte for byte
@@ -303,6 +323,20 @@ jobs:
       - name: Gating - the comparison's controls, each planted difference refused
         if: ${{ !cancelled() }}
         run: python3 -I tools/shared-compare.py --controls shared/build/test-results/jvmTest
+      # RECORD -275 (the owner's "Tolerance + decisions", RECORD -246, carried): LeavesComparisonTest's lines on this job's JVM
+      # against the simulator's: metres within 1e-6 m, degrees within 1e-9 degree (bearings on the circle), every decision
+      # and route exactly. Tolerances: docs/audits/2026-12-03-shared-leaves-ios.md, section 3.
+      - name: Gating - the leaves' comparison, the JVM against the iOS simulator
+        if: ${{ !cancelled() }}
+        run: >-
+          python3 -I tools/leaves-compare.py
+          shared/build/test-results/jvmTest shared/build/test-results/iosSimulatorArm64Test
+      - name: Gating - the leaves' comparison's controls, each planted difference refused
+        if: ${{ !cancelled() }}
+        run: python3 -I tools/leaves-compare.py --controls shared/build/test-results/jvmTest
+      - name: Gating - the JVM-only classes ran on the JVM
+        if: ${{ !cancelled() }}
+        run: python3 tools/junit-ran.py shared/build/test-results/jvmTest $JVM_ONLY_CLASSES
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
