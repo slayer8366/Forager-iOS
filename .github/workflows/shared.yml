@@ -24,6 +24,7 @@ on:
       - 'tools/shared-own-sources-control.sh'
       - 'tools/shared-gate-controls.sh'
       - 'tools/shared-compare.py'
+      - 'tools/shared-schemas-pin-control.sh'
       # RECORD -272: the app's database builder, compiled into :shared's iOS tests (shared/build.gradle.kts, iosTest).
       - 'app/src/iosDatabase/**'
       - '.github/workflows/app.yml'
@@ -159,6 +160,11 @@ jobs:
       - name: Gating - S3's control, a main source file of this repository's own refused by the build
         if: ${{ !cancelled() }}
         run: bash tools/shared-own-sources-control.sh build/shared-own-sources-control.log
+      # Review S2 (RECORD -272): forager-schemas.pin naming another commit than forager.pin is refused by the build, and
+      # with that check removed from a copy of the build file the same plant is accepted.
+      - name: Gating - S2's control, a schemas pin naming another commit refused by the build
+        if: ${{ !cancelled() }}
+        run: bash tools/shared-schemas-pin-control.sh build/shared-schemas-pin-control
       - name: Gating - the controls of the S1, SF2, S5, S6 and S7 gates
         if: ${{ !cancelled() }}
         run: >-
