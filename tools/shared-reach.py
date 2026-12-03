@@ -6,8 +6,9 @@ depends on :shared (dispatch 2026-12-01-shared-second-piece-ios, S1).
 
 1. app.yml: its push trigger's `paths` must list 'shared/**' and 'tools/fetch-shared.sh', and it must have no
    `paths-ignore`. The app is the planned user of :shared, so a pin move must run it.
-2. brouter.yml ignores shared/src/**, shared/forager.pin and shared/test-map.tsv, which is right only while the engine's
-   build does not depend on :shared. So while it ignores any path under shared/, no build file may name the project.
+2. brouter.yml may ignore paths under shared/ (it ignored shared/src/**, shared/forager.pin and shared/test-map.tsv until
+   RECORD -269, when :app came to name :shared and those lines went), which is right only while no build file depends on
+   :shared. So while it ignores any path under shared/, no build file may name the project.
    SF2 (dispatch 2026-12-02-shared-third-piece-ios): "build file" is every file ending .kts, .gradle or .toml under the
    root, outside the top-level shared/ and any .git folder (settings.gradle.kts, gradle/ and app/ included). Each is
    read three ways, and any one refuses it:
@@ -254,8 +255,8 @@ def main(argv):
         for p in problems:
             print(f"FAIL: {p}")
         return 1
-    print("OK: a push changing only shared/** runs app.yml; brouter.yml ignores parts of shared/ and no build file outside "
-          "shared/ names :shared")
+    print("OK: a push changing only shared/** runs app.yml, and no build file outside shared/ names :shared while "
+          "brouter.yml ignores a path under shared/")
     return 0
 
 

@@ -5,7 +5,8 @@
 #
 #   tools/shared-gate-controls.sh <workdir> <gradle-log> <android-dir> <compile-task>...
 #
-# S1  tools/shared-reach.py: (a) app.yml without 'shared/**'; (b) the engine's build script naming :shared.
+# S1  tools/shared-reach.py: (a) app.yml without 'shared/**'; (b) the engine's build script naming :shared; (c) the real
+#     build scripts, which name :shared in app/build.gradle.kts from RECORD -269, with brouter.yml's shared/ ignores put back.
 # SF2 tools/shared-reach.py again: a positive control (the real tree's scripts, unplanted, pass), and V1 to V7, the seven
 #     ways to depend on :shared of the second piece's review, each planted in its own copy and each refused.
 # SF-3 (RECORD -255; review 2026-12-02-shared-third-piece-review.md): tools/shared-reach.py once more, brouter.yml's push
@@ -83,6 +84,14 @@ copy_tree() {
   done
 }
 
+# put_back_ignores <dir>: in a copy, brouter.yml's three shared/ ignore lines as they were before RECORD -269 removed them
+# (when :app came to name :shared), after its app.yml line. The S1 (b), S1 (c), SF2 and SF-3 controls read a brouter.yml
+# that ignores shared/, the condition the gate refuses; without these lines the real one no longer does.
+put_back_ignores() {
+  plant "$1/.github/workflows/brouter.yml" "      - '.github/workflows/app.yml'$nl" \
+    "      - '.github/workflows/app.yml'$nl      - 'shared/src/**'$nl      - 'shared/forager.pin'$nl      - 'shared/test-map.tsv'$nl"
+}
+
 # expect_at <name> <file> <command...>: as expect, and the FAIL line must start "FAIL: <file>:" and say it names :shared.
 expect_at() {
   local name=$1 file=$2 out code line
@@ -107,8 +116,16 @@ fi
 
 echo "== S1 (b): the engine's build script names :shared"
 copy_tree "$work/s1b"
+put_back_ignores "$work/s1b"
 printf '\ndependencies { "commonMainImplementation"(project(":shared")) }\n' >> "$work/s1b/brouter/build.gradle.kts"
-expect "S1 the engine depends on :shared" "names :shared while brouter.yml ignores" python3 -I "$here/shared-reach.py" "$work/s1b"
+# expect_at, so the refusal must name the planted brouter/build.gradle.kts, not app/build.gradle.kts (RECORD -269).
+expect_at "S1 the engine depends on :shared" brouter/build.gradle.kts python3 -I "$here/shared-reach.py" "$work/s1b"
+
+echo "== S1 (c): the real tree's build scripts (app/build.gradle.kts names :shared), brouter.yml's shared/ ignores put back"
+copy_tree "$work/s1c"
+if put_back_ignores "$work/s1c"; then
+  expect_at "S1 the shared/ ignores put back" app/build.gradle.kts python3 -I "$here/shared-reach.py" "$work/s1c"
+fi
 
 echo "== SF2 positive: a copy of the real tree's build scripts, unplanted, passes"
 copy_tree "$work/sf2p"
@@ -125,6 +142,7 @@ fi
 # sf2 <name> <file> <text>: appends <text> to <file> (created if absent) in a fresh copy; the gate must refuse it there.
 sf2() {
   copy_tree "$work/$1"
+  put_back_ignores "$work/$1"
   mkdir -p "$(dirname "$work/$1/$2")"
   printf '\n%s\n' "$3" >> "$work/$1/$2"
   expect_at "$1" "$2" python3 -I "$here/shared-reach.py" "$work/$1"
@@ -151,6 +169,7 @@ sf2 V7 brouter/build.gradle.kts 'dependencies { "commonMainImplementation"(files
 # refuse it: with a FAIL line holding <want> if given, else (expect_at) one naming settings.gradle.kts and :shared.
 sf3() {
   copy_tree "$work/$1"
+  put_back_ignores "$work/$1"
   if python3 -I -c '
 import re, sys
 path, pattern, new = sys.argv[1], sys.argv[2], sys.argv[3]
