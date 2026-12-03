@@ -1,5 +1,6 @@
 # The app's CI (A1-1; pre-build sections 7 and 8, RECORD -201 T5, T6, T8). brouter.yml is left as it is and still runs on
-# every push outside docs/**. Actions are pinned by the same commit SHAs as brouter.yml. No cache (T8): every run is cold.
+# every push outside docs/**. Actions are pinned by the same commit SHAs as brouter.yml. T8's "no cache" is superseded by
+# RECORD -263: downloaded dependencies and the Kotlin/Native toolchain are cached; every task still runs in the job.
 # The framework link and the app bundle are "built on a macOS runner"; from A1-3a, app-bundle also launches the app on
 # a simulator, and what that shows is "simulator-checked", never "checked" (the owner: "3 no iPhone"). From A1-3b
 # (RECORD -206) the colour of after.png gates the job.
@@ -20,7 +21,8 @@ on:
     # 2026-12-01-shared-second-piece-ios).
     # app-shared-3 added for the third shared piece, so the app runs on its pin move (RECORD -255, the review's should-fix 1,
     # docs/audits/2026-12-02-shared-third-piece-review.md).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3]
+    # ci-cache added for the dependency cache (RECORD -263, -264; dispatch 2026-12-03-ci-dependency-cache).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -64,6 +66,32 @@ jobs:
         with:
           distribution: temurin
           java-version: '21.0.13+9'
+      # RECORD -263 (the owner: "Go ahead and cache dependencies in CI to end those"): Gradle's downloaded dependencies and
+      # its wrapper distribution only, one entry per job; never the build cache, transforms or compiled scripts, so every
+      # task still runs here. Design and keys: docs/audits/2026-12-03-ci-dependency-cache.md, section 1.3.
+      - name: Restore Gradle's downloaded dependencies and wrapper (RECORD -263)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-${{ github.job }}-
+      # RECORD -263: the Kotlin/Native toolchain and its dependencies, one entry per OS and Kotlin version, shared by the
+      # jobs on that OS; not klib/cache, which the toolchain compiles when it links.
+      - name: The Kotlin version, for the Kotlin/Native cache key (RECORD -263)
+        id: kotlin
+        run: |
+          v=$(sed -nE 's/^kotlin = "([^"]+)"$/\1/p' gradle/libs.versions.toml)
+          [ -n "$v" ] || { echo "FAIL: no 'kotlin = \"...\"' line in gradle/libs.versions.toml"; exit 1; }
+          echo "kotlin=$v" | tee -a "$GITHUB_OUTPUT"
+      - name: Restore the Kotlin/Native toolchain (RECORD -263)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            !~/.konan/*/klib/cache
+          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.kotlin }}
       - name: The app's iOS klibs (iosSimulatorArm64, iosArm64)
         run: |
           set -o pipefail
@@ -86,6 +114,32 @@ jobs:
         with:
           distribution: temurin
           java-version: '21.0.13+9'
+      # RECORD -263 (the owner: "Go ahead and cache dependencies in CI to end those"): Gradle's downloaded dependencies and
+      # its wrapper distribution only, one entry per job; never the build cache, transforms or compiled scripts, so every
+      # task still runs here. Design and keys: docs/audits/2026-12-03-ci-dependency-cache.md, section 1.3.
+      - name: Restore Gradle's downloaded dependencies and wrapper (RECORD -263)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-${{ github.job }}-
+      # RECORD -263: the Kotlin/Native toolchain and its dependencies, one entry per OS and Kotlin version, shared by the
+      # jobs on that OS; not klib/cache, which the toolchain compiles when it links.
+      - name: The Kotlin version, for the Kotlin/Native cache key (RECORD -263)
+        id: kotlin
+        run: |
+          v=$(sed -nE 's/^kotlin = "([^"]+)"$/\1/p' gradle/libs.versions.toml)
+          [ -n "$v" ] || { echo "FAIL: no 'kotlin = \"...\"' line in gradle/libs.versions.toml"; exit 1; }
+          echo "kotlin=$v" | tee -a "$GITHUB_OUTPUT"
+      - name: Restore the Kotlin/Native toolchain (RECORD -263)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            !~/.konan/*/klib/cache
+          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.kotlin }}
       # RECORD -208: 26.2, past the 26.0 Kotlin's page lists for 2.3.10. Fails unless -version names the Xcode wanted.
       - name: Select Xcode 26.2 (RECORD -208), and fail unless it is the one selected
         run: |
@@ -161,6 +215,32 @@ jobs:
         with:
           distribution: temurin
           java-version: '21.0.13+9'
+      # RECORD -263 (the owner: "Go ahead and cache dependencies in CI to end those"): Gradle's downloaded dependencies and
+      # its wrapper distribution only, one entry per job; never the build cache, transforms or compiled scripts, so every
+      # task still runs here. Design and keys: docs/audits/2026-12-03-ci-dependency-cache.md, section 1.3.
+      - name: Restore Gradle's downloaded dependencies and wrapper (RECORD -263)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-${{ github.job }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-${{ github.job }}-
+      # RECORD -263: the Kotlin/Native toolchain and its dependencies, one entry per OS and Kotlin version, shared by the
+      # jobs on that OS; not klib/cache, which the toolchain compiles when it links.
+      - name: The Kotlin version, for the Kotlin/Native cache key (RECORD -263)
+        id: kotlin
+        run: |
+          v=$(sed -nE 's/^kotlin = "([^"]+)"$/\1/p' gradle/libs.versions.toml)
+          [ -n "$v" ] || { echo "FAIL: no 'kotlin = \"...\"' line in gradle/libs.versions.toml"; exit 1; }
+          echo "kotlin=$v" | tee -a "$GITHUB_OUTPUT"
+      - name: Restore the Kotlin/Native toolchain (RECORD -263)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            !~/.konan/*/klib/cache
+          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.kotlin }}
       # RECORD -208, as in app-framework.
       - name: Select Xcode 26.2 (RECORD -208), and fail unless it is the one selected
         run: |
