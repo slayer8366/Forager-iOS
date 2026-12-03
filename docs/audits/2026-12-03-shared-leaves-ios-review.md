@@ -15,7 +15,7 @@ None.
 ## Should-fix
 
 1. **The comparison's "largest difference" line leaves out bearings and rings.** `tools/leaves-compare.py` `compare()` tracks
-   `worst_m` over `m_` fields and `worst_d` over `d_` fields only (lines 139-148 of the file as pushed). `b_` (bearings) and `dl_`
+   `worst_m` over `m_` fields and `worst_d` over `d_` fields only (tools/leaves-compare.py:109, :123-125). `b_` (bearings) and `dl_`
    (ring lists) are compared against 1e-9 degree but their observed slack is never printed. C's line (ios job 144585235017,
    "rows: 3403; fields with different bits: 103; largest metres difference 1.1641532182693481e-10 m; largest degrees difference
    0.0 degree") therefore says nothing about how close the bearings and rings came to the tolerance, which is where
