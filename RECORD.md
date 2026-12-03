@@ -9034,3 +9034,26 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Title:** Step 1's two Forager halves go ahead: the leaves with four additions, the database as shape B
 **Recorded in full in Forager's RECORD -2248.** The owner's verbatim choices: "Accept all four (Recommended)" (the leaves' coroutines, stability configuration, test line, clock), "Add it (Recommended)" (a metadata compile of `:shared` in Forager's CI), "Shape B (Recommended)" (the database's classes, DAOs and migrations in `:shared` with Room and KSP; jvm target only, which the probe showed serves the Android app). The iOS halves (pins, test copies, the iOS database) follow each merge.
 **Notes:** Written by the planner session by hand. Next free ID -268.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-268
+**Timestamp:** 2026-12-03T13:53:12Z
+**Continues:** 2026-10-28-267
+**Title:** Forager's half of the shared database built (shape B, Forager RECORD -2249); the pin for this repository
+**Pin:** Forager 7f5e50e50, `shared` tree c0d9f2cdc15df0e0c5895a0089aacbf5e6d67d87, CI 47111050380 green (verified by the planner). Not yet merged into Forager's `pre-main`.
+**Notes:** Written by the planner session by hand. Next free ID -269.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-269
+**Timestamp:** 2026-12-03T13:53:32Z
+**Continues:** 2026-10-28-268
+**Title:** The shared database on iOS: the pin at shape B, the framework linking Room, the database opening and migrating on the simulator
+**Change:** on `app-shared-db` from `app`: this repository's `:shared` build as the fetched Room code needs; tests of the database from the shared classes; the pin moved to 7f5e50e50.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** T red, C green on both jobs and the app workflow; the hash and the 21 migrations on the simulator; the planted control red.
+**Dispatch-file:** docs/dispatches/2026-12-03-shared-database-ios.md (Linden Caliper).
+**Notes:** Written by the planner session by hand. Next free ID -270.
