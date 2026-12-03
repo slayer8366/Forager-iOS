@@ -1,6 +1,7 @@
 # The app's CI (A1-1; pre-build sections 7 and 8, RECORD -201 T5, T6, T8). brouter.yml is left as it is and still runs on
 # every push outside docs/**. Actions are pinned by the same commit SHAs as brouter.yml. T8's "no cache" is superseded by
 # RECORD -263: downloaded dependencies and the Kotlin/Native toolchain are cached; every task still runs in the job.
+# RECORD -266: app is the default branch; every run restores app's entries, and only a green push to app saves.
 # The framework link and the app bundle are "built on a macOS runner"; from A1-3a, app-bundle also launches the app on
 # a simulator, and what that shows is "simulator-checked", never "checked" (the owner: "3 no iPhone"). From A1-3b
 # (RECORD -206) the colour of after.png gates the job.
@@ -22,7 +23,8 @@ on:
     # app-shared-3 added for the third shared piece, so the app runs on its pin move (RECORD -255, the review's should-fix 1,
     # docs/audits/2026-12-02-shared-third-piece-review.md).
     # ci-cache added for the dependency cache (RECORD -263, -264; dispatch 2026-12-03-ci-dependency-cache).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache]
+    # ci-cache-app-only added for the save-only-on-app change (RECORD -266), so the app runs on that branch.
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -69,8 +71,11 @@ jobs:
       # RECORD -263 (the owner: "Go ahead and cache dependencies in CI to end those"): Gradle's downloaded dependencies and
       # its wrapper distribution only, one entry per job; never the build cache, transforms or compiled scripts, so every
       # task still runs here. Design and keys: docs/audits/2026-12-03-ci-dependency-cache.md, section 1.3.
+      # RECORD -266 (the owner: "Merge; make app the default (Recommended)"): restore only; every branch and pull request
+      # reads app's entries (app is the default branch). Saved only by the steps at the end of this job, on a push to app.
       - name: Restore Gradle's downloaded dependencies and wrapper (RECORD -263)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: gradle-deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -86,7 +91,8 @@ jobs:
           [ -n "$v" ] || { echo "FAIL: no 'kotlin = \"...\"' line in gradle/libs.versions.toml"; exit 1; }
           echo "kotlin=$v" | tee -a "$GITHUB_OUTPUT"
       - name: Restore the Kotlin/Native toolchain (RECORD -263)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: konan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.konan
@@ -103,6 +109,24 @@ jobs:
           echo "lines matching '^e: ': $(grep -cE '^e: ' build/app-klibs.log || true)"
           echo "lines matching ' e: ': $(grep -c ' e: ' build/app-klibs.log || true)"
           grep -E '^> Task :app:compileKotlinIos' build/app-klibs.log || echo "no compile task header in the log"
+      # RECORD -266: only a push to app writes, only when every step above succeeded (success()), and only when the restore
+      # above missed its exact key, so a red or partial job never replaces a good entry and no other branch writes at all.
+      - name: Save Gradle's downloaded dependencies and wrapper, on a green push to app only (RECORD -266)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/app' && steps.gradle-deps.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle-deps.outputs.cache-primary-key }}
+      - name: Save the Kotlin/Native toolchain, on a green push to app only (RECORD -266)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/app' && steps.konan.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            !~/.konan/*/klib/cache
+          key: ${{ steps.konan.outputs.cache-primary-key }}
 
   # The framework link, which runs only on macOS. The listing step after it is the check.
   app-framework:
@@ -117,8 +141,11 @@ jobs:
       # RECORD -263 (the owner: "Go ahead and cache dependencies in CI to end those"): Gradle's downloaded dependencies and
       # its wrapper distribution only, one entry per job; never the build cache, transforms or compiled scripts, so every
       # task still runs here. Design and keys: docs/audits/2026-12-03-ci-dependency-cache.md, section 1.3.
+      # RECORD -266 (the owner: "Merge; make app the default (Recommended)"): restore only; every branch and pull request
+      # reads app's entries (app is the default branch). Saved only by the steps at the end of this job, on a push to app.
       - name: Restore Gradle's downloaded dependencies and wrapper (RECORD -263)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: gradle-deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -134,7 +161,8 @@ jobs:
           [ -n "$v" ] || { echo "FAIL: no 'kotlin = \"...\"' line in gradle/libs.versions.toml"; exit 1; }
           echo "kotlin=$v" | tee -a "$GITHUB_OUTPUT"
       - name: Restore the Kotlin/Native toolchain (RECORD -263)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: konan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.konan
@@ -202,6 +230,24 @@ jobs:
         if: always()
         run: |
           grep -nE 'konanc|stdlib|kotlin-native-prebuilt|konan/kotlin-native|-library|Arguments = ' build/app-framework.log | grep -v 'Resource missing' | head -80 || true
+      # RECORD -266: only a push to app writes, only when every step above succeeded (success()), and only when the restore
+      # above missed its exact key, so a red or partial job never replaces a good entry and no other branch writes at all.
+      - name: Save Gradle's downloaded dependencies and wrapper, on a green push to app only (RECORD -266)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/app' && steps.gradle-deps.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle-deps.outputs.cache-primary-key }}
+      - name: Save the Kotlin/Native toolchain, on a green push to app only (RECORD -266)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/app' && steps.konan.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            !~/.konan/*/klib/cache
+          key: ${{ steps.konan.outputs.cache-primary-key }}
 
   # The Xcode project, generated from iosApp/project.yml by XcodeGen, and the unsigned simulator app bundle (A1-2; pre-build
   # sections 4 and 5). A job of its own rather than app-framework extended: there the link would already be up to date
@@ -218,8 +264,11 @@ jobs:
       # RECORD -263 (the owner: "Go ahead and cache dependencies in CI to end those"): Gradle's downloaded dependencies and
       # its wrapper distribution only, one entry per job; never the build cache, transforms or compiled scripts, so every
       # task still runs here. Design and keys: docs/audits/2026-12-03-ci-dependency-cache.md, section 1.3.
+      # RECORD -266 (the owner: "Merge; make app the default (Recommended)"): restore only; every branch and pull request
+      # reads app's entries (app is the default branch). Saved only by the steps at the end of this job, on a push to app.
       - name: Restore Gradle's downloaded dependencies and wrapper (RECORD -263)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: gradle-deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -235,7 +284,8 @@ jobs:
           [ -n "$v" ] || { echo "FAIL: no 'kotlin = \"...\"' line in gradle/libs.versions.toml"; exit 1; }
           echo "kotlin=$v" | tee -a "$GITHUB_OUTPUT"
       - name: Restore the Kotlin/Native toolchain (RECORD -263)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: konan
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.konan
@@ -561,3 +611,21 @@ jobs:
         with:
           name: a1-2-xcode
           path: build/a1-2/
+      # RECORD -266: only a push to app writes, only when every step above succeeded (success()), and only when the restore
+      # above missed its exact key, so a red or partial job never replaces a good entry and no other branch writes at all.
+      - name: Save Gradle's downloaded dependencies and wrapper, on a green push to app only (RECORD -266)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/app' && steps.gradle-deps.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle-deps.outputs.cache-primary-key }}
+      - name: Save the Kotlin/Native toolchain, on a green push to app only (RECORD -266)
+        if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/app' && steps.konan.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            !~/.konan/*/klib/cache
+          key: ${{ steps.konan.outputs.cache-primary-key }}
