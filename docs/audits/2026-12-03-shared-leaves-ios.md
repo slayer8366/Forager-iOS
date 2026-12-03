@@ -320,3 +320,49 @@ the latter, as designed.
 **Decided beyond the dispatch's words.**
 - The app.yml branch entry.
 - Cancelling uninformative brouter runs (T, revert) and a duplicate shared run on c3bb9f0 (47199110064).
+
+## 8. The review, and the owner's "Print all, tighten to 1e-8 m, merge" (RECORD -278)
+
+The independent review (ebd8388, c63676b) found nothing blocking. The owner's choice, verbatim: **"Print all, tighten to
+1e-8 m, merge (Recommended)"**. Commit 3513b46. Simulator-checked.
+
+**What changed:**
+- `tools/leaves-compare.py` now prints, for every field kind (metres, box degrees, bearings on the circle, ring lists,
+  integers, routes): the number of fields, how many differ in bits or text, and the largest difference.
+- The distance tolerance is **1e-8 m**, in the script (`METERS_TOLERANCE`), in `LeavesComparisonTest`'s KDoc and in
+  shared.yml's comment.
+- The metres control is now 2e-8 m. A new positive control, 5e-9 m, must pass.
+- Two new controls, per the review's note: a field missing from one side's row, and a key present on one side only. Each
+  must be refused.
+
+**Why 1e-8 m holds, from the arithmetic and the observation:**
+- The bound of section 3: `metersBetween`'s relative difference between the two libms is ≲ 1e-14.
+- The largest distance in the case set is about 780 km ("five north, five east" at "the equator"), so the bound is
+  ≲ 7.8e-9 m. The walks are under 1 km, so ≲ 1e-11 m.
+- **Observed: at most 1.16e-10 m** (CI below), 86 times inside 1e-8 m.
+- So 1e-8 m sits above the arithmetic bound for every case here, and two orders of magnitude above what CI shows. A case
+  added later past 1,000 km would need the bound read again.
+
+**CI on 3513b46: green on `shared` and `app`; brouter was still running when this was written.**
+- `shared` run 47219891856: shared-ios 144659032105 and shared-linux 144659032795 success. The comparison printed:
+  - metres: 3,236 fields, 11 with different bits, largest difference 1.1641532182693481e-10 m;
+  - box degrees: 480 fields, 0 different, largest 0.0;
+  - bearings on the circle: 210 fields, 15 different, largest 9.15179043659009e-12 degree;
+  - ring lists: 120 fields, 77 different, largest 2.842170943040401e-14 degree;
+  - integers: 6,060 fields, 0 different; routes: 3,000 fields, 0 different;
+  - "OK: the JVM and the iOS simulator agree within 1e-8 m and 1e-9 degree, every decision and route exactly
+    (simulator-checked)".
+  - The 11 + 15 + 77 = 103 fields are the 103 of section 7.2, now placed by kind.
+- Its controls: "metres moved by 2e-8 m" refused; "a metres value moved by 5e-9 m" passed; "a field missing from one
+  side's row" refused; "a key on one side only" refused; and the earlier ones as before. "OK: every control of the
+  leaves' comparison behaved".
+- `app` run 47219892071: app-framework 144659034067, app-bundle 144659034556, app-klibs 144659034722 and png-region
+  144659034704 success.
+
+**Disclosures.**
+- Confirmed from CI: the maxima and the controls above.
+- Inferred: the bound (section 3). It was not measured on a case past 780 km.
+- Could not determine: anything on an iPhone.
+- Premises that were wrong: none this round.
+- Decided beyond the words: the counts per kind beside the maxima, and the exact-kind counts (integers, routes) in the
+  same printout.
