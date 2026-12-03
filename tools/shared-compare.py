@@ -13,11 +13,17 @@ within 1000 ms. Every difference is a FAIL line naming the row and the field.
 --controls feeds the comparison the JVM's rows against three planted copies of them, each changed in one row: an
 altitude moved by 2e-6 degree, a crossing moved by 1001 ms, a night decision flipped. It exits 0 only if each plant is
 refused with a FAIL line naming its field, and the unplanted rows against themselves are OK (a positive control).
+SF-5 (RECORD -255): it also writes the JVM's rows less one place's, the same on both sides with COMPARE-COUNT to match
+(a shrunk `places` list), and runs the comparison itself on them: it must be refused with a FAIL line on the row count,
+while the JVM's whole file against itself is OK.
 Exit 2 on a usage error. Every line is printed before the exit.
 """
+import contextlib
+import io
 import pathlib
 import struct
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 CLASS = "com.zynergylabs.forager.app.domain.CrossPlatformComparisonTest"
@@ -125,6 +131,48 @@ def controls(jvm):
         else:
             print(f"FAIL: the control '{name}' was not refused as it must be (expected one FAIL line for {key} holding '{want.strip()}')")
             status = 1
+    return status | shrunk_control(jvm, rows)
+
+
+def run_main(argv):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = main(argv)
+    for line in out.getvalue().splitlines():
+        print(f"  {line}")
+    return code, out.getvalue().splitlines()
+
+
+def shrunk_control(jvm, rows):
+    """SF-5: the comparison run on the JVM's whole file against itself must be OK, and on a shrunk row set (one place's
+    rows dropped on both sides, COMPARE-COUNT matching) must be refused on the row count."""
+    status = 0
+    code, _ = run_main([jvm, jvm])
+    if code == 0:
+        print(f"OK: the row-count positive control: the JVM's whole file ({len(rows)} rows) against itself passed")
+    else:
+        print(f"FAIL: the row-count positive control: the JVM's whole file ({len(rows)} rows) against itself did not pass (exit {code})")
+        status = 1
+    dropped = sorted({k.split(" | ", 1)[1] for k in rows})[-1]
+    kept = [k for k in sorted(rows) if k.split(" | ", 1)[1] != dropped]
+    lines = [f"COMPARE|{k.replace(' | ', '|', 1)}|" + "|".join(f"{f}={v}" for f, v in rows[k].items()) for k in kept]
+    lines.append(f"COMPARE-COUNT|{len(kept)}")
+    with tempfile.TemporaryDirectory() as work:
+        for side in ("jvm", "ios"):
+            folder = pathlib.Path(work) / side
+            folder.mkdir()
+            suite = ET.Element("testsuite", name=CLASS, tests="1")
+            ET.SubElement(suite, "testcase", name="shrunk", classname=CLASS)
+            ET.SubElement(suite, "system-out").text = "\n".join(lines) + "\n"
+            ET.ElementTree(suite).write(folder / f"TEST-{CLASS}.xml", encoding="utf-8", xml_declaration=True)
+        code, out = run_main([str(pathlib.Path(work) / "jvm"), str(pathlib.Path(work) / "ios")])
+    name = f"a shrunk row set, the place '{dropped}' dropped on both sides ({len(kept)} rows, COMPARE-COUNT {len(kept)})"
+    line = next((l for l in out if l.startswith("FAIL: ") and "rows, not the " in l), None)
+    if code == 1 and line:
+        print(f"OK: the control '{name}' was refused: {line}")
+    else:
+        print(f"FAIL: the control '{name}' was not refused as it must be (exit {code}; expected a FAIL line holding 'rows, not the ')")
+        status = 1
     return status
 
 
