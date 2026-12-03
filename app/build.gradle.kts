@@ -40,3 +40,28 @@ kotlin {
         }
     }
 }
+
+// One SQLite in the app (RECORD -273, the owner: "One SQLite: androidx's (Recommended)"): MapLibre Native's static library
+// carries its own SQLite 3.45.3 under the same names as androidx's bundled 3.50.1, and with both in the framework the app's
+// link keeps one copy per name (260 duplicate-symbol warnings, app.yml run 47167433458). After every framework link,
+// tools/strip-maplibre-sqlite.sh removes MapLibre's (member sqlite3.c.o) from the framework's binary, refusing unless that
+// member and androidx's are exactly as expected, so Room and MapLibre both run androidx's. Xcode's embed task copies the
+// stripped framework from this task's output.
+val stripMapLibreSqlite = rootProject.layout.projectDirectory.file("tools/strip-maplibre-sqlite.sh")
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinNativeLink>().configureEach {
+    val isFramework = binary is org.jetbrains.kotlin.gradle.plugin.mpp.Framework
+    val frameworkDir = binary.outputFile
+    val baseName = binary.baseName
+    val script = stripMapLibreSqlite.asFile
+    if (isFramework) {
+        inputs.file(script)
+        doLast {
+            val bin = File(frameworkDir, baseName)
+            // Its lines go through Gradle's output (println), so they reach the build log; inheritIO would bypass it.
+            val process = ProcessBuilder("bash", script.absolutePath, bin.absolutePath).redirectErrorStream(true).start()
+            process.inputStream.bufferedReader().forEachLine { println(it) }
+            val code = process.waitFor()
+            if (code != 0) throw GradleException("tools/strip-maplibre-sqlite.sh failed on $bin (exit $code)")
+        }
+    }
+}
