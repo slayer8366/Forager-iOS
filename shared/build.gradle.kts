@@ -11,10 +11,18 @@
 //
 // The tests are this repository's own: kotlin.test copies of Forager's Android tests under names Kotlin/Native accepts,
 // paired with the Android names in test-map.tsv (tools/shared-tests.py checks the pairing against the results).
+//
+// The shared database (dispatch 2026-12-03-shared-database-ios; RECORD -268, -269): from Forager 7f5e50e50 the fetched
+// commonMain holds ForagerDatabase, its 18 entities, 8 DAOs and 21 migrations on Room 3 (androidx.room3), with an
+// `expect object ForagerDatabaseConstructor` whose `actual` Room's compiler writes for each target. So this module runs
+// Room's KSP for jvm, iosArm64 and iosSimulatorArm64, as Forager's own shared/build.gradle.kts there does. The database
+// tests read Forager's exported schemas (app/schemas/...ForagerDatabase, 4.json to 24.json), fetched by the same script
+// at the commit in forager-schemas.pin, which must be forager.pin's commit.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.ksp)
 }
 
 val foragerPin = layout.projectDirectory.file("forager.pin")
@@ -65,6 +73,59 @@ val fetchForagerShared by tasks.registering(Exec::class) {
     )
 }
 
+// Forager's exported schemas of ForagerDatabase, at the same commit as the code: the tests' MigrationTestHelper creates a
+// version-4 database from 4.json and validates the migrated one against 24.json. Refused unless the two pin files name
+// one commit, so the schemas can never be another commit's than the code under test.
+val schemasPin = layout.projectDirectory.file("forager-schemas.pin")
+// MigrationTestHelper reads <folder>/<the database's qualified name>/<version>.json, so the fetch lands in that subfolder.
+val schemasRoot = fetchedParent.map { it.dir("schemas") }
+val fetchedSchemas = schemasRoot.map { it.dir("com.zynergylabs.forager.app.data.local.ForagerDatabase") }
+val fetchForagerSchemas by tasks.registering(Exec::class) {
+    description = "Fetches Forager's exported ForagerDatabase schemas at the commit in forager-schemas.pin, which must be forager.pin's."
+    dependsOn(fetchForagerShared)
+    inputs.file(schemasPin)
+    inputs.file(foragerPin)
+    inputs.file(fetchScript)
+    outputs.upToDateWhen { false }
+    doFirst {
+        fun commitOf(f: File): String =
+            f.readLines().filter { it.startsWith("commit=") }.singleOrNull()?.substringAfter("=")
+                ?: throw GradleException("FAILED: ${f.name} has no single 'commit=' line")
+        val code = commitOf(foragerPin.asFile)
+        val schemas = commitOf(schemasPin.asFile)
+        if (code != schemas) {
+            throw GradleException("REFUSED: forager-schemas.pin names commit $schemas, forager.pin $code; they must be one commit")
+        }
+        println("OK: forager-schemas.pin and forager.pin name one commit, $code")
+    }
+    commandLine(
+        "bash",
+        fetchScript.asFile.absolutePath,
+        schemasPin.asFile.absolutePath,
+        fetchedSchemas.get().asFile.absolutePath,
+    )
+}
+
+// The tests find the schemas by absolute path: the iOS simulator's test process reads the host's file system (probe B2).
+val generatedTestPaths = layout.buildDirectory.dir("generated/schema-paths")
+val generateSchemaPaths by tasks.registering {
+    description = "Writes the fetched schemas' absolute path into a Kotlin constant for the database tests."
+    dependsOn(fetchForagerSchemas)
+    val out = generatedTestPaths
+    val dir = schemasRoot.map { it.asFile.absolutePath }
+    outputs.dir(out)
+    inputs.property("schemas", dir)
+    doLast {
+        val f = out.get().file("SchemaPaths.kt").asFile
+        f.parentFile.mkdirs()
+        f.writeText(
+            "package com.zynergylabs.forager.app.data.local\n\n" +
+                "/** Written by :shared:generateSchemaPaths: Forager's exported ForagerDatabase schemas, fetched at the pin. */\n" +
+                "const val FORAGER_SCHEMA_DIR = \"${dir.get()}\"\n",
+        )
+    }
+}
+
 kotlin {
     jvm {
         compilerOptions {
@@ -74,12 +135,46 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
 
+    compilerOptions {
+        // As Forager's shared/build.gradle.kts at 7f5e50e50: ForagerDatabaseConstructor is an `expect object` whose
+        // `actual` Room's KSP writes; Kotlin marks expect/actual classes Beta and warns on each.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     sourceSets {
         commonMain {
             kotlin.srcDir(files(fetchedShared.map { it.dir("src/commonMain/kotlin") }).builtBy(fetchForagerShared))
+            dependencies {
+                // Room 3 at Forager's version (RECORD -268). api: the database's public types extend Room's.
+                api(libs.room.runtime)
+            }
         }
-        commonTest.dependencies {
-            implementation(kotlin("test"))
+        commonTest {
+            kotlin.srcDir(files(generatedTestPaths).builtBy(generateSchemaPaths))
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.room.testing)
+                // The bundled SQLite driver: the same SQLite, compiled in, on the JVM and on iOS (probe B2's driver).
+                implementation(libs.sqlite.bundled)
+                implementation(libs.coroutines.test)
+            }
         }
     }
+}
+
+// Room's compiler for each target, as Forager's shared/build.gradle.kts at 7f5e50e50.
+dependencies {
+    add("kspJvm", libs.room.compiler)
+    add("kspIosArm64", libs.room.compiler)
+    add("kspIosSimulatorArm64", libs.room.compiler)
+}
+
+// Room writes the exported schema into this module's build folder (Forager's app/schemas/ is not in this repository),
+// one folder per KSP task: kspKotlinJvm, kspKotlinIosArm64 and kspKotlinIosSimulatorArm64 each write their own 24.json,
+// so no two tasks write one file (Forager's review S1, 2026-12-03: with one shared location and no file there, the three
+// raced, two failures in four tries), and each target's export can be compared with Android's 24.json on its own.
+val roomSchemas = layout.buildDirectory.dir("room-schemas")
+tasks.withType<com.google.devtools.ksp.gradle.KspAATask>().configureEach {
+    val out = roomSchemas.map { it.dir(name).asFile.path }
+    kspConfig.processorOptions.put("room.schemaLocation", out)
 }

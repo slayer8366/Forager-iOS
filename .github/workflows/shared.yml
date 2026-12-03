@@ -50,6 +50,7 @@ env:
     com.zynergylabs.forager.app.domain.SunCrossingTest
     com.zynergylabs.forager.app.domain.EpochMillisTest
     com.zynergylabs.forager.app.domain.CrossPlatformComparisonTest
+    com.zynergylabs.forager.app.data.local.ForagerDatabaseTest
 
 jobs:
   # Linux: the fetch's controls, the module's three compiles (no iOS link on Linux) and its JVM tests.
@@ -128,6 +129,26 @@ jobs:
           python3 tools/junit-counts.py shared/build/test-results/jvmTest || true
           for f in shared/build/test-results/jvmTest/*.xml; do echo "== $f"; cat "$f"; done
           python3 tools/junit-ran.py shared/build/test-results/jvmTest $SHARED_CLASSES
+      # RECORD -269: each Room KSP target's export of ForagerDatabase's schema, byte for byte Forager's 24.json at the pin
+      # (one folder per KSP task, shared/build.gradle.kts).
+      - name: Gating - each KSP target's exported 24.json equals Forager's at the pin, byte for byte
+        if: ${{ !cancelled() }}
+        run: |
+          want=shared/build/fetched/schemas/com.zynergylabs.forager.app.data.local.ForagerDatabase/24.json
+          fail=0
+          for t in kspKotlinJvm kspKotlinIosArm64 kspKotlinIosSimulatorArm64; do
+            got=shared/build/room-schemas/$t/com.zynergylabs.forager.app.data.local.ForagerDatabase/24.json
+            if [ -f "$got" ] && [ -f "$want" ] && cmp "$want" "$got"; then
+              echo "OK: $t: 24.json equals Forager's ($(wc -c < "$got" | tr -d ' ') bytes, $(shasum -a 256 "$got" | cut -c1-64))"
+            else
+              echo "FAIL: $t: no 24.json, or not Forager's ($got)"; fail=1
+            fi
+          done
+          exit "$fail"
+      # RECORD -269: what ForagerDatabaseTest read from the databases it made (its DB lines), from the XML.
+      - name: Recorded, not gating - the database tests' DB lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'DB [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.data.local.ForagerDatabaseTest.xml || echo "no DB line"
       # S3: a file in this repository's own shared/src outside the test sources fails the build (it is removed after).
       - name: Gating - S3's control, a main source file of this repository's own refused by the build
         if: ${{ !cancelled() }}
@@ -211,6 +232,26 @@ jobs:
       - name: Gating - every class ran on the JVM
         if: ${{ !cancelled() }}
         run: python3 tools/junit-ran.py shared/build/test-results/jvmTest $SHARED_CLASSES
+      # RECORD -269: each Room KSP target's export of ForagerDatabase's schema, byte for byte Forager's 24.json at the pin
+      # (one folder per KSP task, shared/build.gradle.kts).
+      - name: Gating - each KSP target's exported 24.json equals Forager's at the pin, byte for byte
+        if: ${{ !cancelled() }}
+        run: |
+          want=shared/build/fetched/schemas/com.zynergylabs.forager.app.data.local.ForagerDatabase/24.json
+          fail=0
+          for t in kspKotlinJvm kspKotlinIosArm64 kspKotlinIosSimulatorArm64; do
+            got=shared/build/room-schemas/$t/com.zynergylabs.forager.app.data.local.ForagerDatabase/24.json
+            if [ -f "$got" ] && [ -f "$want" ] && cmp "$want" "$got"; then
+              echo "OK: $t: 24.json equals Forager's ($(wc -c < "$got" | tr -d ' ') bytes, $(shasum -a 256 "$got" | cut -c1-64))"
+            else
+              echo "FAIL: $t: no 24.json, or not Forager's ($got)"; fail=1
+            fi
+          done
+          exit "$fail"
+      # RECORD -269: what ForagerDatabaseTest read from the databases it made (its DB lines), from the XML.
+      - name: Recorded, not gating - the database tests' DB lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'DB [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.data.local.ForagerDatabaseTest.xml || echo "no DB line"
       # S6: OK only when every mapped test ran and passed on both sides.
       - name: Gating - the mapped tests ran and passed on the JVM and on the iOS simulator
         if: ${{ !cancelled() }}

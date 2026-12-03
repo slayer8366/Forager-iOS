@@ -22,7 +22,8 @@ on:
     # app-shared-3 added for the third shared piece, so the app runs on its pin move (RECORD -255, the review's should-fix 1,
     # docs/audits/2026-12-02-shared-third-piece-review.md).
     # ci-cache added for the dependency cache (RECORD -263, -264; dispatch 2026-12-03-ci-dependency-cache).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache]
+    # app-shared-db added for the shared database (RECORD -269, dispatch 2026-12-03-shared-database-ios).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, app-shared-db]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -198,6 +199,32 @@ jobs:
           fi
           echo "FAIL: the framework does not define _mln_c_version ($n mln_ functions defined)"
           exit 1
+      # RECORD -269 (dispatch 2026-12-03-shared-database-ios): :app exports :shared, so the framework must carry the shared
+      # database and Room's runtime. Fails unless the framework's header declares ForagerDatabase and the generated
+      # ForagerDatabaseConstructor, and its binary holds symbols of the generated ForagerDatabase_Impl and of androidx.room3.
+      - name: The shared database and Room in the framework (RECORD -269, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          FW=app/build/bin/iosSimulatorArm64/debugFramework/ForagerApp.framework
+          H="$FW/Headers/ForagerApp.h"
+          BIN="$FW/ForagerApp"
+          fail=0
+          grep -nE 'ForagerDatabase(Constructor)?\b' "$H" | head -20 || true
+          grep -qE '@interface ForagerAppForagerDatabase\b' "$H" || { echo "FAIL: the header declares no ForagerDatabase class"; fail=1; }
+          grep -qE 'ForagerAppForagerDatabaseConstructor\b' "$H" || { echo "FAIL: the header declares no ForagerDatabaseConstructor"; fail=1; }
+          nm "$BIN" > build/db-framework-nm.txt 2> build/db-framework-nm.err || echo "(nm exit $?)"
+          impl=$(grep -c 'ForagerDatabase_Impl' build/db-framework-nm.txt || true)
+          room=$(grep -c 'androidx\.room3' build/db-framework-nm.txt || true)
+          echo "nm lines: $(wc -l < build/db-framework-nm.txt | tr -d ' '); naming ForagerDatabase_Impl: $impl; naming androidx.room3: $room"
+          grep -m 5 'ForagerDatabase_Impl' build/db-framework-nm.txt || true
+          [ "$impl" -gt 0 ] || { echo "FAIL: no symbol of the generated ForagerDatabase_Impl in the framework's binary"; fail=1; }
+          [ "$room" -gt 0 ] || { echo "FAIL: no symbol of androidx.room3 in the framework's binary"; fail=1; }
+          echo "Recorded, not gating: undefined sqlite3 symbols, which the app's link resolves with -lsqlite3 (iosApp/project.yml)"
+          nm -u "$BIN" | grep -E '_sqlite3_' | sort -u | head -20 || true
+          echo "undefined _sqlite3_ symbols: $(nm -u "$BIN" | grep -cE '_sqlite3_' || true)"
+          echo "Recorded, not gating: the framework's binary, in bytes: $(stat -f%z "$BIN" 2>/dev/null || echo absent)"
+          [ "$fail" = 0 ] && echo "OK: the framework carries ForagerDatabase, its generated constructor and implementation, and Room"
+          exit "$fail"
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |

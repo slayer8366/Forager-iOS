@@ -21,15 +21,11 @@ on:
       - 'app/src/**'
       - 'iosApp/**'
       - '.github/workflows/app.yml'
-      # The shared module's files the engine's build never reads (RECORD -234; docs/audits/2026-12-01-shared-first-piece-ios.md
-      # section 2), so a planted change made by moving the pin runs shared.yml and not the engine. Not
-      # shared/build.gradle.kts, a script of the engine's own Gradle build, by RECORD -210's reasoning for app/.
-      # S1 (RECORD -238): these stay while the engine's build does not depend on :shared, since a pin move cannot change
-      # the engine's result until it does. tools/shared-reach.py (shared.yml) fails the day brouter/build.gradle.kts or the
-      # root build.gradle.kts names :shared while any of them is here; then they must go.
-      - 'shared/src/**'
-      - 'shared/forager.pin'
-      - 'shared/test-map.tsv'
+      # The shared module's own files (shared/src/**, shared/forager.pin, shared/test-map.tsv) were ignored here from
+      # RECORD -234 until :app named :shared (RECORD -269, dispatch 2026-12-03-shared-database-ios): tools/shared-reach.py
+      # (S1, SF2) refuses any build file naming :shared while this list ignores a path under shared/, so those three
+      # lines went, and a pin move now runs the engine too. tools/shared-gate-controls.sh puts them back in its copies to
+      # show the gate still refuses that.
       - '.github/workflows/shared.yml'
   pull_request:
 

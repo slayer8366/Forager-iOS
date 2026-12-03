@@ -1,0 +1,7 @@
+# Forager's exported schemas of ForagerDatabase (4.json to 24.json), read by the database tests' MigrationTestHelper
+# (dispatch 2026-12-03-shared-database-ios; RECORD -269). Fetched by tools/fetch-shared.sh, as forager.pin is, and refused
+# unless the files on disk are the pinned tree. :shared:fetchForagerSchemas refuses it unless commit is forager.pin's.
+repository=https://github.com/slayer8366/Forager.git
+commit=42bde72bae5e6f432d94302172d1fdd69f48a2cf
+path=app/schemas/com.zynergylabs.forager.app.data.local.ForagerDatabase
+tree=c16a3d471adc417daeb6fcdfcc9db1510ecf8697
