@@ -189,3 +189,162 @@ gets no rows in `test-map.tsv`: it copies no Android test. A new gating step in 
 - `-lsqlite3` in the Xcode project.
 - T carries all build changes, and C is the pin alone (section 2).
 - The gate controls put the removed ignore lines back in their copies; S1 (b) is tightened and S1 (c) added (1.3).
+
+## 5. Results against sections 2 and 3
+
+Commits on `app-shared-db`: 3d7b271 (this report, sections 1 to 4), 67fba29 (T), 581cd62 (C at 7f5e50e50),
+5dd99dd (C at 57e6ae5a8), 4a26e2b (merge of `app` b2e4717). Control: `app-shared-db-revert` 709605e, cut from 581cd62,
+never merged. Every iOS result below is simulator-checked.
+
+**The planner's two messages during the build.** (1) The pin changed after C was pushed: Forager fixed its review's S1
+and S2, and the planner sent 57e6ae5a881fa9bb25c3ea56e388d32fa691887c, `shared` tree a562112f17b7217d0236a30d7b08b23ef7b4acbb
+(Forager CI 47122542771). I checked it (run): `git rev-parse 57e6ae5a8:shared` prints that tree; the only change under
+`shared/` since 7f5e50e50 is Forager's `shared/build.gradle.kts`, which this build does not read; the schemas' tree is
+still c16a3d47. 5dd99dd moves both pin files to it. C's runs at 7f5e50e50 were superseded: I cancelled them
+(shared 47126325909, app 47126325707, brouter 47126325819) after shared-linux 144323608976 had passed. The shared code at
+both pins is the same, so the control (a71e42e7d) stays as the dispatch named it. Section 1.6's design already exported
+each KSP target to its own folder, so my build file did not change. (2) `app` moved to b2e4717 (RECORD -270): 4a26e2b
+merges it, with one conflict in app.yml's branch list, resolved by keeping both entries. The revert branch was not pushed
+again, so it is not merged.
+
+### 5.1 T, 67fba29: red, as predicted, for the predicted reason
+
+- `shared` run 47122694504: **shared-linux 144310614646 failure.** The fetch controls, mutations, reach gate (OK, no
+  shared/ ignores), S5 and S3 passed. The build failed at `:shared:compileTestKotlinJvm` with 47 `e:` lines. Every one is
+  in `ForagerDatabaseTest.kt` or `DatabasePlatform.jvm.kt` and traces to `ForagerDatabase`, `ForagerDatabaseConstructor`
+  or `ALL_MIGRATIONS` being unresolved; nothing from Room is unresolved. The main compiles and all three KSP tasks ran.
+  The compile gate, junit-ran (7 of 7 classes not run) and the 24.json step were red (no export).
+  **shared-ios 144310614876 failure:** 75 `e:` lines, the same kinds in the JVM and iOS test files, and every test gate red.
+- `app` run 47122694134. Attempt 1: app-klibs 144310612949 failed on `Plugin [id: 'com.google.devtools.ksp', version:
+  '2.3.12'] was not found` (outside: a plugin download, like RECORD -263's). Failed jobs were rerun once. Attempt 2:
+  **app-klibs 144318726028 success; app-framework 144318725405 failure, only on the new database step**: "the header
+  declares no ForagerDatabase class", "no ForagerDatabaseConstructor", "naming ForagerDatabase_Impl: 0". The framework
+  linked (`ForagerApp` 322,039,560 bytes). **app-bundle 144318729405 success.** Attempt 1's framework 144310613424 failed
+  the same way.
+- `brouter` run 47122694216. Attempt 1: jvm 144310613990 and jvm-production 144310614604 failed on the same KSP plugin
+  download (outside). ios-smoke 144310614663 was cancelled after 21 minutes with no log (never acquired). ios-memory
+  144310614349 passed. Failed jobs rerun once. Attempt 2: jvm 144353726812, ios-smoke 144353727287, jvm-production
+  144353727566 success.
+
+**Against 3 (T).** Met: the compile failure and its cause, every test gate red on both jobs, klibs and bundle green,
+the framework step red on the header and `ForagerDatabase_Impl`, brouter green.
+
+Wrong, two predictions:
+- **"0 Room symbols"** at T. nm counted 3,941 lines naming `androidx.room3`, so that part of the gate does not tell T
+  from C. The header and `ForagerDatabase_Impl` checks do. I leave the Room check in: it is a floor, not a test of the
+  change.
+- **"the gate controls green"** at T. `shared-gate-controls.sh`'s S7 controls could not be planted because the T log
+  shows `compileTestKotlinJvm FAILED`, not a header they can rewrite. Two FAIL lines. Every other control behaved.
+
+### 5.2 C, 5dd99dd (pin 57e6ae5a8): green
+
+- `shared` run 47128462346 success.
+  - **shared-linux 144331260050:** 0 `e:` lines, every compile task ran; all 7 classes ran; each of the 3 KSP exports'
+    `24.json` equals Forager's (43,099 bytes, sha256 cc77e081...); S3's control, every gate control and the mutations OK.
+  - **shared-ios 144331259610:** the same; on the JVM and the simulator each, 34 tests, 0 failures, 0 skipped
+    (`ForagerDatabaseTest` 3, `CivilTwilightTest` 8, `CrossPlatformComparisonTest` 1, `EpochMillisTest` 4,
+    `NavigationWordsTest` 8, `SoilMoistureScaleTest` 3, `SunCrossingTest` 7); "OK on the iOS simulator: all 7 classes ran";
+    S6 26 of 26 on both; the comparison and its controls OK. Its `DB` lines, from the simulator:
+    `DB iosSimulatorArm64 fresh: user_version=24 identity_hash=e8c001f1a8a70ffbc9b34c7818d045c5`;
+    `helper created: user_version=4 identity_hash=b72e6fa12fdcbd79e9526e3ca760683d`;
+    `helper migrated: user_version=24 identity_hash=e8c001f1... trip=A made-up trip|2026-12-03`;
+    `room-open migrated: user_version=24 identity_hash=e8c001f1...`. The JVM printed the same four.
+- `app` run 47128462317.
+  - **app-klibs 144331258936 success.**
+  - **app-framework 144331259225 success.** The database step printed `@interface ForagerAppForagerDatabase :
+    ForagerAppRoom3_runtimeRoomDatabase` and `@interface ForagerAppForagerDatabaseConstructor`, "naming
+    ForagerDatabase_Impl: 136; naming androidx.room3: 4115", and "OK: the framework carries ForagerDatabase...". Undefined
+    `_sqlite3_` symbols: 349.
+  - **app-bundle 144331260920 success:** the app linked with `-lsqlite3` and launched on the simulator, its gates as on `app`.
+- `brouter` run 47128462597: jvm 144331257564, jvm-production 144331257596, ios-smoke 144331260559 success; ios-memory
+  144331258155: see 5.5.
+- C at 7f5e50e50 (581cd62), before the pin changed: shared-linux 144323608976 success (the same OK lines, the three
+  `24.json` equal, the JVM's four `DB` lines). Its other jobs were cancelled (above).
+
+**The framework's size.**
+
+| | `ForagerApp` binary | `ForagerApp.h` |
+|---|---|---|
+| `app` 76ca334 (job 144266028822) | 319,169,688 bytes | 8,584 bytes |
+| T (job 144318725405) | 322,039,560 bytes | 37,911 bytes |
+| C (job 144331259225) | 324,721,488 bytes | 384,027 bytes |
+
+C is 5,551,800 bytes (about 1.7 %) over `app`. The header grows because exported `:shared` brings ObjC declarations for
+the domain classes (from T on) and for the database, its DAOs and the Room types they name (from C).
+
+**Against 3 (C).** Met: everything listed for `shared`, the app's framework and bundle. "A few MB" larger: 5.6 MB.
+The `_sqlite3_` question is answered: 349 undefined symbols, so `-lsqlite3` is needed (or another way of linking SQLite).
+
+### 5.3 The planted control, 709605e (pins at a71e42e7d): red on the simulator for the predicted reason
+
+`shared` run 47126351751.
+- **Attempt 1, shared-linux 144323701474 failure:** 0 `e:` lines; the three exports' `24.json` still equal; jvmTest "34
+  tests completed, 2 failed": `version4MigratesThroughAll21MigrationsAndValidatesAgainst24Json` and
+  `generatedDatabaseOpensAVersion4FileThroughAll21Migrations`, each `IllegalStateException: Migration didn't properly
+  handle: planned_trip_route_stops`. The fresh test passed (`DB jvm fresh ... e8c001f1...`). Every gate control OK.
+- shared-ios 144323700866 was cancelled before it started (never acquired), so the run's failed jobs were rerun once.
+- **Attempt 2, shared-ios 144368643475 failure:** on the simulator, `ForagerDatabaseTest` 3 tests, 2 failures. The same
+  two tests failed with `kotlin.IllegalStateException: Migration didn't properly handle: planned_trip_route_stops`,
+  expected `linkedTripId` type `TEXT` affinity 2, found type `INTEGER` affinity 3. `DB iosSimulatorArm64 fresh:
+  user_version=24 identity_hash=e8c001f1...` passed. The JVM in the same job failed the same two; every other class ran
+  and passed; the exports were equal.
+- Attempt 2's shared-linux 144368643937: failure again, the same two (rerun with the failed jobs).
+
+**Against 3 (control).** Met in every part, on both sides.
+
+### 5.4 Every existing gate
+
+At C (5dd99dd), as at `app`: fetch controls and mutations; S1/SF2/SF-3 reach gate and all their controls (20 `OK: the
+control '...'` lines and the positive control, the new S1 (c) among them); S3 and its control; S5; S6 (26 of 26 on both);
+S7 and its controls; the cross-platform comparison and its four controls; junit-ran on both sides; the app's
+framework, MapLibre, bundle and launch gates; brouter's gates on its green jobs.
+
+### 5.5 brouter at C, and the merge (4a26e2b)
+
+- brouter at C, run 47128462597: ios-memory 144331258155 success too, so all four jobs passed. The run at 709605e (the
+  control), 47126351747, also passed on all four jobs: brouter does not read the database. I did not compare its counts
+  with `app`'s; its own gates passed.
+- After the merge: `shared` 47142940904 success. shared-linux 144383092099 and shared-ios 144383092559 gave the same OK
+  lines as C (0 `e:` lines, 7 classes on both sides, three `24.json` equal, S6 26 of 26, `DB iosSimulatorArm64 fresh ...
+  e8c001f1...`). Both restored caches ("Cache restored from key: deps-v1-...", "konan-v1-...") and printed no "Cache
+  saved" line.
+- `app` 47142941146: attempt 1's app-bundle 144383093352 was cancelled before it ran (outside), so the failed jobs were
+  rerun once. Attempt 2: app-klibs 144419802445, app-framework 144419803083, app-bundle 144419799466 and png-region
+  144419913887 success.
+- `brouter` 47142941161: jvm 144383092917, jvm-production 144383093547, ios-smoke 144383093544 and ios-memory
+  144383093592 success.
+
+### 5.6 What this does not show
+
+- Anything on an iPhone, and `iosArm64` beyond its KSP export and klib compile.
+- The DAOs' queries. The tests open, create and migrate the database; no DAO function is called.
+- The app opening the database. The framework carries it, but no app code calls it, and there is no driver in the
+  framework yet (the bundled driver is a test dependency).
+- The framework header's growth (8,584 to 384,027 bytes): measured, not reviewed.
+
+### 5.7 Disclosures
+
+**Confirmed against inferred.**
+- Confirmed from CI, by the run and job named in 5.1 to 5.5: T red for the missing classes alone; C green on both
+  `shared` jobs, the app's framework and bundle, and brouter; the four `DB` values on the simulator; three `24.json`
+  exports equal to Android's; the control red on the simulator and the JVM, in exactly the two migration tests and for
+  `linkedTripId` TEXT against INTEGER; the framework's sizes; 349 undefined `_sqlite3_` symbols.
+- Inferred: that the 21 `w:` lines (the migrations' `db` against Room's `connection`) are harmless. They do not fail
+  any gate, and I did not read them in CI.
+
+**Could not determine.** Anything on an iPhone. Why T's KSP plugin download failed in four jobs while it worked in
+others in the same run (no HTTP status in the log, and it resolved on rerun); I counted it as outside, as RECORD -263's
+plugin failures were.
+
+**Premises that were wrong.** Those in section 4. Also two of my own predictions (5.1): Room symbols are in the
+framework already at T, so the `androidx.room3` count does not tell T from C; and the S7 controls cannot be planted on a
+log whose test compile failed.
+
+**Decided beyond the dispatch's words.**
+- Section 4's list.
+- Cancelling the superseded runs at 7f5e50e50 once the planner sent 57e6ae5a8.
+- Leaving the control on 709605e, cut from the C at 7f5e50e50. Its pins replace both, and the shared sources are the same
+  at both commits.
+- Not merging `app` into the revert branch, since it was not pushed again.
+- No `RECORD.md` or `CLAUDE.md` edit, no pull request, no merge into `app`, no force push.
+
