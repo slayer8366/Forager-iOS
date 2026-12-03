@@ -20,6 +20,13 @@ depends on :shared (dispatch 2026-12-01-shared-second-piece-ios, S1).
    brouter.yml's ignore lines must go.
 The workflow files are read as text, line by line (no YAML library on the runner's python3 -I). Exit 1 on any failure,
 2 on a usage error; every line is printed before the exit.
+SF-3 (RECORD -255; review 2026-12-02-shared-third-piece-review.md): the gate fails closed. It reads only one shape of a
+push trigger: a top-level `on:`, `push:` under it at two spaces, its keys at four, and `paths` and `paths-ignore` as bare
+keys with `- ` entries deeper than four. A workflow file that is missing, has no such `on.push`, has a line inside
+`push:` it cannot place, a `paths` or `paths-ignore` key in any other form (flow, quoted, indented otherwise), or any
+other non-comment line naming either key, is a FAIL, never read as "no list". And a brouter.yml ignore entry counts as
+covering shared/ when it starts with `shared` or its first path segment holds a glob character (`*`, `?`, `[`, `{`), so a
+glob that matches shared/ cannot skip the build-file scan; while brouter.yml is unreadable the scan runs as well.
 """
 import pathlib
 import re
@@ -140,30 +147,64 @@ def build_files(root):
 
 
 def push_lists(path):
-    """The list entries under on.push.paths and on.push.paths-ignore, as {key: [entries]}."""
-    lists, key, in_push = {}, None, False
-    for line in path.read_text(encoding="utf-8").splitlines():
+    """(lists, unread): the list entries under on.push.paths and on.push.paths-ignore as {key: [entries]}, and each place
+    the file could not be read in the one shape above, as text (SF-3: any entry in unread is a FAIL, so nothing the
+    reader does not understand is taken for an absent list)."""
+    if not path.is_file():
+        return {}, [f"no file {path}"]
+    lists, unread, accepted, placed = {}, [], set(), set()
+    top, in_push, push_found, key, other_key = None, False, False, None, False
+    lines = path.read_text(encoding="utf-8").splitlines()
+    for no, line in enumerate(lines, 1):
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
         indent = len(line) - len(line.lstrip())
         if indent == 0:
-            in_push, key = False, None
+            top, in_push, key, other_key = stripped, False, None, False
             continue
         if indent == 2:
-            in_push, key = stripped == "push:", None
+            in_push, key, other_key = top == "on:" and stripped == "push:", None, False
+            push_found = push_found or in_push
             continue
         if not in_push:
             continue
         if indent == 4:
-            m = re.fullmatch(r"(paths|paths-ignore):", stripped)
-            key = m.group(1) if m else None
-            if key:
-                lists.setdefault(key, [])
+            m = re.fullmatch(r"([A-Za-z][A-Za-z_-]*):(?:\s+(.*))?", stripped)
+            key, other_key = None, False
+            if not m:
+                unread.append(f"line {no} inside push: is not a key it can read: {stripped}")
+                placed.add(no)
+            elif m.group(1) in ("paths", "paths-ignore"):
+                if m.group(2) and not m.group(2).startswith("#"):
+                    unread.append(f"line {no}: {m.group(1)} is not a block list of '- ' entries: {stripped}")
+                    placed.add(no)
+                else:
+                    key = m.group(1)
+                    lists.setdefault(key, [])
+                    accepted.add(no)
+            else:
+                other_key = True
             continue
-        if key and stripped.startswith("- "):
+        if indent > 4 and key and stripped.startswith("- "):
             lists[key].append(stripped[2:].split(" #")[0].strip().strip("'\""))
-    return lists
+        elif indent > 4 and other_key:
+            continue
+        else:
+            unread.append(f"line {no} inside push: is not where it can place it: {stripped}")
+            placed.add(no)
+    if not push_found:
+        unread.append("no on.push at the top level and two spaces")
+    for no, line in enumerate(lines, 1):
+        if no not in accepted | placed and not line.strip().startswith("#") and re.search(r"\bpaths(-ignore)?\b", line):
+            unread.append(f"line {no} names paths or paths-ignore outside the one shape it reads: {line.strip()}")
+    return lists, unread
+
+
+def covers_shared(entry):
+    """SF-3: whether a paths-ignore entry is under shared/ or may match a path there (a glob in its first segment)."""
+    first = entry.split("/", 1)[0]
+    return entry.startswith("shared") or any(c in first for c in "*?[{")
 
 
 def main(argv):
@@ -173,7 +214,9 @@ def main(argv):
     root = pathlib.Path(argv[0])
     problems = []
 
-    app = push_lists(root / ".github/workflows/app.yml")
+    app, unread = push_lists(root / ".github/workflows/app.yml")
+    for u in unread:
+        problems.append(f"app.yml: the gate cannot read its push trigger ({u}), so it cannot tell what a push runs")
     paths = app.get("paths", [])
     for want in ("shared/**", "tools/fetch-shared.sh"):
         if want in paths:
@@ -183,9 +226,15 @@ def main(argv):
     if "paths-ignore" in app:
         problems.append(f"app.yml: has a push paths-ignore {app['paths-ignore']}")
 
-    brouter = push_lists(root / ".github/workflows/brouter.yml")
-    ignored = [p for p in brouter.get("paths-ignore", []) if p.startswith("shared/")]
-    print(f"brouter.yml: push paths-ignore lists under shared/: {ignored or 'none'}")
+    brouter, unread = push_lists(root / ".github/workflows/brouter.yml")
+    for u in unread:
+        problems.append(f"brouter.yml: the gate cannot read its push trigger ({u}), so it cannot tell whether shared/ is "
+                        "ignored; it fails closed")
+    ignored = [p for p in brouter.get("paths-ignore", []) if covers_shared(p)]
+    print(f"brouter.yml: push paths-ignore entries under shared/ or globs that may match it: {ignored or 'none'}"
+          f"{'; the trigger could not be read, so the scan runs' if unread else ''}")
+    if unread and not ignored:
+        ignored = ["an ignore list the gate cannot read"]
     if ignored:
         files = build_files(root)
         print(f"build files read (every .kts, .gradle and .toml outside shared/): {len(files)}")
