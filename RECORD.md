@@ -9070,3 +9070,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Merged by the planner on -266's word:** `ci-cache-app-only` into `app`, b2e4717, tree equal. `ci-cache`'s 11 entries deleted by Plumb.
 **Open:** `app` has no brouter `ios-smoke` and `ios-memory` entries yet (their jobs were "not acquired by Runner" twice on 76ca334's push run); the push run on b2e4717 should write them. Branches cut from `app` before b2e4717 (`app-shared-db`, `app-shared-db-revert`) still write their own entries until they merge `app`.
 **Notes:** Written by the planner session by hand. Next free ID -271.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-271
+**Timestamp:** 2026-12-03T17:17:29Z
+**Continues:** 2026-10-28-269, 2026-10-28-270
+**Title:** The shared database on iOS: Room linked into the framework; the database opens and migrates on the simulator with Android's identity hash
+**Branch:** `app-shared-db`: 3d7b271 (pre-build report), 67fba29 (T: tests and build changes, pin unmoved), 581cd62 (C at 7f5e50e50), 5dd99dd (C at 57e6ae5a8), 4a26e2b (`app` b2e4717 merged in), 66db1ce (results). Report `docs/audits/2026-12-03-shared-database-ios.md`. Control `app-shared-db-revert` 709605e (pins at Forager a71e42e7d), never merged.
+**What the planner verified from CI:** T shared 47122694504 failure; C (5dd99dd) shared 47128462346, app 47128462317, brouter 47128462597 success; on the simulator "fresh: user_version=24 identity_hash=e8c001f1a8a70ffbc9b34c7818d045c5" and the helper path migrating from version 4 to 24 with that hash; the control's simulator job 144368643475 failing with "Migration didn't properly handle: planned_trip_route_stops"; after the merge, shared 47142940904, app 47142941146 (attempt 2) and brouter 47142941161 success. Simulator-checked.
+**Linden's changes beyond the dispatch's words (for the owner and the review):** `:app` now depends on and exports `:shared`, so the reach gate's rule required removing `brouter.yml`'s three `shared/` ignore lines (a pin move now also runs brouter); the gate itself unchanged, its controls adjusted (S1 (b) tightened, S1 (c) new); a second pin file `shared/forager-schemas.pin` refused unless it names the same commit; one schema folder per KSP task, all three exports compared byte-equal with Android's `24.json`; `-lsqlite3` in `iosApp/project.yml` (349 undefined `_sqlite3_` symbols); runs at 7f5e50e50 cancelled once superseded. Framework binary 5.55 MB (1.7%) larger.
+**Not shown:** DAO queries; the app opening the database (no driver in the framework yet); anything on an iPhone.
+**Next:** an independent review; the merge into `app` on the owner's word; then the pin to Forager's `pre-main` (3ee68aaa5 holds the leaves and the database) with the leaves' test copies.
+**Notes:** Written by the planner session by hand. Next free ID -272.
