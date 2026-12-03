@@ -8885,3 +8885,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-02, verbatim choice:** **"Fix 1, 3, 5, then merge both (Recommended)"**: `app-shared-3` added to `app.yml` so the app workflow runs; the reach check made to fail closed; the comparison's 768 rows pinned; then Forager `shared-civil-twilight` into `pre-main` and `app-shared-3` into `app`. The lexer bypasses (4) go in the next piece (rejected: "Merge both now", "Fix all five first", "Forager only for now").
 **The planner's reading:** the merges follow once the three fixes are green in CI, with the app workflow's run on `app-shared-3` and brouter's open rerun (should-fix 2) concluded; this word is the merge word for both. Commits by the planner if a coder's commit is refused, as in -251.
 **Notes:** Written by the planner session by hand. Next free ID -256.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-256
+**Timestamp:** 2026-12-03T00:04:50Z
+**Continues:** 2026-10-28-253
+**Title:** Step 1's probes: Room 2.8.4 builds Forager's schema for iOS with Android's identity hash and all 21 migrations validate; every simulated fix carries milliseconds
+**Branches, never merged:** `probe/b-schema` 6590572, `probe/b-schema-planted` c79245a, `probe/a-fix` 5746339 (Plumb Ledger).
+**What the planner verified from CI:** probe-b 46996909475 success: "33 copies equal Forager's files under the named transforms", the exported `24.json` "bytes: EQUAL (43099 and 43099)", identity hash e8c001f1a8a70ffbc9b34c7818d045c5 equal; on the simulator and the JVM a version-4 database (hash b72e6fa1…) migrated to version 24 with Android's hash, by `MigrationTestHelper` and by Room's own open path. The planted run 46996930136 failure (one column name in `MIGRATION_22_23`). probe-a 46998655224 success: 94 fixes, 40 foreground, 7 inactive, 47 background, every timestamp with a millisecond part.
+**Plumb's findings, not re-derived:** Room 2.8.4 with KSP 2.3.12, Kotlin 2.4.21, androidx.sqlite 2.6.2 bundled; no DAOs are needed for the hash; Room 3.0 not tried. The simulator fixes: horizontal accuracy 5 m always, vertical -1, altitude 0, `isSimulatedBySoftware` true; `simctl location start` suffices, no GPX.
+**Consequence, the planner's reading:** the timestamp finding is what -249's "Encode like Android" answers: a passing iOS fix must be rounded to whole seconds where it is stored, or every iOS point reads as a network fix. A test of that rule on recorded fixes belongs in the fix-rule dispatch. The simulator says nothing about a real iPhone's accuracy.
+**Side effects, Plumb's:** `branches-ignore: ['probe/**']` added to `brouter.yml` on the probe branches only; it triggered `shared` runs 46996909404 and 46997252407, unread.
+**Open for the owner:** the Room line.
+**Notes:** Written by the planner session by hand. Next free ID -257.
