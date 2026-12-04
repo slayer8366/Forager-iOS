@@ -9513,3 +9513,23 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 9. The new wordings (W1-W7, and the precise prompt's line): **"Planner drafts (your ruling)"** (rejected: "Approve as written", "You write them").
 **Consequence:** answers 2 and 3 change Forager's Android app; they go to Forager as their own piece (Forager RECORD -2288). The planner drafts the wordings for the owner's approval.
 **Notes:** Written by the planner session by hand. Next free ID -306.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-306
+**Timestamp:** 2026-12-04T23:56:31Z
+**Continues:** 2026-10-28-305
+**Title:** The record screen's new wordings, drafted by the planner from Android's, approved by the owner as written
+**The owner's words, 2026-12-04, verbatim:** "Approved as written" (after asking "Paste them here please").
+**The wordings, exactly as approved:**
+- **W1 (button):** "Settings"
+- **W2 (Location Services off for the iPhone):** "Location Services is off on this iPhone. Turn it on in Settings > Privacy & Security, then tap Record again."
+- **W3 (restricted):** "Location is restricted on this iPhone, so Forager can't record a track."
+- **W4 (Precise Location declined):** "Recording needs Precise Location. Turn it on for Forager in Settings, then tap Record again."
+- **W5 (closed during a recording):** "Recording stopped when Forager was closed. Your track up to then is in Journal."
+- **W6 (silent mode / Focus):** "If your iPhone is silenced or in a Focus, the off-track alert may not be heard or felt."
+- **W7 (notifications off):** "Notifications are off for Forager, so an off-track alert won't reach you while Forager isn't on screen."
+- **P (the one-time precise prompt's reason line):** "Forager needs your precise location to record your track and show you the way back."
+**Drafted from:** Android's "Recording stopped because Forager can't use your location. Allow location for Forager in your phone's Settings, then tap Record again.", "Your phone is silenced. If you go off track, the alert may not be felt.", "Notifications are off for Forager, so an off-track alert won't show on screen." and its "Settings" button.
+**Notes:** Written by the planner session by hand. Next free ID -307.
