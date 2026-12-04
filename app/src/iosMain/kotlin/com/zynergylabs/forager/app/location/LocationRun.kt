@@ -1,6 +1,7 @@
 package com.zynergylabs.forager.app.location
 
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
 import platform.Foundation.NSDate
@@ -18,12 +19,20 @@ const val G_LOCATION_ARGUMENT = "g-location"
  *
  * `G: fix <n> <app state> <received ms> <timestamp ms> <lat> <lng> <h acc> <v acc> <altitude> <speed> <speed acc>
  * <course> <course acc> <simulated>`, `G: denied <authorization>`, `G: failed <domain> <code> <description>`,
- * `G: completed`. Absent values print as `null`.
+ * `G: completed`, and every 15 s `G: alive <fixes so far> <app state>` (so a silence in fixes can be told from a dead
+ * process). Absent values print as `null`. The scope is deliberately not kept anywhere, as a collector's might not be: the
+ * wrapper itself must keep a live collection from Kotlin/Native's garbage collector (CoreLocationWrapper.held).
  */
 object LocationRun {
     fun start() {
         println("G: launched with $G_LOCATION_ARGUMENT")
         var n = 0
+        MainScope().launch {
+            while (true) {
+                delay(15_000)
+                println("G: alive $n ${stateName(UIApplication.sharedApplication.applicationState)}")
+            }
+        }
         MainScope().launch {
             CoreLocationWrapper().events
                 .onCompletion { cause -> println("G: completed${if (cause != null) " ($cause)" else ""}") }

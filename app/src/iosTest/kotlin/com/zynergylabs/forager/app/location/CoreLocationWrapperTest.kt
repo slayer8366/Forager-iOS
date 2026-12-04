@@ -1,6 +1,8 @@
 package com.zynergylabs.forager.app.location
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -22,6 +24,10 @@ import platform.CoreLocation.kCLErrorNetwork
 import platform.Foundation.NSDate
 import platform.Foundation.NSError
 import platform.Foundation.dateWithTimeIntervalSince1970
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.ref.WeakReference
+import kotlin.native.runtime.GC
+import kotlin.native.runtime.NativeRuntimeApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,12 +39,22 @@ import kotlin.test.assertTrue
  * authorization is chosen and whose start and stop only count, so no real location service is involved; the
  * simulator's own fixes are app.yml's G steps. Simulator-checked.
  */
-@OptIn(ExperimentalCoroutinesApi::class, ExperimentalForeignApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalForeignApi::class, ExperimentalNativeApi::class, NativeRuntimeApi::class)
 class CoreLocationWrapperTest {
 
     private class FakeManager(var status: CLAuthorizationStatus) : CLLocationManager() {
         var starts = 0
         var stops = 0
+
+        // Recorded, never passed to Core Location: the test binary has no Info.plist with the location background mode,
+        // and setting the real property true without it is fatal (Apple; the first CI run of this test, run 47239428350,
+        // job app-framework, ended the test process at this test with "Unknown").
+        private var background = false
+        override fun allowsBackgroundLocationUpdates(): Boolean = background
+        override fun setAllowsBackgroundLocationUpdates(allowsBackgroundLocationUpdates: Boolean) {
+            background = allowsBackgroundLocationUpdates
+        }
+
         override fun authorizationStatus(): CLAuthorizationStatus = status
         override fun startUpdatingLocation() { starts++ }
         override fun stopUpdatingLocation() { stops++ }
@@ -217,5 +233,42 @@ class CoreLocationWrapperTest {
         assertEquals(kCLErrorNetwork, failed.code)
         assertEquals(20_250L, (seen[1] as CoreLocationEvent.Fix).fix.timestampEpochMillis)
         job.cancel()
+    }
+
+    // ---- a collection nobody holds (the first CI run's app-bundle: four fixes, then silence)
+
+    /**
+     * Starts a collection in a scope nobody keeps, as LocationRun does, and returns only a weak reference to its manager:
+     * after this returns, nothing in the test holds the manager, the delegate, the flow or the collector.
+     */
+    private fun startUnheld(dispatcher: CoroutineDispatcher, hold: Boolean, seen: MutableList<CoreLocationEvent>): WeakReference<FakeManager> {
+        var ref: WeakReference<FakeManager>? = null
+        val factory = { FakeManager(kCLAuthorizationStatusAuthorizedWhenInUse).also { ref = WeakReference(it) } }
+        CoroutineScope(dispatcher).launch { CoreLocationWrapper(factory, dispatcher, hold).events.collect { seen += it } }
+        return ref!!
+    }
+
+    @Test
+    fun anUnheldCollectionSurvivesGarbageCollectionAndIsReleasedAtItsEnd() = runTest {
+        val seen = mutableListOf<CoreLocationEvent>()
+        val ref = startUnheld(UnconfinedTestDispatcher(testScheduler), hold = true, seen)
+        GC.collect()
+        val manager = ref.value
+        assertTrue(manager != null, "the held collection's manager was collected")
+        assertEquals(1, manager.starts)
+        val delegate = manager.delegate as CLLocationManagerDelegateProtocol
+        delegate.locationManager(manager, didUpdateLocations = listOf(location(30.125)))
+        assertEquals(30_125L, (seen.single() as CoreLocationEvent.Fix).fix.timestampEpochMillis)
+        delegate.locationManager(manager, didFailWithError = error(kCLErrorDenied)) // ends the collection
+        assertEquals(1, manager.stops)
+    }
+
+    /** The control: the same collection without the wrapper's hold is collected, so the test above can fail. */
+    @Test
+    fun controlWithoutTheHoldTheManagerIsCollected() = runTest {
+        val seen = mutableListOf<CoreLocationEvent>()
+        val ref = startUnheld(UnconfinedTestDispatcher(testScheduler), hold = false, seen)
+        GC.collect()
+        assertEquals(null, ref.value, "without the hold the manager survived, so the hold's test shows nothing")
     }
 }

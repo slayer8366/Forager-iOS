@@ -40,12 +40,14 @@ import platform.darwin.NSObject
 class CoreLocationWrapper internal constructor(
     private val managerFactory: () -> CLLocationManager,
     private val mainDispatcher: CoroutineDispatcher,
+    /** Off only in the test's control, to show what the hold prevents. */
+    private val holdWhileCollecting: Boolean = true,
 ) {
     constructor() : this({ CLLocationManager() }, Dispatchers.Main)
 
     val events: Flow<CoreLocationEvent> = callbackFlow {
         val manager = managerFactory()
-        val delegate = CoreLocationDelegate(this)
+        val delegate = CoreLocationDelegate(this, manager)
         val atStart = LocationAuthorization.of(manager.authorizationStatus)
         log("collection start: authorization $atStart")
         if (!atStart.allowsUpdates) {
@@ -59,15 +61,26 @@ class CoreLocationWrapper internal constructor(
         manager.activityType = CLActivityTypeFitness
         manager.allowsBackgroundLocationUpdates = true
         manager.pausesLocationUpdatesAutomatically = false
+        if (holdWhileCollecting) held += delegate
         manager.startUpdatingLocation()
         awaitClose {
             manager.stopUpdatingLocation()
             manager.delegate = null
+            held -= delegate
             log("collection end: ${delegate.counts()}")
         }
     }.buffer(Channel.UNLIMITED).flowOn(mainDispatcher)
 
     companion object {
+        /**
+         * Every live collection's delegate, and through it its manager, flow and collector: a root for Kotlin/Native's
+         * garbage collector. Without it a collection whose collector nobody holds (a coroutine suspended on the flow, in a
+         * scope nobody keeps) is a cycle with no root once every party is suspended: Core Location holds its delegate
+         * weakly and nothing outside Kotlin holds the manager. The first CI run (47239428350, app-bundle) showed exactly
+         * that: four fixes, then nothing, with no error, no crash and no end line. Main thread only.
+         */
+        private val held = mutableSetOf<CoreLocationDelegate>()
+
         /** Shows the system's While Using prompt when the status is not determined; the screen's call, not the flow's. */
         fun requestWhenInUseAuthorization(manager: CLLocationManager) = manager.requestWhenInUseAuthorization()
 
@@ -81,6 +94,8 @@ class CoreLocationWrapper internal constructor(
  */
 internal class CoreLocationDelegate(
     private val scope: ProducerScope<CoreLocationEvent>,
+    /** Held here so the companion's hold on this delegate holds the manager too. */
+    @Suppress("unused") private val manager: CLLocationManager,
 ) : NSObject(), CLLocationManagerDelegateProtocol {
     private var ended = false
     private var fixes = 0
