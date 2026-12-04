@@ -243,3 +243,62 @@ adapter. Also the planner's words for `NSLocationWhenInUseUsageDescription` (a m
 - **D's decisions, read for the adapter (Forager RECORD -2258):** `CORE_LOCATION` at or under 20 m, `CORE_LOCATION_COARSE`
   over it (may not act), timestamps rounded down to the whole second, a negative or NaN accuracy gives no fix. The wrapper
   already drops a negative horizontal accuracy; a NaN reaches the rule, which refuses it. Still waiting on D's pin.
+
+## 9. The adapter on D's pin (Forager RECORD -2259): T, then C (simulator-checked)
+
+**The pin.** Forager `shared-fix-rule` 7e0ec11ec5a6faa49183bf57e41c9287adf2aa7c, not yet merged into `pre-main`, as the
+planner sent it: `forager.pin` commit and tree 1c701b232488d7a0ae7ad4efacef69f5f607805b (read back from the API: the
+commit's `shared` tree); `forager-schemas.pin` the same commit, its schemas tree c16a3d47 unchanged at that commit.
+
+**The adapter, `IosLocationTracker`** (`app/src/iosMain/.../location/IosLocationTracker.kt`), the shared `LocationTracker`
+over the wrapper:
+- Each reading's horizontal accuracy is converted to `Float` once; that `Float` goes to `coreLocationFixTreatment` and
+  onto the update, and nothing compares the `Double` (Forager's review of D, S3). Provider and timestamp are the rule's.
+- The rule's `null` (NaN accuracy here; the wrapper already drops a negative one) gives no update and a log line.
+- `Denied` becomes one `LocationFix.PermissionDenied`, and the flow completes with the wrapper.
+- **`Failed` (my choice):** logged, nothing emitted, the flow stays open. The interface has no error value; Android's
+  tracker ignores its providers' status callbacks the same way; Core Location keeps delivering after such errors, so ending
+  the flow would end a recording on a transient error, and emitting a fix or a denial would fabricate one.
+- The app-side raw type is `CoreLocationReading` (section 8). The harness now runs the adapter beside the wrapper, each on
+  its own manager (`G: update` lines), still in a scope kept nowhere.
+
+**T, 4ad8233 (pins unmoved): app run 47250252985, failure, for the reason expected.** `app-klibs` (job 144763854344),
+`app-framework` (144763854360) and `app-bundle` (144763853841) fail compiling `:app` with "Unresolved reference
+'LocationFix'", "'LocationTracker'" and "'coreLocationFixTreatment'" in `IosLocationTracker.kt` and `LocationRun.kt` (and
+the type errors that follow from them), and nothing else. `shared` 47250252934 success.
+
+**C, e92116c (both pins moved): app run 47250269860, success; shared 47250269846, success.**
+- `app-framework` (job 144763911763): `CoreLocationWrapperTest` 12 tests and `IosLocationTrackerTest` 11 tests, 0 failures,
+  0 skipped, both classes gated as run on the simulator. The adapter's tests, on built `CLLocation`s through the real
+  delegate: 5 m passes as `CORE_LOCATION`, may act, timestamp rounded down (…008.987 s to …008.000) with every field;
+  exactly 20 m passes; **a Double of 20.000000001 (above 20) whose Float is 20f passes, and the adapter's provider and
+  timestamp equal the rule's on that same Float**; 20.5 m is `CORE_LOCATION_COARSE`, may not act, milliseconds kept;
+  +Infinity is `CORE_LOCATION_COARSE` with milliseconds kept (a `CLLocation` accepts it; whether Core Location ever reports
+  it is not known); negative and NaN give no update while their neighbours pass; invalid markers stay `null`; order kept;
+  denied at start and mid-collection give one `PermissionDenied` and completion; another error emits nothing and the
+  collection stays open.
+- `app-bundle` (job 144763911280): every A1, A2 and plist gate as before (the owner's words exact, three controls failing).
+  **The route:** 225 raw fixes (36 active, 11 inactive, 178 background; background span 180.2 s, largest gap 2.96 s) and,
+  from the shared tracker beside it, **225 updates, every one `CORE_LOCATION`, every timestamp on a whole second and equal
+  to a raw fix's timestamp rounded down**, never decreasing, none on the same second as the one before; background updates
+  span 181 s. 224 of the 225 raw timestamps had milliseconds: one simulated fix landed on a whole second (probe A and the
+  earlier runs saw none). **Denial:** `G: tracker denied`, `G: tracker completed`, `G: denied DENIED`, `G: completed`, no
+  fix and no update. The checker's self-test: 19 verdicts as expected, including controls for a millisecond update, a
+  coarse update, an update no fix rounds to, a tracker that completes, and a missing tracker denial.
+- `brouter` 47250269935 (and 47250253061 for T): ios-smoke success; jvm, jvm-production and ios-memory still running when
+  this was written. `brouter` 47239428467 on 332210d: success.
+
+**What the simulator cannot show, for the adapter:** every simulated fix is 5 m, so the coarse path, the 20 m edge and NaN
+or Infinity are shown only on built `CLLocation`s, never from Core Location; whether 20 m is the right figure for an iPhone
+(the owner's starting value); and everything in section 5.
+
+**Disclosures for this part.**
+- Confirmed against inferred: the results above are read from the jobs named. Inferred: that Core Location's other errors
+  are transient (Apple's descriptions; not exercised on a device).
+- Could not determine: whether Core Location can report an infinite or NaN horizontal accuracy at all; the brouter runs'
+  remaining jobs.
+- Premises that were wrong: none found in the planner's message. The T red was only a compile red (the shared names do not
+  exist at the old pin), so no test of the adapter could run red before C; the rule's own reds are in D's run.
+- Decided beyond the words: `Failed` logged and not emitted (above); the shared test doubles moved to
+  `CoreLocationTestDoubles.kt`; the adapter run beside the wrapper in one harness process; the pin's comment naming the
+  unmerged commit.
