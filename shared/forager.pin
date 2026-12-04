@@ -6,6 +6,6 @@
 # track and waypoint repositories moved into shared/, shared tree eaed8b35.
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=28db252c5737593b6132edfb2d5a84121bfe21f3
+commit=6abada6805f9f07fa013333e68994d5f50950cd8
 path=shared
-tree=eaed8b350fccfa6c84358019fc42b87947c9199e
+tree=33a874373d178b0d4fe22221224438dc24d19b61
