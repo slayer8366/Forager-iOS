@@ -84,12 +84,19 @@ def check_updates(updates, fixes, min_span_s, out):
         same_second += cur["timestamp"] == prev["timestamp"]
     out(f"consecutive updates on the same whole second (printed, not gating): {same_second}")
     floors = {f["timestamp"] // 1000 * 1000 for f in fixes}
+    # The two collections have their own managers, and either may first be handed a fix the other never sees (run
+    # a150b42: the tracker's first update came from a fix 1.4 s older than the wrapper's first). Updates from before the
+    # wrapper's first fix are printed, not matched.
+    first_floor = min(floors) if floors else None
+    early = [u for u in updates if first_floor is not None and u["timestamp"] < first_floor]
+    for u in early:
+        out(f"update {u['n']} at {u['timestamp']} is from before the wrapper's first fix (printed, not matched)")
     for u in updates:
         if u["provider"] != "CORE_LOCATION":
             fail.append(f"update {u['n']} carries {u['provider']}, not CORE_LOCATION (every simulated fix is 5 m)")
         if u["timestamp"] % 1000 != 0:
             fail.append(f"update {u['n']}'s timestamp {u['timestamp']} is not on a whole second")
-        elif u["timestamp"] not in floors:
+        elif u["timestamp"] not in floors and u not in early:
             fail.append(f"update {u['n']}'s timestamp {u['timestamp']} is no raw fix's timestamp rounded down")
     if background:
         span = (background[-1]["timestamp"] - background[0]["timestamp"]) / 1000.0
@@ -204,8 +211,21 @@ def check_cancel(lines, log_entries, pid, out=print):
     released = [l for l in lines if l.startswith("G: manager released")]
     for l in released:
         out(l)
-    if not any(l.startswith("G: manager released true") for l in released):
-        fail.append("no 'G: manager released true' line")
+    controls = {m.group(1): m.group(2) == "true" for m in (re.match(r"G: control (\w+) released (true|false)", l) for l in lines) if m}
+    out(f"platform controls (a bare manager started, stopped and dropped): {controls or 'none'}")
+    if not any(l.startswith("G: cancel run done") for l in lines):
+        fail.append("no 'G: cancel run done' line")
+    if not any(re.search(r"delegate released true; held 0\b", l) for l in released):
+        fail.append("no line with the delegate released and nothing in the hold")
+    manager_released = any(l.startswith("G: manager released true") for l in released)
+    if controls.get("background") is True:
+        if not manager_released:
+            fail.append("the manager was never released, though Core Location released a bare manager run the same way")
+    elif "background" in controls:
+        out(f"the manager's own release is printed, not gated (released: {manager_released}): Core Location did not "
+            "release a bare manager it had run with background updates either")
+    else:
+        fail.append("no 'G: control background' line")
     if address is not None and cancelled_at is not None:
         calls = delegate_calls(log_entries, pid, address)
         pre = [t for t in calls if t <= cancelled_at]
@@ -254,6 +274,9 @@ def self_test():
                                                                     out=quiet), False),
         ("route: control, a coarse update", check_route(good + [_update(206, "background", 210000, "CORE_LOCATION_COARSE")],
                                                          out=quiet), False),
+        ("route: an update from before the wrapper's first fix", check_route(
+            ["G: launched with g-location"] + raw + [_update(1, "active", 0)] +
+            [_update(i + 2, l.split("\t")[2], int(l.split("\t")[4]) // 1000 * 1000) for i, l in enumerate(raw)], out=quiet), True),
         ("route: control, an update no fix rounds to", check_route(good + [_update(206, "background", 999000000)],
                                                                    out=quiet), False),
         ("route: control, the tracker completed", check_route(good + ["G: tracker completed"], out=quiet), False),
@@ -282,7 +305,12 @@ def self_test():
     t0 = 1_796_000_000_000
     cancel_out = [f"G: cancel manager <CLLocationManager: {addr}>"] + [_fix(i + 1, "active", t0 + i * 1000) for i in range(10)] + \
         [f"G: cancelling at {t0 + 9500} after 10 fixes", "CoreLocationWrapper: collection end: fixes 10",
-         f"G: manager released false at {t0 + 11500} (active)", f"G: manager released true at {t0 + 13500} (active)"]
+         f"G: manager released false at {t0 + 11500}; delegate released false; held 0 (active)",
+         f"G: manager released true at {t0 + 13500}; delegate released true; held 0 (active)",
+         "G: control plain released true", "G: control background released true", "G: cancel run done"]
+    kept_by_platform = [l.replace("G: manager released true", "G: manager released false") for l in cancel_out]
+    kept_by_platform = [l.replace("control plain released true", "control plain released false")
+                        .replace("control background released true", "control background released false") for l in kept_by_platform]
     cancel_log = [entry(t0 + i * 1000) for i in range(10)] + [entry(t0 + 9800), entry(t0 + 20000, pid=7),
                                                              entry(t0 + 20000, a="0x6000000059ff")]
     cases += [
@@ -291,7 +319,18 @@ def self_test():
                                                                 out=quiet), False),
         ("cancel: control, a delegate call 3 s after", check_cancel(cancel_out, cancel_log + [entry(t0 + 12500)], 42,
                                                                    out=quiet), False),
-        ("cancel: control, never released", check_cancel(cancel_out[:-1], cancel_log, 42, out=quiet), False),
+        ("cancel: control, the manager never released while the platform releases a bare one",
+         check_cancel([l.replace("G: manager released true", "G: manager released false") for l in cancel_out], cancel_log,
+                      42, out=quiet), False),
+        ("cancel: the platform keeps every manager it ran: the manager's release not gated",
+         check_cancel(kept_by_platform, cancel_log, 42, out=quiet), True),
+        ("cancel: control, the delegate never released",
+         check_cancel([l.replace("delegate released true", "delegate released false") for l in cancel_out], cancel_log, 42,
+                      out=quiet), False),
+        ("cancel: control, an entry left in the hold",
+         check_cancel([l.replace("held 0", "held 1") for l in cancel_out], cancel_log, 42, out=quiet), False),
+        ("cancel: control, the run did not finish",
+         check_cancel([l for l in cancel_out if "cancel run done" not in l], cancel_log, 42, out=quiet), False),
         ("cancel: control, no end line", check_cancel([l for l in cancel_out if "collection end" not in l], cancel_log, 42,
                                                      out=quiet), False),
         ("cancel: control, the log shows no calls", check_cancel(cancel_out, [], 42, out=quiet), False),

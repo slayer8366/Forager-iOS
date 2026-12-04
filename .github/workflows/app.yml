@@ -805,12 +805,13 @@ jobs:
         if: ${{ !cancelled() && env.UDID != '' }}
         run: python3 -I tools/g-location-check.py route build/g/route-stdout.txt --min-background-span-s 150 --max-background-gap-s 10
       # The review's S2 (RECORD -284): a real CLLocationManager's collection cancelled mid-route (g-cancel, after 10 fixes).
-      # Gates: no fix after the cancel line, the wrapper's end line, the manager released (a weak reference cleared after
-      # GC.collect()), and Core Location's own log showing that manager's delegate called before the cancel and not more
-      # than 1 s after it.
+      # Gates: no fix after the cancel line, the wrapper's end line, the delegate released and the hold empty (weak references
+      # cleared after GC.collect()), Core Location's own log showing that manager's delegate called before the cancel and
+      # not more than 1 s after it, and the manager released unless Core Location keeps even a bare manager it ran the same
+      # way (a platform control in the same run; then the manager's release is printed, not gated).
       - name: A real collection cancelled mid-route (G, the review's S2)
         if: ${{ !cancelled() && env.UDID != '' }}
-        timeout-minutes: 4
+        timeout-minutes: 7
         run: |
           ID=com.zynergylabs.forager.ios.dev
           OUT="$PWD/build/g/cancel-stdout.txt"
@@ -828,10 +829,11 @@ jobs:
           xcrun simctl location "$UDID" start --speed=1.4 --interval=1 \
             40.7800,-73.9680 40.7825,-73.9660 40.7835,-73.9640 40.7815,-73.9625 40.7795,-73.9650 40.7800,-73.9680
           set +x
-          for i in $(seq 1 90); do grep -qE '^G: manager released true' "$OUT" 2>/dev/null && break; sleep 1; done
-          sleep 10 # the route keeps running: any delegate call after the cancel would land in the log now
+          # The release checks (up to 30 s) and the two platform controls (up to 30 s each) end with 'G: cancel run done';
+          # the route keeps running throughout, so any delegate call after the cancel would land in the log.
+          for i in $(seq 1 180); do grep -q '^G: cancel run done' "$OUT" 2>/dev/null && break; sleep 1; done
           xcrun simctl location "$UDID" clear
-          xcrun simctl spawn "$UDID" log show --last 4m --style json \
+          xcrun simctl spawn "$UDID" log show --last 6m --style json \
             --predicate 'process == "ForagerApp" AND eventMessage CONTAINS "invoking #delegate"' > build/g/cancel-log.json 2> build/g/cancel-log.err || true
           echo "--- app stdout"; cat "$OUT" 2>/dev/null || echo "(no stdout file)"
           echo "--- app stderr"; cat "$ERR" 2>/dev/null || echo "(no stderr file)"

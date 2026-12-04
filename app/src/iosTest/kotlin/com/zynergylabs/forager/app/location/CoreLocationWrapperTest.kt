@@ -1,6 +1,7 @@
 package com.zynergylabs.forager.app.location
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.autoreleasepool
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -211,7 +212,9 @@ class CoreLocationWrapperTest {
      * With the manager reached only through [ref] and only inside this function: checks the collection is alive, feeds one
      * fix, ends the collection with a denial, and returns a weak reference to the delegate it had.
      */
-    private fun feedAndEnd(ref: WeakReference<FakeManager>): WeakReference<CoreLocationDelegate> {
+    private fun feedAndEnd(ref: WeakReference<FakeManager>): WeakReference<CoreLocationDelegate> = autoreleasepool {
+        // In a pool of its own: the `delegate` getter returns an autoreleased object, and the test thread's own pool is
+        // not drained between here and GC.collect() (run a150b42: without this the manager "outlived" its collection).
         val manager = ref.value
         assertTrue(manager != null, "the held collection's manager was collected")
         assertEquals(1, manager.starts)
@@ -220,7 +223,7 @@ class CoreLocationWrapperTest {
         delegate.locationManager(manager, didFailWithError = error(kCLErrorDenied)) // ends the collection
         assertEquals(1, manager.stops)
         assertEquals(null, manager.delegate)
-        return WeakReference(delegate)
+        WeakReference(delegate)
     }
 
     @Test
@@ -233,8 +236,11 @@ class CoreLocationWrapperTest {
         assertEquals(CoreLocationEvent.Denied(LocationAuthorization.WHEN_IN_USE), seen.last())
         // The review's S2: once ended, nothing may keep the manager or the delegate, the hold included.
         GC.collect()
-        assertEquals(null, ref.value, "the manager outlived its collection")
-        assertEquals(null, delegateRef.value, "the delegate outlived its collection")
+        val delegateGone = delegateRef.value == null
+        val managerGone = ref.value == null
+        val held = CoreLocationWrapper.held.size
+        assertTrue(delegateGone && managerGone && held == 0,
+            "after the end: delegate collected $delegateGone, manager collected $managerGone, entries in the hold $held")
     }
 
     /** Puts the ended collection's delegate back in the hold, as a leak through it would leave it. */

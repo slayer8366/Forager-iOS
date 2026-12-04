@@ -1,5 +1,6 @@
 package com.zynergylabs.forager.app.location
 
+import kotlinx.cinterop.autoreleasepool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -25,14 +26,19 @@ const val G_CANCEL_AFTER_FIXES = 10
  * of [CoreLocationWrapper] over a **real** `CLLocationManager`, cancelled mid-route after [G_CANCEL_AFTER_FIXES] fixes, then
  * watched for its manager's release. Lines: `G: cancel manager <the manager's description, with its address>` (app.yml
  * matches it to Core Location's own "invoking #delegate" log lines), the usual `G: fix` lines, `G: cancelling at <ms> after
- * <n> fixes`, and every 2 s after it `G: manager released <true|false> at <ms>` (after `GC.collect()`), until released or
- * 30 s. Nothing here runs without the argument.
+ * <n> fixes`, and every 2 s after it `G: manager released <true|false> at <ms>; delegate released <true|false>; held <n>`
+ * (after `GC.collect()`), until both are released or 30 s. Then two platform controls, each a bare `CLLocationManager`
+ * with no wrapper, started and stopped and dropped (one plain, one with background updates on), each followed by
+ * `G: control <name> released <true|false>` after the same 30 s of GC: whether Core Location itself keeps a manager it has
+ * run, which the wrapper cannot change (first seen in run a150b42: the wrapper's manager unreleased 30 s after the cancel,
+ * with its delegate no longer called). Nothing here runs without the argument.
  */
 @OptIn(ExperimentalNativeApi::class, NativeRuntimeApi::class)
 object LocationCancelRun {
     fun start() {
         println("G: launched with $G_CANCEL_ARGUMENT")
         var ref: WeakReference<CLLocationManager>? = null
+        var delegateRef: WeakReference<Any>? = null
         var cancelledAt: Long? = null
         val factory = {
             CLLocationManager().also {
@@ -47,6 +53,7 @@ object LocationCancelRun {
                 when (event) {
                     is CoreLocationEvent.Fix -> {
                         println(LocationRun.fixLine(++n, event.fix))
+                        if (delegateRef == null) delegateRef = autoreleasepool { ref?.value?.delegate?.let { WeakReference<Any>(it) } }
                         if (n == G_CANCEL_AFTER_FIXES) {
                             cancelledAt = nowMillis()
                             println("G: cancelling at $cancelledAt after $n fixes")
@@ -66,10 +73,36 @@ object LocationCancelRun {
                 checks++
                 GC.collect()
                 val released = ref?.value == null
-                println("G: manager released $released at ${nowMillis()} (${stateNow()})")
-                if (released) break
+                val delegateReleased = delegateRef?.value == null
+                println("G: manager released $released at ${nowMillis()}; delegate released $delegateReleased; " +
+                    "held ${CoreLocationWrapper.held.size} (${stateNow()})")
+                if (released && delegateReleased) break
             }
+            control("plain", background = false)
+            control("background", background = true)
+            println("G: cancel run done")
         }
+    }
+
+    /** A bare manager, started and stopped on the main thread, then dropped; is it released within 30 s of GC? */
+    private suspend fun control(name: String, background: Boolean) {
+        val ref = autoreleasepool { startAndStopBare(background) }
+        var released = false
+        for (i in 1..15) {
+            delay(2_000)
+            GC.collect()
+            released = ref.value == null
+            if (released) break
+        }
+        println("G: control $name released $released")
+    }
+
+    private fun startAndStopBare(background: Boolean): WeakReference<CLLocationManager> {
+        val manager = CLLocationManager()
+        if (background) manager.allowsBackgroundLocationUpdates = true
+        manager.startUpdatingLocation()
+        manager.stopUpdatingLocation()
+        return WeakReference(manager)
     }
 
     private fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
