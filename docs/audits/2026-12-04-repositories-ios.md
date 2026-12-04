@@ -319,7 +319,7 @@ nothing). I have not changed the gate. Options for the planner, none taken:
 
 brouter 47284888904 (C) and 47284933356 (planted): every job success. brouter 47284811397 (T): attempt 1 jvm and
 jvm-production failed on the 503 above, ios-smoke and ios-memory success; failed jobs rerun once (attempt 2: jvm-production
-144909827546 success; jvm still running when this was written).
+144909827546 and jvm 144909827972 success; the run is green at attempt 2).
 
 ### 8.7 The re-pin to Forager's merge (the planner's message: "pin both pin files to the merge 163efcecd")
 
@@ -359,3 +359,37 @@ held to Forager's by a CI comparison, rather than values retyped; the test unmap
 has three Robolectric-only tests, and the map requires every one); the holder throws when an attribute cannot be set; the
 attributes set in Room's `onOpen` and again after the first use; the two data commits after C; the `jvmAndIos` folder and the iosTest `java.io.File` stand-in (8.7); brouter predicted green
 on T, where "T red on all three workflows" was read as red where the change can reach.
+
+### 8.8 The planner's option (b), and CI green on all three workflows
+
+The planner's message, verbatim in part: "option (b). Keep the backup-exclusion read-back gated with its control (the
+owner's privacy feature, RECORD -289). For the protection class: gate only that the set call returned success on every
+file ... print NSURLFileProtectionKey's value as recorded, labelled \"constant on the simulator; not evidence\", and move
+the read-back to the device list". Recorded there as a technical call, the protection-class gate having been the planner's
+design, not an owner ruling.
+
+**3dcd97f** (read: the diff):
+- `ForagerRepositories.protectionSetOn`: each path (the folder, `forager.db`, `-wal`, `-shm`) whose class-C call succeeded
+  during `open`. A failed call still throws, so the holder never runs with the class unset.
+- The gate, per file: present; "no successful class-C call recorded"; "excluded from backup is ..., not true" (read back
+  from the file, unchanged). The URL value is printed after every reading as
+  `url-protection=... (constant on the simulator; not evidence)`, never gated.
+- Control 1, `controlTheGateRefusesFilesWhoseProtectionWasNotSet`: exclusion set, protection call skipped. Expected and got
+  refusals by the record check alone, on all three files.
+- Control 2, `controlTheGateRefusesFilesNotExcludedFromBackup`: the protection call made and recorded, exclusion skipped.
+  Expected and got refusals by "excluded from backup is false, not true" alone (before, it also saw the always-absent class).
+- The folder: its class-C call recorded, instead of a class read back.
+
+**Runs, against 3dcd97f's prediction:** app 47299475609 **success**: app-framework 144927114747 (`ForagerRepositoriesTest`
+5 of 5 on the simulator, `CoreLocationWrapperTest` and `IosLocationTrackerTest` as before, "OK on the iOS simulator: all 3
+classes ran"), app-klibs 144927115092, app-bundle 144927115290, png-region. FILES lines: `protection-set=true
+excluded=true` on the holder's three files after a write, after reopening and at the default path, and on the folder;
+`protection-set=false excluded=true` on control 1; `protection-set=true excluded=false` on control 2. **Held.** 3dcd97f
+changes only `app/src/**`, which shared.yml does not list and brouter.yml ignores, so neither ran on it; at the re-pin
+0d7fb4f, shared 47296215372 and brouter 47296215384 (jvm, jvm-production, ios-smoke, ios-memory) are **success**. So all
+three workflows are green on the code at 3dcd97f.
+
+**Device list (moved here from the simulator gate).** On an iPhone: `forager.db`, `-wal`, `-shm` and their folder read back
+`NSFileProtectionCompleteUntilFirstUserAuthentication` (by `attributesOfItemAtPath` and by `NSURLFileProtectionKey`), and
+a control file set to another class reads that class; with the phone locked after its first unlock a recording keeps
+writing; an iCloud backup leaves the three files out. None of these is shown here.
