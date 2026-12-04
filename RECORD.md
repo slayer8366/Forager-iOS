@@ -9331,3 +9331,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** T red, C green on all three workflows; the attribute gate and its controls; the fixture read back on the simulator; a planted control red.
 **Dispatch-file:** docs/dispatches/2026-12-04-repositories-ios-build.md (Linden Caliper).
 **Notes:** Written by the planner session by hand. Next free ID -292.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-292
+**Timestamp:** 2026-12-04T09:20:28Z
+**Continues:** 2026-10-28-291, 2026-10-28-289
+**Title:** H on iOS: the shared repositories, the Android-made fixture read on the simulator, the iCloud exclusion gated; the protection class cannot be read back on a simulator
+**Commits on `app-repositories`:** 23a1067 (T), a2ce57b (C at 28db252c5), f9c37a0 and ff8e458 (data only), 0d7fb4f (re-pin to Forager `pre-main` 163efcecd), 3dcd97f (the planner's option b), 6087497, 26112c0, da9c381 (report section 8). Control `app-repositories-revert` 29ba54b, never merged.
+**What the planner verified from CI:** app 47299475609 at 3dcd97f success; shared 47296215372 and brouter 47296215384 at 0d7fb4f success; the simulator prints for the database and its `-wal` and `-shm` files "protection-set=true excluded=true" after a write and after reopening.
+**Linden's findings, not re-derived:** the emulator-written fixture read back on the JVM and the simulator ("walk points=7 excluded=1 stored=8 kept=7"), its hash checked by a third pin file; the planted revert red in exactly the two read-back tests; the exclusion's control refused. **A wrong premise of the planner's dispatch:** the simulator reports no protection class through `NSFileManager` and a constant one through `NSURLFileProtectionKey`, whatever is set, so no simulator gate on the class can fail.
+**The planner's technical call (the protection gate was the planner's design, not an owner ruling):** option (b): the exclusion read back and gated with its control (the owner's privacy feature, -289, not loosened); the protection class gated only as "the set call succeeded on every file", with a control refused on that check alone; the simulator's reading printed as "constant on the simulator; not evidence"; the class read back moved to the device list (with a locked phone recording and a real backup leaving the files out).
+**Next:** an independent review; the merge into `app` on the owner's word.
+**Notes:** Written by the planner session by hand. Next free ID -293.
