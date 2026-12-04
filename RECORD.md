@@ -9345,3 +9345,27 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The planner's technical call (the protection gate was the planner's design, not an owner ruling):** option (b): the exclusion read back and gated with its control (the owner's privacy feature, -289, not loosened); the protection class gated only as "the set call succeeded on every file", with a control refused on that check alone; the simulator's reading printed as "constant on the simulator; not evidence"; the class read back moved to the device list (with a locked phone recording and a real backup leaving the files out).
 **Next:** an independent review; the merge into `app` on the owner's word.
 **Notes:** Written by the planner session by hand. Next free ID -293.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-293
+**Timestamp:** 2026-12-04T17:41:26Z
+**Continues:** 2026-10-28-292
+**Title:** The owner: review and merge H; E on iOS; on Forager, the promotion audit and F
+**The owner's words, 2026-12-04, verbatim choices**, asked what runs next (several at once): **"UX audit for promotion"**, **"Review + merge iOS H"**, **"E on iOS"**, **"F: the way back"** (all four chosen).
+**The planner's reading:** "Review + merge iOS H" is the merge word for `app-repositories` once an independent review finds nothing blocking; should-fix items come back to the owner first.
+**Notes:** Written by the planner session by hand. Next free ID -294.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-294
+**Timestamp:** 2026-12-04T17:41:46Z
+**Continues:** 2026-10-28-293
+**Title:** E on iOS: the pin at Forager `pre-main` d3149e27e, `ReturnWatch`'s tests copied, the many-caller test on the simulator
+**Change:** on `app-return-watch` from `app-repositories`.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** T red, C green on all three workflows; the many-caller test red without the lock and green with it on the simulator.
+**Dispatch-file:** docs/dispatches/2026-12-04-return-watch-ios.md (Plumb Ledger).
+**Notes:** Written by the planner session by hand. Next free ID -295.
