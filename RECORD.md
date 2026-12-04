@@ -9248,3 +9248,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-03, verbatim choice:** **"Fix 2 and 3; prompt with the screen (Recommended)"**: the collectable-after-end assertion and a harness run cancelling a real collection; the background line labelled "not evidence for the flag"; the permission request built with the record screen (step J), as on Android; then the re-pin to `pre-main` after D merges, and the merge (rejected: "Fix all three now", "Merge after re-pin only").
 **Carried to step J:** the permission request; the review's notes on a persistent error and a foreground start.
 **Notes:** Written by the planner session by hand. Next free ID -285.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-285
+**Timestamp:** 2026-12-04T04:57:57Z
+**Continues:** 2026-10-28-284, 2026-10-28-283
+**Title:** G's S2 and S3 done, re-pinned to Forager `pre-main` 30fb22c9a; `app-location` merged into `app`
+**Plumb's commits:** a150b42 (S2, S3), bd1bcca (a test drained in its own autorelease pool; a route-check premise corrected), 77e739e (both pins at Forager `pre-main` 30fb22c9a, shared tree 1c701b23, schemas c16a3d47), ada10b6 (report section 10).
+**What the planner verified from CI:** on 77e739e app 47261182504, shared 47261182538 and brouter 47261182599 success; the app-bundle job prints the background line "not evidence for the background flag: the simulator does not suspend a backgrounded app"; both pin files name 30fb22c9a.
+**Plumb's findings, not re-derived:** the unit test now asserts the manager and delegate are collected after a collection ends, with a control that keeps the entry and shows the manager survives; on the simulator a real collection cancelled after 10 fixes gets no fix after the cancel, its delegate released and the hold empty within 0.26 s, Core Location's own log showing no delegate call after; **a real `CLLocationManager` is not released within 30 s, and neither is a bare manager with no wrapper** (two platform controls), so its release is printed, not gated, the gate turning on if the bare control is ever released. Who keeps a stopped manager (Core Location or Kotlin/Native) not determined.
+**Merged by the planner on -284's word:** `app-location` at ada10b6 into `app`, be71542, tree equal.
+**Step 1 on both sides now:** the leaves, the shared database, D (the fix rule and judge) and G (the iOS adapter). Next in R-1's order: E (`ReturnWatch`, its split first), F (the way back), H (the iOS repositories), I (the recording session), J (the screen, with the permission request), K (off track end to end).
+**Notes:** Written by the planner session by hand. Next free ID -286.
