@@ -9406,3 +9406,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The review:** `docs/audits/2026-12-04-return-watch-ios-review.md` on `app-return-watch`, a6f7465, a fresh session on a different model. The four copies match Forager's at d3149e27e (test and assertion counts equal; only messages moved and commas dropped); the spin barrier releases no thread early, and the lock-free run threw and double-delivered, so the threads ran together; atomicfu's `Synchronized.kt` is identical in 0.33.0 and 0.28.0 on native and the JVM; the header gate can fail; no gate loosened; a clean trial merge with `app-repositories`. Should-fix: S1, `onThreads` (`ThreadStandIns.ios.kt:13-15`) leaks Workers on a throw and the spin barrier has no timeout; S2, the report's "the lock removed, nothing else": the plant's Forager pin also carries P1 and comment edits and predates the repositories (the conclusion stands: only the lock tests went red).
 **The owner's words, 2026-12-04, verbatim choice:** **"Fix S1 and S2, merge after H (Recommended)"**: `try/finally` around the threads and a barrier timeout, each shown to work; the report corrected; once H merges, `origin/app` merged into this branch, all three workflows run on it, and the merge into `app` when green (rejected: "Merge after H as is").
 **Notes:** Written by the planner session by hand. Next free ID -298.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-298
+**Timestamp:** 2026-12-04T20:21:21Z
+**Continues:** 2026-10-28-295
+**Title:** H's privacy fix: the database in an excluded folder; Room 3's lock file found on the simulator and covered
+**Commits on `app-repositories`:** e144aa1 (T: the record written by the setter itself; calls patchable; a folder-listing gate with a stray-file check and three controls run through the holder; the `app.yml` comment; the `File.length()` stand-in throws), 18b444e (C: the database at `Library/Application Support/Database/forager.db`; the folder protected and excluded before the database is first opened; every file in the folder set at each open), cb5c4ea and cc751af (report section 8.9).
+**What the planner verified from CI:** app 47395036711 at 18b444e success on attempt 2; the simulator prints `forager.db`, `-wal`, `-shm` and **`forager.db.lck`** each "excluded own=true via-folder=true", and the folder "excluded=true protection-set=true". T's app run found the `.lck` file at T, confirming the review's B1. Brouter at e144aa1: ios-memory not acquired by a runner after one rerun; the planner reran it again.
+**Not shown by a simulator:** that a real backup leaves out a file whose own key is unset because its folder is excluded (from Apple's documentation); that new files take the folder's protection class.
+**Next:** a re-review of the fix (-295); the merge into `app` on -293's word if it finds nothing blocking; then E (-297).
+**Notes:** Written by the planner session by hand. Next free ID -299.
