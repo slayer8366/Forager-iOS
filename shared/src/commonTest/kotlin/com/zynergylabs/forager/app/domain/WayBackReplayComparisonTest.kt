@@ -26,7 +26,10 @@ class WayBackReplayComparisonTest {
         val platform = platformName()
         val android = readTextFile(FORAGER_REPLAY_PATH).lines()
         val androidHeader = android.filter { it.startsWith("#") }
-        val androidRows = android.filter { it.isNotEmpty() && !it.startsWith("#") }
+        val androidRows = android.filter { it.isNotEmpty() && !it.startsWith("#") }.toMutableList()
+        // PLANTED (app-way-back-plant, never merged): Android's first near-tie row with one route index changed, 28 to 8.
+        val plantAt = androidRows.indexOfFirst { it.startsWith("near-tie\t") }
+        androidRows[plantAt] = androidRows[plantAt].replaceFirst(",54,28,", ",54,8,")
 
         // The same walks first: the header holds the seed, the point count, both walks' digests and the columns.
         val header = WayBackReplayWalk.fileText().lines().filter { it.startsWith("#") }
