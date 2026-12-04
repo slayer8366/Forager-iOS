@@ -18,6 +18,7 @@
 // Room's KSP for jvm, iosArm64 and iosSimulatorArm64, as Forager's own shared/build.gradle.kts there does. The database
 // tests read Forager's exported schemas (app/schemas/...ForagerDatabase, 4.json to 24.json), fetched by the same script
 // at the commit in forager-schemas.pin, which must be forager.pin's commit.
+import java.security.MessageDigest
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -106,25 +107,85 @@ val fetchForagerSchemas by tasks.registering(Exec::class) {
     )
 }
 
+// Forager's Android-made fixture databases (dispatch 2026-12-04-repositories-ios-build; RECORD -288, -291): the file written
+// on an Android emulator by Android's own SQLite, read back here through the shared repositories on the JVM and the iOS
+// simulator. Refused unless forager-fixture.pin names forager.pin's commit, and unless the file's SHA-256 is the pin's
+// sha256=, which is Forager's own hash of it (AndroidMadeDatabaseTest.EMULATOR_SHA256). The test tasks depend on it, the
+// test compiles do not: the tests find the file by the path generateSchemaPaths writes.
+val fixturePin = layout.projectDirectory.file("forager-fixture.pin")
+val fetchedFixture = fetchedParent.map { it.dir("android-made-database") }
+fun pinValue(f: File, key: String): String =
+    f.readLines().filter { it.startsWith("$key=") }.singleOrNull()?.substringAfter("=")
+        ?: throw GradleException("FAILED: ${f.name} has no single '$key=' line")
+val fetchForagerFixture by tasks.registering(Exec::class) {
+    description = "Fetches Forager's Android-made fixture databases at forager.pin's commit, refusing a wrong tree or hash."
+    dependsOn(fetchForagerShared)
+    inputs.file(fixturePin)
+    inputs.file(foragerPin)
+    inputs.file(fetchScript)
+    outputs.upToDateWhen { false }
+    val pinFile = fixturePin.asFile
+    val codePin = foragerPin.asFile
+    val dest = fetchedFixture.map { it.asFile }
+    doFirst {
+        val code = pinValue(codePin, "commit")
+        val fixture = pinValue(pinFile, "commit")
+        if (code != fixture) {
+            throw GradleException("REFUSED: forager-fixture.pin names commit $fixture, forager.pin $code; they must be one commit")
+        }
+        println("OK: forager-fixture.pin and forager.pin name one commit, $code")
+    }
+    commandLine("bash", fetchScript.asFile.absolutePath, fixturePin.asFile.absolutePath, fetchedFixture.get().asFile.absolutePath)
+    doLast {
+        val name = pinValue(pinFile, "file")
+        val want = pinValue(pinFile, "sha256")
+        val file = File(dest.get(), name)
+        if (!file.isFile) throw GradleException("REFUSED: no $name in the fetched fixture folder ${dest.get()}")
+        val got = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+        if (got != want) {
+            throw GradleException("REFUSED: $name is SHA-256 $got, forager-fixture.pin says $want")
+        }
+        println("OK: $name is SHA-256 $got (${file.length()} bytes), as forager-fixture.pin says")
+    }
+}
+
 // The tests find the schemas by absolute path: the iOS simulator's test process reads the host's file system (probe B2).
+// The fixture's path is written here too, without fetching it, so the test compiles never wait on the fixture's fetch.
 val generatedTestPaths = layout.buildDirectory.dir("generated/schema-paths")
 val generateSchemaPaths by tasks.registering {
-    description = "Writes the fetched schemas' absolute path into a Kotlin constant for the database tests."
+    description = "Writes the fetched schemas' and the fixture's absolute paths into Kotlin constants for the database tests."
     dependsOn(fetchForagerSchemas)
     val out = generatedTestPaths
     val dir = schemasRoot.map { it.asFile.absolutePath }
+    val fixtureName = provider { pinValue(fixturePin.asFile, "file") }
+    val fixture = fetchedFixture.map { it.asFile.absolutePath }
     outputs.dir(out)
     inputs.property("schemas", dir)
+    inputs.property("fixture", fixture)
+    inputs.property("fixtureName", fixtureName)
     doLast {
         val f = out.get().file("SchemaPaths.kt").asFile
         f.parentFile.mkdirs()
         f.writeText(
             "package com.zynergylabs.forager.app.data.local\n\n" +
                 "/** Written by :shared:generateSchemaPaths: Forager's exported ForagerDatabase schemas, fetched at the pin. */\n" +
-                "const val FORAGER_SCHEMA_DIR = \"${dir.get()}\"\n",
+                "const val FORAGER_SCHEMA_DIR = \"${dir.get()}\"\n\n" +
+                "/** Written by :shared:generateSchemaPaths: Forager's emulator-written fixture, fetched at the pin by :shared:fetchForagerFixture. */\n" +
+                "const val FORAGER_FIXTURE_PATH = \"${fixture.get()}/${fixtureName.get()}\"\n",
         )
     }
 }
+
+// Every task that runs the tests needs the fixture fetched and its hash checked first.
+tasks.matching { it.name == "jvmTest" || it.name == "iosSimulatorArm64Test" }.configureEach {
+    dependsOn(fetchForagerFixture)
+}
+
+// RECORD -291: Forager's AndroidMadeDatabase.kt (copied byte for byte) names java.io.File from pre-main 163efcecd, which
+// commonTest cannot name, so it and its read test are compiled as platform code in jvmTest and in iosTest, where iosTest
+// has a stand-in java.io.File (src/iosTest/kotlin/java/io/File.kt). The folder is under src/jvmTest, so checkOwnSources
+// allows it.
+val jvmAndIosTest = layout.projectDirectory.dir("src/jvmTest/jvmAndIos/kotlin")
 
 kotlin {
     jvm {
@@ -157,6 +218,10 @@ kotlin {
         // checkOwnSources does not see it, and it is test code here).
         iosTest {
             kotlin.srcDir(rootProject.layout.projectDirectory.dir("app/src/iosDatabase/kotlin"))
+            kotlin.srcDir(jvmAndIosTest)
+        }
+        jvmTest {
+            kotlin.srcDir(jvmAndIosTest)
         }
         commonTest {
             kotlin.srcDir(files(generatedTestPaths).builtBy(generateSchemaPaths))

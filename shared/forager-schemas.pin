@@ -2,6 +2,6 @@
 # (dispatch 2026-12-03-shared-database-ios; RECORD -269). Fetched by tools/fetch-shared.sh, as forager.pin is, and refused
 # unless the files on disk are the pinned tree. :shared:fetchForagerSchemas refuses it unless commit is forager.pin's.
 repository=https://github.com/slayer8366/Forager.git
-commit=30fb22c9aa2a55f4bcca7f661b8473c7978edabd
+commit=163efcecd51c6360547e2ac0ac2485d9fda59c79
 path=app/schemas/com.zynergylabs.forager.app.data.local.ForagerDatabase
 tree=c16a3d471adc417daeb6fcdfcc9db1510ecf8697

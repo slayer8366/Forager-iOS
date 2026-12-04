@@ -27,6 +27,8 @@ on:
       # RECORD -275: the leaves' comparison.
       - 'tools/leaves-compare.py'
       - 'tools/shared-schemas-pin-control.sh'
+      # RECORD -291: the fixture pin's controls.
+      - 'tools/shared-fixture-pin-control.sh'
       # RECORD -272: the app's database builder, compiled into :shared's iOS tests (shared/build.gradle.kts, iosTest).
       - 'app/src/iosDatabase/**'
       - '.github/workflows/app.yml'
@@ -65,6 +67,7 @@ env:
     com.zynergylabs.forager.app.domain.LiveHeightTest
     com.zynergylabs.forager.app.domain.TrackSelfJoinTest
     com.zynergylabs.forager.app.domain.LeavesComparisonTest
+    com.zynergylabs.forager.app.data.repository.AndroidMadeDatabaseReadTest
   # RECORD -275: JVM-only classes. The tie-order copy compares the moved search with java.util.PriorityQueue, which only the
   # JVM has; the stand-ins' check compares JdkRandom and jdkToRadians with java.util.Random and Math.toRadians.
   JVM_ONLY_CLASSES: >-
@@ -176,6 +179,10 @@ jobs:
       - name: Recorded, not gating - the database tests' DB lines
         if: ${{ !cancelled() }}
         run: grep -h -o 'DB [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.data.local.ForagerDatabaseTest.xml || echo "no DB line"
+      # RECORD -291: what the shared repositories read back from Android's emulator file and from the same values written here.
+      - name: Recorded, not gating - the repositories' REPO lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'REPO [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.data.repository.AndroidMadeDatabaseReadTest.xml || echo "no REPO line"
       # S3: a file in this repository's own shared/src outside the test sources fails the build (it is removed after).
       - name: Gating - S3's control, a main source file of this repository's own refused by the build
         if: ${{ !cancelled() }}
@@ -185,6 +192,36 @@ jobs:
       - name: Gating - S2's control, a schemas pin naming another commit refused by the build
         if: ${{ !cancelled() }}
         run: bash tools/shared-schemas-pin-control.sh build/shared-schemas-pin-control
+      # RECORD -291: the fixture pin naming another commit, and a SHA-256 that is not the file's, each refused by the build.
+      - name: Gating - the fixture pin's controls, another commit and a wrong SHA-256 each refused by the build
+        if: ${{ !cancelled() }}
+        run: bash tools/shared-fixture-pin-control.sh build/shared-fixture-pin-control
+      # RECORD -291: the expected values are Forager's own file. The copy here is compared with Forager's app/src/test copy
+      # at the pinned commit, byte for byte; the control, a copy with WALK_ENDED_AT moved by 1 ms, must differ from it.
+      - name: Gating - AndroidMadeDatabase.kt is Forager's at the pin, byte for byte, and a planted change is refused
+        if: ${{ !cancelled() }}
+        run: |
+          d="$RUNNER_TEMP/android-made"
+          mkdir -p "$d"
+          printf 'com.zynergylabs.forager.app.data.repository.AndroidMadeDatabase\t-\t-\t-\n' > "$d/map.tsv"
+          bash tools/fetch-android-tests.sh shared/forager.pin "$d/map.tsv" "$d/files"
+          here=shared/src/jvmTest/jvmAndIos/kotlin/com/zynergylabs/forager/app/data/repository/AndroidMadeDatabase.kt
+          there="$d/files/com.zynergylabs.forager.app.data.repository.AndroidMadeDatabase.kt"
+          fail=0
+          if cmp "$here" "$there"; then
+            echo "OK: $here is Forager's at $(cat "$d/files/commit"), byte for byte ($(shasum -a 256 "$here" | cut -c1-64))"
+          else
+            echo "FAIL: $here differs from Forager's at the pin"; fail=1
+          fi
+          sed 's/WALK_ENDED_AT = T0 + 9_000L/WALK_ENDED_AT = T0 + 9_001L/' "$here" > "$d/planted.kt"
+          if cmp -s "$d/planted.kt" "$here"; then
+            echo "FAIL: the control could not be planted"; fail=1
+          elif cmp -s "$d/planted.kt" "$there"; then
+            echo "FAIL: the control: the planted copy was taken as Forager's"; fail=1
+          else
+            echo "OK: the control: a copy with WALK_ENDED_AT moved by 1 ms differs from Forager's"
+          fi
+          exit "$fail"
       - name: Gating - the controls of the S1, SF2, S5, S6 and S7 gates
         if: ${{ !cancelled() }}
         run: >-
@@ -306,6 +343,10 @@ jobs:
       - name: Recorded, not gating - the database tests' DB lines
         if: ${{ !cancelled() }}
         run: grep -h -o 'DB [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.data.local.ForagerDatabaseTest.xml || echo "no DB line"
+      # RECORD -291: what the shared repositories read back from Android's emulator file and from the same values written here.
+      - name: Recorded, not gating - the repositories' REPO lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'REPO [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.data.repository.AndroidMadeDatabaseReadTest.xml || echo "no REPO line"
       # S6: OK only when every mapped test ran and passed on both sides.
       - name: Gating - the mapped tests ran and passed on the JVM and on the iOS simulator
         if: ${{ !cancelled() }}
