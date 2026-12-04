@@ -9369,3 +9369,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** T red, C green on all three workflows; the many-caller test red without the lock and green with it on the simulator.
 **Dispatch-file:** docs/dispatches/2026-12-04-return-watch-ios.md (Plumb Ledger).
 **Notes:** Written by the planner session by hand. Next free ID -295.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-295
+**Timestamp:** 2026-12-04T18:07:56Z
+**Continues:** 2026-10-28-293, 2026-10-28-292, 2026-10-28-289
+**Title:** H's review finds the privacy exclusion incomplete (blocking): H not merged; the owner: the database in its own excluded folder
+**The review:** `docs/audits/2026-12-04-repositories-ios-review.md` on `app-repositories`, 6aeaf4e, a fresh session on a different model. **Blocking, B1:** the backup exclusion and its gate cover only `forager.db`, `-wal` and `-shm` (`DatabaseFileProtection.kt:20`); Room 3's iOS runtime has a `.lck` lock file (`FileLock.native.kt` in room3-runtime's iOS klib; where it is created, inferred), not excluded and not seen by the gate. Should-fix: S1, the exclusion is set at open, leaving the window before `onOpen` and any `-journal` file uncovered; S2, the protection record is written by the code it checks and the controls do not run the holder; S3, an `app.yml` comment says the protection class is read back. Notes include the iOS `java.io.File.length()` stand-in returning 0 on a failed call. The rest held: the fixture pin's refusals, the read-back equal to Android's values, no gate loosened, a fast-forward merge.
+**Not merged:** -293's word was the merge when nothing is blocking.
+**The owner's words, 2026-12-04, verbatim choice:** **"Excluded subfolder (Recommended)"**: the database in its own folder (for example `Application Support/Database/`) with the folder itself excluded, so every file SQLite or Room creates in it is excluded from the moment it exists; the gate lists the folder and requires the folder and every file inside excluded, with a planted stray-file control (rejected: "Same path, cover every file").
+**Then:** S1 is answered by the folder; S2, S3 and the stand-in fixed with it; the merge into `app` once a re-review of the fix finds nothing blocking (-293).
+**Notes:** Written by the planner session by hand. Next free ID -296.
