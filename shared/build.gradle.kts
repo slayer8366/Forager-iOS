@@ -211,6 +211,11 @@ kotlin {
                 // Step 1's leaves (RECORD -275): PressureProvider, RecordingHalts and LiveHeight import kotlinx.coroutines.flow.
                 // Named here, as Forager's own build file names it, rather than reached through Room's dependencies.
                 implementation(libs.coroutines.core)
+                // Step 1's E (RECORD -294): ReturnWatch's lock, atomicfu's SynchronizedObject, as Forager's shared/build.gradle.kts
+                // at d3149e27e names it. This repository's one atomicfu pin (0.33.0, :brouter's), not Forager's 0.28.0: :app's
+                // framework resolves 0.33.0 whatever this says, so the simulator tests run the lock the app ships; the native
+                // SynchronizedObject is the same source in 0.28.0 and 0.33.0 (docs/audits/2026-12-04-return-watch-ios.md, 3).
+                implementation(libs.atomicfu)
             }
         }
         // RECORD -272: the iOS tests open the database through the app's own builder file, compiled here too, so the
