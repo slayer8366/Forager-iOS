@@ -1,8 +1,9 @@
 # Forager's shared/ folder, taken in by tools/fetch-shared.sh (the owner, RECORD -234: "Pin file plus fetch script
 # (Recommended)"). The pin is the commit, never a branch; tree is git's id of shared/ at that commit, checked against the
-# files on disk on every build of :shared. Forager's CI ran on this commit (pre-main; Forager RECORD -2255, RECORD -275).
+# files on disk on every build of :shared. Forager's CI ran on this commit: shared-fix-rule, not yet merged into pre-main
+# (D, Forager RECORD -2259, CI 47242285610; RECORD -282).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=3ee68aaa50eba24c7935801ee3c526489d2abd43
+commit=7e0ec11ec5a6faa49183bf57e41c9287adf2aa7c
 path=shared
-tree=c5672c53d07a6cca44243ecef31b7f20ebc497f7
+tree=1c701b232488d7a0ae7ad4efacef69f5f607805b
