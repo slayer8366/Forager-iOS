@@ -302,3 +302,63 @@ or Infinity are shown only on built `CLLocation`s, never from Core Location; whe
 - Decided beyond the words: `Failed` logged and not emitted (above); the shared test doubles moved to
   `CoreLocationTestDoubles.kt`; the adapter run beside the wrapper in one harness process; the pin's comment naming the
   unmerged commit.
+
+## 10. The review's S2 and S3 (RECORD -284, the owner: "Fix 2 and 3; prompt with the screen (Recommended)"); the re-pin
+
+No permission request is added (it comes with the record screen, per the owner's choice).
+
+**S3.** The route step in app.yml, the checker's background line, and the background lines in sections 7 and 9 now say:
+**not evidence for the background flag: the simulator does not suspend a backgrounded app.** The flag's effect stays a
+device check.
+
+**S2, the unit test.** `anUnheldCollectionSurvivesGarbageCollectionAndIsReleasedAtItsEnd` now also asserts, after the end
+and `GC.collect()`, that the manager and the delegate are collected and the hold is empty. Its control,
+`controlAnEntryLeftInTheHoldKeepsTheManager`, leaves the ended collection's delegate in the hold and sees the manager
+survive (so the assertion can fail).
+- First run, a150b42 (app 47255456390, `app-framework` job 144781465656): the new assertion **failed**, "the manager outlived
+  its collection". I read this as an autorelease-pool artifact of the test, not a leak: the `delegate` getter returns an
+  autoreleased object, the delegate holds the manager, and the test thread's pool is not drained before `GC.collect()`.
+  (The commit message of bd1bcca says "Run 47255xxx"; it means 47255456390.)
+- Second run, bd1bcca (app 47258075931, `app-framework` job 144790357878): the test's feeding and ending run inside their own
+  `autoreleasepool`; `CoreLocationWrapperTest` 13 tests and `IosLocationTrackerTest` 11 tests, 0 failures. The release
+  assertion and its control both pass.
+
+**S2, the real manager on the simulator** (`g-cancel`, `LocationCancelRun.kt`): one wrapper collection over a real
+`CLLocationManager`, cancelled after 10 fixes mid-route, then `GC.collect()` every 2 s for 30 s.
+- a150b42 (`app-bundle` job 144781465926), failed on two gates:
+  - **Cancel:** no fix after the cancel line; the wrapper's `collection end` line; **Core Location's own log shows the
+    manager's delegate called 10 times before the cancel and 0 times after it.** But "manager released" stayed false for
+    30 s.
+  - **Route:** the shared tracker's first update (a fix 1.4 s older than the wrapper's first) matched no wrapper fix. Each
+    collection has its own manager, and one was handed an earlier fix the other never saw. So my checker's premise ("every
+    update equals some wrapper fix rounded down") was wrong for that first fix. Updates from before the wrapper's first fix
+    are now printed, not matched.
+- bd1bcca (app 47258075931, `app-bundle` job 144790358398), success:
+  - **Route:** 222 fixes and 222 updates, all `CORE_LOCATION`, update 1 printed as earlier than the wrapper's first fix.
+  - **Cancel, all gated:** 10 fixes before the cancel and none after it; the end line; **the delegate released and the hold
+    empty from the first check, 0.26 s after the cancel**; Core Location's log: 10 delegate calls before the cancel, 0 within
+    1 s, 0 later.
+  - **The real manager was not released in 30 s (printed, not gated).** The two platform controls in the same process tell
+    why: a bare `CLLocationManager` with no wrapper, started, stopped and dropped, was not released either, with or without
+    background updates. So something outside the wrapper keeps a manager that has run. Whether that is Core Location or
+    Kotlin/Native's handling of Objective-C objects I could not determine. The wrapper's own references are gone: the
+    delegate is collected and the hold is empty. The gate is written so that the manager's release becomes gating if Core
+    Location ever releases the bare control run the same way.
+
+**The re-pin.** Forager's D merged into `pre-main` as 30fb22c9aa2a55f4bcca7f661b8473c7978edabd (PR #524, Forager RECORD
+-2261). Both pin files are moved to it in 77e739e. Its `shared` tree is 1c701b23 and its schemas tree c16a3d47 (read
+through the API), the same as at 7e0ec11ec. `pre-main` was identical to it when read.
+All three workflows ran on 77e739e and succeeded: app 47261182504 (`app-klibs`, `app-framework` 144800724726 with 13 and
+11 tests and 0 failures, `app-bundle` 144800725175 with the route at 218 fixes and 218 `CORE_LOCATION` updates, the cancel
+gates, the denial, and the owner's words exact); shared 47261182538 (the fetch verified at 30fb22c9a, tree 1c701b23);
+brouter 47261182599 (jvm, jvm-production, ios-smoke, ios-memory). brouter also succeeded on bd1bcca (47258075918) and on T
+and C (47250253061, 47250269935).
+
+**Disclosures for this part.**
+- Confirmed against inferred: the results are read from the jobs named. The autorelease reading of the test's first failure
+  is inferred; only the fix's effect backs it. Who keeps the real manager is not determined.
+- Could not determine: whether an iPhone releases a stopped `CLLocationManager`, and when.
+- Premises that were wrong: mine, in the route checker (above), and the review's expectation that the real manager would be
+  released (the platform control says it does not happen here even without the wrapper).
+- Decided beyond the words: `held` made internal for the control test; the cancel run's platform controls and the
+  conditional gate on the manager's release; the route checker's early-update exemption.
