@@ -9395,3 +9395,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Planner's note:** atomicfu 0.33.0 here against Forager's 0.28.0; the lock's source file is identical across both (Plumb's reading).
 **Order:** H (`app-repositories`) is not merged (its privacy fix is in progress, -295); E merges after it, `origin/app` merged in first; an independent review of E before that.
 **Notes:** Written by the planner session by hand. Next free ID -297.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-297
+**Timestamp:** 2026-12-04T20:07:47Z
+**Continues:** 2026-10-28-296
+**Title:** E on iOS's review, nothing blocking; the owner: fix the thread helpers and the report, then merge after H
+**The review:** `docs/audits/2026-12-04-return-watch-ios-review.md` on `app-return-watch`, a6f7465, a fresh session on a different model. The four copies match Forager's at d3149e27e (test and assertion counts equal; only messages moved and commas dropped); the spin barrier releases no thread early, and the lock-free run threw and double-delivered, so the threads ran together; atomicfu's `Synchronized.kt` is identical in 0.33.0 and 0.28.0 on native and the JVM; the header gate can fail; no gate loosened; a clean trial merge with `app-repositories`. Should-fix: S1, `onThreads` (`ThreadStandIns.ios.kt:13-15`) leaks Workers on a throw and the spin barrier has no timeout; S2, the report's "the lock removed, nothing else": the plant's Forager pin also carries P1 and comment edits and predates the repositories (the conclusion stands: only the lock tests went red).
+**The owner's words, 2026-12-04, verbatim choice:** **"Fix S1 and S2, merge after H (Recommended)"**: `try/finally` around the threads and a barrier timeout, each shown to work; the report corrected; once H merges, `origin/app` merged into this branch, all three workflows run on it, and the merge into `app` when green (rejected: "Merge after H as is").
+**Notes:** Written by the planner session by hand. Next free ID -298.
