@@ -165,3 +165,68 @@ allows it, else say so": `simctl` does not (section 3), so the failing path is s
 - The placeholder words for `NSLocationWhenInUseUsageDescription`, until the planner drafts them.
 - The evidence harness behind a `g-location` launch argument, in the shipped app's code, as A2's `a2-local`.
 - 180 s in the background as "some minutes".
+
+## 7. Results: the plist, the wrapper and its simulator tests (simulator-checked); waiting on D's pin
+
+Commits on `app-location`: 605b888 (this report), 332210d (the build), 8d23fca (the fix below). Every result below is
+simulator-checked, from GitHub's macOS runners (Xcode 26.2, iPhone 17, iOS 26.2), never checked on an iPhone.
+
+**Run 47239428350 (332210d), app: failure, two findings.**
+- `app-framework` (job 144726833562): the test binary linked (prediction 6 held) and ran, but the test process ended at
+  `grantedCollectionConfiguresStartsDeliversInOrderAndStops` ("Unknown", 5 tests completed, no JUnit XML, so the class gate
+  failed too). Cause, inferred from Apple's rule: the test's manager passed `allowsBackgroundLocationUpdates = true` to
+  Core Location in a test binary with no location background mode, which is fatal. Fixed in the test only: its manager
+  records the flag (8d23fca).
+- `app-bundle` (job 144726833519): every A1 and A2 gate green; the plist check and both controls green; the checker's
+  self-test green; **the route gave 4 fixes in the first 4 s, then nothing for 210 s**, with no error, crash report or
+  `collection end` line (the system log shows Core Location's last delegate call at the same second). The denial run
+  passed: `G: denied DENIED`, `G: completed`, no fix (prediction 5 held: `revoke` gives DENIED).
+- **Diagnosis (inferred, then shown by a control):** Core Location holds its delegate weakly and nothing outside Kotlin
+  holds the manager; with the harness's scope kept nowhere and every party suspended, the collection is a cycle with no
+  root, and Kotlin/Native's collector frees it. Fix (8d23fca): the wrapper's companion holds each live collection's
+  delegate (and through it the manager) from start to `awaitClose`. Two tests: an unheld collection survives
+  `GC.collect()`, still delivers a fix and stops at its end; **the control, the same collection without the hold, is
+  collected** (so the first test can fail). The harness keeps its scope nowhere on purpose, so the route run tests the
+  wrapper's own hold.
+
+**Run 47243803635 (8d23fca), app: success.**
+- `app-framework` (job 144741443338): `CoreLocationWrapperTest`, 12 tests, 0 failures, 0 skipped, on the simulator; the
+  class gate green; every framework gate as before.
+- `app-bundle` (job 144741443091): every A1 and A2 gate as before; the generated and the built Info.plist both carry
+  `UIBackgroundModes` with `location` and the While Using key, and each control (one key removed) fails the check; the
+  checker's self-test (11 verdicts) as expected.
+- **The route, While Using:** 223 fixes, numbered 1 to 223 with strictly increasing timestamps: 37 active, 8 inactive,
+  178 background. Settings opened at the BACKGROUND mark; the END mark came 190 s later. **The background fixes span
+  178.306 s of their own timestamps, largest gap 1.023 s.** The alive line read `background` from 45 s on, every 15 s.
+  Every timestamp has a non-zero millisecond part (223 of 223, as probe A); horizontal accuracy 5.0 on every fix;
+  altitude and vertical accuracy `null` (Apple's -1); speed 1.4 (one `null`, the first fix, before the route moved);
+  `isSimulatedBySoftware` true on every fix. Location-unknown twice, ignored: at start and after `location clear`.
+- **Denial:** `collection start: authorization DENIED`, one `G: denied DENIED`, `G: completed`, no fix.
+
+**Other workflows.** `shared` 47239428348 (332210d): success. `brouter` 47239428467 (332210d): jvm, jvm-production and
+ios-smoke success; ios-memory still running when this was written. The 8d23fca push changed only `app/`, so only `app` ran.
+
+**Against the predictions (section 4).** 1 held. 2 held (WHEN_IN_USE, about one a second, in order, milliseconds,
+5 m, altitude `null`, simulated true). 3 held. 4 held only after the fix: the first run fell silent in the foreground,
+which I had not predicted at all. 5 held (DENIED). 6 held. 7: `app-bundle` took about 31 to 33 min against its 45 min
+limit; the G steps add about 4.5 min.
+
+**What the simulator cannot show:** as section 5, unchanged. Also: the background here is Settings in front, not a locked
+screen; 3 minutes, not hours; and the collector's GC finding is shown for a Kotlin/Native simulator build, and is not about
+any iPhone behaviour.
+
+**What remains, on D's pin:** the adapter implementing the shared `LocationTracker` over this wrapper through the shared
+rule (passing fixes: the new provider value, rounded to whole seconds; failing: milliseconds kept, not allowed to act),
+mapping `Denied` to `PermissionDenied`, deciding what `Failed` becomes (the interface has no error type), and its tests:
+built `CLLocation`s on both sides of 20 m (a `simctl` route cannot vary accuracy) and the `simctl` route through the
+adapter. Also the planner's words for `NSLocationWhenInUseUsageDescription` (a marked placeholder now).
+
+**Disclosures for this part.**
+- Confirmed against inferred: the results above are read from the job logs named. The cause of the test-process end and the
+  GC mechanism are inferred; the second is backed by its control test, the first only by Apple's rule and the fix's effect.
+- Could not determine: whether a real recording collector would be rooted anyway (a service would usually hold its scope);
+  the hold makes it not matter.
+- Premises that were wrong: mine, that a `callbackFlow` over Core Location stays alive while collected, as Android's does
+  (Android's `LocationManager` holds its listener; Core Location does not hold its delegate).
+- Decided beyond the dispatch's words: the companion's hold, an internal switch on it for the control test, and the 15 s
+  alive line in the harness.
