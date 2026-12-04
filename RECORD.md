@@ -9185,3 +9185,26 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Merged by the planner on -278's word:** `app-shared-leaves` at a037c33 into `app`, a879e0f, tree equal. `app` now pins Forager `pre-main` 3ee68aaa5 (the leaves and the database).
 **Next for step 1 (R-1's order):** D (the fix rule and the judge, under -249's answers), E (`ReturnWatch`), F (the way back), G (the iOS location adapter), H (the iOS repositories), on the owner's word.
 **Notes:** Written by the planner session by hand. Next free ID -280.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-280
+**Timestamp:** 2026-12-04T00:37:01Z
+**Continues:** 2026-10-28-279
+**Title:** The owner: step 1's D and G start in parallel
+**The owner's words, 2026-12-03, verbatim choice:** **"D + G in parallel (Recommended)"**: D, the fix rule and the off-track judge (Forager half first, Forager RECORD -2257), and G, the iOS Core Location adapter (iOS only) (rejected: "D, E, F in order", "G + H first").
+**Notes:** Written by the planner session by hand. Next free ID -281.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-281
+**Timestamp:** 2026-12-04T00:37:21Z
+**Continues:** 2026-10-28-280, 2026-10-28-249, 2026-10-28-245
+**Title:** G: the iOS location adapter: plist keys and background mode, a Core Location wrapper, then the shared `LocationTracker` through the shared iOS fix rule
+**Change:** on `app-location` from `app`: `iosApp/project.yml` keys; a wrapper in `:app`'s iOS source set; simulator tests; later the adapter on D's pin.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** fixes from a `simctl` route in order; the denial path; background reception for some minutes; the plist checked; the shared rule applied once D is pinned.
+**Dispatch-file:** docs/dispatches/2026-12-03-location-adapter-ios.md (Plumb Ledger).
+**Notes:** Written by the planner session by hand. Next free ID -282.
