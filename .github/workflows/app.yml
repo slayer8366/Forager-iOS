@@ -29,7 +29,8 @@ on:
     # app-location added for step 1's G, the Core Location adapter (RECORD -281, dispatch 2026-12-03-location-adapter-ios).
     # app-repositories added for step 1's H, the shared repositories (RECORD -291, dispatch 2026-12-04-repositories-ios-build).
     # app-return-watch added for step 1's E, ReturnWatch on the pin (RECORD -294, dispatch 2026-12-04-return-watch-ios).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch]
+    # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
