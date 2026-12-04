@@ -36,7 +36,14 @@ kotlin {
             dependencies {
                 // androidx's bundled SQLite, shipped in the app (the owner: "Bundled SQLite (Recommended)", RECORD -272).
                 implementation(libs.sqlite.bundled)
+                // The Core Location wrapper's flow (dispatch 2026-12-03-location-adapter-ios): named, as :shared names it,
+                // rather than reached through Compose.
+                implementation(libs.coroutines.core)
             }
+        }
+        iosTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.coroutines.test)
         }
     }
 }

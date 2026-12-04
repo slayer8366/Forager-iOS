@@ -1,0 +1,52 @@
+package com.zynergylabs.forager.app.location
+
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.launch
+import platform.Foundation.NSDate
+import platform.Foundation.timeIntervalSince1970
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationState
+
+/** The launch argument that starts [LocationRun] (`simctl launch ... <bundle id> g-location`). */
+const val G_LOCATION_ARGUMENT = "g-location"
+
+/**
+ * The simulator's evidence harness for the wrapper (dispatch 2026-12-03-location-adapter-ios; app.yml's G steps): with
+ * [G_LOCATION_ARGUMENT], one [CoreLocationWrapper] collection for the life of the process, one stdout line per event.
+ * Without the argument nothing here runs and no location manager exists. Tab-separated, so app.yml's checks read columns:
+ *
+ * `G: fix <n> <app state> <received ms> <timestamp ms> <lat> <lng> <h acc> <v acc> <altitude> <speed> <speed acc>
+ * <course> <course acc> <simulated>`, `G: denied <authorization>`, `G: failed <domain> <code> <description>`,
+ * `G: completed`. Absent values print as `null`.
+ */
+object LocationRun {
+    fun start() {
+        println("G: launched with $G_LOCATION_ARGUMENT")
+        var n = 0
+        MainScope().launch {
+            CoreLocationWrapper().events
+                .onCompletion { cause -> println("G: completed${if (cause != null) " ($cause)" else ""}") }
+                .collect { event ->
+                    when (event) {
+                        is CoreLocationEvent.Fix -> println(fixLine(++n, event.fix))
+                        is CoreLocationEvent.Denied -> println("G: denied ${event.authorization}")
+                        is CoreLocationEvent.Failed -> println("G: failed ${event.domain} ${event.code} ${event.description}")
+                    }
+                }
+        }
+    }
+
+    private fun fixLine(n: Int, f: CoreLocationFix): String = listOf(
+        "G: fix", n, stateName(UIApplication.sharedApplication.applicationState),
+        (NSDate().timeIntervalSince1970 * 1000.0).toLong(), f.timestampEpochMillis, f.lat, f.lng,
+        f.horizontalAccuracyMeters, f.verticalAccuracyMeters, f.altitudeMeters, f.speedMetersPerSecond,
+        f.speedAccuracyMetersPerSecond, f.courseDegrees, f.courseAccuracyDegrees, f.isSimulatedBySoftware,
+    ).joinToString("\t")
+
+    private fun stateName(state: UIApplicationState): String = when (state) {
+        UIApplicationState.UIApplicationStateActive -> "active"
+        UIApplicationState.UIApplicationStateInactive -> "inactive"
+        UIApplicationState.UIApplicationStateBackground -> "background"
+    }
+}

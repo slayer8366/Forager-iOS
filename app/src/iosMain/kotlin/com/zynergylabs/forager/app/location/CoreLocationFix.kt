@@ -1,0 +1,98 @@
+package com.zynergylabs.forager.app.location
+
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.useContents
+import platform.CoreLocation.CLAuthorizationStatus
+import platform.CoreLocation.CLLocation
+import platform.CoreLocation.kCLAuthorizationStatusAuthorizedAlways
+import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
+import platform.CoreLocation.kCLAuthorizationStatusDenied
+import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
+import platform.CoreLocation.kCLAuthorizationStatusRestricted
+import platform.Foundation.timeIntervalSince1970
+import kotlin.math.roundToLong
+
+/**
+ * One Core Location fix as the platform reported it (dispatch 2026-12-03-location-adapter-ios; RECORD -281), before any
+ * fix rule: nothing rounded, nothing gated. The shared `LocationTracker`'s adapter (on D's pin) turns these into
+ * `LocationFix.Update`s through the shared iOS rule (RECORD -249); until then nothing here depends on `:shared`.
+ *
+ * "Not reported" is `null`, never a zero standing in for it, by Apple's invalid markers (research R-1 section 3.3): a
+ * negative speed, speed accuracy, course or course accuracy, and a vertical accuracy at or under zero (which also makes
+ * the altitude meaningless). [timestampEpochMillis] keeps the platform's milliseconds: rounding to whole seconds is the
+ * shared rule's, for passing fixes only.
+ */
+data class CoreLocationFix(
+    val lat: Double,
+    val lng: Double,
+    val altitudeMeters: Double?,
+    val horizontalAccuracyMeters: Double,
+    val verticalAccuracyMeters: Double?,
+    val speedMetersPerSecond: Double?,
+    val speedAccuracyMetersPerSecond: Double?,
+    val courseDegrees: Double?,
+    val courseAccuracyDegrees: Double?,
+    val timestampEpochMillis: Long,
+    /** `CLLocationSourceInformation.isSimulatedBySoftware`; `null` when the fix carries no source information. */
+    val isSimulatedBySoftware: Boolean?,
+)
+
+/** What the wrapper's flow carries. */
+sealed interface CoreLocationEvent {
+    data class Fix(val fix: CoreLocationFix) : CoreLocationEvent
+
+    /** Location is not authorized: emitted once, and the flow then completes (Android's `PermissionDenied` contract). */
+    data class Denied(val authorization: LocationAuthorization) : CoreLocationEvent
+
+    /** A Core Location error other than "location unknown" (transient) and "denied" (above); the flow stays open. */
+    data class Failed(val domain: String, val code: Long, val description: String) : CoreLocationEvent
+}
+
+/** `CLAuthorizationStatus` as this app names it. [UNRECOGNISED] is a value Apple adds later, never a guess. */
+enum class LocationAuthorization {
+    NOT_DETERMINED,
+    RESTRICTED,
+    DENIED,
+    WHEN_IN_USE,
+    ALWAYS,
+    UNRECOGNISED,
+    ;
+
+    /** Only While Using and Always let updates start. */
+    val allowsUpdates: Boolean get() = this == WHEN_IN_USE || this == ALWAYS
+
+    companion object {
+        fun of(status: CLAuthorizationStatus): LocationAuthorization = when (status) {
+            kCLAuthorizationStatusNotDetermined -> NOT_DETERMINED
+            kCLAuthorizationStatusRestricted -> RESTRICTED
+            kCLAuthorizationStatusDenied -> DENIED
+            kCLAuthorizationStatusAuthorizedWhenInUse -> WHEN_IN_USE
+            kCLAuthorizationStatusAuthorizedAlways -> ALWAYS
+            else -> UNRECOGNISED
+        }
+    }
+}
+
+/**
+ * The fix, or `null` when Apple marks its coordinate invalid (a negative horizontal accuracy: "the latitude and longitude
+ * are invalid", R-1 section 3.3). Android has no counterpart; the wrapper counts and logs every such drop.
+ */
+@OptIn(ExperimentalForeignApi::class)
+fun CLLocation.toCoreLocationFix(): CoreLocationFix? {
+    if (horizontalAccuracy < 0.0) return null
+    val (lat, lng) = coordinate.useContents { latitude to longitude }
+    val verticalValid = verticalAccuracy > 0.0
+    return CoreLocationFix(
+        lat = lat,
+        lng = lng,
+        altitudeMeters = if (verticalValid) altitude else null,
+        horizontalAccuracyMeters = horizontalAccuracy,
+        verticalAccuracyMeters = if (verticalValid) verticalAccuracy else null,
+        speedMetersPerSecond = speed.takeIf { it >= 0.0 },
+        speedAccuracyMetersPerSecond = speedAccuracy.takeIf { it >= 0.0 },
+        courseDegrees = course.takeIf { it >= 0.0 },
+        courseAccuracyDegrees = courseAccuracy.takeIf { it >= 0.0 },
+        timestampEpochMillis = (timestamp.timeIntervalSince1970 * 1000.0).roundToLong(),
+        isSimulatedBySoftware = sourceInformation?.isSimulatedBySoftware,
+    )
+}

@@ -32,6 +32,15 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        # G (dispatch 2026-12-03-location-adapter-ios; RECORD -281): recording keeps receiving fixes in the background
+        # under While Using (the owner: "Nothing extra (Recommended)", RECORD -245). Without the location background mode,
+        # allowsBackgroundLocationUpdates = true is a fatal error (Apple, research R-1 section 4.1); app.yml checks both
+        # keys in the built Info.plist.
+        UIBackgroundModes:
+          - location
+        # PLACEHOLDER (RECORD -245, the owner: "Planner drafts (Recommended)"): the words inside the system prompt are the
+        # planner's to draft from Android's and bring for approval; this text stands until they arrive.
+        NSLocationWhenInUseUsageDescription: "PLACEHOLDER: Forager uses your location to record your track."
     settings:
       base:
         # PLACEHOLDER (RECORD -202): see the comment on CFBundleDisplayName above.
