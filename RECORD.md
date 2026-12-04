@@ -9419,3 +9419,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Not shown by a simulator:** that a real backup leaves out a file whose own key is unset because its folder is excluded (from Apple's documentation); that new files take the folder's protection class.
 **Next:** a re-review of the fix (-295); the merge into `app` on -293's word if it finds nothing blocking; then E (-297).
 **Notes:** Written by the planner session by hand. Next free ID -299.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-299
+**Timestamp:** 2026-12-04T20:23:47Z
+**Continues:** 2026-10-28-298, 2026-10-28-295
+**Title:** H's re-review: B1 closed, nothing blocking; the owner: fix SF1, merge when brouter's ios-memory is green
+**The re-review:** `docs/audits/2026-12-04-repositories-ios-rereview.md` on `app-repositories`, 25a3b35, a fresh session on a different model. B1 closed (`ForagerRepositories.kt:68-71` makes, protects and excludes the folder before Room is built; every file in the folder is set at each open; the gate red at T on the old path and green at 18b444e with `forager.db.lck` covered; three controls through the holder); S2, S3, N5 closed; the path move breaks nothing (no build has shipped); no gate loosened. Should-fix: SF1, `DatabaseFileProtection.kt:26` turns a failed folder listing into an empty list silently; SF2, brouter's ios-memory job has no result at e144aa1 or later (no macOS runner).
+**The owner's words, 2026-12-04, verbatim choice:** **"Fix SF1, merge when ios-memory is green (Recommended)"**: the listing throws, with a control; the merge into `app` once the app workflow and brouter's ios-memory both pass (rejected: "Fix SF1, merge without ios-memory", "Merge now").
+**Notes:** Written by the planner session by hand. Next free ID -300.
