@@ -9236,3 +9236,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Not shown by a simulator:** the coarse path from Core Location itself (every simulated fix is 5 m); whether 20 m suits an iPhone; a locked iPhone for hours; the real prompt and the blue mark; force-quit, Precise Location off, Low Power Mode.
 **Order of merging, the planner's call:** Forager's D (`shared-fix-rule`) into `pre-main` first; then `app-location` re-pinned to `pre-main`'s merge and merged into `app`, after an independent review, on the owner's word.
 **Notes:** Written by the planner session by hand. Next free ID -284.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-284
+**Timestamp:** 2026-12-04T02:54:20Z
+**Continues:** 2026-10-28-283
+**Title:** G's review, nothing blocking; the owner: fix the teardown check and the background label; the permission request comes with the record screen
+**The review:** `docs/audits/2026-12-03-location-adapter-ios-review.md` on `app-location`, 017c1ed, a fresh session on a different model, from git and CI. The plist checks and controls bite; the Float conversion done once (`IosLocationTracker.kt:51`); threading, the flow's lifecycle and the background configuration correct; no gate loosened; no conflict with `app`. Should-fix: S1, nothing requests permission (first launch reads as denied, as on Android); S2, a real `CLLocationManager`'s teardown is never run, and no test checks the manager is collectable after a collection ends; S3, the simulator does not suspend a backgrounded app, so the background fixes are not evidence that the background flag works. Notes include: the harness is compiled into every build behind an exact launch argument; a persistent Core Location error would leave a recording silently empty; nothing enforces a foreground start; the pin names Forager's unmerged `shared-fix-rule`.
+**The owner's words, 2026-12-03, verbatim choice:** **"Fix 2 and 3; prompt with the screen (Recommended)"**: the collectable-after-end assertion and a harness run cancelling a real collection; the background line labelled "not evidence for the flag"; the permission request built with the record screen (step J), as on Android; then the re-pin to `pre-main` after D merges, and the merge (rejected: "Fix all three now", "Merge after re-pin only").
+**Carried to step J:** the permission request; the review's notes on a persistent error and a foreground start.
+**Notes:** Written by the planner session by hand. Next free ID -285.
