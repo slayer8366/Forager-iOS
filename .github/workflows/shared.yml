@@ -69,6 +69,7 @@ env:
     com.zynergylabs.forager.app.domain.ReturnWatchArrivalTest
     com.zynergylabs.forager.app.domain.ReturnWatchReminderTest
     com.zynergylabs.forager.app.domain.ReturnWatchManyCallersTest
+    com.zynergylabs.forager.app.domain.ThreadStandInsTest
   # RECORD -275: JVM-only classes. The tie-order copy compares the moved search with java.util.PriorityQueue, which only the
   # JVM has; the stand-ins' check compares JdkRandom and jdkToRadians with java.util.Random and Math.toRadians.
   JVM_ONLY_CLASSES: >-
