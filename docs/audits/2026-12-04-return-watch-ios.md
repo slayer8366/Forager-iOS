@@ -164,3 +164,79 @@ the location callback and the main thread is not shown by eight test threads).
 **Decided beyond the dispatch's words.** atomicfu 0.33.0 rather than Forager's 0.28.0 (section 3); the app.yml header gate
 (section 6); the plant's branch from `app` (section 7); a spin barrier and a lock-free list in the stand-ins (section 5);
 no `RECORD.md` edit, no pull request.
+
+## 10. Evidence, against section 8's predictions
+
+Commits on `app-return-watch`: 06b53e6 (this report), **9ebed18 (T)**, **c0a1690 (C)**. Planted branch
+`app-return-watch-revert` **7c91851** (from `app` be71542, pinned at Forager e52506ffc; never to merge). Every iOS result is
+simulator-checked. Read from the job logs through the REST API.
+
+### T, 9ebed18 (predicted red where the change reaches)
+
+- **shared 47391499202: failure. Held.** Attempt 1: shared-linux 145245776766 stopped at S5, "FAILED: the android_class
+  ...ReturnWatchManyCallersTest has no file at app/src/test/java/... in ... at 163efcecd"; its build step's test compile gave
+  `e:` "Unresolved reference 'ReturnWatch'". shared-ios 145245776137 was never acquired by a runner (no runner name, no
+  steps, cancelled at the 45-minute limit). Failed jobs rerun once (attempt 2): shared-ios 145272759976 failure, `e:`
+  "Unresolved reference 'ReturnWatch'" in all four copied files in the JVM and simulator test compiles, so no test ran
+  ("21 of 21 classes did not run"); shared-linux 145272760418 failure as before.
+- **app 47391499212: failure. Held.** Attempt 1: app-framework 145245775948 **"FAIL: the header declares no ReturnWatch
+  class"**, every other framework gate OK ("the framework carries ForagerDatabase ...") and "OK on the iOS simulator: all 3
+  classes ran"; app-klibs, png-region success; app-bundle 145245776485 never acquired (no runner, no steps). Failed jobs
+  rerun once (attempt 2): app-bundle 145292825811 **success** (first frame, style loaded, MapLibre and SQLite gates OK);
+  app-framework 145292826275 this time never acquired (cancelled, no runner). Not rerun again: the rule is once, and
+  attempt 1 already read the red the prediction named.
+- **brouter 47391499167: success** (jvm, jvm-production, ios-smoke, ios-memory). Held.
+
+### C, c0a1690 (predicted green)
+
+- **shared 47391591684: success. Held.** shared-linux 145246104881. shared-ios 145246105450: fetch at d3149e27e "tree
+  ff198e3c ... read back from disk"; schemas and fixture pins "name one commit", fixture "SHA-256 f835ed4c...c463"; "0 lines
+  match '^e: '" with both test compiles run; JVM "TOTAL: tests 162, failures 0"; simulator "TOTAL: tests 159, failures 0 in
+  21 files", "OK on the iOS simulator: all 21 classes ran"; the four classes 25, 7, 3 and 2 tests, 0 failures on each
+  platform; "OK: the 148 mapped tests ran and passed on the JVM and on the iOS simulator"; each KSP 24.json equals Forager's;
+  both comparisons and their controls OK.
+- **app 47391591701: success. Held.** app-framework 145246107660: `5814:@interface ForagerAppReturnWatch : ForagerAppBase`,
+  `5910:@interface ForagerAppReturnWatchState`, **"OK: the framework's header declares ReturnWatch"**; recorded, not
+  gating: 86 nm lines naming `kotlinx.atomicfu.locks.SynchronizedObject`; "OK on the iOS simulator: all 3 classes ran".
+  app-klibs, app-bundle, png-region success.
+- **brouter 47391592062: success** (all four jobs). Held.
+
+### The plant, 7c91851 (the lock removed; predicted red only in the lock tests)
+
+shared 47391802866: **failure, both jobs, only in `ReturnWatchManyCallersTest` and `ReturnWatchTest`; every other class
+passed.** brouter 47391802799 success. app.yml does not run there.
+
+| Test | shared-linux JVM 145246842870 | shared-ios JVM 145246843568 | **shared-ios simulator 145246843568** |
+|---|---|---|---|
+| eight threads keeping points at once lose none of them | red | red, "round 0 ... expected:<16000> but was:<11894>" | **red, "a feeder threw: kotlin.ArrayIndexOutOfBoundsException"** |
+| eight threads feeding the same stray ... exactly one alert | red | red, "round 0: deliveries expected:<1> but was:<3>" | **red, "round 19: deliveries. Expected <1>, actual <2>"** |
+| two threads feeding the same walk away deliver one alert not two | green | red, "round 8 ... but was:<2>" | **red, "round 5: deliveries. Expected <1>, actual <2>"** |
+| toggling the return from one thread while another feeds fixes never throws | green | green | **red, "Expected value to be null, but was: <kotlin.ConcurrentModificationException>"** |
+| counts | 160 tests, 2 failed | 160 tests, 3 failed | **157 tests, 4 failed; all 20 classes ran** |
+
+**On the simulator the missing lock fails cleanly, not by a crash:** the races surface as Kotlin exceptions caught by the
+test's own threads (`ArrayIndexOutOfBoundsException`, `ConcurrentModificationException`) or as double deliveries; the test
+process completed, every class wrote its XML, and the pairing gate read them ("JVM failed, iOS simulator failed").
+With the lock (C, above) all four passed on the simulator and the JVM. So "red without the lock and green with it on the
+simulator" is shown, one CI run each, simulator-checked; the kept-points test is the guaranteed red, as on Forager.
+
+### Predictions scored
+
+T and C: held. Plant: held for the certain red and for "only the lock tests". Missed in my favour of caution: the toggling
+test, predicted not to bite (Forager: 0 of 9), was red on the simulator; the two-thread test, "likely", was red in two of
+the three test runs. Not predicted: three macOS jobs never acquired a runner (rerun once each; one stayed unacquired).
+
+## 11. Disclosures for section 10
+
+**Confirmed against inferred.** Confirmed from CI logs: every run, job, count and message above. Inferred: that the 86
+`SynchronizedObject` symbols include ReturnWatch's uses (the count is not gated, section 6); that one run of each is
+representative of the simulator's rate.
+
+**Could not determine.** The simulator's red rate over many runs (one run each here); a real race on an iPhone between the
+location callback and the main thread; why the macOS runners were not acquired.
+
+**Premises that were wrong.** Mine: the toggling test does bite on the simulator without the lock (predicted not, from
+Forager's JVM runs); the plant's JVM showed the two-thread test green in one job and red in the other.
+
+**Decided beyond the dispatch's words.** Rerunning T's app run once more than its red needed (to finish app-bundle), and
+not rerunning the app-framework job that then went unacquired. No merge of `origin/app` (H not merged; the planner will say).
