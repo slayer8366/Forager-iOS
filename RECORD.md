@@ -9308,3 +9308,26 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-04, verbatim:** "That's a privacy feature to not include it in backups".
 **The planner's reading, labelled:** the exclusion of -288 is a privacy feature, not a storage or convenience choice; H's dispatch carries it as such, its gate checks the exclusion on every database file (the database and its `-wal` and `-shm` files), and any later change that would put the tracks into a device backup comes back to the owner.
 **Notes:** Written by the planner session by hand. Next free ID -290.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-290
+**Timestamp:** 2026-12-04T06:43:13Z
+**Continues:** 2026-10-28-288
+**Title:** Forager's half of H built: the repositories in `:shared` and an emulator-written fixture (Forager RECORD -2269)
+**Pin:** Forager `shared-repositories` 28db252c5, tree eaed8b350fcc…, CI 47279336976 green (verified by the planner); not yet merged into Forager's `pre-main`. Fixture `forager-emulator.db`, sha256 f835ed4c…c463, written on an API 37 emulator (SQLite 3.50.6), WAL mode.
+**Notes:** Written by the planner session by hand. Next free ID -291.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-291
+**Timestamp:** 2026-12-04T06:43:33Z
+**Continues:** 2026-10-28-290, 2026-10-28-289
+**Title:** H on iOS: the shared repositories, explicit file protection, the iCloud exclusion as a privacy feature, the Android-made fixture read on the simulator
+**Change:** on `app-repositories`: the pins at 28db252c5; a holder; the protection class and the backup exclusion on the database and its companions, gated; tests including the fixture.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** T red, C green on all three workflows; the attribute gate and its controls; the fixture read back on the simulator; a planted control red.
+**Dispatch-file:** docs/dispatches/2026-12-04-repositories-ios-build.md (Linden Caliper).
+**Notes:** Written by the planner session by hand. Next free ID -292.
