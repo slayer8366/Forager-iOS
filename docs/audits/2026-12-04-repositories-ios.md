@@ -452,3 +452,23 @@ names appears in normal use (the gate would list it). Premises that were wrong: 
 calls to every file in the folder; the gate counts a file excluded or class-C-recorded through its folder; the positive
 check with the per-file exclusion patched out (the review's S2 mutation run through the holder: covered by the folder, so
 it passes, and the folder-skipped control is what refuses).
+
+### 8.10 The re-review's SF1, and brouter's ios-memory (RECORD -299)
+
+The re-review: `docs/audits/2026-12-04-repositories-ios-rereview.md` (25a3b35), B1 closed, nothing blocking. The owner,
+RECORD -299, verbatim choice: **"Fix SF1, merge when ios-memory is green (Recommended)"**.
+
+- **931e891, T:** the folder listing becomes a `DatabaseFileCalls` call (`listFolder`, default `namesInFolder`, which returns
+  Foundation's listing or null); `controlTheHolderFailsToOpenWhenTheFolderCannotBeListed` opens the holder with
+  `listFolder = { null }` and requires `open` to fail with "could not list the database folder <folder>". app 47418327447,
+  app-framework 145339876665 **failure**, "33 tests completed, 1 failed", that test only, "the holder opened although the
+  folder could not be listed" (FILES line "open succeeded"). **Held.** Its app-bundle was still queued for a runner when I
+  stopped watching it; it is not needed for the result.
+- **40e5602, C:** `filesInDatabaseFolder` throws "could not list the database folder …" on a null listing. app 47418372339
+  **success**: app-framework 145340033172 `ForagerRepositoriesTest` 9 of 9 (FILES line "open failed: could not list the
+  database folder …"), app-bundle 145340033573, app-klibs, png-region. **Held.**
+- **brouter:** `brouter.yml` has no `workflow_dispatch` (its triggers are `push`, outside its ignored paths, and
+  `pull_request`), so I could not start a run on the head and pushed nothing extra. Every commit after e144aa1 changes
+  only `app/src/**` and `docs/**` (`git diff e144aa1 HEAD` outside those paths is empty), which brouter.yml ignores, so its
+  inputs at the head are e144aa1's. Its run there, 47394876836, finished **success** on attempt 3: **ios-memory
+  145337636814 success**, ios-smoke, jvm and jvm-production success.
