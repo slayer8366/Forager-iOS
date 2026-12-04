@@ -21,6 +21,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLFileProtectionKey
 import platform.Foundation.NSURLIsExcludedFromBackupKey
 
 /**
@@ -129,7 +130,10 @@ class ForagerRepositoriesTest {
             val present = NSFileManager.defaultManager.fileExistsAtPath(file)
             val protection = protectionOf(file)
             val excluded = excludedOf(file)
-            println("FILES ${platform()} $what: ${file.substringAfterLast('/')} present=$present protection=$protection excluded=$excluded")
+            println(
+                "FILES ${platform()} $what: ${file.substringAfterLast('/')} present=$present protection=$protection excluded=$excluded " +
+                    "url-protection=${urlProtectionOf(file)} attribute-keys=${attributeKeysOf(file)}",
+            )
             if (!present) {
                 problems += "$file: absent"
                 continue
@@ -142,6 +146,14 @@ class ForagerRepositoriesTest {
 
     private fun protectionOf(path: String): String? =
         NSFileManager.defaultManager.attributesOfItemAtPath(path, null)?.get(NSFileProtectionKey) as String?
+
+    /** Printed only: the same class read the other way Foundation offers, as a URL resource value. */
+    private fun urlProtectionOf(path: String): Any? =
+        NSURL.fileURLWithPath(path).resourceValuesForKeys(listOf(NSURLFileProtectionKey), null)?.get(NSURLFileProtectionKey)
+
+    /** Printed only: every attribute key Foundation reports for the file, sorted. */
+    private fun attributeKeysOf(path: String): List<String> =
+        NSFileManager.defaultManager.attributesOfItemAtPath(path, null)?.keys?.map { it.toString() }?.sorted() ?: emptyList()
 
     /** Read from a new NSURL each time, so no cached resource value is read. */
     private fun excludedOf(path: String): Boolean? =
