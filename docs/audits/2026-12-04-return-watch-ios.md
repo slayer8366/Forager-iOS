@@ -201,7 +201,7 @@ simulator-checked. Read from the job logs through the REST API.
   app-klibs, app-bundle, png-region success.
 - **brouter 47391592062: success** (all four jobs). Held.
 
-### The plant, 7c91851 (the lock removed; predicted red only in the lock tests)
+### The plant, 7c91851 (Forager e52506ffc: the lock removed, and more besides, section 12; predicted red only in the lock tests)
 
 shared 47391802866: **failure, both jobs, only in `ReturnWatchManyCallersTest` and `ReturnWatchTest`; every other class
 passed.** brouter 47391802799 success. app.yml does not run there.
@@ -240,3 +240,56 @@ Forager's JVM runs); the plant's JVM showed the two-thread test green in one job
 
 **Decided beyond the dispatch's words.** Rerunning T's app run once more than its red needed (to finish app-bundle), and
 not rerunning the app-framework job that then went unacquired. No merge of `origin/app` (H not merged; the planner will say).
+
+## 12. The review's S1 and S2 (the owner, RECORD -297: "Fix S1 and S2, merge after H (Recommended)")
+
+Review: `docs/audits/2026-12-04-return-watch-ios-review.md` (a6f7465), nothing blocking.
+
+### S2: what the plant changes besides the lock, and why the conclusion stands
+
+Section 10 headed the plant "the lock removed", and section 7 said its `ReturnWatch.kt` differs from d3149e27e's "by the
+two plants and the comment-only review S1 and S2". Both understate it. Forager e52506ffc against d3149e27e, `shared/`
+(read: `git diff --stat d3149e27e e52506ffc -- shared`, 6 files, 7 insertions, 284 deletions):
+- **P2**, the lock removed (`ReturnWatch.kt`: the `synchronized` import replaced by a file-private `block()`);
+- **P1**, the dotted part always on course (`ReturnWatch.kt` `dottedPartNow`: `shown.isHeadingBackAlong(here)` replaced by
+  `true`);
+- comment-only edits in `ReturnWatch.kt` (the `wayHomeTrail` KDoc) and the deletion of `ReturnTrail.kt`'s six-line
+  paragraph "Called with the watch's lock held", both from Forager's review of the move, made after the plant was cut;
+- **no repositories**: `RoomTrackRepository`, `RoomWaypointRepository`, `RunCatchingCancellable` and `WaypointRepository`
+  are absent (the plant was cut before H), so the plant branch is cut from `app` be71542, not from `app-return-watch`, and
+  its `shared.yml` and classes are `app`'s (20 classes; no `AndroidMadeDatabaseReadTest`).
+So the comparison "red on the plant, green on C" changes the lock, P1, comments and the base at once, not the lock alone.
+
+**Why the conclusion stands** (read, run 47391802866, job 145246843568 and 145246842870): on the plant every class but the
+two lock-bearing ones passed on the JVM and the simulator, and within those two only the four thread tests failed; the
+other 23 `ReturnWatchTest` cases and every `ReturnWatchArrivalTest` and `ReturnWatchReminderTest` case passed. P1 is never
+reached by the copied tests: each builds its watch with the default `wayHomeTrail = { null }`, so `dottedPartNow` returns
+at `if (shown == null)` before the planted line (read: `ReturnWatch.kt` at e52506ffc). Comments change no behaviour; the
+missing repositories only remove a class the plant branch does not compile. The four failures are each a race only a
+missing lock produces: lost kept points (`ArrayIndexOutOfBoundsException`, 11,894 of 16,000), two or three deliveries
+where one is decided, and `ConcurrentModificationException` while toggling. So the lock is what turned them red.
+
+### S1: the thread stand-ins end their threads, and the barrier gives up
+
+`ThreadStandIns.ios.kt`: every Worker started is terminated in a `finally`; each job catches what its body throws and
+returns it, and `onThreads` rethrows the first only after the terminations. `ThreadStandIns.jvm.kt`: the threads are joined
+in a `finally`, and the first thing a body threw is rethrown after the joins, as on iOS. `ThreadStandIns.kt`: `runTogether`'s
+barrier reads a monotonic deadline while it spins (`BARRIER_TIMEOUT`, 30 s) and gives up with "runTogether: the barrier
+gave up after ... with N of M threads arrived", an `AssertionError` in the failures the tests assert empty. The release is
+still the atomic count alone, as before. A new common class, `ThreadStandInsTest` (not mapped; not a Forager copy; in
+`SHARED_CLASSES`, so it must run on the simulator):
+- "a body that throws is rethrown and leaves no thread running": four threads, one throws; `onThreads` rethrows it, and
+  afterwards no thread named `onThreads-` is alive (JVM: `Thread.getAllStackTraces`; iOS: `Worker.activeWorkers`);
+- "a barrier waiting for a thread that never arrives fails within its timeout": two threads wait for a third never started,
+  timeout 1 s; both give up with the message, in under 10 s, and no thread is left;
+- "a barrier every thread reaches releases them all and runs every body": eight threads, all eight bodies run.
+
+**Run locally (JVM, not evidence):** the three pass, the barrier one in 1.003 s; `:shared:jvmTest` 165 tests, 0 failures.
+**Control (local, JVM):** the deadline check disabled (`if (false && ...)`) in a scratch edit, restored from a saved copy
+and compared byte for byte: the barrier test did not finish in 150 s and was killed, so the check is what ends it. The
+"no thread running" check's control is on iOS, where a Worker not terminated stays in `Worker.activeWorkers`; it was not
+planted (on the JVM a finished thread ends by itself, so the JVM half cannot tell a missing join). Not run on the
+simulator locally (no Mac); CI below.
+
+**Power to catch a missing lock:** the same stand-ins go onto the plant branch, so a run there shows whether the lock tests
+still go red with them.
