@@ -9456,3 +9456,39 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Merged by the planner on -297's word:** `app-return-watch` at 3f64c79 into `app`, 3c4d7a6, tree equal. `app` now pins Forager `pre-main` d3149e27e.
 **Step 1 on iOS now:** the leaves, the shared database, D, G, H (the repositories, the excluded folder) and E. Next: F's iOS half (the pin at Forager `pre-main` 2664a2dcb and the replayed walk compared), then I, J and K.
 **Notes:** Written by the planner session by hand. Next free ID -302.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-302
+**Timestamp:** 2026-12-04T23:09:39Z
+**Continues:** 2026-10-28-301
+**Title:** The owner: F on iOS, I's design (Forager), and J's design start at once
+**The owner's words, 2026-12-04, verbatim choices**, asked what runs next (several at once): **"F on iOS (Recommended)"**, **"I: recording session design"**, **"J: record screen design"** (not chosen: "Promotion decision").
+**Notes:** Written by the planner session by hand. Next free ID -303.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-303
+**Timestamp:** 2026-12-04T23:09:59Z
+**Continues:** 2026-10-28-302
+**Title:** F on iOS: the pins at Forager `pre-main` 2664a2dcb and the seeded replayed walk compared on the JVM and the simulator
+**Change:** on `app-way-back` from `app`.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** T red, C green on all three workflows; the replay's rows within `sameWithin` on both platforms, with per-column maxima; a planted control red.
+**Dispatch-file:** docs/dispatches/2026-12-04-way-back-ios.md (Linden Caliper).
+**Notes:** Written by the planner session by hand. Next free ID -304.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-304
+**Timestamp:** 2026-12-04T23:10:19Z
+**Continues:** 2026-10-28-302, 2026-10-28-245, 2026-10-28-284
+**Title:** The iOS designer's second job: the record screen (J) and the off-track alert (K), a proposal
+**Change:** none to code: a proposal on `design-j1`.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** the proposal with prior art and the owner's questions.
+**Dispatch-file:** docs/dispatches/2026-12-04-design-record-screen.md (Yarrow Legend).
+**Notes:** Written by the planner session by hand. Next free ID -305.
