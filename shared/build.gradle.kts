@@ -150,6 +150,8 @@ kotlin {
                 // Step 1's leaves (RECORD -275): PressureProvider, RecordingHalts and LiveHeight import kotlinx.coroutines.flow.
                 // Named here, as Forager's own build file names it, rather than reached through Room's dependencies.
                 implementation(libs.coroutines.core)
+                // PLANT branch (never merged): ReturnWatch's lock, as app-return-watch's C.
+                implementation(libs.atomicfu)
             }
         }
         // RECORD -272: the iOS tests open the database through the app's own builder file, compiled here too, so the

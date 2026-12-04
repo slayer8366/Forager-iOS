@@ -1,9 +1,11 @@
+# PLANT (never merged; docs/audits/2026-12-04-return-watch-ios.md, section 7): Forager shared-return-watch-revert e52506ffc,
+# the ReturnWatch move with its lock removed (P2) and the dotted part always on course (P1).
 # Forager's shared/ folder, taken in by tools/fetch-shared.sh (the owner, RECORD -234: "Pin file plus fetch script
 # (Recommended)"). The pin is the commit, never a branch; tree is git's id of shared/ at that commit, checked against the
 # files on disk on every build of :shared. This commit is D's merge into pre-main (Forager PR #524, RECORD -2261), whose
 # shared tree equals the unmerged 7e0ec11ec pinned before it (RECORD -282, -284).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=30fb22c9aa2a55f4bcca7f661b8473c7978edabd
+commit=e52506ffce15276b478f52d001532b8bb9900ecf
 path=shared
-tree=1c701b232488d7a0ae7ad4efacef69f5f607805b
+tree=e166fbb30adc3fff63d5ba4ac977ab1996be0884
