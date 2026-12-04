@@ -9430,3 +9430,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The re-review:** `docs/audits/2026-12-04-repositories-ios-rereview.md` on `app-repositories`, 25a3b35, a fresh session on a different model. B1 closed (`ForagerRepositories.kt:68-71` makes, protects and excludes the folder before Room is built; every file in the folder is set at each open; the gate red at T on the old path and green at 18b444e with `forager.db.lck` covered; three controls through the holder); S2, S3, N5 closed; the path move breaks nothing (no build has shipped); no gate loosened. Should-fix: SF1, `DatabaseFileProtection.kt:26` turns a failed folder listing into an empty list silently; SF2, brouter's ios-memory job has no result at e144aa1 or later (no macOS runner).
 **The owner's words, 2026-12-04, verbatim choice:** **"Fix SF1, merge when ios-memory is green (Recommended)"**: the listing throws, with a control; the merge into `app` once the app workflow and brouter's ios-memory both pass (rejected: "Fix SF1, merge without ios-memory", "Merge now").
 **Notes:** Written by the planner session by hand. Next free ID -300.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-300
+**Timestamp:** 2026-12-04T21:17:58Z
+**Continues:** 2026-10-28-299, 2026-10-28-298
+**Title:** H's SF1 fixed; the owner's two conditions met; `app-repositories` merged into `app`
+**SF1:** 931e891 (T: the listing as a patchable call; a control requiring the open to fail), 40e5602 (C: a failed listing throws). Verified by the planner: app run 47418372339 at 40e5602 success. Linden's reading: `ForagerRepositoriesTest` 9 of 9 on the simulator; the control's line "open failed: could not list the database folder".
+**brouter's ios-memory:** run 47394876836 at e144aa1 success on attempt 3, ios-memory included (verified by the planner). brouter.yml has no manual trigger and ignores `app/**` and `docs/**`; nothing outside those paths changed between e144aa1 and the head (`git diff`, read by the planner), so brouter's inputs at the head are e144aa1's.
+**Merged by the planner on -299's word:** `app-repositories` at ee59950 into `app`, d5ab5a4, tree equal.
+**Next:** E (`app-return-watch`) merges `origin/app` in, runs all three workflows on the merge, and merges on -297's word.
+**Notes:** Written by the planner session by hand. Next free ID -301.
