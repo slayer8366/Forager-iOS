@@ -27,6 +27,10 @@ internal fun databaseFiles(databasePath: String): List<String> = listOf(database
  * so a recording can keep writing with the screen off. Class A (`Complete`) would stop the writes when the phone locks.
  * On a folder, files created in it later take its class (Apple Platform Security, "Data Protection classes"; not checked
  * on a phone here). Throws with Foundation's error if the attribute cannot be set: never a silent fallback.
+ *
+ * On the simulator the class cannot be read back (report section 8.3: NSFileManager reports no protection key, and the URL
+ * resource value reads class C whatever is set), so what can be checked there is that this call succeeded: the callers
+ * record each path it returned for.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal fun setProtectionClassC(path: String) {
@@ -57,11 +61,13 @@ internal fun excludeFromBackup(path: String) {
 }
 
 /**
- * Sets both on every database file that exists now (the companions exist only while the database is open). Returns the
- * files it set them on.
+ * Sets both on every database file that exists now (the companions exist only while the database is open), adding each
+ * file to [protectionSetOn] once its protection call has succeeded (a failed call throws first).
  */
-internal fun protectDatabaseFiles(databasePath: String): List<String> =
-    databaseFiles(databasePath).filter { NSFileManager.defaultManager.fileExistsAtPath(it) }.onEach {
+internal fun protectDatabaseFiles(databasePath: String, protectionSetOn: MutableSet<String>) {
+    databaseFiles(databasePath).filter { NSFileManager.defaultManager.fileExistsAtPath(it) }.forEach {
         setProtectionClassC(it)
+        protectionSetOn += it
         excludeFromBackup(it)
     }
+}

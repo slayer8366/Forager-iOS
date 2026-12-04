@@ -39,6 +39,11 @@ import platform.Foundation.NSUserDomainMask
 class ForagerRepositories private constructor(
     val databasePath: String,
     val database: ForagerDatabase,
+    /**
+     * Every path (the folder, the database file and its companions) whose class-C call succeeded during [open], for the
+     * simulator gate (report section 8.8; the class itself cannot be read back there).
+     */
+    internal val protectionSetOn: Set<String>,
 ) {
     val tracks: TrackRepository = RoomTrackRepository(database.trackDao())
     val waypoints: WaypointRepository = RoomWaypointRepository(database.waypointDao())
@@ -51,12 +56,15 @@ class ForagerRepositories private constructor(
 
         /** Opens the database at [databasePath] (the app's: [defaultDatabasePath]); its folder must exist. */
         suspend fun open(databasePath: String = defaultDatabasePath()): ForagerRepositories {
-            setProtectionClassC(databasePath.substringBeforeLast('/'))
+            val protectionSetOn = mutableSetOf<String>()
+            val folder = databasePath.substringBeforeLast('/')
+            setProtectionClassC(folder)
+            protectionSetOn += folder
             val database = foragerDatabaseBuilder(databasePath)
                 .addCallback(
                     object : RoomDatabase.Callback() {
                         override suspend fun onOpen(connection: SQLiteConnection) {
-                            protectDatabaseFiles(databasePath)
+                            protectDatabaseFiles(databasePath, protectionSetOn)
                         }
                     },
                 )
@@ -64,12 +72,12 @@ class ForagerRepositories private constructor(
             try {
                 // The first use opens the file; in WAL mode SQLite creates -wal and -shm then (inferred from its design).
                 database.useWriterConnection { it.usePrepared("PRAGMA journal_mode") { s -> s.step() } }
-                protectDatabaseFiles(databasePath)
+                protectDatabaseFiles(databasePath, protectionSetOn)
             } catch (e: Throwable) {
                 database.close()
                 throw e
             }
-            return ForagerRepositories(databasePath, database)
+            return ForagerRepositories(databasePath, database, protectionSetOn.toSet())
         }
 
         @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)

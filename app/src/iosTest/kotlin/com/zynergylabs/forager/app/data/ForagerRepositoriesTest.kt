@@ -16,7 +16,6 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.test.runTest
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileProtectionComplete
-import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSFileProtectionKey
 import platform.Foundation.NSFileProtectionNone
 import platform.Foundation.NSNumber
@@ -29,9 +28,13 @@ import platform.Foundation.NSURLIsExcludedFromBackupKey
 
 /**
  * The holder on the iOS simulator (dispatch 2026-12-04-repositories-ios-build; RECORD -288, -289, -291): a write through the
- * shared repositories, then the gate, which reads both attributes back from the database file and its `-wal` and `-shm`:
- * protection class C, and excluded from backup (the owner's privacy feature, RECORD -289). Two controls, each with one of
- * the two left off, must be refused by the same gate. Every reading is printed on a `FILES` line.
+ * shared repositories, then the gate on the database file and its `-wal` and `-shm`:
+ * - **excluded from backup** (the owner's privacy feature, RECORD -289), read back from each file;
+ * - **protection class C**: the set call succeeded on each file (the holder's record). The class itself cannot be read
+ *   back on the simulator (report section 8.3), so the planner's option (b): the URL resource value is printed as
+ *   recorded, "constant on the simulator; not evidence", and the read-back is a device check.
+ * Two controls, each with one of the two skipped, must each be refused by its own check and only by it. Every reading is
+ * printed on a `FILES` line.
  */
 @OptIn(ExperimentalForeignApi::class)
 class ForagerRepositoriesTest {
@@ -50,7 +53,7 @@ class ForagerRepositoriesTest {
             assertEquals(1, read.excludedPointCount)
             assertEquals(ORIGIN.id, read.originWaypointId)
             assertEquals(listOf(ORIGIN), repositories.waypoints.getForTrack(TRACK).getOrThrow())
-            assertEquals(emptyList(), gate("holder after a write", path), "the gate refused the holder's files")
+            assertEquals(emptyList(), gate("holder after a write", path, repositories.protectionSetOn), "the gate refused the holder's files")
         } finally {
             repositories.close()
         }
@@ -61,7 +64,7 @@ class ForagerRepositoriesTest {
         try {
             repositories.tracks.end(TRACK, T0 + 9_000L).getOrThrow()
             assertEquals(T0 + 9_000L, repositories.tracks.getById(TRACK).getOrThrow()?.endedAtEpochMillis)
-            assertEquals(emptyList(), gate("holder after reopening and a write", path), "the gate refused the reopened files")
+            assertEquals(emptyList(), gate("holder after reopening and a write", path, repositories.protectionSetOn), "the gate refused the reopened files")
         } finally {
             repositories.close()
         }
@@ -76,31 +79,41 @@ class ForagerRepositoriesTest {
         val repositories = ForagerRepositories.open()
         try {
             repositories.waypoints.save(ORIGIN.copy(trackId = null, designation = null)).getOrThrow()
-            assertEquals(emptyList(), gate("default path after a write", path), "the gate refused the app's own files")
+            assertEquals(emptyList(), gate("default path after a write", path, repositories.protectionSetOn), "the gate refused the app's own files")
             val folder = path.substringBeforeLast('/')
-            val folderClass = protectionOf(folder)
-            println("FILES ${platform()} default path folder: protection=$folderClass")
-            assertEquals(NSFileProtectionCompleteUntilFirstUserAuthentication, folderClass, "the folder's protection class")
+            println("FILES ${platform()} default path folder: protection-set=${folder in repositories.protectionSetOn} ${recordedUrlProtection(folder)}")
+            assertTrue(folder in repositories.protectionSetOn, "the class-C call on the folder $folder succeeded")
         } finally {
             repositories.close()
             databaseFiles(path).forEach { NSFileManager.defaultManager.removeItemAtPath(it, null) }
         }
     }
 
-    /** Control: the exclusion set, the protection class not. The gate must refuse every file for its protection only. */
+    /**
+     * Control: the exclusion set, the protection call skipped. The gate must refuse every file by its "set succeeded" check,
+     * and only by it (the exclusion check passes).
+     */
     @Test
-    fun controlTheGateRefusesFilesWithoutTheProtectionClass() = runTest {
+    fun controlTheGateRefusesFilesWhoseProtectionWasNotSet() = runTest {
+        val protectionSetOn = mutableSetOf<String>()
         val path = writtenWithout(freshFolder("no-protection") + "/forager.db") { excludeFromBackup(it) }
-        val problems = gate("control, no protection class set", path)
-        assertEquals(databaseFiles(path).map { "$it: protection is ${protectionOf(it)}, not class C" }, problems)
+        val problems = gate("control, protection call skipped", path, protectionSetOn)
+        assertEquals(databaseFiles(path).map { "$it: no successful class-C call recorded" }, problems)
     }
 
-    /** Control: the protection class set, the exclusion not. The gate must refuse every file for its exclusion only. */
+    /**
+     * Control: the protection call made and recorded, the exclusion skipped. The gate must refuse every file by its
+     * exclusion read-back, and only by it.
+     */
     @Test
     fun controlTheGateRefusesFilesNotExcludedFromBackup() = runTest {
-        val path = writtenWithout(freshFolder("no-exclusion") + "/forager.db") { setProtectionClassC(it) }
-        val problems = gate("control, no backup exclusion set", path)
-        assertEquals(databaseFiles(path).map { "$it: excluded from backup is ${excludedOf(it)}, not true" }, problems)
+        val protectionSetOn = mutableSetOf<String>()
+        val path = writtenWithout(freshFolder("no-exclusion") + "/forager.db") {
+            setProtectionClassC(it)
+            protectionSetOn += it
+        }
+        val problems = gate("control, no backup exclusion set", path, protectionSetOn)
+        assertEquals(databaseFiles(path).map { "$it: excluded from backup is false, not true" }, problems)
     }
 
     /**
@@ -122,7 +135,7 @@ class ForagerRepositoriesTest {
             val path = "$folder/$name"
             check(fm.createFileAtPath(path, contents = null, attributes = null)) { "could not create $path" }
             val ok = set(path)
-            println("FILES ${platform()} probe $name: set returned $ok; protection=${protectionOf(path)} url-protection=${urlProtectionOf(path)}")
+            println("FILES ${platform()} probe $name: set returned $ok; protection=${protectionOf(path)} ${recordedUrlProtection(path)}")
         }
     }
 
@@ -149,26 +162,34 @@ class ForagerRepositoriesTest {
         openDatabases.forEach { it.close() }
     }
 
-    /** The gate: every database file present, class C, excluded from backup. Returns the problems, empty when it passes. */
-    private fun gate(what: String, path: String): List<String> {
+    /**
+     * The gate: every database file present, its class-C call recorded as succeeded in [protectionSetOn], and excluded from
+     * backup as read back from the file. Returns the problems, empty when it passes. The protection class as Foundation
+     * reports it is printed only (report section 8.3).
+     */
+    private fun gate(what: String, path: String, protectionSetOn: Set<String>): List<String> {
         val problems = mutableListOf<String>()
         for (file in databaseFiles(path)) {
             val present = NSFileManager.defaultManager.fileExistsAtPath(file)
-            val protection = protectionOf(file)
+            val protectionSet = file in protectionSetOn
             val excluded = excludedOf(file)
             println(
-                "FILES ${platform()} $what: ${file.substringAfterLast('/')} present=$present protection=$protection excluded=$excluded " +
-                    "url-protection=${urlProtectionOf(file)} attribute-keys=${attributeKeysOf(file)}",
+                "FILES ${platform()} $what: ${file.substringAfterLast('/')} present=$present protection-set=$protectionSet " +
+                    "excluded=$excluded ${recordedUrlProtection(file)}",
             )
             if (!present) {
                 problems += "$file: absent"
                 continue
             }
-            if (protection != NSFileProtectionCompleteUntilFirstUserAuthentication) problems += "$file: protection is $protection, not class C"
+            if (!protectionSet) problems += "$file: no successful class-C call recorded"
             if (excluded != true) problems += "$file: excluded from backup is $excluded, not true"
         }
         return problems
     }
+
+    /** Printed, never gated: the planner's label for it (option (b)), so no line reads it as evidence. */
+    private fun recordedUrlProtection(path: String): String =
+        "url-protection=${urlProtectionOf(path)} (constant on the simulator; not evidence)"
 
     private fun protectionOf(path: String): String? =
         NSFileManager.defaultManager.attributesOfItemAtPath(path, null)?.get(NSFileProtectionKey) as String?
@@ -176,10 +197,6 @@ class ForagerRepositoriesTest {
     /** Printed only: the same class read the other way Foundation offers, as a URL resource value. */
     private fun urlProtectionOf(path: String): Any? =
         NSURL.fileURLWithPath(path).resourceValuesForKeys(listOf(NSURLFileProtectionKey), null)?.get(NSURLFileProtectionKey)
-
-    /** Printed only: every attribute key Foundation reports for the file, sorted. */
-    private fun attributeKeysOf(path: String): List<String> =
-        NSFileManager.defaultManager.attributesOfItemAtPath(path, null)?.keys?.map { it.toString() }?.sorted() ?: emptyList()
 
     /** Read from a new NSURL each time, so no cached resource value is read. */
     private fun excludedOf(path: String): Boolean? =
