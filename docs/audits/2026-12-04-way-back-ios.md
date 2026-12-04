@@ -1,0 +1,145 @@
+# F on iOS, the way back at Forager `pre-main` 2664a2dcb and the replayed walk compared: pre-build notes (dispatch `2026-12-04-way-back-ios.md`)
+
+For Linden Caliper. Record: RECORD -301 (E merged; `app` at 3c4d7a6 pins Forager d3149e27e), -302 (the owner, verbatim:
+**"F on iOS (Recommended)"**), -303 (the intent). Read from the remote: the dispatch on `records-after-236`, `RECORD.md`
+-297 to -304, `CLAUDE.md`, the rules dispatches it names (`2026-12-04-repositories-ios-build.md`,
+`2026-12-03-shared-database-ios.md`, `2026-12-02-shared-third-piece-build-ios.md`), my report
+`docs/audits/2026-12-04-repositories-ios.md` (sections 8.1 and 8.7: how the fixture and `AndroidMadeDatabase.kt` were
+pinned and copied), and Forager's `docs/audits/2026-12-04-shared-way-back.md` at 2664a2dcb, sections 1 to 21.
+
+Branch `app-way-back` from `origin/app` 3c4d7a6, in its own worktree (the main checkout is on `app-repositories`). These notes
+are committed before anything else is staged. Every claim is marked read, run locally (Linux, not evidence) or inferred.
+
+## 1. The premises, checked
+
+| Dispatch's premise | Checked at Forager 2664a2dcb | |
+|---|---|---|
+| 2664a2dcb is `pre-main`, Forager RECORD -2284 | `git rev-parse origin/pre-main` = 2664a2dcb8cf…, "Merge pull request #527 from slayer8366/shared-way-back" (read) | holds |
+| the generator `app/src/test/java/.../domain/WayBackReplayWalk.kt`, blob 1b0db8eb…, common Kotlin | blob 1b0db8eb5ee7…; imports only `domain.model` types and `kotlin.math` (read); compiles for the JVM and `iosSimulatorArm64` here (run locally) | holds |
+| the fixture `.../way-back-replay/way-back-replay.tsv`, blob d5eeefe4…, 51 rows, no positions, a `case` column | blob d5eeefe4fc8b…; 6 `#` lines and 51 rows (counted): `aims-at-end` 2, `walk` 42, `no-barometer` 3, `no-usable-points` 1, `one-usable-point` 1, `near-tie` 2; first column `case`, 20 columns (read) | holds |
+| `sameWithin` in the generator's file | `WayBackReplayWalk.sameWithin(expected, actual)`: metres within 1 mm, the speed within one part in a million, `walkingMillis` within `walkingMillisTolerance(speed)`, `climbAllowanceMillis` within 6 ms, all else exactly; returns the first differing column or null (read) | holds |
+
+What moved in Forager between `app`'s pin d3149e27e and 2664a2dcb, outside `docs/` (read, `git diff --name-status -M`): the
+seven way-back files renamed into `shared/src/commonMain` (`ClimbAllowance`, `ComputeTrackStatisticsUseCase`, `PathHome`,
+`ReturnWalkingTime`, `RouteHome`, `RouteLine`, `TrackHeights`), `app/compose-stability-shared.conf`, and the two replay test
+files and the fixture added. No Android test of the seven changed (`git diff --stat` over `app/src/test/.../domain/` shows
+only the two replay files).
+
+## 2. The pins, and what moves in each
+
+| Pin file | From (d3149e27e) | To (2664a2dcb) |
+|---|---|---|
+| `shared/forager.pin` | `shared` tree ff198e3c | tree **445fcf37** (the seven files added; Forager's section 21) |
+| `shared/forager-schemas.pin` | schemas tree c16a3d47 | the same tree, commit only |
+| `shared/forager-fixture.pin` | fixture folder tree a12bf027, `forager-emulator.db` sha256 f835ed4c…c463 | the same tree and file, commit only |
+| `shared/forager-replay.pin` (new) | none | `app/src/test/resources/fixtures/way-back-replay`, tree **412378c1**, `file=way-back-replay.tsv`, `sha256=8fe21782…fe8c` (computed here from blob d5eeefe4) |
+
+## 3. The build
+
+- **The fixture.** `:shared:fetchForagerReplay` does what `:shared:fetchForagerFixture` does, through one Gradle function
+  for both (`registerPinnedFixture` in `shared/build.gradle.kts`; the existing task's messages unchanged): the pin must name
+  `forager.pin`'s commit, the folder is fetched by `tools/fetch-shared.sh` and refused unless it is the pinned tree, and the
+  file is refused unless its SHA-256 is the pin's. The JVM and simulator test tasks depend on it; `generateSchemaPaths`
+  writes `FORAGER_REPLAY_PATH` beside the fixture's path. `tools/shared-fixture-pin-control.sh` takes the pin and task as
+  optional arguments, so the same two controls (another commit; a wrong SHA-256) run on the replay pin in shared-linux.
+- **The generator**, `shared/src/commonTest/.../domain/WayBackReplayWalk.kt`, byte for byte Forager's at the pin. A new
+  shared-linux step fetches Forager's file at `forager.pin`'s commit with `tools/fetch-android-tests.sh` and compares it with
+  `cmp`, as `AndroidMadeDatabase.kt` is held; its control, the copy with `SEED` moved by one, must differ.
+- **`WayBackReplayComparisonTest`** (commonTest, so on the JVM and the simulator): reads Android's file through
+  `readTextFile` (a small `expect`/`actual`: `java.io.File` on the JVM, `NSData` on iOS); requires the computed header (seed,
+  point count, `walkDigest`, `nearTieDigest`, columns) to equal Android's, the same row count, and every row accepted by
+  `sameWithin`. It prints `REPLAY` lines: per column the largest difference (the numeric columns) or how many rows differ
+  (the exact ones); each near-tie row's route and `routeMeters` beside Android's; the near-tie's two sides' margin as
+  computed on that platform. shared.yml records the lines in both jobs (not gating; the test gates).
+
+## 4. The way back's own tests copied
+
+Scanned at 2664a2dcb for names Kotlin/Native refuses (`, ( ) % & ? # * @ $ | ~ {`) and for JVM-only uses (read):
+
+| Android class | Tests | Renamed | JVM-only, and its stand-in | Tests only moved code |
+|---|---|---|---|---|
+| `ClimbAllowanceTest` | 5 | 3 | none; its helper `ClimbWalks` uses `wayhome.Ground` | yes, with the helpers below |
+| `ClimbAllowanceCostTest` | 1 | 1 | `System.nanoTime` (`monotonicNanos`), `"%.1f".format` (`formatFixed`), the existing stand-ins | yes; measures, asserts no time |
+| `ComputeTrackStatisticsUseCaseTest` | 11 | 5 | none | yes |
+| `PathHomeTest` | 11 | 5 | none | yes |
+| `RouteLineTest` | 5 | 5 | `Math.toRadians` (`jdkToRadians`) | yes |
+| `TrackHeightsTest` | 5 | 3 | none | yes |
+| `ReturnWalkingTimeTest` | 12 | 3 | none | yes |
+| `ReturnWalkingTimeAlongTest` | 2 | 1 | none | yes |
+| `RouteHomeTest` | 12 | 9 | `Math.toRadians` (`jdkToRadians`) | yes |
+| `BarometricHeightTest` | 14 | 2 | none | yes now: the leaves left it uncopied because it called `:app`'s `trackHeights`, `smoothedGpsHeights` and `ComputeTrackStatisticsUseCase` (their report, section 2), all in `shared/` at the pin |
+
+79 tests, 37 renamed: each name has its refused characters removed and nothing else changed; JUnit 4's message-first
+assertions reordered to kotlin.test's message-last form with the same tolerances (by a script that refused any call it
+could not decide; one flagged, `assertEquals(30.0, …, ElevationHysteresis.THRESHOLD_METERS)`, is expected-actual-delta and
+kept); `Math.toRadians` and the two timing calls replaced as above; every other line as Forager's. 79 rows in
+`shared/test-map.tsv`, all ten classes complete. The helpers: `ClimbWalks.kt` copied byte for byte (held by the same CI
+step as the generator), and `domain/wayhome/Ground.kt` holding only the lines of Forager's `Ground` it uses (`BASE`,
+`perDegree`, `at`), since the rest of `WayHomeFakes.kt` names `:app` types and `java.io.File`.
+
+Not copied: Forager's `WayBackReplayTest` (it reads the fixture through the JVM class loader and writes `app/build/`;
+its checks are of Android's file and of `sameWithin` itself, the same code here byte for byte, already run on Android).
+`SundownWatch*`, `WayHome*` and other tests that reach the seven through `:app` code.
+
+Run locally (Linux, not evidence), with the pins at 2664a2dcb: `:shared:jvmTest` 244 tests, 0 failures (165 before plus 79);
+the replay on the JVM 51 rows, all 51 identical to Android's text, every largest difference 0, the near-tie's route
+`60,58,56,54,28,49,48,34,36,42,0` as Android's; `:shared:compileTestKotlinIosSimulatorArm64` compiles; the map's name gate
+(226 names in 26 classes at 2664a2dcb) and the new byte-for-byte step and its control OK; both pin controls refuse.
+
+## 5. The planted control
+
+**Not a pin at Forager's revert.** Forager's `shared-way-back-revert` e9e501623 (P1 the hop band's hysteresis, P2 the
+lookahead's start; read) is cut from the move 46807420d, before section 20's change: its generator is the old one (blob
+941f6ff3, no `case` column, no `nearTieWalk`) and its fixture the old 19-column file (blob 0926f52b). Pinned here, the
+comparison test would not compile against it, or every row would be refused on its column count, not on P1 or P2; and the
+build refuses a replay pin at another commit than `forager.pin`. No revert exists from 2664a2dcb, and nothing is written to
+Forager.
+
+**A planted row here**, on `app-way-back-plant` from C, one commit, never merged: in `WayBackReplayComparisonTest`, Android's
+first near-tie row (row 50) taken with one route index changed, `…,54,28,…` to `…,54,8,…`. It stands for the near-tie
+resolving another way: `sameWithin` tolerates the two sides' sub-millimetre metres but compares the route exactly.
+
+## 6. Predictions (before T is committed)
+
+**T** (everything above, `forager.pin`, `forager-schemas.pin` and `forager-fixture.pin` still at d3149e27e, `forager-replay.pin`
+at 2664a2dcb), predicted red where the change reaches:
+- shared, **shared-linux failure**: the build step stops on "REFUSED: forager-replay.pin names commit 2664a2dcb…, forager.pin
+  d3149e27e…" or on `e:` lines (unresolved `pathHome`, `routeHome`, `returnWalkingTime`, `WayBackClimb`, … in the copies and
+  the generator), whichever Gradle reaches first; the byte-for-byte step FAILED (no `WayBackReplayWalk.kt` at d3149e27e);
+  the replay pin's control 2 FAIL (the commit refusal comes first), control 1 OK; S5's name gate OK (the Android test files
+  are the same at d3149e27e). **shared-ios failure**: `e:` lines in both test compiles, the new classes not run.
+- app: **success** (no `:app` code changes and `:shared`'s main code is unchanged at d3149e27e). brouter: **success**.
+- So T is red on shared only; I read "T red on all three workflows" as red where the change can reach, as in H (8.6).
+
+**C** (the three pins moved to 2664a2dcb), predicted green on all three:
+- shared-linux: both pin controls OK, the generator and `ClimbWalks` "byte for byte", JVM 244 tests 0 failures, REPLAY jvm
+  "identical-to-Android=51", every largest difference 0.
+- shared-ios: on the simulator 241 tests (162 plus 79), 0 failures; every class ran on both; the mapped tests (226) passed
+  on both. **The simulator's rows:** every row accepted by `sameWithin`; every exact column 0 rows differing; the metres
+  columns' largest differences 0 or under 1e-6 m (Apple's `libm` against the JVM's in `GeoDistance` and the barometer's
+  `pow`; the leaves' comparison saw metres within 1e-8 m); the near-tie's route on the simulator the same as Android's,
+  `60,58,56,54,28,49,48,34,36,42,0`, in both near-tie rows (inferred: the two ways differ by about 0.3 mm on the JVM,
+  far above a last bit, and the coincident second pass's equal alternatives are broken by the same heap code).
+  `ClimbAllowanceCostTest` prints its two figures on the simulator.
+- app and brouter: success. A macOS "not acquired by Runner" or a 429 is rerun once.
+
+**The plant**: shared-linux and shared-ios **failure**, in `WayBackReplayComparisonTest` alone, on the JVM and on the
+simulator, with "rows sameWithin refuses (1): [row 50 (near-tie): route: 60,58,56,54,8,49,48,34,36,42,0 and
+60,58,56,54,28,49,48,34,36,42,0]" and REPLAY "rows-differing route=1"; every other test, gate and control green.
+
+## 7. Disclosures (pre-build)
+
+**Confirmed against inferred.** Read: the files, blobs and trees named above; the fixture's rows by case. Run locally, not
+evidence: the JVM suite and replay, the iOS test compile, the gates of section 4. Inferred: everything about the simulator.
+
+**Could not determine.** The simulator's rows, until CI; whether Kotlin/Native's `Double.toString` prints the REPLAY figures
+as the JVM does (display only).
+
+**Premises that were wrong.** None found in the dispatch. Forager's report calls the near-tie margin "about 0.2 mm"; its own
+measure on the JVM here is about 0.3 mm (still under the 1 mm tolerance, still above a last bit).
+
+**Decided beyond the dispatch's words.** A fourth pin file for the replay, with the same one-commit rule and a SHA-256 I
+computed (Forager publishes the blob id, not a SHA-256); one Gradle function for both fixture fetches; the trimmed `Ground`;
+`BarometricHeightTest` and `ClimbAllowanceCostTest` copied; `WayBackReplayTest` not copied; the plant as a planted row
+(section 5); the REPLAY lines recorded rather than compared JVM against simulator by a script (each side is compared with
+Android's by `sameWithin` in the test itself).
