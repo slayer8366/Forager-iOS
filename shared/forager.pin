@@ -4,8 +4,10 @@
 # shared tree equals the unmerged 7e0ec11ec pinned before it (RECORD -282, -284).
 # H (RECORD -290, -291): Forager pre-main 163efcecd, the merge of shared-repositories (PR #525, Forager RECORD -2273),
 # whose shared tree eaed8b35 equals the unmerged 28db252c5 pinned before it: the repositories moved into shared/.
+# E (RECORD -294): Forager pre-main d3149e27e, the merge of shared-return-watch (PR #526, Forager RECORD -2275): ReturnWatch
+# and ReturnTrail added to shared/, tree ff198e3c; the schemas and fixture folders unchanged (c16a3d47, a12bf027).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=163efcecd51c6360547e2ac0ac2485d9fda59c79
+commit=d3149e27ed15dcd19371539737575d5244d5c45d
 path=shared
-tree=eaed8b350fccfa6c84358019fc42b87947c9199e
+tree=ff198e3c0685a2d1a88c837c3df506d3fa0d69ae
