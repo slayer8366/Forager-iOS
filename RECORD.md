@@ -9208,3 +9208,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** fixes from a `simctl` route in order; the denial path; background reception for some minutes; the plist checked; the shared rule applied once D is pinned.
 **Dispatch-file:** docs/dispatches/2026-12-03-location-adapter-ios.md (Plumb Ledger).
 **Notes:** Written by the planner session by hand. Next free ID -282.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-282
+**Timestamp:** 2026-12-04T01:48:16Z
+**Continues:** 2026-10-28-281, 2026-10-28-245
+**Title:** G, first part: plist keys, the Core Location wrapper and its simulator tests; a collector freed by Kotlin/Native found and held; the prompt words approved
+**Branch:** `app-location`: 605b888 (pre-build report), 332210d (the build), 8d23fca (two fixes), 99c9ebe and 0d25ef2 (results). Report `docs/audits/2026-12-03-location-adapter-ios.md` (Plumb Ledger).
+**What the planner verified from CI:** app run 47239428350 on 332210d failure; app run 47243803635 on 8d23fca success; its app-bundle job printed "G: denied DENIED" and "G: completed". Brouter 47239428467 still running at writing.
+**Plumb's findings, not re-derived:** 223 fixes from the `simctl` route in order (37 foreground, 8 inactive, 178 background over 178.3 s, largest gap 1.02 s), every timestamp with milliseconds, accuracy 5 m; the generated and built plists carry both keys, a control with either removed fails; 12 wrapper tests on the simulator. Two problems found and fixed: a test binary cannot set `allowsBackgroundLocationUpdates` without the background mode (the test's manager now records it); Kotlin/Native's garbage collector freed a live collection because Core Location holds its delegate weakly (the wrapper now holds each live collection; a control shows an unheld one is collected). Simulator-checked.
+**The prompt words, drafted by the planner from Android's (-245, "Planner drafts (Recommended)"); the owner's words, 2026-12-03, verbatim choice:** **"Record and find the way back"**: "Forager uses your location to record your track and show you the way back, including while the screen is off during a recording." (rejected: "Short, like Android", "Mention the map too").
+**Remaining for G, on D's pin:** the adapter implementing the shared `LocationTracker` through the shared rule (`CORE_LOCATION` and `CORE_LOCATION_COARSE`, timestamps rounded down, Forager RECORD -2258); what a wrapper `Failed` becomes; the words placed in `iosApp/project.yml`.
+**Notes:** Written by the planner session by hand. Next free ID -283.
