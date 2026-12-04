@@ -22,7 +22,7 @@ import kotlin.math.roundToLong
  * the altitude meaningless). [timestampEpochMillis] keeps the platform's milliseconds: rounding to whole seconds is the
  * shared rule's, for passing fixes only.
  */
-data class CoreLocationFix(
+data class CoreLocationReading(
     val lat: Double,
     val lng: Double,
     val altitudeMeters: Double?,
@@ -39,7 +39,7 @@ data class CoreLocationFix(
 
 /** What the wrapper's flow carries. */
 sealed interface CoreLocationEvent {
-    data class Fix(val fix: CoreLocationFix) : CoreLocationEvent
+    data class Fix(val fix: CoreLocationReading) : CoreLocationEvent
 
     /** Location is not authorized: emitted once, and the flow then completes (Android's `PermissionDenied` contract). */
     data class Denied(val authorization: LocationAuthorization) : CoreLocationEvent
@@ -78,11 +78,11 @@ enum class LocationAuthorization {
  * are invalid", R-1 section 3.3). Android has no counterpart; the wrapper counts and logs every such drop.
  */
 @OptIn(ExperimentalForeignApi::class)
-fun CLLocation.toCoreLocationFix(): CoreLocationFix? {
+fun CLLocation.toCoreLocationReading(): CoreLocationReading? {
     if (horizontalAccuracy < 0.0) return null
     val (lat, lng) = coordinate.useContents { latitude to longitude }
     val verticalValid = verticalAccuracy > 0.0
-    return CoreLocationFix(
+    return CoreLocationReading(
         lat = lat,
         lng = lng,
         altitudeMeters = if (verticalValid) altitude else null,

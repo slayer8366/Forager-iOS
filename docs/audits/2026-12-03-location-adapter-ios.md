@@ -230,3 +230,16 @@ adapter. Also the planner's words for `NSLocationWhenInUseUsageDescription` (a m
   (Android's `LocationManager` holds its listener; Core Location does not hold its delegate).
 - Decided beyond the dispatch's words: the companion's hold, an internal switch on it for the control test, and the 15 s
   alive line in the harness.
+
+## 8. The owner's prompt words placed; the app-side type renamed (RECORD -282, Forager RECORD -2258)
+
+- **The words.** RECORD -282, the owner's verbatim choice **"Record and find the way back"**: "Forager uses your location to
+  record your track and show you the way back, including while the screen is off during a recording." Placed in
+  `iosApp/project.yml` in place of the placeholder. app.yml's plist step now requires that exact string in the generated
+  and the built Info.plist, with a third control (the words without their final full stop must fail).
+- **The rename.** D names its shared rule's file `CoreLocationFix.kt` (Forager RECORD -2258). To avoid two files of that
+  name in one framework, the app-side raw type and file are now `CoreLocationReading` (`CoreLocationReading.kt`,
+  `CLLocation.toCoreLocationReading()`); nothing else changed. Sections 2 and 7 above keep the old name as written then.
+- **D's decisions, read for the adapter (Forager RECORD -2258):** `CORE_LOCATION` at or under 20 m, `CORE_LOCATION_COARSE`
+  over it (may not act), timestamps rounded down to the whole second, a negative or NaN accuracy gives no fix. The wrapper
+  already drops a negative horizontal accuracy; a NaN reaches the rule, which refuses it. Still waiting on D's pin.

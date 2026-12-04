@@ -46,7 +46,7 @@ object LocationRun {
         }
     }
 
-    private fun fixLine(n: Int, f: CoreLocationFix): String = listOf(
+    private fun fixLine(n: Int, f: CoreLocationReading): String = listOf(
         "G: fix", n, stateName(UIApplication.sharedApplication.applicationState),
         (NSDate().timeIntervalSince1970 * 1000.0).toLong(), f.timestampEpochMillis, f.lat, f.lng,
         f.horizontalAccuracyMeters, f.verticalAccuracyMeters, f.altitudeMeters, f.speedMetersPerSecond,

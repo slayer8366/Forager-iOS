@@ -88,7 +88,7 @@ class CoreLocationWrapperTest {
     @Test
     fun mappingKeepsMillisecondsAndEveryReportedField() {
         val fix = location(1_796_256_008.987, verticalAccuracy = 3.0, altitude = 41.5, speedAccuracy = 0.5,
-            courseAccuracy = 10.0).toCoreLocationFix()!!
+            courseAccuracy = 10.0).toCoreLocationReading()!!
         assertEquals(1_796_256_008_987L, fix.timestampEpochMillis)
         assertEquals(40.78, fix.lat)
         assertEquals(-73.968, fix.lng)
@@ -104,7 +104,7 @@ class CoreLocationWrapperTest {
     @Test
     fun appleInvalidMarkersBecomeNull() {
         val fix = location(1_000.5, verticalAccuracy = 0.0, altitude = 12.0, speed = -1.0, speedAccuracy = -1.0,
-            course = -1.0, courseAccuracy = -1.0).toCoreLocationFix()!!
+            course = -1.0, courseAccuracy = -1.0).toCoreLocationReading()!!
         assertEquals(null, fix.altitudeMeters)
         assertEquals(null, fix.verticalAccuracyMeters)
         assertEquals(null, fix.speedMetersPerSecond)
@@ -116,7 +116,7 @@ class CoreLocationWrapperTest {
 
     @Test
     fun negativeHorizontalAccuracyIsDropped() {
-        assertEquals(null, location(1_000.0, horizontalAccuracy = -1.0).toCoreLocationFix())
+        assertEquals(null, location(1_000.0, horizontalAccuracy = -1.0).toCoreLocationReading())
     }
 
     @Test

@@ -38,9 +38,10 @@ targets:
         # keys in the built Info.plist.
         UIBackgroundModes:
           - location
-        # PLACEHOLDER (RECORD -245, the owner: "Planner drafts (Recommended)"): the words inside the system prompt are the
-        # planner's to draft from Android's and bring for approval; this text stands until they arrive.
-        NSLocationWhenInUseUsageDescription: "PLACEHOLDER: Forager uses your location to record your track."
+        # The While Using prompt's words: drafted by the planner from Android's (RECORD -245, "Planner drafts
+        # (Recommended)"); the owner's verbatim choice "Record and find the way back" (RECORD -282). app.yml checks the
+        # built Info.plist carries exactly this string.
+        NSLocationWhenInUseUsageDescription: "Forager uses your location to record your track and show you the way back, including while the screen is off during a recording."
     settings:
       base:
         # PLACEHOLDER (RECORD -202): see the comment on CFBundleDisplayName above.

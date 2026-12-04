@@ -115,7 +115,7 @@ internal class CoreLocationDelegate(
     override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
         if (ended) return
         for (location in didUpdateLocations) {
-            val fix = (location as CLLocation).toCoreLocationFix()
+            val fix = (location as CLLocation).toCoreLocationReading()
             if (fix == null) {
                 droppedInvalid++
                 CoreLocationWrapper.log("dropped a fix with negative horizontal accuracy (${location.horizontalAccuracy})")

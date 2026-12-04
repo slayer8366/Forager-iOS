@@ -732,8 +732,11 @@ jobs:
       # The plist: without the location background mode, allowsBackgroundLocationUpdates = true is fatal (Apple). Both the
       # generated Info.plist and the built bundle's must carry it and the While Using prompt's key; the controls (each key
       # removed from a copy) must fail the same check.
-      - name: The location keys in the generated and the built Info.plist, with two controls (G, gating)
+      - name: The location keys in the generated and the built Info.plist, with three controls (G, gating)
         if: ${{ !cancelled() }}
+        env:
+          # The owner's words for the While Using prompt, verbatim choice "Record and find the way back" (RECORD -282).
+          G_PROMPT_WORDS: Forager uses your location to record your track and show you the way back, including while the screen is off during a recording.
         run: |
           APP=build/xcode/Build/Products/Debug-iphonesimulator/ForagerApp.app
           mkdir -p build/g
@@ -742,7 +745,7 @@ jobs:
             plutil -extract UIBackgroundModes json -o - "$f" 2>/dev/null | python3 -I -c 'import json,sys; sys.exit(0 if "location" in json.load(sys.stdin) else 1)' \
               || { echo "  $f: UIBackgroundModes does not hold location"; ok=1; }
             local words; words=$(plutil -extract NSLocationWhenInUseUsageDescription raw -o - "$f" 2>/dev/null || true)
-            [ -n "$words" ] || { echo "  $f: no NSLocationWhenInUseUsageDescription"; ok=1; }
+            [ "$words" = "$G_PROMPT_WORDS" ] || { echo "  $f: NSLocationWhenInUseUsageDescription is '$words', not the owner's words"; ok=1; }
             return $ok
           }
           fail=0
@@ -756,6 +759,11 @@ jobs:
             if check "build/g/control-$key.plist"; then echo "FAIL: the control without $key passed the check"; fail=1
             else echo "OK: the control without $key failed the check"; fi
           done
+          # The third control: the words changed by one character must fail.
+          cp "$APP/Info.plist" build/g/control-words.plist
+          plutil -replace NSLocationWhenInUseUsageDescription -string "${G_PROMPT_WORDS%.}" build/g/control-words.plist
+          if check build/g/control-words.plist; then echo "FAIL: the control with the words changed passed the check"; fail=1
+          else echo "OK: the control with the words changed (final full stop removed) failed the check"; fi
           exit "$fail"
       - name: The checker's self-test (G, gating)
         if: ${{ !cancelled() }}
