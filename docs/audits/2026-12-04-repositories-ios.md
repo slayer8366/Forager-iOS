@@ -221,7 +221,8 @@ red as committed, and how to gate it is not mine to change.
 | 23a1067 | T: the holder, its gate and controls, the fixture's pin, fetch and read, the copy of Forager's values; pins unmoved (predicted red) |
 | a2ce57b | C: `forager.pin` and `forager-schemas.pin` at Forager 28db252c5 (shared tree eaed8b35; schemas tree c16a3d47 unchanged) |
 | f9c37a0 | data: the gate's lines also print the URL resource value and every attribute key |
-| (this commit's parent) | data: a recorded probe of other protection classes on the simulator |
+| ff8e458 | data: a recorded probe of other protection classes on the simulator |
+| 0d7fb4f | re-pin, per the planner: the three pins at Forager `pre-main` 163efcecd, the merge of `shared-repositories` (8.7) |
 | 29ba54b, branch `app-repositories-revert` | planted control, never to merge: the three pins at Forager `shared-repositories-revert` 6abada680 |
 
 What T added (read: the files):
@@ -314,10 +315,28 @@ nothing). I have not changed the gate. Options for the planner, none taken:
 - (b) As (a), with the URL value printed as recorded, not gating, labelled "constant on the simulator".
 - (c) Keep a read-back gate for the class and run it somewhere that enforces data protection (no such runner here).
 
-### 8.5 Not finished when this was written
+### 8.5 brouter
 
-The brouter ios-memory jobs of all three pushes were still running. T's brouter jvm and jvm-production (503) are queued for
-one rerun of failed jobs after its run ends.
+brouter 47284888904 (C) and 47284933356 (planted): every job success. brouter 47284811397 (T): attempt 1 jvm and
+jvm-production failed on the 503 above, ios-smoke and ios-memory success; failed jobs rerun once (attempt 2: jvm-production
+144909827546 success; jvm still running when this was written).
+
+### 8.7 The re-pin to Forager's merge (the planner's message: "pin both pin files to the merge 163efcecd")
+
+Read in Forager: 163efcecd is on `pre-main`; `shared` tree eaed8b35 and the schemas tree c16a3d47 as at 28db252c5; the
+fixture folder tree a12bf027 (a README added), `forager-emulator.db` the same blob (59a461c0). **Not as relayed:** Forager's
+`AndroidMadeDatabase.kt` changed at the merge (blob 1899d1fc to d920b1c3; Forager's review S2): `write` now takes a
+`java.io.File` and checks the `-wal` is empty. Common code cannot name `java.io.File`, so the byte-for-byte copy and the
+read test moved from commonTest to `shared/src/jvmTest/jvmAndIos/kotlin`, compiled into jvmTest and iosTest as platform
+code, with a stand-in `java.io.File` (path, `exists`, `length` over NSFileManager) in iosTest only. All three pin files
+name 163efcecd (`forager-fixture.pin` with tree a12bf027).
+
+Run on 0d7fb4f, against its commit message's prediction: shared 47296215372 **success** (shared-linux 144916304952: the
+copy "is Forager's at 163efcecd..., byte for byte", its control differs, both fixture controls refused, the hash OK;
+shared-ios 144916304455: 17 classes on the simulator and the JVM, 0 failures, REPO lines as on a2ce57b on both). app
+47296215552: app-klibs, app-bundle success; app-framework 144916305033 failure on the same three `ForagerRepositoriesTest`
+cases (8.4), "29 tests completed, 3 failed". **Held.** The planted branch stays at Forager's `shared-repositories-revert`
+6abada680 (cut from 28db252c5, whose `AndroidMadeDatabase.kt` it carries); it was not re-run on the merge.
 
 ### 8.6 Disclosures
 
@@ -330,11 +349,13 @@ present after a write); that Room 3's pool does not close idle connections, so t
 is set); a locked iPhone, and whether a recording keeps writing under class C while locked; a real iCloud or device backup
 leaving the files out (only the key is shown set); Apple's documented inheritance of a folder's class by new files.
 
-**Premises that were wrong.** The simulator gate for the protection class (8.4). Mine: the planted run's `kept=8` (8.2).
+**Premises that were wrong.** The simulator gate for the protection class (8.4). The relay's "the fixture is unchanged"
+held for the file, but the values file beside the test changed and needed a JVM-only type (8.7). Mine: the planted run's
+`kept=8` (8.2).
 
 **Decided beyond the dispatch's words.** A third pin file for the fixture, with the same one-commit rule as the schemas'
 pin, and its hash checked in Gradle rather than in the test; Forager's `AndroidMadeDatabase.kt` copied byte for byte and
 held to Forager's by a CI comparison, rather than values retyped; the test unmapped in `test-map.tsv` (its Android class
 has three Robolectric-only tests, and the map requires every one); the holder throws when an attribute cannot be set; the
-attributes set in Room's `onOpen` and again after the first use; the two data commits after C; brouter predicted green
+attributes set in Room's `onOpen` and again after the first use; the two data commits after C; the `jvmAndIos` folder and the iosTest `java.io.File` stand-in (8.7); brouter predicted green
 on T, where "T red on all three workflows" was read as red where the change can reach.
