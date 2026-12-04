@@ -9382,3 +9382,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-04, verbatim choice:** **"Excluded subfolder (Recommended)"**: the database in its own folder (for example `Application Support/Database/`) with the folder itself excluded, so every file SQLite or Room creates in it is excluded from the moment it exists; the gate lists the folder and requires the folder and every file inside excluded, with a planted stray-file control (rejected: "Same path, cover every file").
 **Then:** S1 is answered by the folder; S2, S3 and the stand-in fixed with it; the merge into `app` once a re-review of the fix finds nothing blocking (-293).
 **Notes:** Written by the planner session by hand. Next free ID -296.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-296
+**Timestamp:** 2026-12-04T19:53:39Z
+**Continues:** 2026-10-28-294
+**Title:** E on iOS: `ReturnWatch`'s tests on the JVM and the simulator, the many-caller test red without the lock on the simulator
+**Commits on `app-return-watch`** (from `app-repositories` da9c381): 06b53e6 (pre-build report), 9ebed18 (T: four test classes copied, 37 map rows, thread helpers on `Worker` and `kotlin.concurrent.thread`, a framework-header gate), c0a1690 (C: the three pins at Forager `pre-main` d3149e27e; atomicfu 0.33.0 in `:shared`), 2f8962a (evidence). Plant `app-return-watch-revert` 7c91851 (cut from `app`, pinned at Forager's lock-removed plant e52506ffc), never merged.
+**What the planner verified from CI:** on c0a1690 shared 47391591684 and app 47391591701 success; the plant's shared run 47391802866 failure. Plumb's readings, not re-derived: on the simulator 159 tests, 0 failures with the lock; without it 157 tests, 4 failed, cleanly (the kept-points test "a feeder threw: kotlin.ArrayIndexOutOfBoundsException", the alert test "Expected <1>, actual <2>", the two-thread test, the toggling test with a `ConcurrentModificationException`). atomicfu's Kotlin/Native lock is an owner-thread lock and re-entrant.
+**Planner's note:** atomicfu 0.33.0 here against Forager's 0.28.0; the lock's source file is identical across both (Plumb's reading).
+**Order:** H (`app-repositories`) is not merged (its privacy fix is in progress, -295); E merges after it, `origin/app` merged in first; an independent review of E before that.
+**Notes:** Written by the planner session by hand. Next free ID -297.
