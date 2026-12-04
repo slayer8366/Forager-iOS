@@ -26,7 +26,8 @@ on:
     # ci-cache-app-only added for the save-only-on-app change (RECORD -266), so the app runs on that branch.
     # app-shared-db added for the shared database (RECORD -269, dispatch 2026-12-03-shared-database-ios).
     # app-shared-leaves added for step 1's leaves (RECORD -275, dispatch 2026-12-03-shared-leaves-ios).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves]
+    # app-location added for step 1's G, the Core Location adapter (RECORD -281, dispatch 2026-12-03-location-adapter-ios).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -45,6 +46,8 @@ on:
       - 'tools/fetch-shared.sh'
       # RECORD -273: the step that strips MapLibre Native's SQLite from the framework.
       - 'tools/strip-maplibre-sqlite.sh'
+      # RECORD -281: the G steps' reader of the app's stdout.
+      - 'tools/g-location-check.py'
 
 permissions:
   contents: read
@@ -297,6 +300,22 @@ jobs:
           echo "Recorded, not gating: the framework's binary, in bytes: $(stat -f%z "$BIN" 2>/dev/null || echo absent)"
           [ "$fail" = 0 ] && echo "OK: the framework carries ForagerDatabase, its generated constructor and implementation, Room, and the bundled SQLite"
           exit "$fail"
+      # G (RECORD -281; docs/audits/2026-12-03-location-adapter-ios.md, section 3): the Core Location wrapper's tests on
+      # the simulator, after the framework's gates so those run first and unchanged. Gradle picks the simulator device.
+      - name: The Core Location wrapper's and the shared LocationTracker adapter's tests on the iOS simulator (G, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain :app:iosSimulatorArm64Test 2>&1 | tee build/app-ios-tests.log
+      - name: Gating - the wrapper's and the adapter's test classes ran on the iOS simulator, and their XML (G)
+        if: ${{ !cancelled() }}
+        run: |
+          shopt -s nullglob
+          for f in app/build/test-results/iosSimulatorArm64Test/*.xml; do echo "== $f"; cat "$f"; done
+          python3 tools/junit-counts.py app/build/test-results/iosSimulatorArm64Test || true
+          python3 tools/junit-ran.py --simulator app/build/test-results/iosSimulatorArm64Test \
+            com.zynergylabs.forager.app.location.CoreLocationWrapperTest \
+            com.zynergylabs.forager.app.location.IosLocationTrackerTest
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |
@@ -709,6 +728,151 @@ jobs:
           xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'process == "ForagerApp"' > build/a1-3/a2-local-sim-log.txt 2>&1 || true
           wc -l build/a1-3/a2-local-sim-log.txt
           tail -40 build/a1-3/a2-local-sim-log.txt
+      # G (RECORD -281; docs/audits/2026-12-03-location-adapter-ios.md, section 3), after every A1 and A2 step so those run
+      # first and unchanged, on the bundle this job built and the simulator it booted. Simulator-checked.
+      # The plist: without the location background mode, allowsBackgroundLocationUpdates = true is fatal (Apple). Both the
+      # generated Info.plist and the built bundle's must carry it and the While Using prompt's key; the controls (each key
+      # removed from a copy) must fail the same check.
+      - name: The location keys in the generated and the built Info.plist, with three controls (G, gating)
+        if: ${{ !cancelled() }}
+        env:
+          # The owner's words for the While Using prompt, verbatim choice "Record and find the way back" (RECORD -282).
+          G_PROMPT_WORDS: Forager uses your location to record your track and show you the way back, including while the screen is off during a recording.
+        run: |
+          APP=build/xcode/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          mkdir -p build/g
+          check() {
+            local f=$1 ok=0
+            plutil -extract UIBackgroundModes json -o - "$f" 2>/dev/null | python3 -I -c 'import json,sys; sys.exit(0 if "location" in json.load(sys.stdin) else 1)' \
+              || { echo "  $f: UIBackgroundModes does not hold location"; ok=1; }
+            local words; words=$(plutil -extract NSLocationWhenInUseUsageDescription raw -o - "$f" 2>/dev/null || true)
+            [ "$words" = "$G_PROMPT_WORDS" ] || { echo "  $f: NSLocationWhenInUseUsageDescription is '$words', not the owner's words"; ok=1; }
+            return $ok
+          }
+          fail=0
+          for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
+            echo "== $f"; plutil -p "$f" | grep -A3 -E 'UIBackgroundModes|NSLocation' || true
+            if check "$f"; then echo "OK: $f carries both keys"; else echo "FAIL: $f"; fail=1; fi
+          done
+          for key in UIBackgroundModes NSLocationWhenInUseUsageDescription; do
+            cp "$APP/Info.plist" "build/g/control-$key.plist"
+            plutil -remove "$key" "build/g/control-$key.plist"
+            if check "build/g/control-$key.plist"; then echo "FAIL: the control without $key passed the check"; fail=1
+            else echo "OK: the control without $key failed the check"; fi
+          done
+          # The third control: the words changed by one character must fail.
+          cp "$APP/Info.plist" build/g/control-words.plist
+          plutil -replace NSLocationWhenInUseUsageDescription -string "${G_PROMPT_WORDS%.}" build/g/control-words.plist
+          if check build/g/control-words.plist; then echo "FAIL: the control with the words changed passed the check"; fail=1
+          else echo "OK: the control with the words changed (final full stop removed) failed the check"; fi
+          exit "$fail"
+      - name: The checker's self-test (G, gating)
+        if: ${{ !cancelled() }}
+        run: python3 -I tools/g-location-check.py --self-test
+      # While Using granted (the owner: "Nothing extra (Recommended)"), a made-up walk round the Great Lawn in Central Park
+      # (probe A's waypoints) at 1.4 m/s, one update a second; 30 s with the app in front, then Settings opened over it and
+      # 180 s in the background. The background part is not evidence for the background flag (the review's S3, RECORD
+      # -284): the simulator does not suspend a backgrounded app, so the same output would come with the flag off.
+      - name: A simctl route through the wrapper, foreground then background (G)
+        if: ${{ !cancelled() && env.UDID != '' }}
+        timeout-minutes: 8
+        run: |
+          ID=com.zynergylabs.forager.ios.dev
+          OUT="$PWD/build/g/route-stdout.txt"
+          ERR="$PWD/build/g/route-stderr.txt"
+          mkdir -p build/g
+          set -x
+          xcrun simctl privacy "$UDID" grant location "$ID"
+          xcrun simctl location "$UDID" set 40.7800,-73.9680
+          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" g-location
+          set +x
+          for i in $(seq 1 60); do grep -q '^G: launched' "$OUT" 2>/dev/null && break; sleep 1; done
+          sleep 5
+          set -x
+          xcrun simctl location "$UDID" start --speed=1.4 --interval=1 \
+            40.7800,-73.9680 40.7825,-73.9660 40.7835,-73.9640 40.7815,-73.9625 40.7795,-73.9650 40.7800,-73.9680
+          sleep 30
+          python3 -c 'import time;print(f"BACKGROUND at {time.time()*1000:.0f} ms")' | tee build/g/marks.txt
+          xcrun simctl launch "$UDID" com.apple.Preferences
+          sleep 180
+          python3 -c 'import time;print(f"END at {time.time()*1000:.0f} ms")' | tee -a build/g/marks.txt
+          echo "NOTE: the background fixes below are not evidence for the background flag: the simulator does not suspend a backgrounded app"
+          xcrun simctl location "$UDID" clear
+          set +x
+          echo "--- app stdout"; cat "$OUT" 2>/dev/null || echo "(no stdout file)"
+          echo "--- app stderr"; cat "$ERR" 2>/dev/null || echo "(no stderr file)"
+      - name: Gating - fixes and the shared tracker's updates in order, in front and in the background for 150 s or more, no denial or failure (G)
+        if: ${{ !cancelled() && env.UDID != '' }}
+        run: python3 -I tools/g-location-check.py route build/g/route-stdout.txt --min-background-span-s 150 --max-background-gap-s 10
+      # The review's S2 (RECORD -284): a real CLLocationManager's collection cancelled mid-route (g-cancel, after 10 fixes).
+      # Gates: no fix after the cancel line, the wrapper's end line, the delegate released and the hold empty (weak references
+      # cleared after GC.collect()), Core Location's own log showing that manager's delegate called before the cancel and
+      # not more than 1 s after it, and the manager released unless Core Location keeps even a bare manager it ran the same
+      # way (a platform control in the same run; then the manager's release is printed, not gated).
+      - name: A real collection cancelled mid-route (G, the review's S2)
+        if: ${{ !cancelled() && env.UDID != '' }}
+        timeout-minutes: 7
+        run: |
+          ID=com.zynergylabs.forager.ios.dev
+          OUT="$PWD/build/g/cancel-stdout.txt"
+          ERR="$PWD/build/g/cancel-stderr.txt"
+          echo "host time zone: $(date +%Z)"
+          set -x
+          xcrun simctl location "$UDID" set 40.7800,-73.9680
+          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" g-cancel | tee build/g/cancel-launch.txt
+          set +x
+          PID=$(sed -nE "s/^$ID: ([0-9]+)$/\1/p" build/g/cancel-launch.txt)
+          echo "$PID" > build/g/cancel-pid.txt
+          for i in $(seq 1 60); do grep -q '^G: launched' "$OUT" 2>/dev/null && break; sleep 1; done
+          sleep 3
+          set -x
+          xcrun simctl location "$UDID" start --speed=1.4 --interval=1 \
+            40.7800,-73.9680 40.7825,-73.9660 40.7835,-73.9640 40.7815,-73.9625 40.7795,-73.9650 40.7800,-73.9680
+          set +x
+          # The release checks (up to 30 s) and the two platform controls (up to 30 s each) end with 'G: cancel run done';
+          # the route keeps running throughout, so any delegate call after the cancel would land in the log.
+          for i in $(seq 1 180); do grep -q '^G: cancel run done' "$OUT" 2>/dev/null && break; sleep 1; done
+          xcrun simctl location "$UDID" clear
+          xcrun simctl spawn "$UDID" log show --last 6m --style json \
+            --predicate 'process == "ForagerApp" AND eventMessage CONTAINS "invoking #delegate"' > build/g/cancel-log.json 2> build/g/cancel-log.err || true
+          echo "--- app stdout"; cat "$OUT" 2>/dev/null || echo "(no stdout file)"
+          echo "--- app stderr"; cat "$ERR" 2>/dev/null || echo "(no stderr file)"
+          echo "--- log entries: $(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' build/g/cancel-log.json 2>&1)"
+          cat build/g/cancel-log.err
+      - name: Gating - after the cancel no fix, the delegate no longer called, and the manager released (G, the review's S2)
+        if: ${{ !cancelled() && env.UDID != '' }}
+        run: python3 -I tools/g-location-check.py cancel build/g/cancel-stdout.txt build/g/cancel-log.json "$(cat build/g/cancel-pid.txt)"
+      # Permission withdrawn: the wrapper must emit one denial and complete, with no fix.
+      - name: Denied permission, one denial then completion (G)
+        if: ${{ !cancelled() && env.UDID != '' }}
+        timeout-minutes: 3
+        run: |
+          ID=com.zynergylabs.forager.ios.dev
+          OUT="$PWD/build/g/denied-stdout.txt"
+          ERR="$PWD/build/g/denied-stderr.txt"
+          set -x
+          xcrun simctl privacy "$UDID" revoke location "$ID"
+          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" g-location
+          set +x
+          for i in $(seq 1 60); do grep -q '^G: completed' "$OUT" 2>/dev/null && break; sleep 1; done
+          sleep 3
+          echo "--- app stdout"; cat "$OUT" 2>/dev/null || echo "(no stdout file)"
+          echo "--- app stderr"; cat "$ERR" 2>/dev/null || echo "(no stderr file)"
+      - name: Gating - exactly one denial, then completion, and no fix, from the wrapper and from the shared tracker (G)
+        if: ${{ !cancelled() && env.UDID != '' }}
+        run: python3 -I tools/g-location-check.py denied build/g/denied-stdout.txt
+      - name: Printed, not gating - the G launches' simulator log and crash reports
+        if: ${{ !cancelled() && env.UDID != '' }}
+        timeout-minutes: 3
+        run: |
+          xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process == "ForagerApp" AND (subsystem == "com.apple.CoreLocation" OR eventMessage CONTAINS "location")' > build/g/sim-log.txt 2>&1 || true
+          wc -l build/g/sim-log.txt; tail -40 build/g/sim-log.txt
+          ls -la ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i forager || echo "no crash report naming ForagerApp"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: g-location
+          path: build/g/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
