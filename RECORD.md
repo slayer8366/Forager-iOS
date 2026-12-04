@@ -9222,3 +9222,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The prompt words, drafted by the planner from Android's (-245, "Planner drafts (Recommended)"); the owner's words, 2026-12-03, verbatim choice:** **"Record and find the way back"**: "Forager uses your location to record your track and show you the way back, including while the screen is off during a recording." (rejected: "Short, like Android", "Mention the map too").
 **Remaining for G, on D's pin:** the adapter implementing the shared `LocationTracker` through the shared rule (`CORE_LOCATION` and `CORE_LOCATION_COARSE`, timestamps rounded down, Forager RECORD -2258); what a wrapper `Failed` becomes; the words placed in `iosApp/project.yml`.
 **Notes:** Written by the planner session by hand. Next free ID -283.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-283
+**Timestamp:** 2026-12-04T02:47:09Z
+**Continues:** 2026-10-28-282, 2026-10-28-281
+**Title:** G finished: the iOS adapter implements the shared `LocationTracker` through D's rule; the prompt words in
+**Commits on `app-location`:** 44a21cd (the owner's words with an exact-string check; the app-side raw type renamed `CoreLocationReading`), 4ad8233 (T: `IosLocationTracker` and its 11 tests, pins unmoved), e92116c (C: both pins at Forager `shared-fix-rule` 7e0ec11ec, shared tree 1c701b23), 9801051 (report section 9).
+**What the planner verified from CI:** T app 47250252985 failure; C app 47250269860 and shared 47250269846 success; `IosLocationTrackerTest` "tests 11, failures 0" on the simulator; "G: tracker denied" then "G: tracker completed". Brouter 47250269935 in progress at writing. Simulator-checked.
+**Plumb's findings, not re-derived:** built `CLLocation`s through the real delegate: 5 m and exactly 20 m pass, 20.000000001 (Float 20f) passes with the adapter and the rule agreeing on the same Float (D's review S3), 20.5 m and +Infinity coarse with milliseconds kept, negative and NaN give no fix; the `simctl` route gave 225 updates, all `CORE_LOCATION`, each timestamp the raw one rounded down, never backwards, 181 s in the background. `Failed`: another Core Location error is logged, nothing emitted, the flow kept open (the interface has no error value; Android ignores provider status the same way).
+**Not shown by a simulator:** the coarse path from Core Location itself (every simulated fix is 5 m); whether 20 m suits an iPhone; a locked iPhone for hours; the real prompt and the blue mark; force-quit, Precise Location off, Low Power Mode.
+**Order of merging, the planner's call:** Forager's D (`shared-fix-rule`) into `pre-main` first; then `app-location` re-pinned to `pre-main`'s merge and merged into `app`, after an independent review, on the owner's word.
+**Notes:** Written by the planner session by hand. Next free ID -284.
