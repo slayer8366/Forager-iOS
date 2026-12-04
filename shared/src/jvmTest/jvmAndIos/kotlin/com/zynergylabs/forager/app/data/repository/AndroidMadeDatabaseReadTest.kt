@@ -14,12 +14,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** Copies the file at [from] to [to], replacing [to]; the platform's own file API. */
-expect fun copyDatabaseFile(from: String, to: String)
-
 /**
  * The shared repositories (Forager's RoomTrackRepository and RoomWaypointRepository, fetched at the pin) on the JVM and the
  * iOS simulator (dispatch 2026-12-04-repositories-ios-build; RECORD -288, -291).
+ *
+ * Not in commonTest: from Forager pre-main 163efcecd, [AndroidMadeDatabase.write] takes a `java.io.File`, which common code
+ * cannot name. This folder (src/jvmTest/jvmAndIos) is compiled into jvmTest and into iosTest (shared/build.gradle.kts), so
+ * each compiles it as platform code: the JDK's class on the JVM, iosTest's stand-in (src/iosTest/kotlin/java/io/File.kt)
+ * on iOS. [copyDatabaseFile] and [readHeaderVersion] are each platform's own (DatabaseFiles.jvm.kt, DatabaseFiles.ios.kt).
  *
  * [AndroidMadeDatabase] is Forager's own file, byte for byte (its app/src/test copy at the pin; shared.yml compares it), so
  * the values written and expected here are Android's. [assertReadsBack] is Forager's `AndroidMadeDatabaseTest.assertReadsBack`
@@ -47,7 +49,7 @@ class AndroidMadeDatabaseReadTest {
         val path = freshDatabasePath("android-made-written.db")
         val database = roomBuilder(path).build()
         try {
-            AndroidMadeDatabase.write(database)
+            AndroidMadeDatabase.write(database, java.io.File(path))
         } finally {
             database.close()
         }
@@ -98,6 +100,3 @@ class AndroidMadeDatabaseReadTest {
     private suspend fun ForagerDatabase.sqliteVersion(): String =
         useReaderConnection { c -> c.usePrepared("SELECT sqlite_version()") { it.step(); it.getText(0) } }
 }
-
-/** Bytes 96 to 99 of the SQLite file at [path], big-endian: "the SQLITE_VERSION_NUMBER of the library that most recently modified the database file". */
-expect fun readHeaderVersion(path: String): Long

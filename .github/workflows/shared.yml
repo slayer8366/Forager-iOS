@@ -205,7 +205,7 @@ jobs:
           mkdir -p "$d"
           printf 'com.zynergylabs.forager.app.data.repository.AndroidMadeDatabase\t-\t-\t-\n' > "$d/map.tsv"
           bash tools/fetch-android-tests.sh shared/forager.pin "$d/map.tsv" "$d/files"
-          here=shared/src/commonTest/kotlin/com/zynergylabs/forager/app/data/repository/AndroidMadeDatabase.kt
+          here=shared/src/jvmTest/jvmAndIos/kotlin/com/zynergylabs/forager/app/data/repository/AndroidMadeDatabase.kt
           there="$d/files/com.zynergylabs.forager.app.data.repository.AndroidMadeDatabase.kt"
           fail=0
           if cmp "$here" "$there"; then

@@ -181,6 +181,12 @@ tasks.matching { it.name == "jvmTest" || it.name == "iosSimulatorArm64Test" }.co
     dependsOn(fetchForagerFixture)
 }
 
+// RECORD -291: Forager's AndroidMadeDatabase.kt (copied byte for byte) names java.io.File from pre-main 163efcecd, which
+// commonTest cannot name, so it and its read test are compiled as platform code in jvmTest and in iosTest, where iosTest
+// has a stand-in java.io.File (src/iosTest/kotlin/java/io/File.kt). The folder is under src/jvmTest, so checkOwnSources
+// allows it.
+val jvmAndIosTest = layout.projectDirectory.dir("src/jvmTest/jvmAndIos/kotlin")
+
 kotlin {
     jvm {
         compilerOptions {
@@ -212,6 +218,10 @@ kotlin {
         // checkOwnSources does not see it, and it is test code here).
         iosTest {
             kotlin.srcDir(rootProject.layout.projectDirectory.dir("app/src/iosDatabase/kotlin"))
+            kotlin.srcDir(jvmAndIosTest)
+        }
+        jvmTest {
+            kotlin.srcDir(jvmAndIosTest)
         }
         commonTest {
             kotlin.srcDir(files(generatedTestPaths).builtBy(generateSchemaPaths))

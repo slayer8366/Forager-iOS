@@ -10,14 +10,14 @@ import platform.posix.memcpy
 
 // AndroidMadeDatabaseReadTest's platform half on iOS (iosTest, so both iOS targets have it).
 @OptIn(ExperimentalForeignApi::class)
-actual fun copyDatabaseFile(from: String, to: String) {
+fun copyDatabaseFile(from: String, to: String) {
     val fm = NSFileManager.defaultManager
     fm.removeItemAtPath(to, null)
     check(fm.copyItemAtPath(from, to, null)) { "could not copy $from to $to" }
 }
 
 @OptIn(ExperimentalForeignApi::class)
-actual fun readHeaderVersion(path: String): Long {
+fun readHeaderVersion(path: String): Long {
     val data = checkNotNull(NSData.dataWithContentsOfFile(path)) { "could not read $path" }
     check(data.length.toLong() >= 100) { "$path is shorter than a SQLite header" }
     val bytes = ByteArray(100)
