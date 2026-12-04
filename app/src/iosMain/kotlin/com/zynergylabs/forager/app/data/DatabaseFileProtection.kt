@@ -20,12 +20,16 @@ import platform.Foundation.NSURLIsExcludedFromBackupKey
  * `.lck`, and anything else put there (the owner, RECORD -295: the database in its own folder). Not a fixed list of names
  * (the review's B1).
  */
-@OptIn(ExperimentalForeignApi::class)
-internal fun filesInDatabaseFolder(databasePath: String): List<String> {
+internal fun filesInDatabaseFolder(databasePath: String, listFolder: (folder: String) -> List<String>? = ::namesInFolder): List<String> {
     val folder = databasePath.substringBeforeLast('/')
-    val names = NSFileManager.defaultManager.contentsOfDirectoryAtPath(folder, null)?.map { it.toString() } ?: emptyList()
+    val names = listFolder(folder) ?: emptyList()
     return names.sorted().map { "$folder/$it" }
 }
+
+/** The names in [folder], or null when Foundation cannot list it. */
+@OptIn(ExperimentalForeignApi::class)
+internal fun namesInFolder(folder: String): List<String>? =
+    NSFileManager.defaultManager.contentsOfDirectoryAtPath(folder, null)?.map { it.toString() }
 
 /**
  * File protection class C, `NSFileProtectionCompleteUntilFirstUserAuthentication`, set explicitly (dispatch
@@ -77,6 +81,7 @@ internal class DatabaseFileCalls(
     val protect: (path: String, record: MutableSet<String>) -> Unit = ::setProtectionClassC,
     val excludeFolder: (path: String) -> Unit = ::excludeFromBackup,
     val excludeFile: (path: String) -> Unit = ::excludeFromBackup,
+    val listFolder: (folder: String) -> List<String>? = ::namesInFolder,
 )
 
 /**
@@ -84,7 +89,7 @@ internal class DatabaseFileCalls(
  * protection record is written only by [DatabaseFileCalls.protect].
  */
 internal fun protectDatabaseFiles(databasePath: String, calls: DatabaseFileCalls, protectionSetOn: MutableSet<String>) {
-    filesInDatabaseFolder(databasePath).forEach {
+    filesInDatabaseFolder(databasePath, calls.listFolder).forEach {
         calls.protect(it, protectionSetOn)
         calls.excludeFile(it)
     }

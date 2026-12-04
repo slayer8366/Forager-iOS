@@ -156,6 +156,21 @@ class ForagerRepositoriesTest {
         }
     }
 
+    /**
+     * Control (the re-review's SF1): the holder with its folder listing replaced by one that fails, as Foundation's does
+     * when it returns no listing. Opening must fail, not carry on with an empty list of files.
+     */
+    @Test
+    fun controlTheHolderFailsToOpenWhenTheFolderCannotBeListed() = runTest {
+        val path = freshFolder("no-listing") + "/forager.db"
+        val failure = runCatching { ForagerRepositories.open(path, DatabaseFileCalls(listFolder = { null })) }
+        failure.getOrNull()?.close()
+        val message = failure.exceptionOrNull()?.message
+        println("FILES ${platform()} control, folder listing fails: open ${if (failure.isSuccess) "succeeded" else "failed: $message"}")
+        assertTrue(failure.isFailure, "the holder opened although the folder could not be listed")
+        assertEquals("could not list the database folder ${path.substringBeforeLast('/')}", message)
+    }
+
     /** Control: the holder with both exclusions replaced by nothing. Refused on the folder and on every file in it. */
     @Test
     fun controlTheHolderWithBothExclusionsSkippedIsRefused() = runTest {
