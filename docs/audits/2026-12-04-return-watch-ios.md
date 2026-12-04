@@ -293,3 +293,23 @@ simulator locally (no Mac); CI below.
 
 **Power to catch a missing lock:** the same stand-ins go onto the plant branch, so a run there shows whether the lock tests
 still go red with them.
+
+### S1 and S2 in CI, and the merge of `app` (simulator-checked)
+
+- **d5ff906** (S1, S2): app 47416281320 success (all four jobs). brouter 47416281388 success. shared 47416281865: attempt 1
+  failed outside this change (shared-linux, Maven Central "Received status code 429" for atomicfu 0.33.0's pom; shared-ios
+  never acquired by a runner); failed jobs rerun once, **attempt 2 success** (shared-linux 145388173960, shared-ios
+  145388174197).
+- **Plant 6860b5a** (the same stand-ins on the plant; power to catch a missing lock): shared 47416256533 **red as before**:
+  simulator (145332654851) "160 tests completed, 4 failed", the same four lock tests ("a feeder threw:
+  kotlin.ArrayIndexOutOfBoundsException", "round 0" and "round 158 ... actual <2>", the `ConcurrentModificationException`),
+  `ThreadStandInsTest` 3 of 3 passed there; JVM 3 failed in both jobs. brouter 47416256485 green at attempt 2 (ios-smoke
+  never acquired at attempt 1).
+- **Merge 45577b8** (`origin/app` d5ab5a4, H, into this branch; no conflict, git merged it unaided; it brings H's
+  `ForagerRepositories` and its test, `DatabaseFileProtection.kt`, `shared/src/iosTest/kotlin/java/io/File.kt`, app.yml's
+  lines and H's reports): shared 47427268203 **success**: JVM 165 tests, 0 failures; simulator 162 tests, 0 failures, "all
+  22 classes ran", `ThreadStandInsTest` 3 of 3 and the four ReturnWatch classes on both; "the 148 mapped tests ran and passed
+  on the JVM and on the iOS simulator". app 47427268315 **success**: "OK: the framework's header declares ReturnWatch";
+  `ForagerRepositoriesTest` 9 of 9 on the simulator, 33 tests in 3 classes. brouter 47427268245: **it ran** (the merge
+  touches `shared/src/iosTest/kotlin/java/io/File.kt`, which brouter.yml does not ignore); attempt 1 ios-memory never
+  acquired, rerun once, **attempt 2 success** (all four jobs).
