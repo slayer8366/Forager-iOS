@@ -2,8 +2,10 @@
 # (Recommended)"). The pin is the commit, never a branch; tree is git's id of shared/ at that commit, checked against the
 # files on disk on every build of :shared. This commit is D's merge into pre-main (Forager PR #524, RECORD -2261), whose
 # shared tree equals the unmerged 7e0ec11ec pinned before it (RECORD -282, -284).
+# H (RECORD -290, -291): Forager shared-repositories 28db252c5, not yet merged into pre-main (Forager RECORD -2269): the
+# track and waypoint repositories moved into shared/, shared tree eaed8b35.
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=30fb22c9aa2a55f4bcca7f661b8473c7978edabd
+commit=28db252c5737593b6132edfb2d5a84121bfe21f3
 path=shared
-tree=1c701b232488d7a0ae7ad4efacef69f5f607805b
+tree=eaed8b350fccfa6c84358019fc42b87947c9199e
