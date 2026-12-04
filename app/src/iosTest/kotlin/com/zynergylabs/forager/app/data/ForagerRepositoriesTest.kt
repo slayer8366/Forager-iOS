@@ -15,12 +15,15 @@ import kotlin.test.assertTrue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.test.runTest
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileProtectionComplete
 import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSFileProtectionKey
+import platform.Foundation.NSFileProtectionNone
 import platform.Foundation.NSNumber
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLFileProtectionComplete
 import platform.Foundation.NSURLFileProtectionKey
 import platform.Foundation.NSURLIsExcludedFromBackupKey
 
@@ -98,6 +101,29 @@ class ForagerRepositoriesTest {
         val path = writtenWithout(freshFolder("no-exclusion") + "/forager.db") { setProtectionClassC(it) }
         val problems = gate("control, no backup exclusion set", path)
         assertEquals(databaseFiles(path).map { "$it: excluded from backup is ${excludedOf(it)}, not true" }, problems)
+    }
+
+    /**
+     * Recorded, not gating (after app run 47288491664, where every file read NSURLFileProtectionCompleteUntilFirstUserAuthentication
+     * as a URL resource value, the control's unset files too, and NSFileManager reported no protection key at all): does
+     * the simulator report a class other than C when one is set? Three scratch files: class A (Complete) and None set by
+     * NSFileManager, class A set as a URL resource value. Prints what each reads back; asserts nothing.
+     */
+    @Test
+    fun recordedTheSimulatorsReadingOfOtherProtectionClasses() {
+        val folder = freshFolder("probe")
+        val fm = NSFileManager.defaultManager
+        val cases = listOf(
+            "complete-by-attributes" to { p: String -> fm.setAttributes(mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionComplete), p, null) },
+            "none-by-attributes" to { p: String -> fm.setAttributes(mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionNone), p, null) },
+            "complete-by-url" to { p: String -> NSURL.fileURLWithPath(p).setResourceValue(NSURLFileProtectionComplete, NSURLFileProtectionKey, null) },
+        )
+        for ((name, set) in cases) {
+            val path = "$folder/$name"
+            check(fm.createFileAtPath(path, contents = null, attributes = null)) { "could not create $path" }
+            val ok = set(path)
+            println("FILES ${platform()} probe $name: set returned $ok; protection=${protectionOf(path)} url-protection=${urlProtectionOf(path)}")
+        }
     }
 
     /**
