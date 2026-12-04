@@ -9492,3 +9492,24 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** the proposal with prior art and the owner's questions.
 **Dispatch-file:** docs/dispatches/2026-12-04-design-record-screen.md (Yarrow Legend).
 **Notes:** Written by the planner session by hand. Next free ID -305.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-305
+**Timestamp:** 2026-12-04T23:54:49Z
+**Continues:** 2026-10-28-304, 2026-10-28-245, 2026-10-28-244
+**Title:** The record screen's proposal (J, K); the owner's nine answers; two of them change Android too
+**The proposal:** `docs/design/2026-12-04-ios-record-screen.md` on `design-j1`, 309b5b3 (Yarrow Legend). It corrects two descriptions of Android in the first proposal: Record and Return are a two-button pill in the draggable map-controls cluster (`TrailheadControls.kt:124`, `CompactMapIconCluster.kt:105-121`), not on the top strip; Android's X ends navigation at once, only the system Back raises "Exit navigation?".
+**The owner's words, 2026-12-04, verbatim choices:**
+1. Placement: **"In the cluster (your ruling)"** (rejected: "Fixed bottom centre", "Top strip").
+2. Stop: **"Confirm from the bottom"** (a sheet: "Stop recording" / "Keep recording"; asked with the note that it would change Android too; rejected: "One tap, as on Android", "Press and hold").
+3. The X while navigating: **"Option 1, but apply to Android also"** (option 1 was "Ask 'Exit navigation?'"; so the X asks on both apps; rejected: "End at once, like Android").
+4. The notification prompt: **"First Record (your ruling)"** (rejected: "First tap on Return").
+5. Precise Location off: **"Ask for precise once"** (iOS's one-time precise prompt, with one more line of approved words; rejected: "Don't start, tell (your ruling)").
+6. The alert's interruption: **"Ordinary (your ruling)"** (rejected: "Time Sensitive").
+7. Telling of silence or a Focus: **"Once, then a standing line (Recommended)"** (rejected: "Every recording", "Standing line only").
+8. The way back before the compass: **"Line, dot, distance (your ruling)"** (rejected: "Compass into step 1").
+9. The new wordings (W1-W7, and the precise prompt's line): **"Planner drafts (your ruling)"** (rejected: "Approve as written", "You write them").
+**Consequence:** answers 2 and 3 change Forager's Android app; they go to Forager as their own piece (Forager RECORD -2288). The planner drafts the wordings for the owner's approval.
+**Notes:** Written by the planner session by hand. Next free ID -306.
