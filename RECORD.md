@@ -9262,3 +9262,26 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Merged by the planner on -284's word:** `app-location` at ada10b6 into `app`, be71542, tree equal.
 **Step 1 on both sides now:** the leaves, the shared database, D (the fix rule and judge) and G (the iOS adapter). Next in R-1's order: E (`ReturnWatch`, its split first), F (the way back), H (the iOS repositories), I (the recording session), J (the screen, with the permission request), K (off track end to end).
 **Notes:** Written by the planner session by hand. Next free ID -286.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-286
+**Timestamp:** 2026-12-04T04:59:02Z
+**Continues:** 2026-10-28-285
+**Title:** The owner: step 1's E and H start in parallel
+**The owner's words, 2026-12-04, verbatim choice:** **"E + H in parallel (Recommended)"**: E, `ReturnWatch` (Forager, RECORD -2263 there), and H, the track and waypoint repositories over the shared database on iOS (rejected: "E then F", "H + I").
+**Notes:** Written by the planner session by hand. Next free ID -287.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-287
+**Timestamp:** 2026-12-04T04:59:22Z
+**Continues:** 2026-10-28-286
+**Title:** H: the track and waypoint repositories on iOS, a pre-build report with the options first
+**Change:** none yet: a report on branch `app-repositories`.
+**Prediction (outcome, planner):** not authored.
+**Finish line:** the report with options (Forager's repositories moved to `:shared`, or iOS's own) and a recommendation, taken to the owner.
+**Dispatch-file:** docs/dispatches/2026-12-04-repositories-ios.md (Linden Caliper).
+**Notes:** Written by the planner session by hand. Next free ID -288.
