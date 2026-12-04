@@ -318,8 +318,10 @@ jobs:
             com.zynergylabs.forager.app.location.CoreLocationWrapperTest \
             com.zynergylabs.forager.app.location.IosLocationTrackerTest \
             com.zynergylabs.forager.app.data.ForagerRepositoriesTest
-      # H (RECORD -291): what the holder's gate read back from the database file, -wal and -shm (protection class and backup
-      # exclusion), from the XML. The gate itself is the test's assertions; this only prints the readings.
+      # H (RECORD -291, -295): the holder's gate lines from the XML: the database folder and every file in it, by name; the
+      # backup exclusion as read back (each file's own key and the folder's); the protection class only as a record that the
+      # class-C call succeeded, since the simulator cannot read the class back (the URL value printed is constant there, not
+      # evidence). The gate itself is the test's assertions; this step only prints.
       - name: Recorded, not gating - the holder's FILES lines (H)
         if: ${{ !cancelled() }}
         run: grep -h -o 'FILES [a-zA-Z0-9]* [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.data.ForagerRepositoriesTest.xml || echo "no FILES line"

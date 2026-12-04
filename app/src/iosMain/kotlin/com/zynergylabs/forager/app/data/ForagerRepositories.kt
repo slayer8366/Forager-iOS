@@ -55,16 +55,18 @@ class ForagerRepositories private constructor(
         fun defaultDatabasePath(): String = applicationSupportFolder() + "/" + ForagerDatabase.DATABASE_NAME
 
         /** Opens the database at [databasePath] (the app's: [defaultDatabasePath]); its folder must exist. */
-        suspend fun open(databasePath: String = defaultDatabasePath()): ForagerRepositories {
+        suspend fun open(databasePath: String = defaultDatabasePath()): ForagerRepositories = open(databasePath, DatabaseFileCalls())
+
+        /** [open] with the folder and file calls given; the simulator tests replace one at a time (the review's S2). */
+        internal suspend fun open(databasePath: String, calls: DatabaseFileCalls): ForagerRepositories {
             val protectionSetOn = mutableSetOf<String>()
             val folder = databasePath.substringBeforeLast('/')
-            setProtectionClassC(folder)
-            protectionSetOn += folder
+            calls.protect(folder, protectionSetOn)
             val database = foragerDatabaseBuilder(databasePath)
                 .addCallback(
                     object : RoomDatabase.Callback() {
                         override suspend fun onOpen(connection: SQLiteConnection) {
-                            protectDatabaseFiles(databasePath, protectionSetOn)
+                            protectDatabaseFiles(databasePath, calls, protectionSetOn)
                         }
                     },
                 )
@@ -72,7 +74,7 @@ class ForagerRepositories private constructor(
             try {
                 // The first use opens the file; in WAL mode SQLite creates -wal and -shm then (inferred from its design).
                 database.useWriterConnection { it.usePrepared("PRAGMA journal_mode") { s -> s.step() } }
-                protectDatabaseFiles(databasePath, protectionSetOn)
+                protectDatabaseFiles(databasePath, calls, protectionSetOn)
             } catch (e: Throwable) {
                 database.close()
                 throw e

@@ -29,11 +29,12 @@ internal fun databaseFiles(databasePath: String): List<String> = listOf(database
  * on a phone here). Throws with Foundation's error if the attribute cannot be set: never a silent fallback.
  *
  * On the simulator the class cannot be read back (report section 8.3: NSFileManager reports no protection key, and the URL
- * resource value reads class C whatever is set), so what can be checked there is that this call succeeded: the callers
- * record each path it returned for.
+ * resource value reads class C whatever is set), so what can be checked there is that this call succeeded. It adds [path]
+ * to [record] itself, and only after Foundation's call returned success (the review's S2: a caller cannot record a call it
+ * did not make).
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-internal fun setProtectionClassC(path: String) {
+internal fun setProtectionClassC(path: String, record: MutableSet<String>) {
     memScoped {
         val error = alloc<ObjCObjectVar<NSError?>>()
         val ok = NSFileManager.defaultManager.setAttributes(
@@ -42,6 +43,7 @@ internal fun setProtectionClassC(path: String) {
             error = error.ptr,
         )
         if (!ok) throw IllegalStateException("could not set file protection on $path: ${error.value?.localizedDescription}")
+        record += path
     }
 }
 
@@ -61,13 +63,22 @@ internal fun excludeFromBackup(path: String) {
 }
 
 /**
- * Sets both on every database file that exists now (the companions exist only while the database is open), adding each
- * file to [protectionSetOn] once its protection call has succeeded (a failed call throws first).
+ * The calls the holder makes on the database's folder and files. The defaults are the real ones; the simulator tests run
+ * the holder with one of them replaced by a call that does nothing (the review's S2), and the gate must refuse the result.
  */
-internal fun protectDatabaseFiles(databasePath: String, protectionSetOn: MutableSet<String>) {
+internal class DatabaseFileCalls(
+    val protect: (path: String, record: MutableSet<String>) -> Unit = ::setProtectionClassC,
+    val excludeFolder: (path: String) -> Unit = ::excludeFromBackup,
+    val excludeFile: (path: String) -> Unit = ::excludeFromBackup,
+)
+
+/**
+ * Sets both on every database file that exists now (the companions exist only while the database is open). The
+ * protection record is written only by [DatabaseFileCalls.protect].
+ */
+internal fun protectDatabaseFiles(databasePath: String, calls: DatabaseFileCalls, protectionSetOn: MutableSet<String>) {
     databaseFiles(databasePath).filter { NSFileManager.defaultManager.fileExistsAtPath(it) }.forEach {
-        setProtectionClassC(it)
-        protectionSetOn += it
-        excludeFromBackup(it)
+        calls.protect(it, protectionSetOn)
+        calls.excludeFile(it)
     }
 }

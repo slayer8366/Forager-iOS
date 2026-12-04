@@ -13,6 +13,9 @@ class File(val path: String) {
     fun exists(): Boolean = NSFileManager.defaultManager.fileExistsAtPath(path)
 
     @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
-    fun length(): Long =
-        (NSFileManager.defaultManager.attributesOfItemAtPath(path, null)?.get(NSFileSize) as NSNumber?)?.longLongValue ?: 0L
+    /** Throws when Foundation reports no size (the review's N5): a failed read must not pass the caller's "-wal is empty" check. */
+    fun length(): Long {
+        val attributes = checkNotNull(NSFileManager.defaultManager.attributesOfItemAtPath(path, null)) { "no attributes for $path" }
+        return checkNotNull(attributes[NSFileSize] as NSNumber?) { "no size for $path" }.longLongValue
+    }
 }
