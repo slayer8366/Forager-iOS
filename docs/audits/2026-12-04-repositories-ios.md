@@ -424,7 +424,7 @@ and every file inside excluded, with a planted stray-file control.
   app-klibs success; app-bundle not acquired by a runner twice (145257631103, then 145303012327 after one rerun); I stopped
   waiting on it. shared 47394876846 success (both jobs; the N5 stand-in compiles and the fixture still reads back).
   brouter 47394876836: jvm-production success; jvm failed on the same outside "curl: (22) … 503" in `:brouter:msunReference`,
-  rerun once (attempt 2, 145304542871); ios-smoke success on attempt 2; ios-memory not acquired by a runner on attempt 2
+  rerun once (attempt 2, 145304542871: success); ios-smoke success on attempt 2; ios-memory not acquired by a runner on attempt 2
   (145304543541).
 - **C, 18b444e:** app 47395036711 **success** (app-bundle needed one rerun after "not acquired"): app-framework
   145258191037 `ForagerRepositoriesTest` 8 of 8; app-bundle 145309845175, app-klibs, png-region success. shared and
