@@ -1,0 +1,167 @@
+# Step 1's G on iOS: the Core Location adapter, pre-build report (dispatch `2026-12-03-location-adapter-ios.md`, step 1)
+
+Plumb Ledger, coder. Dispatch and RECORD -245, -249, -256, -280, -281 read from `origin/records-after-236` (25d3067).
+Research R-1 sections 3.3, 3.5 and 4 read from `origin/research/step1-recording`. Forager `pre-main` 3ee68aaa5 read through
+the REST API: `domain/LocationTracker.kt`, `domain/FixProvider.kt`, `location/AndroidLocationTracker.kt`,
+`shared/.../NetworkProviderFix.kt`. D's dispatch read on Forager `records-after-173`
+(`prompts/preserved/2026-12-03-05-shared-fix-rule.md`, Forager RECORD -2257). Branch `app-location` from `origin/app`
+a879e0f. This report is pushed before any build, source or test change. Claims are marked (read), (run) or (inferred).
+No coordinate is quoted in prose; the simulated walk is a made-up loop round the Great Lawn in Central Park, New York, as in
+probe A.
+
+## 1. What the interface expects (read, Forager `pre-main` 3ee68aaa5; D not yet written)
+
+- `LocationTracker.fixes: Flow<LocationFix>` (`domain/LocationTracker.kt`). Raw fixes "as the platform reports them,
+  unfiltered and unsampled". A missing permission at collection start: **one `PermissionDenied`, then the flow completes**;
+  permission is checked at each collection start and never again; a caller wanting fixes after a grant starts a new
+  collection.
+- `LocationFix.Update(lat, lng, altitude: Double?, accuracyMeters: Float?, timestampEpochMillis: Long, provider: FixProvider,
+  speedMetersPerSecond: Float? = null, speedAccuracyMetersPerSecond: Float? = null)`. "Not reported" is `null`, never a zero.
+  `provider` has no default ("Must always say", Forager RECORD -558).
+- `FixProvider { GPS, NETWORK, UNKNOWN }`, "only GPS may act". D adds the new value (RECORD -249, "New provider value") and
+  "one shared function for an iOS fix's treatment": accuracy at or under 20 m gives the new value and a timestamp rounded to
+  whole seconds; over it, not allowed to act, milliseconds kept (D's dispatch, Scope).
+- **D's state when this was written (read):** Forager `shared-fix-rule` is at 3ee68aaa5, 0 commits ahead of `pre-main`; D's
+  report does not exist yet. So the new value's name, which value a failing fix carries, the rule function's signature and
+  whether it rounds or floors are all unknown here; nothing below depends on them.
+- Android's tracker (read, `AndroidLocationTracker.kt`) does **not** ask for permission itself: the screen asks; the tracker
+  only checks. Its fixes are delivered on the main looper into a `callbackFlow`, and the registration is removed in
+  `awaitClose`.
+
+## 2. The wrapper's design (before the pin)
+
+Three files in `app/src/iosMain/kotlin/com/zynergylabs/forager/app/location/`, none over about 200 lines (the
+`modular-code` skill):
+
+1. **`CoreLocationFix.kt`: the raw types and the one mapping.** Nothing from `:shared`.
+   - `CoreLocationFix(lat, lng, altitudeMeters: Double?, horizontalAccuracyMeters: Double, verticalAccuracyMeters: Double?,
+     speedMetersPerSecond: Double?, speedAccuracyMetersPerSecond: Double?, courseDegrees: Double?,
+     courseAccuracyDegrees: Double?, timestampEpochMillis: Long, isSimulatedBySoftware: Boolean?)`.
+   - `CoreLocationEvent`: `Fix(fix)`, `Denied(state)`, `Failed(domain, code, description)`.
+   - `LocationAuthorization { NOT_DETERMINED, RESTRICTED, DENIED, WHEN_IN_USE, ALWAYS, UNRECOGNISED }` from
+     `CLAuthorizationStatus`.
+   - `CLLocation.toCoreLocationFix(): CoreLocationFix?`, Apple's invalid markers (R-1 3.3) as `null`: negative speed, speed
+     accuracy, course, course accuracy; vertical accuracy at or under zero makes altitude and vertical accuracy `null`.
+     **A negative horizontal accuracy returns `null`** (Apple: the coordinate is invalid), so that fix is dropped and
+     counted, not emitted. Accuracy is kept as `Double`, as Core Location gives it; the adapter converts to Android's
+     `Float` later.
+   - The timestamp: `timestamp.timeIntervalSince1970 * 1000`, rounded to the nearest millisecond (as probe A printed it).
+     **No rounding to whole seconds here**: that is the shared rule's job on D's pin (RECORD -249), and doing it here too
+     would hide what the rule must see.
+2. **`CoreLocationWrapper.kt`: the delegate and the flow.**
+   - `class CoreLocationWrapper(private val desiredAccuracy: Double = kCLLocationAccuracyBest)` with
+     `val events: Flow<CoreLocationEvent>`: a `callbackFlow`, **`flowOn(Dispatchers.Main)`**, buffered without limit, so no
+     fix is ever dropped by a slow collector.
+   - **Threading:** the `CLLocationManager` is created, configured, started and stopped on the main thread (Kotlin's
+     `Dispatchers.Main` on iOS is the main queue). Core Location calls a delegate on the run loop of the thread that created
+     the manager, so every delegate call is on the main thread too; it only `trySend`s into the channel. The manager holds
+     its delegate weakly, so the flow's scope holds both strongly until `awaitClose`.
+   - **The delegate:** a Kotlin `final class` over `NSObject` implementing `CLLocationManagerDelegateProtocol`, with
+     `locationManager(_:didUpdateLocations:)`, `locationManager(_:didFailWithError:)` and
+     `locationManagerDidChangeAuthorization(_:)`; the two `locationManager` overloads clash in Kotlin, so each carries
+     `@ObjCSignatureOverride`.
+   - **Configuration (R-1 4.1):** `desiredAccuracy` best, `distanceFilter` none, `activityType` fitness,
+     `allowsBackgroundLocationUpdates = true`, `pausesLocationUpdatesAutomatically = false`. Updates are started on the
+     main thread at collection start, which in the app means in the foreground (Apple's condition for background updates).
+     `showsBackgroundLocationIndicator` is not set: it affects only apps with Always (R-1 4.1), and When In Use shows the
+     blue mark by itself ("Blue mark now").
+   - **Authorization, at collection start:** read `manager.authorizationStatus` (iOS 14, the target is 16).
+     `WHEN_IN_USE` or `ALWAYS`: start updates. Anything else, `NOT_DETERMINED` included: **one `Denied(state)` and the flow
+     completes**, Android's contract. The wrapper never asks for permission (Android's tracker does not either); a separate
+     one-line `requestWhenInUseAuthorization()` is offered for the screen that will ask, unused for now.
+   - **Authorization withdrawn mid-collection** (`locationManagerDidChangeAuthorization` to denied or restricted): one
+     `Denied(state)` and completion. Android's interface says nothing about this case; on iOS updates stop anyway, so a
+     silent open stream would be the worse answer. Marked as my decision (section 6).
+   - **Errors:** `kCLErrorLocationUnknown` (code 0) is transient by Apple's description and probe A saw it twice at start
+     (log of run 46998655224, two lines "kCLErrorDomain Code=0"): ignored, counted. `kCLErrorDenied` (code 1): one `Denied`
+     and completion. Any other error: one `Failed(domain, code, description)`, and the flow stays open.
+   - **Stop:** cancelling the collection runs `awaitClose`: `stopUpdatingLocation()`, delegate cleared, on the main thread.
+3. **`LocationRun.kt`: the simulator's evidence harness, behind a launch argument.** `MainViewController` gains one
+   branch: with the launch argument `g-location` it starts collecting the wrapper's events on the main scope and prints one
+   line per event (`G: fix` with the application state, receive time, timestamp with milliseconds and each field;
+   `G: denied <state>`; `G: failed ...`; `G: completed`). Without the argument nothing changes: no location manager is
+   created, so A1's and A2's launches are untouched.
+
+`:app`'s `iosMain` names `kotlinx-coroutines-core` (the catalog's 1.11.0, already `:shared`'s) instead of reaching it
+through Compose; `iosTest` gains `kotlin("test")` and `kotlinx-coroutines-test`.
+
+**The plist (`iosApp/project.yml`, `info.properties`):** `UIBackgroundModes: [location]` and
+`NSLocationWhenInUseUsageDescription`. The words inside system prompts are the planner's to draft (RECORD -245, "Planner
+drafts"), so the value is a marked placeholder until the planner sends them. No Always key ("Nothing extra").
+
+## 3. What CI can show (simulator-checked only)
+
+**Commands (read, probe A's log of run 46998655224, `xcrun simctl help location`):** `set`, `clear`, `list`, `run
+<scenario>`, and `start [--speed=] [--distance=|--interval=] <lat,lon> ...` (or `-` for waypoints on stdin). **There is no
+accuracy flag**, and probe A saw horizontal accuracy 5 m on every fix (RECORD -256). So a `simctl` route cannot carry a
+failing fix; the rule's failing path is shown later by tests that build `CLLocation`s with chosen accuracies and feed them
+through the wrapper's mapping.
+
+**Steps added to `app.yml`, job `app-bundle`, after every existing step, on the bundle that job already builds:**
+- **The plist (gating):** the generated `iosApp/ForagerApp/Info.plist` and the built bundle's both hold
+  `UIBackgroundModes` with `location` and a non-empty `NSLocationWhenInUseUsageDescription`. **Control:** the same check on
+  a copy with `UIBackgroundModes` removed by `plutil -remove` must exit 1.
+- **The route through the wrapper (gating):** `simctl privacy grant location` (While Using) for the bundle, `simctl location
+  set` to the start, `simctl launch --stdout` with `g-location`, then `simctl location start --speed=1.4 --interval=1` with
+  probe A's six waypoints. About 30 s in the foreground; then `simctl launch` of Settings over the app; then 180 s in the
+  background; then `simctl location clear`. Gates: fixes in the foreground and in the background; every fix's timestamp
+  later than the one before (in order); fixes in the background spanning at least 150 s of their own timestamps, with no gap
+  over 10 s; no `G: denied`, no `G: failed`.
+- **Denial (gating):** `simctl privacy revoke location` for the bundle, relaunch with `g-location`: exactly one
+  `G: denied` line, then `G: completed`, and no `G: fix`.
+- **Unit tests (gating), job `app-framework`:** `./gradlew :app:iosSimulatorArm64Test`: the mapping on built `CLLocation`s
+  (each invalid marker to `null`, the negative horizontal accuracy dropped, milliseconds kept), the authorization mapping,
+  and the delegate's calls in order through the flow (fixes in order; denied once then complete; location-unknown ignored;
+  another error as `Failed` with the flow open).
+- Every existing gate in `app.yml`, `shared.yml` and `brouter.yml` as before. `app-location` is added to `app.yml`'s branch
+  list.
+
+**On D's pin (later):** the adapter implementing the shared `LocationTracker` through the shared rule; tests of passing fixes
+(rounded, the new value) and failing ones (milliseconds kept, not allowed to act) on built `CLLocation`s, and the `simctl`
+route through the adapter (every simulated fix passes at 5 m).
+
+## 4. Predictions (inferred unless marked)
+
+1. Both plists carry the two keys; the control exits 1.
+2. With While Using granted, the status the wrapper reads is `WHEN_IN_USE`; fixes arrive about one a second, timestamps
+   strictly increasing, each with a non-zero millisecond part (as probe A, RECORD -256), horizontal accuracy 5, altitude
+   `null` (vertical accuracy -1), `isSimulatedBySoftware` true.
+3. One or two `kCLErrorLocationUnknown` at start, ignored and counted, not emitted.
+4. After Settings opens, the application state reads background and fixes keep arriving for the whole 180 s with no gap over
+   10 s. Probe A showed 47 background fixes in 45 s under Always; I expect the same under While Using with the background
+   mode, since Apple says When In Use continues in the background while location services are active (R-1 4.1).
+5. After `privacy revoke location`, the status is `DENIED` (not `NOT_DETERMINED`): one `G: denied DENIED`, `G: completed`,
+   no fix. Less sure of this one (60 %): `revoke` may instead reset to not determined, which the wrapper also reports as one
+   denial, so the gate holds either way and the printed state says which.
+6. The test binary `:app` links on the simulator with MapLibre Native and both SQLites in it (65 %): the framework's link
+   printed duplicate-symbol warnings, not errors, before the strip (RECORD -273); the strip does not run on test binaries.
+   If it fails, I report it and move the wrapper's tests, not the SQLite arrangement.
+7. Every existing gate green as before; `app-bundle` takes about 5 minutes longer.
+
+## 5. What a simulator cannot show (for the report, unchanged by any run)
+
+A locked iPhone for hours; a real iPhone's accuracy, cold start, canopy or indoors; how often fixes come when still; the real
+permission prompt and its words; the blue mark itself; a force-quit (with When In Use the system does not relaunch the app);
+Precise Location off; Low Power Mode. The simulator's background is "Settings in front", not a locked screen.
+
+## 6. Disclosures
+
+**Confirmed against inferred.** Read: the files and logs named above. Run: nothing yet (pre-build). Inferred: every
+prediction; that a delegate written in Kotlin receives Core Location's calls (R-1 4.2 says the same, from the interop rules,
+with no Core Location example).
+
+**Could not determine.** D's new provider value, its rule's signature, and which value a failing fix carries (D has no
+commits). Whether `simctl privacy revoke` gives denied or not determined (prediction 5). Whether the test binary links
+(prediction 6).
+
+**Premises that were wrong.** None found. One note: the dispatch's "using a route whose accuracy can be varied if `simctl`
+allows it, else say so": `simctl` does not (section 3), so the failing path is shown by built `CLLocation`s.
+
+**Decided beyond the dispatch's words.**
+- Not-determined authorization reported as one denial, the wrapper never asking (Android's split); a separate request
+  function for the screen.
+- Authorization withdrawn mid-collection ends the flow with one denial.
+- Negative horizontal accuracy dropped in the wrapper; location-unknown ignored; other errors emitted without ending.
+- The placeholder words for `NSLocationWhenInUseUsageDescription`, until the planner drafts them.
+- The evidence harness behind a `g-location` launch argument, in the shipped app's code, as A2's `a2-local`.
+- 180 s in the background as "some minutes".
