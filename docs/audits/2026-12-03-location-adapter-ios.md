@@ -208,8 +208,8 @@ ios-smoke success; ios-memory still running when this was written. The 8d23fca p
 
 **Against the predictions (section 4).** 1 held. 2 held (WHEN_IN_USE, about one a second, in order, milliseconds,
 5 m, altitude `null`, simulated true). 3 held. 4 held only after the fix: the first run fell silent in the foreground,
-which I had not predicted at all. 5 held (DENIED). 6 held. 7: `app-bundle` took about 31 to 33 min against its 45 min
-limit; the G steps add about 4.5 min.
+which I had not predicted at all. 5 held (DENIED). 6 held. 7: `app-bundle` took 31.6 min in the first run and 14.8 min in the
+second (the check runs' start and end times), against its 45 min limit; the G steps themselves take about 4.5 min.
 
 **What the simulator cannot show:** as section 5, unchanged. Also: the background here is Settings in front, not a locked
 screen; 3 minutes, not hours; and the collector's GC finding is shown for a Kotlin/Native simulator build, and is not about
