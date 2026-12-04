@@ -1,0 +1,11 @@
+# Forager's Android-made fixture databases (dispatch 2026-12-04-repositories-ios-build; RECORD -288, -290, -291; Forager
+# RECORD -2268, the owner: "Emulator file + Robolectric check (Recommended)"). Fetched by tools/fetch-shared.sh, as
+# forager.pin is, and refused unless the files on disk are the pinned tree. :shared:fetchForagerFixture refuses it unless
+# commit is forager.pin's, and refuses the file named by file= unless its SHA-256 is sha256= (Forager's
+# AndroidMadeDatabaseTest.EMULATOR_SHA256: the file written on an API 37 emulator, Android's own SQLite 3.50.6).
+repository=https://github.com/slayer8366/Forager.git
+commit=28db252c5737593b6132edfb2d5a84121bfe21f3
+path=app/src/test/resources/fixtures/android-made-database
+tree=a6f8d60b5f919de7e5380a516f8bbd0f34401958
+file=forager-emulator.db
+sha256=f835ed4ce3e2015b3e1b50170f7b437cbbfc35607771301634bf901ce940c463

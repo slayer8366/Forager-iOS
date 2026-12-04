@@ -1,0 +1,88 @@
+package com.zynergylabs.forager.app.data
+
+import androidx.room3.RoomDatabase
+import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteConnection
+import com.zynergylabs.forager.app.data.local.ForagerDatabase
+import com.zynergylabs.forager.app.data.local.foragerDatabaseBuilder
+import com.zynergylabs.forager.app.data.repository.RoomTrackRepository
+import com.zynergylabs.forager.app.data.repository.RoomWaypointRepository
+import com.zynergylabs.forager.app.domain.TrackRepository
+import com.zynergylabs.forager.app.domain.WaypointRepository
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.value
+import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSError
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSUserDomainMask
+
+/**
+ * The iOS app's database and the shared repositories over it (dispatch 2026-12-04-repositories-ios-build; RECORD -288 to
+ * -291), as Android's `AppContainer` builds `RoomTrackRepository(database.trackDao())` and
+ * `RoomWaypointRepository(database.waypointDao())`. The repositories are Forager's own, in `:shared` (the owner, RECORD
+ * -288: "Move them to :shared (Recommended)"); nothing here reads or writes a track itself.
+ *
+ * The file is `Library/Application Support/forager.db` ([ForagerDatabase.DATABASE_NAME]): app data hidden from the user
+ * (Apple's File System Programming Guide). [open]:
+ * 1. finds the folder, creating it on first launch, and sets protection class C on it;
+ * 2. builds the database with the app's builder ([foragerDatabaseBuilder]) and a callback that, on every open, sets class C
+ *    and the backup exclusion on the database file and its `-wal` and `-shm`;
+ * 3. opens it at once, then sets both again on all three, so the files SQLite creates during the open are covered before
+ *    any caller writes.
+ * A file whose attribute cannot be set makes [open] throw; the database is closed first.
+ */
+class ForagerRepositories private constructor(
+    val databasePath: String,
+    val database: ForagerDatabase,
+) {
+    val tracks: TrackRepository = RoomTrackRepository(database.trackDao())
+    val waypoints: WaypointRepository = RoomWaypointRepository(database.waypointDao())
+
+    fun close() = database.close()
+
+    companion object {
+        /** `Library/Application Support/forager.db` in the app's container. */
+        fun defaultDatabasePath(): String = applicationSupportFolder() + "/" + ForagerDatabase.DATABASE_NAME
+
+        /** Opens the database at [databasePath] (the app's: [defaultDatabasePath]); its folder must exist. */
+        suspend fun open(databasePath: String = defaultDatabasePath()): ForagerRepositories {
+            setProtectionClassC(databasePath.substringBeforeLast('/'))
+            val database = foragerDatabaseBuilder(databasePath)
+                .addCallback(
+                    object : RoomDatabase.Callback() {
+                        override suspend fun onOpen(connection: SQLiteConnection) {
+                            protectDatabaseFiles(databasePath)
+                        }
+                    },
+                )
+                .build()
+            try {
+                // The first use opens the file; in WAL mode SQLite creates -wal and -shm then (inferred from its design).
+                database.useWriterConnection { it.usePrepared("PRAGMA journal_mode") { s -> s.step() } }
+                protectDatabaseFiles(databasePath)
+            } catch (e: Throwable) {
+                database.close()
+                throw e
+            }
+            return ForagerRepositories(databasePath, database)
+        }
+
+        @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+        private fun applicationSupportFolder(): String = memScoped {
+            val error = alloc<ObjCObjectVar<NSError?>>()
+            val url = NSFileManager.defaultManager.URLForDirectory(
+                directory = NSApplicationSupportDirectory,
+                inDomain = NSUserDomainMask,
+                appropriateForURL = null,
+                create = true,
+                error = error.ptr,
+            )
+            checkNotNull(url?.path) { "no Application Support folder: ${error.value?.localizedDescription}" }
+        }
+    }
+}

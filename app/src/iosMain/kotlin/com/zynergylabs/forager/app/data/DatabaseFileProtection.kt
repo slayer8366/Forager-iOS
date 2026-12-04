@@ -1,0 +1,67 @@
+package com.zynergylabs.forager.app.data
+
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.value
+import platform.Foundation.NSError
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileProtectionCompleteUntilFirstUserAuthentication
+import platform.Foundation.NSFileProtectionKey
+import platform.Foundation.NSNumber
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLIsExcludedFromBackupKey
+
+/**
+ * The database file and its SQLite companions: the file itself, then `-wal` and `-shm` (WAL mode, as Room opens it). The
+ * names come from SQLite's WAL design; `-journal` is not used in WAL mode and is not listed.
+ */
+internal fun databaseFiles(databasePath: String): List<String> = listOf(databasePath, "$databasePath-wal", "$databasePath-shm")
+
+/**
+ * File protection class C, `NSFileProtectionCompleteUntilFirstUserAuthentication`, set explicitly (dispatch
+ * 2026-12-04-repositories-ios-build; RECORD -288): readable and writable while the phone is locked after its first unlock,
+ * so a recording can keep writing with the screen off. Class A (`Complete`) would stop the writes when the phone locks.
+ * On a folder, files created in it later take its class (Apple Platform Security, "Data Protection classes"; not checked
+ * on a phone here). Throws with Foundation's error if the attribute cannot be set: never a silent fallback.
+ */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+internal fun setProtectionClassC(path: String) {
+    memScoped {
+        val error = alloc<ObjCObjectVar<NSError?>>()
+        val ok = NSFileManager.defaultManager.setAttributes(
+            mapOf<Any?, Any?>(NSFileProtectionKey to NSFileProtectionCompleteUntilFirstUserAuthentication),
+            ofItemAtPath = path,
+            error = error.ptr,
+        )
+        if (!ok) throw IllegalStateException("could not set file protection on $path: ${error.value?.localizedDescription}")
+    }
+}
+
+/**
+ * Excludes [path] from iCloud and device backups (`NSURLIsExcludedFromBackupKey`). The owner, RECORD -288: "Exclude from
+ * iCloud backup"; RECORD -289: "That's a privacy feature to not include it in backups". The key is kept with the file
+ * itself, so a file SQLite deletes and creates again (its `-wal` and `-shm` at the last close and the next open) needs it
+ * again: [ForagerRepositories] sets it on every open. Throws with Foundation's error if it cannot be set.
+ */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+internal fun excludeFromBackup(path: String) {
+    memScoped {
+        val error = alloc<ObjCObjectVar<NSError?>>()
+        val ok = NSURL.fileURLWithPath(path).setResourceValue(NSNumber(bool = true), forKey = NSURLIsExcludedFromBackupKey, error = error.ptr)
+        if (!ok) throw IllegalStateException("could not exclude $path from backup: ${error.value?.localizedDescription}")
+    }
+}
+
+/**
+ * Sets both on every database file that exists now (the companions exist only while the database is open). Returns the
+ * files it set them on.
+ */
+internal fun protectDatabaseFiles(databasePath: String): List<String> =
+    databaseFiles(databasePath).filter { NSFileManager.defaultManager.fileExistsAtPath(it) }.onEach {
+        setProtectionClassC(it)
+        excludeFromBackup(it)
+    }
