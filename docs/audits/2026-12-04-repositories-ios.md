@@ -205,3 +205,136 @@ public `runCatchingCancellable` in `shared/`.
 - Section 5's fixture as a Forager change in both options.
 - The explicit class C attribute and its gate, proposed for H's build.
 - No `RECORD.md` edit, no pull request, no build change.
+
+## 8. H built on the pin (dispatch `2026-12-04-repositories-ios-build.md`; RECORD -288 to -291)
+
+Dispatch, RECORD -288 to -291 and Forager's report `docs/audits/2026-12-04-shared-repositories.md` (its `shared-repositories`
+branch, 22c90b6eb) read from the remote. `origin/app` (be71542) was already in `app-repositories`; the merge was a no-op.
+**Outcome: stopped on one wrong premise (8.4).** The shared repositories, the fixture read and the backup exclusion are
+simulator-checked and green; the protection-class half of the attribute gate cannot be made on the simulator, its gate is
+red as committed, and how to gate it is not mine to change.
+
+### 8.1 Commits
+
+| Commit | What |
+|---|---|
+| 23a1067 | T: the holder, its gate and controls, the fixture's pin, fetch and read, the copy of Forager's values; pins unmoved (predicted red) |
+| a2ce57b | C: `forager.pin` and `forager-schemas.pin` at Forager 28db252c5 (shared tree eaed8b35; schemas tree c16a3d47 unchanged) |
+| f9c37a0 | data: the gate's lines also print the URL resource value and every attribute key |
+| (this commit's parent) | data: a recorded probe of other protection classes on the simulator |
+| 29ba54b, branch `app-repositories-revert` | planted control, never to merge: the three pins at Forager `shared-repositories-revert` 6abada680 |
+
+What T added (read: the files):
+- `app/src/iosMain/.../data/ForagerRepositories.kt`: `open()` finds `Library/Application Support` (created on first launch),
+  sets class C on it, builds the database with the app's `foragerDatabaseBuilder` and a Room `onOpen` callback, opens it at
+  once, and sets class C and the backup exclusion on `forager.db`, `-wal` and `-shm` (in the callback and again after the
+  first use); it then builds Forager's `RoomTrackRepository` and `RoomWaypointRepository`. A failed set throws.
+  `DatabaseFileProtection.kt` holds the two setters.
+- `app/src/iosTest/.../data/ForagerRepositoriesTest.kt`: a write through the holder, the gate (every file present, class C,
+  excluded), again after closing and reopening; the default path; two controls, each with one attribute left off.
+- `shared/forager-fixture.pin` (a third pin file; decided beyond the dispatch's "both pin files", 8.6): Forager's
+  `app/src/test/resources/fixtures/android-made-database` at 28db252c5, tree a6f8d60b, `file=forager-emulator.db`,
+  `sha256=f835ed4c...c463`. `:shared:fetchForagerFixture` (in `shared/build.gradle.kts`) refuses a commit other than
+  `forager.pin`'s and a file whose SHA-256 is not the pin's; only the test tasks depend on it.
+  `tools/shared-fixture-pin-control.sh` plants each.
+- `shared/src/commonTest/.../data/repository/AndroidMadeDatabase.kt`: Forager's file at 28db252c5, byte for byte (blob
+  1899d1fc). shared.yml compares it with Forager's at the pin and refuses a copy with `WALK_ENDED_AT` moved by 1 ms.
+- `AndroidMadeDatabaseReadTest` (commonTest, JVM and simulator): the emulator file copied, opened through `roomBuilder` (on iOS
+  the app's builder) and read back exactly as Forager's `assertReadsBack`; the same values written here by
+  `AndroidMadeDatabase.write`, the database closed, reopened and read back the same way. Header bytes 96 to 99 of the copied
+  fixture are asserted to be 3050006.
+- Workflows: `app-repositories` in app.yml's branches, `ForagerRepositoriesTest` in its gate, FILES and REPO lines recorded,
+  the class in `SHARED_CLASSES`, the fixture controls and the copy comparison in shared-linux.
+
+### 8.2 Runs and jobs, against the predictions in the commit messages
+
+**T, 23a1067** (predicted red):
+- shared 47284811328: shared-linux 144878810991 failure: the build step stopped on "REFUSED: forager-fixture.pin names
+  commit 28db252c5..., forager.pin 30fb22c9a..." (no `e:` line: Gradle stopped first; the prediction allowed either);
+  fixture control 1 OK, control 2 FAIL (the commit refusal came first), copy comparison FAILED (no `AndroidMadeDatabase.kt`
+  at 30fb22c9a). shared-ios 144878810587 failure: the `e:` lines "Unresolved reference 'RoomTrackRepository'" and
+  "'RoomWaypointRepository'" in both test files (JVM and simulator compiles) and the refusal. **Held.**
+- app 47284811373: app-klibs 144878810976, app-framework 144878810605, app-bundle 144878811143 failure, each on
+  `ForagerRepositories.kt`: unresolved `repository`, `RoomTrackRepository`, `RoomWaypointRepository`, `WaypointRepository`.
+  **Held.**
+- brouter 47284811397: jvm 144878811772 and jvm-production 144878811567 failed in `:brouter:msunReference` on "curl: (22)
+  The requested URL returned error: 503", an outside download failure before any test (predicted green; not caused by this
+  change, which touches nothing brouter builds); ios-smoke success; ios-memory see 8.5.
+
+**C, a2ce57b** (predicted green):
+- shared 47284889025: **success.** shared-linux 144879058251: "OK: forager-emulator.db is SHA-256 f835ed4c...c463 (249856
+  bytes)"; both fixture controls refused; the copy "is Forager's at 28db252c5..., byte for byte" and its control differs;
+  JVM 125 tests, 0 failures. shared-ios 144879058685: all 17 classes ran on the simulator and the JVM, 0 failures; every
+  existing gate (mapped tests, both comparisons and their controls, KSP 24.json, own sources, schemas pin control) green.
+  REPO lines, identical on both platforms (simulator-checked):
+  `REPO iosSimulatorArm64 fixture (written by SQLite 3050006): sqlite_version=3.50.1 walk points=7 excluded=1 stored=8 kept=7 origin=android-made-origin`
+  and the same for "written here" and for `jvm`. **Held.**
+- app 47284889062: app-klibs 144879059155 and app-bundle 144879059140 **success** (the launch, colour, MapLibre, bundled
+  SQLite, G's location gates as before); app-framework 144879059192 **failure**: the link, MapLibre and "the framework
+  carries ForagerDatabase ... Room, and the bundled SQLite" gates OK; `CoreLocationWrapperTest` 13 and
+  `IosLocationTrackerTest` 11 pass; `ForagerRepositoriesTest` 4 run, 3 fail (8.4). **Missed** for the protection class,
+  as the commit message allowed ("if it reports none ... a finding, not a gate to loosen").
+- brouter 47284888904: jvm, jvm-production and ios-smoke success; ios-memory see 8.5.
+
+**Planted, 29ba54b** (`app-repositories-revert`; app.yml does not run there):
+- shared 47284933321: shared-linux 144879206799 and shared-ios 144879206419 **failure**, and only
+  `AndroidMadeDatabaseReadTest`'s two tests fail, on the JVM ("125 tests completed, 2 failed") and on the simulator ("122
+  tests completed, 2 failed"), each at `assertEquals(walkAsRead, walk)`. REPO lines on both: `walk points=8 excluded=0
+  stored=8 kept=7`. Every other class passes; the fixture checks, their controls and the copy comparison green. **Held,
+  with one miss in my own pre-registered text:** the commit message said `kept=8`; `kept` counts `getFullRecord`'s verdicts,
+  which P1 does not touch (read: `RoomTrackRepository.kt` at 6abada680, `getFullRecord` calls `isNetworkProviderFix`
+  itself), so 7 was right and my prediction line was wrong.
+- brouter 47284933356: jvm, jvm-production, ios-smoke success; ios-memory see 8.5.
+
+### 8.3 What the attribute gate read on the simulator
+
+From app-framework 144879059192 (a2ce57b), 144890884347 (f9c37a0) and 144894797948 (the probe), simulator-checked:
+- **Backup exclusion works and its control bites.** `excluded=true` on `forager.db`, `-wal` and `-shm` after the holder's
+  write, after reopening, and at the default path; `excluded=false` on all three in the control that skipped it.
+- **Default path:** `.../data/Library/Application Support/forager.db` in the simulator device's container; the test passes
+  that assertion.
+- **The protection class cannot be read back.** `NSFileManager.attributesOfItemAtPath` reports no `NSFileProtectionKey` for
+  any file (its keys: `NSFileAppendOnly ... NSFileType`, no protection key), after `setAttributes` returned success. The URL
+  resource value `NSURLFileProtectionKey` reads `NSURLFileProtectionCompleteUntilFirstUserAuthentication` for every file:
+  the holder's, the control's on which no class was set, and the probe's on which class A (`Complete`) or `None` was set,
+  by attributes or as a URL resource value (each set returned true). So on the simulator one reading is absent and the
+  other is the same whatever is set.
+
+### 8.4 The wrong premise, and where this stops
+
+The dispatch: "a simulator gate reading both attributes back from the files after a write, with a control that turns each
+off and is refused". For the protection class, no such gate exists on the simulator (8.3): it can neither pass on the
+holder's files through `NSFileManager` nor be refused on a control through the URL value. The tests are committed as
+written and red (`theHoldersFiles...` and `theAppsDatabase...` refuse "protection is null, not class C";
+`controlTheGateRefusesFilesNotExcludedFromBackup` expects only the exclusion refusals and also sees the protection ones;
+`controlTheGateRefusesFilesWithoutTheProtectionClass` passes, but only because the reading is always absent, so it proves
+nothing). I have not changed the gate. Options for the planner, none taken:
+- (a) The exclusion read back and gated with its control as now; the protection class gated only as "the holder's set call
+  returned success on every file" (what the simulator can show), its read-back moved to the device list.
+- (b) As (a), with the URL value printed as recorded, not gating, labelled "constant on the simulator".
+- (c) Keep a read-back gate for the class and run it somewhere that enforces data protection (no such runner here).
+
+### 8.5 Not finished when this was written
+
+The brouter ios-memory jobs of all three pushes were still running. T's brouter jvm and jvm-production (503) are queued for
+one rerun of failed jobs after its run ends.
+
+### 8.6 Disclosures
+
+**Confirmed against inferred.** Confirmed from CI logs and XML: every run, job, count and line above. Run locally on Linux,
+not evidence: the JVM tests (125, 0 failures) and the iOS test compiles at 28db252c5; the fixture controls. Inferred: that
+SQLite creates `-wal` and `-shm` at the first use in WAL mode and deletes them at the last close (the tests saw all three
+present after a write); that Room 3's pool does not close idle connections, so the files are not recreated while open.
+
+**What the simulator cannot show.** A phone's data protection at all (8.3: the class is not readable, so not even that it
+is set); a locked iPhone, and whether a recording keeps writing under class C while locked; a real iCloud or device backup
+leaving the files out (only the key is shown set); Apple's documented inheritance of a folder's class by new files.
+
+**Premises that were wrong.** The simulator gate for the protection class (8.4). Mine: the planted run's `kept=8` (8.2).
+
+**Decided beyond the dispatch's words.** A third pin file for the fixture, with the same one-commit rule as the schemas'
+pin, and its hash checked in Gradle rather than in the test; Forager's `AndroidMadeDatabase.kt` copied byte for byte and
+held to Forager's by a CI comparison, rather than values retyped; the test unmapped in `test-map.tsv` (its Android class
+has three Robolectric-only tests, and the map requires every one); the holder throws when an attribute cannot be set; the
+attributes set in Room's `onOpen` and again after the first use; the two data commits after C; brouter predicted green
+on T, where "T red on all three workflows" was read as red where the change can reach.
