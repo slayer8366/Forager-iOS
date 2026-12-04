@@ -18,11 +18,12 @@ import platform.Foundation.NSURLIsExcludedFromBackupKey
 /**
  * Every file in the database's own folder now: the database, SQLite's `-wal`, `-shm` and `-journal` when they exist, Room's
  * `.lck`, and anything else put there (the owner, RECORD -295: the database in its own folder). Not a fixed list of names
- * (the review's B1).
+ * (the review's B1). Throws when the folder cannot be listed (the re-review's SF1), so [ForagerRepositories.open] fails.
  */
 internal fun filesInDatabaseFolder(databasePath: String, listFolder: (folder: String) -> List<String>? = ::namesInFolder): List<String> {
     val folder = databasePath.substringBeforeLast('/')
-    val names = listFolder(folder) ?: emptyList()
+    // The re-review's SF1: a listing Foundation cannot give is a failure, never an empty folder.
+    val names = checkNotNull(listFolder(folder)) { "could not list the database folder $folder" }
     return names.sorted().map { "$folder/$it" }
 }
 
