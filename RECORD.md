@@ -9443,3 +9443,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Merged by the planner on -299's word:** `app-repositories` at ee59950 into `app`, d5ab5a4, tree equal.
 **Next:** E (`app-return-watch`) merges `origin/app` in, runs all three workflows on the merge, and merges on -297's word.
 **Notes:** Written by the planner session by hand. Next free ID -301.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-301
+**Timestamp:** 2026-12-04T23:05:52Z
+**Continues:** 2026-10-28-297, 2026-10-28-300
+**Title:** E on iOS: the thread helpers fixed, the report corrected, `app` merged in, green; `app-return-watch` merged into `app`
+**Plumb's commits:** d5ff906 (S1: Workers terminated and threads joined in `finally`, the first throw rethrown after; a 30-second barrier deadline; `ThreadStandInsTest` on both platforms; S2: report section 12 on what the plant carries), 45577b8 (`origin/app` d5ab5a4 merged in, no conflict), 3f64c79 (evidence). Plant `app-return-watch-revert` 6860b5a with the same helpers, never merged.
+**What the planner verified from CI:** on the merge 45577b8 shared 47427268203 and app 47427268315 success, brouter 47427268245 success on attempt 2 (an unacquired runner); the plant's shared run 47416256533 failure. Plumb's readings, not re-derived: on the merge 162 simulator tests and 165 JVM tests, 0 failures; on the plant the simulator still red in the same four lock tests with the new helpers; the barrier's timeout shown locally (with the deadline disabled the test did not finish in 150 s); the "no thread left running" check's own control not planted (disclosed).
+**Merged by the planner on -297's word:** `app-return-watch` at 3f64c79 into `app`, 3c4d7a6, tree equal. `app` now pins Forager `pre-main` d3149e27e.
+**Step 1 on iOS now:** the leaves, the shared database, D, G, H (the repositories, the excluded folder) and E. Next: F's iOS half (the pin at Forager `pre-main` 2664a2dcb and the replayed walk compared), then I, J and K.
+**Notes:** Written by the planner session by hand. Next free ID -302.
