@@ -9285,3 +9285,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Finish line:** the report with options (Forager's repositories moved to `:shared`, or iOS's own) and a recommendation, taken to the owner.
 **Dispatch-file:** docs/dispatches/2026-12-04-repositories-ios.md (Linden Caliper).
 **Notes:** Written by the planner session by hand. Next free ID -288.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-288
+**Timestamp:** 2026-12-04T05:09:07Z
+**Continues:** 2026-10-28-287
+**Title:** H's options answered: the repositories move into Forager's `:shared`; the database excluded from iCloud backup
+**Linden's report:** `docs/audits/2026-12-04-repositories-ios.md` on `app-repositories`, 751aacf (committed with the dispatch's identity per command; the clone has none). Android's repositories compiled unchanged for iOS (local trial, not evidence); a JVM round trip wrote and read back 60 points with the timestamp rule excluding one; the database in `Library/Application Support`, default protection `CompleteUntilFirstUserAuthentication` (keeps working while locked), to be set explicitly and gated.
+**The owner's words, 2026-12-04, verbatim choices:** where the repositories live: **"Move them to :shared (Recommended)"** (Forager moves `RoomTrackRepository`, `RoomWaypointRepository` and `WaypointRepository` into `:shared`, plus a fixture database written by Android's own SQLite for iOS to read; rejected: "iOS writes its own"). The iOS database file and iCloud device backups: **"Exclude from iCloud backup"** (the database marked excluded; tracks stay on the phone and in Forager's own backup files; rejected: "Include in iCloud backup").
+**Next:** Forager's half (RECORD -2266 there); then this repository's H on its pin: the holder, the explicit file protection, the iCloud exclusion, and the Android-made fixture read on the simulator.
+**Notes:** Written by the planner session by hand. Next free ID -289.
