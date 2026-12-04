@@ -16,10 +16,16 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSURLIsExcludedFromBackupKey
 
 /**
- * The database file and its SQLite companions: the file itself, then `-wal` and `-shm` (WAL mode, as Room opens it). The
- * names come from SQLite's WAL design; `-journal` is not used in WAL mode and is not listed.
+ * Every file in the database's own folder now: the database, SQLite's `-wal`, `-shm` and `-journal` when they exist, Room's
+ * `.lck`, and anything else put there (the owner, RECORD -295: the database in its own folder). Not a fixed list of names
+ * (the review's B1).
  */
-internal fun databaseFiles(databasePath: String): List<String> = listOf(databasePath, "$databasePath-wal", "$databasePath-shm")
+@OptIn(ExperimentalForeignApi::class)
+internal fun filesInDatabaseFolder(databasePath: String): List<String> {
+    val folder = databasePath.substringBeforeLast('/')
+    val names = NSFileManager.defaultManager.contentsOfDirectoryAtPath(folder, null)?.map { it.toString() } ?: emptyList()
+    return names.sorted().map { "$folder/$it" }
+}
 
 /**
  * File protection class C, `NSFileProtectionCompleteUntilFirstUserAuthentication`, set explicitly (dispatch
@@ -49,9 +55,10 @@ internal fun setProtectionClassC(path: String, record: MutableSet<String>) {
 
 /**
  * Excludes [path] from iCloud and device backups (`NSURLIsExcludedFromBackupKey`). The owner, RECORD -288: "Exclude from
- * iCloud backup"; RECORD -289: "That's a privacy feature to not include it in backups". The key is kept with the file
- * itself, so a file SQLite deletes and creates again (its `-wal` and `-shm` at the last close and the next open) needs it
- * again: [ForagerRepositories] sets it on every open. Throws with Foundation's error if it cannot be set.
+ * iCloud backup"; RECORD -289: "That's a privacy feature to not include it in backups"; RECORD -295: "Excluded subfolder
+ * (Recommended)". Set on the database's folder before the database is first opened, so every file created in it is covered
+ * by the folder's key from the moment it exists (Apple documents the key on a directory as covering its contents; not
+ * checkable on the simulator), and on each file at every open as well. Throws with Foundation's error if it cannot be set.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal fun excludeFromBackup(path: String) {
@@ -73,11 +80,11 @@ internal class DatabaseFileCalls(
 )
 
 /**
- * Sets both on every database file that exists now (the companions exist only while the database is open). The
+ * Sets both on every file in the database's folder now (the companions exist only while the database is open). The
  * protection record is written only by [DatabaseFileCalls.protect].
  */
 internal fun protectDatabaseFiles(databasePath: String, calls: DatabaseFileCalls, protectionSetOn: MutableSet<String>) {
-    databaseFiles(databasePath).filter { NSFileManager.defaultManager.fileExistsAtPath(it) }.forEach {
+    filesInDatabaseFolder(databasePath).forEach {
         calls.protect(it, protectionSetOn)
         calls.excludeFile(it)
     }

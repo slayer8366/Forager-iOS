@@ -27,13 +27,14 @@ import platform.Foundation.NSUserDomainMask
  * `RoomWaypointRepository(database.waypointDao())`. The repositories are Forager's own, in `:shared` (the owner, RECORD
  * -288: "Move them to :shared (Recommended)"); nothing here reads or writes a track itself.
  *
- * The file is `Library/Application Support/forager.db` ([ForagerDatabase.DATABASE_NAME]): app data hidden from the user
- * (Apple's File System Programming Guide). [open]:
- * 1. finds the folder, creating it on first launch, and sets protection class C on it;
+ * The file is `Library/Application Support/Database/forager.db` ([ForagerDatabase.DATABASE_NAME]): app data hidden from
+ * the user (Apple's File System Programming Guide), in a folder of its own (the owner, RECORD -295: "Excluded subfolder
+ * (Recommended)"). [open]:
+ * 1. creates the folder if it is missing, then sets protection class C on it and excludes it from backup, before the
+ *    database is first opened, so every file SQLite or Room creates in it is covered from the moment it exists;
  * 2. builds the database with the app's builder ([foragerDatabaseBuilder]) and a callback that, on every open, sets class C
- *    and the backup exclusion on the database file and its `-wal` and `-shm`;
- * 3. opens it at once, then sets both again on all three, so the files SQLite creates during the open are covered before
- *    any caller writes.
+ *    and the backup exclusion on every file in the folder as well;
+ * 3. opens it at once, then sets both again on every file in the folder.
  * A file whose attribute cannot be set makes [open] throw; the database is closed first.
  */
 class ForagerRepositories private constructor(
@@ -51,17 +52,22 @@ class ForagerRepositories private constructor(
     fun close() = database.close()
 
     companion object {
-        /** `Library/Application Support/forager.db` in the app's container. */
-        fun defaultDatabasePath(): String = applicationSupportFolder() + "/" + ForagerDatabase.DATABASE_NAME
+        /** The database's own folder, inside `Library/Application Support`. */
+        const val DATABASE_FOLDER = "Database"
 
-        /** Opens the database at [databasePath] (the app's: [defaultDatabasePath]); its folder must exist. */
+        /** `Library/Application Support/Database/forager.db` in the app's container. */
+        fun defaultDatabasePath(): String = applicationSupportFolder() + "/" + DATABASE_FOLDER + "/" + ForagerDatabase.DATABASE_NAME
+
+        /** Opens the database at [databasePath] (the app's: [defaultDatabasePath]), creating its folder if it is missing. */
         suspend fun open(databasePath: String = defaultDatabasePath()): ForagerRepositories = open(databasePath, DatabaseFileCalls())
 
         /** [open] with the folder and file calls given; the simulator tests replace one at a time (the review's S2). */
         internal suspend fun open(databasePath: String, calls: DatabaseFileCalls): ForagerRepositories {
             val protectionSetOn = mutableSetOf<String>()
             val folder = databasePath.substringBeforeLast('/')
+            createFolder(folder)
             calls.protect(folder, protectionSetOn)
+            calls.excludeFolder(folder)
             val database = foragerDatabaseBuilder(databasePath)
                 .addCallback(
                     object : RoomDatabase.Callback() {
@@ -80,6 +86,13 @@ class ForagerRepositories private constructor(
                 throw e
             }
             return ForagerRepositories(databasePath, database, protectionSetOn.toSet())
+        }
+
+        @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+        private fun createFolder(folder: String) = memScoped {
+            val error = alloc<ObjCObjectVar<NSError?>>()
+            val ok = NSFileManager.defaultManager.createDirectoryAtPath(folder, withIntermediateDirectories = true, attributes = null, error = error.ptr)
+            check(ok) { "could not create $folder: ${error.value?.localizedDescription}" }
         }
 
         @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
