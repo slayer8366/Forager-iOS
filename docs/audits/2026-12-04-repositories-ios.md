@@ -393,3 +393,82 @@ three workflows are green on the code at 3dcd97f.
 `NSFileProtectionCompleteUntilFirstUserAuthentication` (by `attributesOfItemAtPath` and by `NSURLFileProtectionKey`), and
 a control file set to another class reads that class; with the phone locked after its first unlock a recording keeps
 writing; an iCloud backup leaves the three files out. None of these is shown here.
+
+### 8.9 The review's B1, S2, S3 and N5, and the owner's excluded folder (RECORD -295)
+
+The review: `docs/audits/2026-12-04-repositories-ios-review.md` (6aeaf4e). The owner, RECORD -295, verbatim choice:
+**"Excluded subfolder (Recommended)"**: the database in its own folder with the folder itself excluded from backup, so every
+file SQLite or Room creates in it is excluded from the moment it exists; the gate lists the folder and requires the folder
+and every file inside excluded, with a planted stray-file control.
+
+**Commits.**
+- **e144aa1, T** (holder not yet moved). S2: `setProtectionClassC(path, record)` adds to the record itself, only after
+  Foundation's call succeeded; the holder takes its calls from `DatabaseFileCalls` (`protect`, `excludeFolder`,
+  `excludeFile`, the real ones by default) and never writes the record. The gate lists the folder: the folder excluded
+  (read back) and class-C-recorded; `forager.db` present; every file printed by name, excluded by its own key or the
+  folder's, and class-C-recorded on it or the folder. It runs after a write, after closing and after reopening. A stray
+  file planted with NSFileManager must pass through the folder; so must the holder with its per-file exclusion patched out.
+  Controls, all through the holder: the protection call patched out; the folder exclusion skipped plus a stray file; both
+  exclusions skipped. S3: app.yml's comment now says what is read back and what is only recorded. N5: the iOS
+  `java.io.File.length()` stand-in throws when Foundation reports no attributes or size.
+- **18b444e, C.** `ForagerRepositories.open` creates the folder if it is missing, then protects and excludes it before the
+  database is built or opened; the default path is `Library/Application Support/Database/forager.db`; at each open (Room's
+  `onOpen` and after the first use) both are set on **every file in the folder** (`filesInDatabaseFolder`), not on a fixed
+  list of names.
+
+**Runs** (macOS arm64 capacity was short: jobs queued about an hour, several "not acquired by Runner"):
+- **T, e144aa1:** app 47394876837, app-framework 145257630477 **failure**, "32 tests completed, 6 failed". Predicted 5 of 8;
+  **a sixth failed too**, `controlTheHolderWithTheFolderExclusionSkippedIsRefused`, because the unchanged holder did not
+  exclude a file I did not predict would be listed: **`forager.db.lck`** (`excluded own=false via-folder=false`). That
+  confirms the review's inferred B1 on the simulator: Room 3 creates the lock file beside the database at the first open.
+  app-klibs success; app-bundle not acquired by a runner twice (145257631103, then 145303012327 after one rerun); I stopped
+  waiting on it. shared 47394876846 success (both jobs; the N5 stand-in compiles and the fixture still reads back).
+  brouter 47394876836: jvm-production success; jvm failed on the same outside "curl: (22) … 503" in `:brouter:msunReference`,
+  rerun once (attempt 2, 145304542871: success); ios-smoke success on attempt 2; ios-memory not acquired by a runner on attempt 2
+  (145304543541).
+- **C, 18b444e:** app 47395036711 **success** (app-bundle needed one rerun after "not acquired"): app-framework
+  145258191037 `ForagerRepositoriesTest` 8 of 8; app-bundle 145309845175, app-klibs, png-region success. shared and
+  brouter did not run (only `app/src/**` changed); their last runs are T's above. FILES lines (simulator-checked):
+  - holder, after a write, after closing and after reopening: folder `excluded=true protection-set=true`; files
+    `forager.db`, `forager.db-shm`, `forager.db-wal`, **`forager.db.lck`** (after closing: `forager.db` and
+    `forager.db.lck` only), each `excluded own=true via-folder=true`;
+  - default path `…/Library/Application Support/Database/forager.db`: the same four files, all excluded both ways;
+  - stray file: `forager.db.stray excluded own=false via-folder=true`, the gate passes; per-file exclusion patched out:
+    every file `own=false via-folder=true`, the gate passes;
+  - control, protection patched out: folder `protection-set=false`, every file `protection-set own=false via-folder=false`,
+    refused by the record checks only;
+  - control, folder exclusion skipped with a stray file: folder `excluded=false`, the four database files `own=true`, the
+    stray `own=false via-folder=false`; refused on the folder and the stray only;
+  - control, both exclusions skipped: folder and every file `false`; refused on the folder and on all four files.
+  **Held.**
+
+**What the simulator cannot show, added to the device list:** that iCloud or a device backup leaves out a file whose own
+key is unset when its folder's key is set (Apple documents a directory's key as covering its contents; the gate counts
+`via-folder` on that documentation, read, not observed); that files created in the folder take its protection class.
+
+**Disclosures.** Confirmed from CI: every line above, and the `.lck` file. Inferred: that no other file than these five
+names appears in normal use (the gate would list it). Premises that were wrong: mine, T's prediction of 5 failures, not 6
+(the `.lck`). Decided beyond the message: the folder name `Database` (the owner's example); the holder applies the per-file
+calls to every file in the folder; the gate counts a file excluded or class-C-recorded through its folder; the positive
+check with the per-file exclusion patched out (the review's S2 mutation run through the holder: covered by the folder, so
+it passes, and the folder-skipped control is what refuses).
+
+### 8.10 The re-review's SF1, and brouter's ios-memory (RECORD -299)
+
+The re-review: `docs/audits/2026-12-04-repositories-ios-rereview.md` (25a3b35), B1 closed, nothing blocking. The owner,
+RECORD -299, verbatim choice: **"Fix SF1, merge when ios-memory is green (Recommended)"**.
+
+- **931e891, T:** the folder listing becomes a `DatabaseFileCalls` call (`listFolder`, default `namesInFolder`, which returns
+  Foundation's listing or null); `controlTheHolderFailsToOpenWhenTheFolderCannotBeListed` opens the holder with
+  `listFolder = { null }` and requires `open` to fail with "could not list the database folder <folder>". app 47418327447,
+  app-framework 145339876665 **failure**, "33 tests completed, 1 failed", that test only, "the holder opened although the
+  folder could not be listed" (FILES line "open succeeded"). **Held.** Its app-bundle was still queued for a runner when I
+  stopped watching it; it is not needed for the result.
+- **40e5602, C:** `filesInDatabaseFolder` throws "could not list the database folder …" on a null listing. app 47418372339
+  **success**: app-framework 145340033172 `ForagerRepositoriesTest` 9 of 9 (FILES line "open failed: could not list the
+  database folder …"), app-bundle 145340033573, app-klibs, png-region. **Held.**
+- **brouter:** `brouter.yml` has no `workflow_dispatch` (its triggers are `push`, outside its ignored paths, and
+  `pull_request`), so I could not start a run on the head and pushed nothing extra. Every commit after e144aa1 changes
+  only `app/src/**` and `docs/**` (`git diff e144aa1 HEAD` outside those paths is empty), which brouter.yml ignores, so its
+  inputs at the head are e144aa1's. Its run there, 47394876836, finished **success** on attempt 3: **ios-memory
+  145337636814 success**, ios-smoke, jvm and jvm-production success.

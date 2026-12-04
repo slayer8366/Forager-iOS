@@ -16,10 +16,21 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSURLIsExcludedFromBackupKey
 
 /**
- * The database file and its SQLite companions: the file itself, then `-wal` and `-shm` (WAL mode, as Room opens it). The
- * names come from SQLite's WAL design; `-journal` is not used in WAL mode and is not listed.
+ * Every file in the database's own folder now: the database, SQLite's `-wal`, `-shm` and `-journal` when they exist, Room's
+ * `.lck`, and anything else put there (the owner, RECORD -295: the database in its own folder). Not a fixed list of names
+ * (the review's B1). Throws when the folder cannot be listed (the re-review's SF1), so [ForagerRepositories.open] fails.
  */
-internal fun databaseFiles(databasePath: String): List<String> = listOf(databasePath, "$databasePath-wal", "$databasePath-shm")
+internal fun filesInDatabaseFolder(databasePath: String, listFolder: (folder: String) -> List<String>? = ::namesInFolder): List<String> {
+    val folder = databasePath.substringBeforeLast('/')
+    // The re-review's SF1: a listing Foundation cannot give is a failure, never an empty folder.
+    val names = checkNotNull(listFolder(folder)) { "could not list the database folder $folder" }
+    return names.sorted().map { "$folder/$it" }
+}
+
+/** The names in [folder], or null when Foundation cannot list it. */
+@OptIn(ExperimentalForeignApi::class)
+internal fun namesInFolder(folder: String): List<String>? =
+    NSFileManager.defaultManager.contentsOfDirectoryAtPath(folder, null)?.map { it.toString() }
 
 /**
  * File protection class C, `NSFileProtectionCompleteUntilFirstUserAuthentication`, set explicitly (dispatch
@@ -29,11 +40,12 @@ internal fun databaseFiles(databasePath: String): List<String> = listOf(database
  * on a phone here). Throws with Foundation's error if the attribute cannot be set: never a silent fallback.
  *
  * On the simulator the class cannot be read back (report section 8.3: NSFileManager reports no protection key, and the URL
- * resource value reads class C whatever is set), so what can be checked there is that this call succeeded: the callers
- * record each path it returned for.
+ * resource value reads class C whatever is set), so what can be checked there is that this call succeeded. It adds [path]
+ * to [record] itself, and only after Foundation's call returned success (the review's S2: a caller cannot record a call it
+ * did not make).
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-internal fun setProtectionClassC(path: String) {
+internal fun setProtectionClassC(path: String, record: MutableSet<String>) {
     memScoped {
         val error = alloc<ObjCObjectVar<NSError?>>()
         val ok = NSFileManager.defaultManager.setAttributes(
@@ -42,14 +54,16 @@ internal fun setProtectionClassC(path: String) {
             error = error.ptr,
         )
         if (!ok) throw IllegalStateException("could not set file protection on $path: ${error.value?.localizedDescription}")
+        record += path
     }
 }
 
 /**
  * Excludes [path] from iCloud and device backups (`NSURLIsExcludedFromBackupKey`). The owner, RECORD -288: "Exclude from
- * iCloud backup"; RECORD -289: "That's a privacy feature to not include it in backups". The key is kept with the file
- * itself, so a file SQLite deletes and creates again (its `-wal` and `-shm` at the last close and the next open) needs it
- * again: [ForagerRepositories] sets it on every open. Throws with Foundation's error if it cannot be set.
+ * iCloud backup"; RECORD -289: "That's a privacy feature to not include it in backups"; RECORD -295: "Excluded subfolder
+ * (Recommended)". Set on the database's folder before the database is first opened, so every file created in it is covered
+ * by the folder's key from the moment it exists (Apple documents the key on a directory as covering its contents; not
+ * checkable on the simulator), and on each file at every open as well. Throws with Foundation's error if it cannot be set.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal fun excludeFromBackup(path: String) {
@@ -61,13 +75,23 @@ internal fun excludeFromBackup(path: String) {
 }
 
 /**
- * Sets both on every database file that exists now (the companions exist only while the database is open), adding each
- * file to [protectionSetOn] once its protection call has succeeded (a failed call throws first).
+ * The calls the holder makes on the database's folder and files. The defaults are the real ones; the simulator tests run
+ * the holder with one of them replaced by a call that does nothing (the review's S2), and the gate must refuse the result.
  */
-internal fun protectDatabaseFiles(databasePath: String, protectionSetOn: MutableSet<String>) {
-    databaseFiles(databasePath).filter { NSFileManager.defaultManager.fileExistsAtPath(it) }.forEach {
-        setProtectionClassC(it)
-        protectionSetOn += it
-        excludeFromBackup(it)
+internal class DatabaseFileCalls(
+    val protect: (path: String, record: MutableSet<String>) -> Unit = ::setProtectionClassC,
+    val excludeFolder: (path: String) -> Unit = ::excludeFromBackup,
+    val excludeFile: (path: String) -> Unit = ::excludeFromBackup,
+    val listFolder: (folder: String) -> List<String>? = ::namesInFolder,
+)
+
+/**
+ * Sets both on every file in the database's folder now (the companions exist only while the database is open). The
+ * protection record is written only by [DatabaseFileCalls.protect].
+ */
+internal fun protectDatabaseFiles(databasePath: String, calls: DatabaseFileCalls, protectionSetOn: MutableSet<String>) {
+    filesInDatabaseFolder(databasePath, calls.listFolder).forEach {
+        calls.protect(it, protectionSetOn)
+        calls.excludeFile(it)
     }
 }
