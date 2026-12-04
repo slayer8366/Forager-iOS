@@ -28,7 +28,8 @@ on:
     # app-shared-leaves added for step 1's leaves (RECORD -275, dispatch 2026-12-03-shared-leaves-ios).
     # app-location added for step 1's G, the Core Location adapter (RECORD -281, dispatch 2026-12-03-location-adapter-ios).
     # app-repositories added for step 1's H, the shared repositories (RECORD -291, dispatch 2026-12-04-repositories-ios-build).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories]
+    # app-return-watch added for step 1's E, ReturnWatch on the pin (RECORD -294, dispatch 2026-12-04-return-watch-ios).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -300,6 +301,19 @@ jobs:
           [ -s build/db-sqlite-unresolved-other.txt ] && { echo "FAIL: the framework leaves _sqlite3_ symbols that nothing in it defines, outside the named omissions"; fail=1; }
           echo "Recorded, not gating: the framework's binary, in bytes: $(stat -f%z "$BIN" 2>/dev/null || echo absent)"
           [ "$fail" = 0 ] && echo "OK: the framework carries ForagerDatabase, its generated constructor and implementation, Room, and the bundled SQLite"
+          exit "$fail"
+      # E (RECORD -294; docs/audits/2026-12-04-return-watch-ios.md): the framework the app links carries the shared
+      # ReturnWatch. Fails unless the header declares it (exported with :shared). The count of atomicfu SynchronizedObject
+      # symbols is printed, not gated: kotlinx.coroutines' native code uses that class too, so it is there without ReturnWatch.
+      - name: ReturnWatch in the framework (E, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          H=app/build/bin/iosSimulatorArm64/debugFramework/ForagerApp.framework/Headers/ForagerApp.h
+          fail=0
+          grep -nE '@interface ForagerAppReturnWatch(State)?\b' "$H" || true
+          grep -qE '@interface ForagerAppReturnWatch\b' "$H" || { echo "FAIL: the header declares no ReturnWatch class"; fail=1; }
+          echo "Recorded, not gating: nm lines naming kotlinx.atomicfu.locks.SynchronizedObject: $(grep -c 'kotlinx\.atomicfu\.locks\.SynchronizedObject' build/db-framework-nm.txt || true)"
+          [ "$fail" = 0 ] && echo "OK: the framework's header declares ReturnWatch"
           exit "$fail"
       # G (RECORD -281; docs/audits/2026-12-03-location-adapter-ios.md, section 3): the Core Location wrapper's tests on
       # the simulator, after the framework's gates so those run first and unchanged. Gradle picks the simulator device.
