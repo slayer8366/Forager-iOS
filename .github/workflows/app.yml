@@ -302,19 +302,20 @@ jobs:
           exit "$fail"
       # G (RECORD -281; docs/audits/2026-12-03-location-adapter-ios.md, section 3): the Core Location wrapper's tests on
       # the simulator, after the framework's gates so those run first and unchanged. Gradle picks the simulator device.
-      - name: The Core Location wrapper's tests on the iOS simulator (G, gating)
+      - name: The Core Location wrapper's and the shared LocationTracker adapter's tests on the iOS simulator (G, gating)
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           ./gradlew --no-daemon --console=plain :app:iosSimulatorArm64Test 2>&1 | tee build/app-ios-tests.log
-      - name: Gating - the wrapper's test class ran on the iOS simulator, and its XML (G)
+      - name: Gating - the wrapper's and the adapter's test classes ran on the iOS simulator, and their XML (G)
         if: ${{ !cancelled() }}
         run: |
           shopt -s nullglob
           for f in app/build/test-results/iosSimulatorArm64Test/*.xml; do echo "== $f"; cat "$f"; done
           python3 tools/junit-counts.py app/build/test-results/iosSimulatorArm64Test || true
           python3 tools/junit-ran.py --simulator app/build/test-results/iosSimulatorArm64Test \
-            com.zynergylabs.forager.app.location.CoreLocationWrapperTest
+            com.zynergylabs.forager.app.location.CoreLocationWrapperTest \
+            com.zynergylabs.forager.app.location.IosLocationTrackerTest
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |
@@ -798,7 +799,7 @@ jobs:
           set +x
           echo "--- app stdout"; cat "$OUT" 2>/dev/null || echo "(no stdout file)"
           echo "--- app stderr"; cat "$ERR" 2>/dev/null || echo "(no stderr file)"
-      - name: Gating - fixes in order, in front and in the background for 150 s or more, no denial or failure (G)
+      - name: Gating - fixes and the shared tracker's updates in order, in front and in the background for 150 s or more, no denial or failure (G)
         if: ${{ !cancelled() && env.UDID != '' }}
         run: python3 -I tools/g-location-check.py route build/g/route-stdout.txt --min-background-span-s 150 --max-background-gap-s 10
       # Permission withdrawn: the wrapper must emit one denial and complete, with no fix.
@@ -817,7 +818,7 @@ jobs:
           sleep 3
           echo "--- app stdout"; cat "$OUT" 2>/dev/null || echo "(no stdout file)"
           echo "--- app stderr"; cat "$ERR" 2>/dev/null || echo "(no stderr file)"
-      - name: Gating - exactly one denial, then completion, and no fix (G)
+      - name: Gating - exactly one denial, then completion, and no fix, from the wrapper and from the shared tracker (G)
         if: ${{ !cancelled() && env.UDID != '' }}
         run: python3 -I tools/g-location-check.py denied build/g/denied-stdout.txt
       - name: Printed, not gating - the G launches' simulator log and crash reports

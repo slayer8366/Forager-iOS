@@ -42,47 +42,6 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalForeignApi::class, ExperimentalNativeApi::class, NativeRuntimeApi::class)
 class CoreLocationWrapperTest {
 
-    private class FakeManager(var status: CLAuthorizationStatus) : CLLocationManager() {
-        var starts = 0
-        var stops = 0
-
-        // Recorded, never passed to Core Location: the test binary has no Info.plist with the location background mode,
-        // and setting the real property true without it is fatal (Apple; the first CI run of this test, run 47239428350,
-        // job app-framework, ended the test process at this test with "Unknown").
-        private var background = false
-        override fun allowsBackgroundLocationUpdates(): Boolean = background
-        override fun setAllowsBackgroundLocationUpdates(allowsBackgroundLocationUpdates: Boolean) {
-            background = allowsBackgroundLocationUpdates
-        }
-
-        override fun authorizationStatus(): CLAuthorizationStatus = status
-        override fun startUpdatingLocation() { starts++ }
-        override fun stopUpdatingLocation() { stops++ }
-    }
-
-    private fun location(
-        timestampSeconds: Double,
-        horizontalAccuracy: Double = 5.0,
-        verticalAccuracy: Double = -1.0,
-        altitude: Double = 0.0,
-        speed: Double = 1.4,
-        speedAccuracy: Double = -1.0,
-        course: Double = 90.0,
-        courseAccuracy: Double = -1.0,
-    ) = CLLocation(
-        coordinate = CLLocationCoordinate2DMake(40.78, -73.968),
-        altitude = altitude,
-        horizontalAccuracy = horizontalAccuracy,
-        verticalAccuracy = verticalAccuracy,
-        course = course,
-        courseAccuracy = courseAccuracy,
-        speed = speed,
-        speedAccuracy = speedAccuracy,
-        timestamp = NSDate.dateWithTimeIntervalSince1970(timestampSeconds),
-    )
-
-    private fun error(code: Long, domain: String? = kCLErrorDomain) = NSError.errorWithDomain(domain, code, null)
-
     // ---- the mapping
 
     @Test
