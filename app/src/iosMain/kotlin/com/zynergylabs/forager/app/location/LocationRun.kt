@@ -62,7 +62,7 @@ object LocationRun {
         }
     }
 
-    private fun fixLine(n: Int, f: CoreLocationReading): String = listOf(
+    internal fun fixLine(n: Int, f: CoreLocationReading): String = listOf(
         "G: fix", n, stateName(UIApplication.sharedApplication.applicationState),
         (NSDate().timeIntervalSince1970 * 1000.0).toLong(), f.timestampEpochMillis, f.lat, f.lng,
         f.horizontalAccuracyMeters, f.verticalAccuracyMeters, f.altitudeMeters, f.speedMetersPerSecond,
@@ -75,7 +75,7 @@ object LocationRun {
         u.altitude, u.speedMetersPerSecond, u.speedAccuracyMetersPerSecond, u.provider,
     ).joinToString("\t")
 
-    private fun stateName(state: UIApplicationState): String = when (state) {
+    internal fun stateName(state: UIApplicationState): String = when (state) {
         UIApplicationState.UIApplicationStateActive -> "active"
         UIApplicationState.UIApplicationStateInactive -> "inactive"
         UIApplicationState.UIApplicationStateBackground -> "background"

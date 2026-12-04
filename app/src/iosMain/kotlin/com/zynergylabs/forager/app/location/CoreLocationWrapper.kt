@@ -77,9 +77,10 @@ class CoreLocationWrapper internal constructor(
          * garbage collector. Without it a collection whose collector nobody holds (a coroutine suspended on the flow, in a
          * scope nobody keeps) is a cycle with no root once every party is suspended: Core Location holds its delegate
          * weakly and nothing outside Kotlin holds the manager. The first CI run (47239428350, app-bundle) showed exactly
-         * that: four fixes, then nothing, with no error, no crash and no end line. Main thread only.
+         * that: four fixes, then nothing, with no error, no crash and no end line. Main thread only. Internal so the
+         * release test's control can leave an entry in it (the review's S2).
          */
-        private val held = mutableSetOf<CoreLocationDelegate>()
+        internal val held = mutableSetOf<CoreLocationDelegate>()
 
         /** Shows the system's While Using prompt when the status is not determined; the screen's call, not the flow's. */
         fun requestWhenInUseAuthorization(manager: CLLocationManager) = manager.requestWhenInUseAuthorization()

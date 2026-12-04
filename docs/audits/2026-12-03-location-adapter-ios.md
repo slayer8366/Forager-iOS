@@ -197,7 +197,7 @@ simulator-checked, from GitHub's macOS runners (Xcode 26.2, iPhone 17, iOS 26.2)
   checker's self-test (11 verdicts) as expected.
 - **The route, While Using:** 223 fixes, numbered 1 to 223 with strictly increasing timestamps: 37 active, 8 inactive,
   178 background. Settings opened at the BACKGROUND mark; the END mark came 190 s later. **The background fixes span
-  178.306 s of their own timestamps, largest gap 1.023 s.** The alive line read `background` from 45 s on, every 15 s.
+  178.306 s of their own timestamps, largest gap 1.023 s.** (**not evidence for the background flag: the simulator does not suspend a backgrounded app**; the review's S3, RECORD -284) The alive line read `background` from 45 s on, every 15 s.
   Every timestamp has a non-zero millisecond part (223 of 223, as probe A); horizontal accuracy 5.0 on every fix;
   altitude and vertical accuracy `null` (Apple's -1); speed 1.4 (one `null`, the first fix, before the route moved);
   `isSimulatedBySoftware` true on every fix. Location-unknown twice, ignored: at start and after `location clear`.
@@ -281,7 +281,7 @@ the type errors that follow from them), and nothing else. `shared` 47250252934 s
   **The route:** 225 raw fixes (36 active, 11 inactive, 178 background; background span 180.2 s, largest gap 2.96 s) and,
   from the shared tracker beside it, **225 updates, every one `CORE_LOCATION`, every timestamp on a whole second and equal
   to a raw fix's timestamp rounded down**, never decreasing, none on the same second as the one before; background updates
-  span 181 s. 224 of the 225 raw timestamps had milliseconds: one simulated fix landed on a whole second (probe A and the
+  span 181 s (**not evidence for the background flag: the simulator does not suspend a backgrounded app**; the review's S3, RECORD -284). 224 of the 225 raw timestamps had milliseconds: one simulated fix landed on a whole second (probe A and the
   earlier runs saw none). **Denial:** `G: tracker denied`, `G: tracker completed`, `G: denied DENIED`, `G: completed`, no
   fix and no update. The checker's self-test: 19 verdicts as expected, including controls for a millisecond update, a
   coarse update, an update no fix rounds to, a tracker that completes, and a missing tracker denial.

@@ -771,7 +771,8 @@ jobs:
         run: python3 -I tools/g-location-check.py --self-test
       # While Using granted (the owner: "Nothing extra (Recommended)"), a made-up walk round the Great Lawn in Central Park
       # (probe A's waypoints) at 1.4 m/s, one update a second; 30 s with the app in front, then Settings opened over it and
-      # 180 s in the background.
+      # 180 s in the background. The background part is not evidence for the background flag (the review's S3, RECORD
+      # -284): the simulator does not suspend a backgrounded app, so the same output would come with the flag off.
       - name: A simctl route through the wrapper, foreground then background (G)
         if: ${{ !cancelled() && env.UDID != '' }}
         timeout-minutes: 8
@@ -795,6 +796,7 @@ jobs:
           xcrun simctl launch "$UDID" com.apple.Preferences
           sleep 180
           python3 -c 'import time;print(f"END at {time.time()*1000:.0f} ms")' | tee -a build/g/marks.txt
+          echo "NOTE: the background fixes below are not evidence for the background flag: the simulator does not suspend a backgrounded app"
           xcrun simctl location "$UDID" clear
           set +x
           echo "--- app stdout"; cat "$OUT" 2>/dev/null || echo "(no stdout file)"
@@ -802,6 +804,42 @@ jobs:
       - name: Gating - fixes and the shared tracker's updates in order, in front and in the background for 150 s or more, no denial or failure (G)
         if: ${{ !cancelled() && env.UDID != '' }}
         run: python3 -I tools/g-location-check.py route build/g/route-stdout.txt --min-background-span-s 150 --max-background-gap-s 10
+      # The review's S2 (RECORD -284): a real CLLocationManager's collection cancelled mid-route (g-cancel, after 10 fixes).
+      # Gates: no fix after the cancel line, the wrapper's end line, the manager released (a weak reference cleared after
+      # GC.collect()), and Core Location's own log showing that manager's delegate called before the cancel and not more
+      # than 1 s after it.
+      - name: A real collection cancelled mid-route (G, the review's S2)
+        if: ${{ !cancelled() && env.UDID != '' }}
+        timeout-minutes: 4
+        run: |
+          ID=com.zynergylabs.forager.ios.dev
+          OUT="$PWD/build/g/cancel-stdout.txt"
+          ERR="$PWD/build/g/cancel-stderr.txt"
+          echo "host time zone: $(date +%Z)"
+          set -x
+          xcrun simctl location "$UDID" set 40.7800,-73.9680
+          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" g-cancel | tee build/g/cancel-launch.txt
+          set +x
+          PID=$(sed -nE "s/^$ID: ([0-9]+)$/\1/p" build/g/cancel-launch.txt)
+          echo "$PID" > build/g/cancel-pid.txt
+          for i in $(seq 1 60); do grep -q '^G: launched' "$OUT" 2>/dev/null && break; sleep 1; done
+          sleep 3
+          set -x
+          xcrun simctl location "$UDID" start --speed=1.4 --interval=1 \
+            40.7800,-73.9680 40.7825,-73.9660 40.7835,-73.9640 40.7815,-73.9625 40.7795,-73.9650 40.7800,-73.9680
+          set +x
+          for i in $(seq 1 90); do grep -qE '^G: manager released true' "$OUT" 2>/dev/null && break; sleep 1; done
+          sleep 10 # the route keeps running: any delegate call after the cancel would land in the log now
+          xcrun simctl location "$UDID" clear
+          xcrun simctl spawn "$UDID" log show --last 4m --style json \
+            --predicate 'process == "ForagerApp" AND eventMessage CONTAINS "invoking #delegate"' > build/g/cancel-log.json 2> build/g/cancel-log.err || true
+          echo "--- app stdout"; cat "$OUT" 2>/dev/null || echo "(no stdout file)"
+          echo "--- app stderr"; cat "$ERR" 2>/dev/null || echo "(no stderr file)"
+          echo "--- log entries: $(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' build/g/cancel-log.json 2>&1)"
+          cat build/g/cancel-log.err
+      - name: Gating - after the cancel no fix, the delegate no longer called, and the manager released (G, the review's S2)
+        if: ${{ !cancelled() && env.UDID != '' }}
+        run: python3 -I tools/g-location-check.py cancel build/g/cancel-stdout.txt build/g/cancel-log.json "$(cat build/g/cancel-pid.txt)"
       # Permission withdrawn: the wrapper must emit one denial and complete, with no fix.
       - name: Denied permission, one denial then completion (G)
         if: ${{ !cancelled() && env.UDID != '' }}

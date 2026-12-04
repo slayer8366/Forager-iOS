@@ -3,6 +3,7 @@
 
     tools/g-location-check.py route <stdout> [--min-background-span-s N] [--max-background-gap-s N]
     tools/g-location-check.py denied <stdout>
+    tools/g-location-check.py cancel <stdout> <log.json> <pid>
     tools/g-location-check.py --self-test
 
 route: fails unless there are fixes in the active (foreground) state and in the background; every fix's number follows the
@@ -17,9 +18,18 @@ no 'G: tracker denied' and no 'G: tracker completed'.
 denied: fails unless there is exactly one 'G: denied' line, then a 'G: completed' line after it, and no 'G: fix'; and, for
 the tracker, exactly one 'G: tracker denied', then 'G: tracker completed', and no 'G: update'.
 
+cancel (the review's S2, a g-cancel launch): fails unless the stdout names the manager ('G: cancel manager <...: 0x...>'),
+holds at least 10 'G: fix' lines, then 'G: cancelling at <ms>', no 'G: fix' after it, the wrapper's 'collection end' line
+after it, and a 'G: manager released true' line; and unless Core Location's own log (`log show --style json`, process <pid>)
+shows that manager's delegate called with didUpdateLocations at least 5 times before the cancel (so the log can show them)
+and never more than 1 s after it. Calls in that last second are printed (already queued), not gating.
+
 --self-test: the checks on made-up outputs, each control expected to fail; exits 1 if any verdict is not the expected one.
 Exit codes: 0 pass, 1 fail, 2 usage. Dispatch 2026-12-03-location-adapter-ios (RECORD -281). Standard library only.
 """
+import datetime
+import json
+import re
 import sys
 
 FIX = "G: fix"
@@ -112,6 +122,7 @@ def check_route(lines, min_span_s=150.0, max_gap_s=10.0, out=print):
         gaps = [(b["timestamp"] - a["timestamp"]) / 1000.0 for a, b in zip(background, background[1:])]
         biggest = max(gaps) if gaps else 0.0
         out(f"background fixes span {span:.3f} s of their own timestamps; largest gap {biggest:.3f} s")
+        out("  (not evidence for the background flag: the simulator does not suspend a backgrounded app)")
         if span < min_span_s:
             fail.append(f"the background fixes span {span:.3f} s, under {min_span_s} s")
         if biggest > max_gap_s:
@@ -146,6 +157,68 @@ def check_denied(lines, out=print):
             fail.append(f"{kinds.count(denied)} 'G: {denied}' lines, expected 1")
         elif completed not in kinds[kinds.index(denied):]:
             fail.append(f"no 'G: {completed}' line after 'G: {denied}'")
+    for message in fail:
+        out(f"FAIL: {message}")
+    return not fail
+
+
+def delegate_calls(log_entries, pid, address):
+    """Epoch ms of each Core Location 'invoking #delegate' didUpdateLocations entry for this process and manager."""
+    out = []
+    for e in log_entries:
+        msg = e.get("eventMessage", "")
+        if e.get("processID") != pid or "invoking #delegate" not in msg or "didUpdateLocations" not in msg:
+            continue
+        if f'"self":"{address}"' not in msg.lower():
+            continue
+        t = datetime.datetime.strptime(e["timestamp"], "%Y-%m-%d %H:%M:%S.%f%z")
+        out.append(round(t.timestamp() * 1000))
+    return out
+
+
+def check_cancel(lines, log_entries, pid, out=print):
+    fail = []
+    lines = [l.rstrip("\n") for l in lines]
+    address = None
+    for l in lines:
+        m = re.match(r"G: cancel manager .*?(0x[0-9a-fA-F]+)", l)
+        if m:
+            address = m.group(1).lower()
+    cancel_index = next((i for i, l in enumerate(lines) if l.startswith("G: cancelling at ")), None)
+    if address is None:
+        fail.append("no 'G: cancel manager' line with an address")
+    if cancel_index is None:
+        fail.append("no 'G: cancelling at' line")
+        cancelled_at = None
+    else:
+        cancelled_at = int(lines[cancel_index].split()[3])
+        before = sum(l.startswith(FIX + "\t") for l in lines[:cancel_index])
+        after = [l for l in lines[cancel_index:] if l.startswith(FIX + "\t")]
+        out(f"manager {address}; fixes before the cancel {before}; fix lines after it {len(after)}; cancelled at {cancelled_at} ms")
+        if before < 10:
+            fail.append(f"{before} fixes before the cancel, expected 10")
+        if after:
+            fail.append(f"{len(after)} fix line(s) after the cancel line")
+        if not any(l.startswith("CoreLocationWrapper: collection end") for l in lines[cancel_index:]):
+            fail.append("no 'collection end' line after the cancel (stopUpdatingLocation and the delegate's removal)")
+    released = [l for l in lines if l.startswith("G: manager released")]
+    for l in released:
+        out(l)
+    if not any(l.startswith("G: manager released true") for l in released):
+        fail.append("no 'G: manager released true' line")
+    if address is not None and cancelled_at is not None:
+        calls = delegate_calls(log_entries, pid, address)
+        pre = [t for t in calls if t <= cancelled_at]
+        queued = [t for t in calls if cancelled_at < t <= cancelled_at + 1000]
+        late = [t for t in calls if t > cancelled_at + 1000]
+        out(f"Core Location's didUpdateLocations calls to this manager's delegate: {len(pre)} before the cancel, "
+            f"{len(queued)} within 1 s after it (already queued, printed), {len(late)} later")
+        for t in queued:
+            out(f"  within 1 s after the cancel: {t} ms (+{t - cancelled_at} ms)")
+        if len(pre) < 5:
+            fail.append(f"only {len(pre)} delegate calls before the cancel in the log, so the log cannot show their end")
+        if late:
+            fail.append(f"{len(late)} delegate calls more than 1 s after the cancel, the first at +{late[0] - cancelled_at} ms")
     for message in fail:
         out(f"FAIL: {message}")
     return not fail
@@ -199,6 +272,30 @@ def self_test():
         ("denied: control, tracker not completed", check_denied(["G: denied DENIED", "G: completed", "G: tracker denied"],
                                                                 out=quiet), False),
     ]
+    addr = "0x600000005900"
+
+    def entry(t_ms, a=addr, pid=42, sel="locationManager:didUpdateLocations:"):
+        ts = datetime.datetime.fromtimestamp(t_ms / 1000, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f") + "+0000"
+        return {"processID": pid, "timestamp": ts,
+                "eventMessage": '{"msg":"#CLLocationManager invoking #delegate", "self":"%s", "selector":%s}' % (a, sel)}
+
+    t0 = 1_796_000_000_000
+    cancel_out = [f"G: cancel manager <CLLocationManager: {addr}>"] + [_fix(i + 1, "active", t0 + i * 1000) for i in range(10)] + \
+        [f"G: cancelling at {t0 + 9500} after 10 fixes", "CoreLocationWrapper: collection end: fixes 10",
+         f"G: manager released false at {t0 + 11500} (active)", f"G: manager released true at {t0 + 13500} (active)"]
+    cancel_log = [entry(t0 + i * 1000) for i in range(10)] + [entry(t0 + 9800), entry(t0 + 20000, pid=7),
+                                                             entry(t0 + 20000, a="0x6000000059ff")]
+    cases += [
+        ("cancel: a good run", check_cancel(cancel_out, cancel_log, 42, out=quiet), True),
+        ("cancel: control, a fix after the cancel", check_cancel(cancel_out + [_fix(11, "active", t0 + 11000)], cancel_log, 42,
+                                                                out=quiet), False),
+        ("cancel: control, a delegate call 3 s after", check_cancel(cancel_out, cancel_log + [entry(t0 + 12500)], 42,
+                                                                   out=quiet), False),
+        ("cancel: control, never released", check_cancel(cancel_out[:-1], cancel_log, 42, out=quiet), False),
+        ("cancel: control, no end line", check_cancel([l for l in cancel_out if "collection end" not in l], cancel_log, 42,
+                                                     out=quiet), False),
+        ("cancel: control, the log shows no calls", check_cancel(cancel_out, [], 42, out=quiet), False),
+    ]
     bad = 0
     for name, got, want in cases:
         ok = got == want
@@ -210,6 +307,12 @@ def self_test():
 def main(argv):
     if argv[1:] == ["--self-test"]:
         return 0 if self_test() else 1
+    if len(argv) == 5 and argv[1] == "cancel":
+        with open(argv[2], encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+        with open(argv[3], encoding="utf-8") as f:
+            entries = json.load(f)
+        return 0 if check_cancel(lines, entries, int(argv[4])) else 1
     if len(argv) < 3 or argv[1] not in ("route", "denied"):
         print(__doc__)
         return 2

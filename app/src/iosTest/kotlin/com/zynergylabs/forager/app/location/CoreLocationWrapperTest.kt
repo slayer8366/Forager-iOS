@@ -207,19 +207,56 @@ class CoreLocationWrapperTest {
         return ref!!
     }
 
+    /**
+     * With the manager reached only through [ref] and only inside this function: checks the collection is alive, feeds one
+     * fix, ends the collection with a denial, and returns a weak reference to the delegate it had.
+     */
+    private fun feedAndEnd(ref: WeakReference<FakeManager>): WeakReference<CoreLocationDelegate> {
+        val manager = ref.value
+        assertTrue(manager != null, "the held collection's manager was collected")
+        assertEquals(1, manager.starts)
+        val delegate = manager.delegate as CoreLocationDelegate
+        delegate.locationManager(manager, didUpdateLocations = listOf(location(30.125)))
+        delegate.locationManager(manager, didFailWithError = error(kCLErrorDenied)) // ends the collection
+        assertEquals(1, manager.stops)
+        assertEquals(null, manager.delegate)
+        return WeakReference(delegate)
+    }
+
     @Test
     fun anUnheldCollectionSurvivesGarbageCollectionAndIsReleasedAtItsEnd() = runTest {
         val seen = mutableListOf<CoreLocationEvent>()
         val ref = startUnheld(UnconfinedTestDispatcher(testScheduler), hold = true, seen)
         GC.collect()
-        val manager = ref.value
-        assertTrue(manager != null, "the held collection's manager was collected")
-        assertEquals(1, manager.starts)
-        val delegate = manager.delegate as CLLocationManagerDelegateProtocol
-        delegate.locationManager(manager, didUpdateLocations = listOf(location(30.125)))
-        assertEquals(30_125L, (seen.single() as CoreLocationEvent.Fix).fix.timestampEpochMillis)
-        delegate.locationManager(manager, didFailWithError = error(kCLErrorDenied)) // ends the collection
-        assertEquals(1, manager.stops)
+        val delegateRef = feedAndEnd(ref)
+        assertEquals(30_125L, (seen.first() as CoreLocationEvent.Fix).fix.timestampEpochMillis)
+        assertEquals(CoreLocationEvent.Denied(LocationAuthorization.WHEN_IN_USE), seen.last())
+        // The review's S2: once ended, nothing may keep the manager or the delegate, the hold included.
+        GC.collect()
+        assertEquals(null, ref.value, "the manager outlived its collection")
+        assertEquals(null, delegateRef.value, "the delegate outlived its collection")
+    }
+
+    /** Puts the ended collection's delegate back in the hold, as a leak through it would leave it. */
+    private fun keepInHold(delegateRef: WeakReference<CoreLocationDelegate>) {
+        CoreLocationWrapper.held += delegateRef.value ?: error("the delegate was already collected")
+    }
+
+    private fun releaseFromHold(delegateRef: WeakReference<CoreLocationDelegate>) {
+        delegateRef.value?.let { CoreLocationWrapper.held -= it }
+    }
+
+    /** The control for the release: with the entry left in the hold, the manager survives, so the assertion above can fail. */
+    @Test
+    fun controlAnEntryLeftInTheHoldKeepsTheManager() = runTest {
+        val seen = mutableListOf<CoreLocationEvent>()
+        val ref = startUnheld(UnconfinedTestDispatcher(testScheduler), hold = true, seen)
+        val delegateRef = feedAndEnd(ref)
+        keepInHold(delegateRef)
+        GC.collect()
+        val survived = ref.value != null
+        releaseFromHold(delegateRef)
+        assertTrue(survived, "the manager was collected although its delegate stayed in the hold")
     }
 
     /** The control: the same collection without the wrapper's hold is collected, so the test above can fail. */
