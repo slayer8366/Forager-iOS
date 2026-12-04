@@ -9297,3 +9297,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-04, verbatim choices:** where the repositories live: **"Move them to :shared (Recommended)"** (Forager moves `RoomTrackRepository`, `RoomWaypointRepository` and `WaypointRepository` into `:shared`, plus a fixture database written by Android's own SQLite for iOS to read; rejected: "iOS writes its own"). The iOS database file and iCloud device backups: **"Exclude from iCloud backup"** (the database marked excluded; tracks stay on the phone and in Forager's own backup files; rejected: "Include in iCloud backup").
 **Next:** Forager's half (RECORD -2266 there); then this repository's H on its pin: the holder, the explicit file protection, the iCloud exclusion, and the Android-made fixture read on the simulator.
 **Notes:** Written by the planner session by hand. Next free ID -289.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-289
+**Timestamp:** 2026-12-04T05:09:28Z
+**Continues:** 2026-10-28-288
+**Title:** The owner's reason for excluding the database from iCloud backup: privacy
+**The owner's words, 2026-12-04, verbatim:** "That's a privacy feature to not include it in backups".
+**The planner's reading, labelled:** the exclusion of -288 is a privacy feature, not a storage or convenience choice; H's dispatch carries it as such, its gate checks the exclusion on every database file (the database and its `-wal` and `-shm` files), and any later change that would put the tracks into a device backup comes back to the owner.
+**Notes:** Written by the planner session by hand. Next free ID -290.
