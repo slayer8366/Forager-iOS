@@ -9557,3 +9557,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The review:** `docs/audits/2026-12-04-way-back-ios-review.md` on `app-way-back`, 0311b76, a fresh session on a different model. The generator and `ClimbWalks.kt` identical to Forager's; the ten copies faithful; the comparison calls Forager's `sameWithin` on every row and column after checking header and row count; the fixture pin's hash equals Forager's blob; the generalised control script loosened nothing. Should-fix: S1, 78 copied tests and 78 map rows, not 79. Notes: N1, the plant changes one exact column only; N2, `wayhome/Ground.kt` has no CI check holding it to Forager's lines.
 **The owner's words, 2026-12-05, verbatim choice:** **"Fix S1, add N1 and N2, merge (Recommended)"**: the counts corrected; a numeric plant (2 mm refused, 0.5 mm accepted); a check holding `Ground.kt` equal to Forager's lines; CI green; then the merge into `app` (rejected: "Fix S1 only, merge", "Merge now").
 **Notes:** Written by the planner session by hand. Next free ID -309.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-309
+**Timestamp:** 2026-12-05T02:12:42Z
+**Continues:** 2026-10-28-308
+**Title:** F on iOS merged into `app` after S1, N1 and N2
+**Done on `app-way-back`:** 80e370d, S1 (the counts: 78 copied tests, 78 map rows; the 79th the unmapped comparison test) and section 9's predictions; c1d91d9, N1 (a committed control: each of the seven metres cells moved by 2 mm refused naming its column, by 0.5 mm accepted, on the JVM and the simulator) and N2 (a shared-linux check that `wayhome/Ground.kt`'s imports and block are Forager's lines at the pin, with a control that a moved `BASE` is refused); e00a4eb, section 10, docs only, which also corrects 8.3: shared-ios's macOS JVM matches 50 of 51 rows as text, `hopMeters` differing by 8.9e-16 m.
+**Verified by the planner:** c1d91d9 green on attempt 1 on shared 47459691520, app 47459691442, brouter 47459691519.
+**The merge:** ab82aa6 on `app` (a merge commit of `app-way-back` at e00a4eb; `app` 3c4d7a6 was its ancestor), per the owner's "Fix S1, add N1 and N2, merge (Recommended)" (-308). The pin is unchanged: Forager 2664a2dcb, tree 445fcf37.
+**Notes:** Written by the planner session by hand. Next free ID -310.
