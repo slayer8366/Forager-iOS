@@ -32,7 +32,7 @@ class IosAlertDelivery(
 ) : AlertDelivery {
 
     override fun deliver(alert: Alert) {
-        if (true) { // T stub: nothing built yet
+        if (alert.kind != AlertKind.OFF_TRACK || alert.overridesSilence) {
             log("WARN the ${alert.kind} alert (overridesSilence=${alert.overridesSilence}) is not built on iOS; nothing posted.")
             return
         }
@@ -43,7 +43,9 @@ class IosAlertDelivery(
 
     /** Takes the recording's alerts down, delivered and pending: at the recording's end and at the app's launch (RECORD -800, -801). */
     fun removeRecordingAlerts() {
-        // T stub
+        val ids = listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)
+        center.removeDelivered(ids)
+        center.removePending(ids)
     }
 }
 

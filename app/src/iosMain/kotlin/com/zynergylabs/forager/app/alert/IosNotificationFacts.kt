@@ -39,9 +39,21 @@ data class NotificationFacts(
     val notificationsOff: Boolean get() = permission == NotificationPermission.DENIED
 }
 
-fun notificationPermissionOf(status: UNAuthorizationStatus): NotificationPermission = NotificationPermission.UNKNOWN // T stub
+fun notificationPermissionOf(status: UNAuthorizationStatus): NotificationPermission = when (status) {
+    UNAuthorizationStatusNotDetermined -> NotificationPermission.NOT_ASKED
+    UNAuthorizationStatusDenied -> NotificationPermission.DENIED
+    UNAuthorizationStatusAuthorized -> NotificationPermission.ALLOWED
+    UNAuthorizationStatusProvisional -> NotificationPermission.PROVISIONAL
+    UNAuthorizationStatusEphemeral -> NotificationPermission.EPHEMERAL
+    else -> NotificationPermission.UNKNOWN
+}
 
-fun notificationSettingOf(setting: UNNotificationSetting): NotificationSettingState = NotificationSettingState.UNKNOWN // T stub
+fun notificationSettingOf(setting: UNNotificationSetting): NotificationSettingState = when (setting) {
+    UNNotificationSettingEnabled -> NotificationSettingState.ENABLED
+    UNNotificationSettingDisabled -> NotificationSettingState.DISABLED
+    UNNotificationSettingNotSupported -> NotificationSettingState.NOT_SUPPORTED
+    else -> NotificationSettingState.UNKNOWN
+}
 
 /** The facts now; `null` when the centre gives no settings, which is said, not guessed. */
 suspend fun readNotificationFacts(center: NotificationCenterPort = SystemNotificationCenter): NotificationFacts? =
@@ -89,6 +101,6 @@ interface NotificationAuthorization {
 
 /** [NotificationAuthorization] on a [NotificationCenterPort], the app's being [SystemNotificationCenter]. */
 class CenterNotificationAuthorization(private val center: NotificationCenterPort) : NotificationAuthorization {
-    override suspend fun request(): Boolean = false // T stub
+    override suspend fun request(): Boolean = requestNotificationPermission(center)
     override suspend fun current(): NotificationFacts? = readNotificationFacts(center)
 }

@@ -24,19 +24,21 @@ class IosRecordingWatches(
     private val delivery: IosAlertDelivery,
 ) : RecordingFixListener {
 
-    fun begin(trackId: String, mode: TrackRecordingMode) = Unit // T stub
+    fun begin(trackId: String, mode: TrackRecordingMode) = returnWatch.begin(trackId, mode)
 
     /**
      * Ends the watch for [trackId] and takes its off-track alert down (RECORD -801: a recording that has ended has no
      * track to be off). A late end for a track the watch is not for changes nothing, as [ReturnWatch.end].
      */
     fun end(trackId: String) {
-        // T stub
+        val wasFor = returnWatch.state.value.trackId == trackId
+        returnWatch.end(trackId)
+        if (wasFor) delivery.removeRecordingAlerts()
     }
 
-    override fun returnOnFix(point: TrackPoint, provider: FixProvider) = Unit // T stub
+    override fun returnOnFix(point: TrackPoint, provider: FixProvider) = returnWatch.onFix(point, provider)
 
-    override fun returnOnKeptPoint(point: TrackPoint) = Unit // T stub
+    override fun returnOnKeptPoint(point: TrackPoint) = returnWatch.onKeptPoint(point)
 
     override fun sundownOnFix(point: TrackPoint, provider: FixProvider): Boolean = false
 
