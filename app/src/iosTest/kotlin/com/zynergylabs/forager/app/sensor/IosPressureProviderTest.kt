@@ -28,6 +28,7 @@ class IosPressureProviderTest {
     /** An altimeter whose availability and authorization are chosen, and whose readings and errors the test sends. */
     private class FakeAltimeter(
         override val available: Boolean = true,
+        override val usageDescribed: Boolean = true,
         private val status: MotionAuthorization = MotionAuthorization.Authorized,
     ) : AltimeterSource {
         var authorizationReads = 0
@@ -83,6 +84,15 @@ class IosPressureProviderTest {
         assertEquals(listOf<PressureReading?>(null), provider(altimeter).readings.toList(), "Android's no-barometer path")
         assertEquals(0, altimeter.starts)
         assertEquals(0, altimeter.authorizationReads, "a phone without the hardware never touches permission")
+    }
+
+    @Test
+    fun noMotionUsageDescriptionInTheInfoPlistEmitsOneNullAndCompletesWithoutStartingOrReadingPermission() = runTest {
+        val altimeter = FakeAltimeter(usageDescribed = false)
+        assertEquals(listOf<PressureReading?>(null), provider(altimeter).readings.toList(), "never started without the key (Apple: a crash)")
+        assertEquals(0, altimeter.starts)
+        assertEquals(0, altimeter.authorizationReads)
+        assertTrue(logged.any { "NSMotionUsageDescription" in it }, "the reason is logged: $logged")
     }
 
     @Test
@@ -175,7 +185,7 @@ class IosPressureProviderTest {
     fun theSimulatorHasNoAltimeterAndTheRealProviderTakesAndroidsNoBarometerPath() = runTest {
         val real = CoreMotionAltimeter()
         val available = real.available
-        println("BAROMETER simulator: isRelativeAltitudeAvailable=$available")
+        println("BAROMETER simulator: isRelativeAltitudeAvailable=$available, NSMotionUsageDescription in the test binary's Info.plist=${real.usageDescribed}")
         assertFalse(available, "predicted: the simulator has no barometer (if not, nothing is started here)")
         assertEquals(listOf<PressureReading?>(null), IosPressureProvider().readings.toList())
     }
