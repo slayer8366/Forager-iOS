@@ -336,7 +336,8 @@ jobs:
             com.zynergylabs.forager.app.location.IosLocationTrackerTest \
             com.zynergylabs.forager.app.data.ForagerRepositoriesTest \
             com.zynergylabs.forager.app.recording.IosRecordingTest \
-            com.zynergylabs.forager.app.sensor.IosPressureProviderTest
+            com.zynergylabs.forager.app.sensor.IosPressureProviderTest \
+            com.zynergylabs.forager.app.sensor.IosPressureProviderGuardTest
       # H (RECORD -291, -295): the holder's gate lines from the XML: the database folder and every file in it, by name; the
       # backup exclusion as read back (each file's own key and the folder's); the protection class only as a record that the
       # class-C call succeeded, since the simulator cannot read the class back (the URL value printed is constant there, not
@@ -802,6 +803,37 @@ jobs:
           plutil -replace NSLocationWhenInUseUsageDescription -string "${G_PROMPT_WORDS%.}" build/g/control-words.plist
           if check build/g/control-words.plist; then echo "FAIL: the control with the words changed passed the check"; fail=1
           else echo "OK: the control with the words changed (final full stop removed) failed the check"; fi
+          exit "$fail"
+      # The barometer (RECORD -315, -316; docs/audits/2026-12-05-barometer-ios.md, section 9): without NSMotionUsageDescription
+      # the app crashes at Core Motion's first use (Apple), and the provider's guard then takes the no-barometer path. Both the
+      # generated and the built Info.plist must carry the owner's approved line exactly; the controls (the key removed, the line
+      # changed by one character) must fail the same check.
+      - name: The motion usage line in the generated and the built Info.plist, with two controls (barometer, gating)
+        if: ${{ !cancelled() }}
+        env:
+          # The owner's words for the Motion & Fitness prompt, verbatim choice "Shorter version" (RECORD -315).
+          MOTION_PROMPT_WORDS: Forager uses your iPhone's barometer while recording to measure the heights of your walk more precisely.
+        run: |
+          APP=build/xcode/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          mkdir -p build/baro
+          check() {
+            local f=$1 words
+            words=$(plutil -extract NSMotionUsageDescription raw -o - "$f" 2>/dev/null || true)
+            [ "$words" = "$MOTION_PROMPT_WORDS" ] || { echo "  $f: NSMotionUsageDescription is '$words', not the owner's words"; return 1; }
+          }
+          fail=0
+          for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
+            echo "== $f"; plutil -p "$f" | grep -E 'NSMotion' || true
+            if check "$f"; then echo "OK: $f carries the owner's motion line"; else echo "FAIL: $f"; fail=1; fi
+          done
+          cp "$APP/Info.plist" build/baro/control-removed.plist
+          plutil -remove NSMotionUsageDescription build/baro/control-removed.plist || true
+          if check build/baro/control-removed.plist; then echo "FAIL: the control without the key passed the check"; fail=1
+          else echo "OK: the control without the key failed the check"; fi
+          cp "$APP/Info.plist" build/baro/control-words.plist
+          plutil -replace NSMotionUsageDescription -string "${MOTION_PROMPT_WORDS%.}" build/baro/control-words.plist
+          if check build/baro/control-words.plist; then echo "FAIL: the control with the line changed passed the check"; fail=1
+          else echo "OK: the control with the line changed (final full stop removed) failed the check"; fi
           exit "$fail"
       - name: The checker's self-test (G, gating)
         if: ${{ !cancelled() }}

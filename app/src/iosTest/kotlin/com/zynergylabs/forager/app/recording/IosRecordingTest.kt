@@ -62,7 +62,7 @@ class IosRecordingTest {
             holder = IosRecording(
                 repositories = repositories,
                 locationTracker = IosLocationTracker(events.receiveAsFlow()),
-                pressureProvider = NoBarometer,
+                pressureProvider = IosBarometer,
                 elapsedRealtime = {
                     fixesTaken.update { it + 1 }
                     systemUptimeClock.nowNanos()
