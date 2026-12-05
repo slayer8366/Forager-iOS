@@ -1,5 +1,7 @@
 package com.zynergylabs.forager.app.recording
 
+import com.zynergylabs.forager.app.alert.IosAlerts
+import com.zynergylabs.forager.app.alert.RecordingNotificationCenter
 import com.zynergylabs.forager.app.data.ForagerRepositories
 import com.zynergylabs.forager.app.domain.RecordingLog
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
@@ -77,6 +79,8 @@ class IosRecordingTest {
                     override fun warn(message: String, error: Throwable?) = warnings.update { it + message }
                 },
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                // K: the alert's watch on a recording centre, so no test reaches the system's (it has no app bundle here).
+                watches = IosAlerts(RecordingNotificationCenter()).watches,
             )
         }
 

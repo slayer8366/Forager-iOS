@@ -1,5 +1,6 @@
 package com.zynergylabs.forager.app.recording
 
+import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.data.ForagerRepositories
 import com.zynergylabs.forager.app.domain.CurrentTimeProvider
 import com.zynergylabs.forager.app.domain.ElapsedRealtimeClock
@@ -53,6 +54,8 @@ class IosRecording internal constructor(
     private val idGenerator: () -> String,
     private val log: RecordingLog,
     private val scope: CoroutineScope,
+    /** K (dispatch 2026-12-05-off-track-alert-ios): the off-track alert's watch, begun, fed and ended with each recording. */
+    private val watches: IosRecordingWatches,
 ) {
     constructor(repositories: ForagerRepositories) : this(
         repositories = repositories,
@@ -63,6 +66,7 @@ class IosRecording internal constructor(
         idGenerator = { NSUUID().UUIDString },
         log = PrintedRecordingLog,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        watches = IosAlerts.shared.watches,
     )
 
     private class Running(val trackId: String, val session: RecordingSession, val job: Job)
@@ -98,7 +102,7 @@ class IosRecording internal constructor(
             pressureProvider = pressureProvider,
             elapsedRealtime = elapsedRealtime,
             recordTrackPoints = RecordTrackPointsUseCase(repositories.tracks),
-            listener = NoWatches,
+            listener = watches,
             log = sessionLog,
             evaluateSundownNow = {},
             evaluateBackByNow = {},
@@ -108,6 +112,8 @@ class IosRecording internal constructor(
                 scope.launch { haltFor(track.id) }
             },
         )
+        // The watch is begun before the session's jobs, as the service begins it (TrackRecordingService.kt:181).
+        watches.begin(track.id, mode)
         // The service's order: the barometer, the fixes, the flush timer (launch order is behaviour).
         val job = scope.launch {
             session.launchBarometer(this)
@@ -141,6 +147,8 @@ class IosRecording internal constructor(
         val ending = running ?: return Result.success(Unit)
         ending.job.cancel()
         ending.job.join()
+        // The watch ends and the off-track alert is taken down before the flush, as the service's stopRecording does (K).
+        watches.end(ending.trackId)
         ending.session.flush()
         val ended = endTrack(ending.trackId).onFailure { log.warn("Couldn't mark track '${ending.trackId}' ended.", it) }
         running = null
