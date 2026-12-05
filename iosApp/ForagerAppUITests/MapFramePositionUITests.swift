@@ -14,7 +14,8 @@ final class MapFramePositionUITests: XCTestCase {
 
     private let first = CLLocation(latitude: 40.7800, longitude: -73.9680)
     private let second = CLLocation(latitude: 40.7825, longitude: -73.9660)
-    private let third = CLLocation(latitude: 40.7835, longitude: -73.9640)
+    // West of the second, so that after the pan its dot lands on bare map, not under the cluster on the right.
+    private let third = CLLocation(latitude: 40.7830, longitude: -73.9680)
 
     private func inject(_ location: CLLocation) {
         XCUIDevice.shared.location = XCUILocation(location: location)

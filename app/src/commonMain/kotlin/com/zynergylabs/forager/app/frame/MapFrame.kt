@@ -1,0 +1,120 @@
+package com.zynergylabs.forager.app.frame
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.maplibre.compose.camera.CameraUpdate
+import org.maplibre.compose.map.MaplibreMap
+
+/** How long locate waits for a first fix before Android's "Couldn't determine your location." */
+private const val LOCATE_WAIT_MILLIS = 15_000L
+
+/**
+ * The map screen's frame (dispatch 2026-12-05-map-frame-ios; pre-build `docs/audits/2026-12-05-map-frame-ios.md`): the map,
+ * the strip, the cluster, the message bar, the tab bar and the sheet host, placed against the safe area, with [slots] for
+ * what J and later pieces plug in. [probe] is the UI tests' extra (pre-build section 6); null outside them.
+ */
+@Composable
+fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatform, probe: (() -> String)? = null) {
+    val colors = frameColors()
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val insets = WindowInsets.safeDrawing
+    val safeTopPx = insets.getTop(density).toFloat()
+    val safeBottomPx = insets.getBottom(density).toFloat()
+    val safeTop = with(density) { insets.getTop(density).toDp() }
+    val safeBottom = with(density) { insets.getBottom(density).toDp() }
+    val safeLeft = with(density) { insets.getLeft(density, direction).toDp() }
+    val safeRight = with(density) { insets.getRight(density, direction).toDp() }
+    val scope = rememberCoroutineScope()
+    val mapState = rememberFrameMapState(state, slots)
+    FrameCameraEffects(state, mapState, platform)
+
+    // Locate (Android's onLocateMe and MapControlToasts): ask when not determined, then act on the answer.
+    var locatePending by remember { mutableStateOf(false) }
+    fun locate() {
+        when (platform.locationStatus.value) {
+            FrameLocationStatus.NOT_DETERMINED -> {
+                locatePending = true
+                platform.requestLocation()
+            }
+            FrameLocationStatus.DENIED, FrameLocationStatus.RESTRICTED -> state.messages.post(FrameMessage(LOCATE_DENIED_TEXT))
+            FrameLocationStatus.ALLOWED -> {
+                state.isFollowing = true
+                if (state.position.value == null) {
+                    scope.launch {
+                        val found = withTimeoutOrNull(LOCATE_WAIT_MILLIS) { snapshotFlow { state.position.value }.filterNotNull().first() }
+                        if (found == null) state.messages.post(FrameMessage(LOCATE_UNAVAILABLE_TEXT))
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(platform) {
+        platform.locationStatus.collect { status ->
+            if (locatePending && status != FrameLocationStatus.NOT_DETERMINED) {
+                locatePending = false
+                locate()
+            }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val boxHeightPx = constraints.maxHeight.toFloat()
+        val landscape = maxWidth > maxHeight
+        var stripBottomPx by remember { mutableFloatStateOf(0f) }
+        var tabBarTopPx by remember { mutableFloatStateOf(0f) }
+        val onMaps = state.tab == FrameTab.MAPS
+        val tabBarShown = !(onMaps && state.isFullscreen)
+
+        Box(Modifier.fillMaxSize().semantics { contentDescription = "Map" }.testTag("frame.map")) {
+            MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, overlay = {})
+        }
+        if (onMaps) {
+            FrameStrip(state, slots, colors, safeTop, safeLeft, safeRight) { stripBottomPx = it }
+            FrameCluster(
+                state, slots, colors,
+                ClusterInputs(
+                    boxHeightPx = boxHeightPx,
+                    topLimitPx = maxOf(stripBottomPx, safeTopPx),
+                    tabBarTopPx = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx else null,
+                    safeBottomPx = safeBottomPx,
+                    safeLeft = safeLeft,
+                    safeRight = safeRight,
+                    landscape = landscape,
+                    onToggleFullscreen = { state.isFullscreen = !state.isFullscreen },
+                    onNorth = { scope.launch { mapState.animateCamera(CameraUpdate(bearing = 0.0)) } },
+                    onLocate = { locate() },
+                ),
+            )
+        } else {
+            FramePage(state.tab, colors, safeTop, safeLeft)
+        }
+        val messageBottom = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
+        FrameMessageBar(state, colors, messageBottom, safeLeft, safeRight)
+        if (tabBarShown) FrameTabBar(state, colors, safeBottom, safeLeft, safeRight) { tabBarTopPx = it }
+        FrameSheetView(state, colors, safeBottom, safeLeft, safeRight)
+        if (probe != null) FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight", probe)
+    }
+}

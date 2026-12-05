@@ -20,7 +20,9 @@ final class MapFrameLayoutUITests: XCTestCase {
 
     private func assertChromeInsideSafeArea(_ app: XCUIApplication, _ orientation: String) {
         let safe = safeRect(app)
-        XCTAssertGreaterThan(safeArea(app).top, 0, "\(orientation): the probe reports no top inset; an iPhone 17 has one")
+        if orientation == "portrait" {
+            XCTAssertGreaterThan(safeArea(app).top, 0, "portrait: the probe reports no top inset; an iPhone 17 has one")
+        }
         for id in chrome where id != "frame.map" {
             let e = element(app, id)
             XCTAssertTrue(e.waitForExistence(timeout: 10), "\(orientation): no \(id)")

@@ -1,6 +1,8 @@
 package com.zynergylabs.forager.app
 
 import androidx.compose.ui.window.ComposeUIViewController
+import com.zynergylabs.forager.app.frame.MAP_FRAME_ARGUMENT
+import com.zynergylabs.forager.app.frame.mapFrameViewController
 import com.zynergylabs.forager.app.location.G_CANCEL_ARGUMENT
 import com.zynergylabs.forager.app.location.G_LOCATION_ARGUMENT
 import com.zynergylabs.forager.app.location.LocationCancelRun
@@ -22,6 +24,8 @@ fun MainViewController(): UIViewController {
     val arguments = NSProcessInfo.processInfo.arguments
     if (arguments.any { it == G_LOCATION_ARGUMENT }) LocationRun.start()
     if (arguments.any { it == G_CANCEL_ARGUMENT }) LocationCancelRun.start()
+    // The map screen's frame (dispatch 2026-12-05-map-frame-ios; RECORD -313), behind its own argument (pre-build F1).
+    if (arguments.any { it == MAP_FRAME_ARGUMENT }) return mapFrameViewController(arguments.map { it.toString() })
     val local = arguments.any { it == A2_LOCAL_ARGUMENT }
     if (!local) return ComposeUIViewController { App() }
     println("A2: launched with $A2_LOCAL_ARGUMENT")
