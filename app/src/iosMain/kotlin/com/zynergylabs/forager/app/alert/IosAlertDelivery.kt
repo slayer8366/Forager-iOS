@@ -55,7 +55,7 @@ fun offTrackNotificationRequest(): UNNotificationRequest {
         setTitle(OFF_TRACK_NOTIFICATION_TITLE)
         setBody(OFF_TRACK_NOTIFICATION_BODY)
         setSound(UNNotificationSound.defaultSound)
-        setInterruptionLevel(UNNotificationInterruptionLevel.UNNotificationInterruptionLevelActive)
+        setInterruptionLevel(UNNotificationInterruptionLevel.UNNotificationInterruptionLevelTimeSensitive) // PLANT: never merged
     }
     return UNNotificationRequest.requestWithIdentifier(OFF_TRACK_NOTIFICATION_IDENTIFIER, content, null)
 }
