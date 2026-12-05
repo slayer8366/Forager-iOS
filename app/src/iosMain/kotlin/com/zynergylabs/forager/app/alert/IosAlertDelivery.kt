@@ -4,7 +4,7 @@ import com.zynergylabs.forager.app.domain.Alert
 import com.zynergylabs.forager.app.domain.AlertDelivery
 import com.zynergylabs.forager.app.domain.AlertKind
 import platform.UserNotifications.UNMutableNotificationContent
-import platform.UserNotifications.UNNotificationInterruptionLevelActive
+import platform.UserNotifications.UNNotificationInterruptionLevel
 import platform.UserNotifications.UNNotificationRequest
 import platform.UserNotifications.UNNotificationSound
 
@@ -53,7 +53,7 @@ fun offTrackNotificationRequest(): UNNotificationRequest {
         setTitle(OFF_TRACK_NOTIFICATION_TITLE)
         setBody(OFF_TRACK_NOTIFICATION_BODY)
         setSound(UNNotificationSound.defaultSound)
-        setInterruptionLevel(UNNotificationInterruptionLevelActive)
+        setInterruptionLevel(UNNotificationInterruptionLevel.UNNotificationInterruptionLevelActive)
     }
     return UNNotificationRequest.requestWithIdentifier(OFF_TRACK_NOTIFICATION_IDENTIFIER, content, null)
 }

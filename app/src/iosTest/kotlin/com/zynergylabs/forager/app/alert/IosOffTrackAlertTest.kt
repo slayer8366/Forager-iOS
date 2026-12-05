@@ -39,7 +39,7 @@ import kotlinx.coroutines.withTimeout
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSTemporaryDirectory
-import platform.UserNotifications.UNNotificationInterruptionLevelActive
+import platform.UserNotifications.UNNotificationInterruptionLevel
 import platform.UserNotifications.UNNotificationRequest
 
 /**
@@ -238,7 +238,7 @@ class IosOffTrackAlertTest {
         assertEquals("forager.off-track", request.identifier)
         assertEquals("Off track", content.title, "Android's title (strings.xml:31)")
         assertEquals("You're far from the trail and your track. The line on the map shows the way back.", content.body, "Android's text (strings.xml:32)")
-        assertEquals(UNNotificationInterruptionLevelActive, content.interruptionLevel, "ordinary: the owner, RECORD -305 answer 6")
+        assertEquals(UNNotificationInterruptionLevel.UNNotificationInterruptionLevelActive, content.interruptionLevel, "ordinary: the owner, RECORD -305 answer 6")
         assertNotNull(content.sound, "the default sound")
         assertNull(request.trigger, "delivered at once")
     }
