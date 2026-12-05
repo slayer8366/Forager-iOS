@@ -92,6 +92,9 @@ targets:
         TEST_TARGET_NAME: ForagerApp
         # Swift 5 mode: XCTest's UI calls are main-actor in recent SDKs, and a test's setUp is not; 5 makes that a warning.
         SWIFT_VERSION: "5.0"
+        # XCUIDevice.location (the injected fixes) needs iOS 16.4 and XCUIDevice.appearance iOS 17; the app's own floor
+        # stays 16.0. Only the test runner takes this; the simulator runs iOS 26.2.
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
 
 schemes:
   ForagerApp:
