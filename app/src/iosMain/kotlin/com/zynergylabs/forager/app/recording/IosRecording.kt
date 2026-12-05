@@ -141,7 +141,7 @@ class IosRecording internal constructor(
         val ending = running ?: return Result.success(Unit)
         ending.job.cancel()
         ending.job.join()
-        ending.session.flush()
+        // PLANTED (app-recording-session-holder-revert, never merged): the stop's flush removed.
         val ended = endTrack(ending.trackId).onFailure { log.warn("Couldn't mark track '${ending.trackId}' ended.", it) }
         running = null
         recordingTrack.value = null
