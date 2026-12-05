@@ -9593,3 +9593,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The review:** `docs/audits/2026-12-05-recording-session-ios-review.md` on `review-recording-session-ios`, 535c228, a different model. Blocking none. S1 `stop()` runs in the caller's coroutine, so a cancelled caller loses the buffer and leaves the track open; S2 the denial's `stop()` ends whatever runs, not its own track (S1 and S2 confirmed by the planner at `IosRecording.kt`); S3 `halts` and `recordingTrackId` read across threads unguarded; S4 two timing races in `IosRecordingTest` (spurious failure only); S5 no planted control on the holder. Notes N1 to N6. For the owner: O1 no barometer; O2 no watches wired.
 **The owner's words, 2026-12-05, verbatim choices:** **"Fix S1–S5, then merge (Recommended)"** (rejected: "Fix S1–S3 only, merge", "Merge now"); the barometer: **"Before the release (Recommended)"** (a separate small piece, not blocking J or K; the false "No barometer on this phone" line on iPhones fixed now; rejected: "Before J", "After the release"); the alerts: **"No release until K (Recommended)"** (J may be built and merged, but no build goes out with recording until K wires the alerts; rejected: "Show that alerts are off").
 **Notes:** Written by the planner session by hand. Next free ID -312.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-312
+**Timestamp:** 2026-12-05T05:19:47Z
+**Continues:** 2026-10-28-311
+**Title:** More coders in parallel: J built, K built, and the barometer start now beside I's fixes
+**The owner's words, 2026-12-05, verbatim:** "Feel free to use more coders to get some faster if space allows", then "To get done faster".
+**The planner's reading:** start the step-1 work already ruled: J's build (-305, -306; -2293's return-only X; -311's no release until K), K's build (-305, -306, -311), and the barometer piece (-311), each on its own branch from `app-recording-session`, kept off Linden's holder files until I's fixes merge. Not started without a further word: the halt path's guard (Forager), the promotion docs fixes.
+**Dispatches:** `docs/dispatches/2026-12-05-record-screen-ios.md`, `2026-12-05-off-track-alert-ios.md`, `2026-12-05-barometer-ios.md`.
+**Notes:** Written by the planner session by hand. Next free ID -313.
