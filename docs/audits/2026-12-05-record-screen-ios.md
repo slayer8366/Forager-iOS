@@ -259,3 +259,102 @@ doubles for location access, notifications, the sweep, the bar and the flags:
 **T:** the controller and its interfaces committed as stubs that compile and do nothing; predicted red in every test
 above. **C:** the implementation, predicted green on all three workflows. **Planted control:** a throwaway branch
 `app-record-screen-plant` where Stop's tap stops at once with no sheet; predicted red in test 2 only (and in no other).
+
+## 12. Built, and the evidence (simulator-checked)
+
+### 12.1 Commits on `app-record-screen`
+
+| Commit | What |
+|---|---|
+| a1b0efc | Pre-build, sections 1 to 10; stopped on U1 to U6 |
+| a4f4f9e | Section 11: the answers (-313), the seams asked of the frame, the tests planned |
+| 5342b15 | `origin/app` merged (2307dfa, I on iOS, RECORD -314) |
+| 092fe96 | T: the interfaces, words, adapters, P in the plist and its gate; the controller, the way back and the two labels as stubs; 16 tests |
+| 918c4e4 | C: the controller, the way back and the labels |
+| 06dd0fb | The four pins at Forager `pre-main` 0e04af825 (RECORD -313, Forager -2299); the shared sweep wired to W5 |
+
+Plant: `app-record-screen-plant` bf1fc5b (from 918c4e4), never merged: Stop's tap stops at once with no sheet.
+
+### 12.2 CI, read from the runs
+
+| Run | Commit | Result |
+|---|---|---|
+| app 47484743940 | 092fe96 (T) | **failure**, as predicted: `53 tests completed, 15 failed`, the 15 all in `app.record`; `theReturnTakesATapOnlyWhileRecording` passed, as a stub also passes it. The T commit's message says "fifteen tests, fourteen red": a miscount; it is 16 tests, 15 red |
+| shared 47484743839, brouter 47484743922 | 092fe96 | success |
+| app 47492513036 | 918c4e4 (C) | success, attempt 1: 53 simulator tests, 0 failures, "all 7 classes ran"; the P gate OK on the generated and the built plist, its control refused |
+| app 47492529696 | bf1fc5b (plant) | **failure**, as predicted: `53 tests completed, 1 failed`, `stopRaisesTheSheetAndOnlyStopRecordingStops` ("a tap on Stop raises the sheet"), no other |
+| shared 47496425432, app 47496425371, brouter 47496425403 | 06dd0fb (pins) | shared and app success, attempt 1; brouter: see 12.6 |
+
+On 06dd0fb: `app`'s simulator tests 54 of 54 (`SharedAbandonedTracksTest` added), "all 8 classes ran"; `shared`: "the 254 mapped tests ran and passed on the JVM and on the iOS simulator", the map's 254 Android names exactly the `@Test` names at 0e04af825, 273 JVM tests on Linux.
+
+### 12.3 The pin move (06dd0fb)
+
+- `forager.pin`: commit 2e4199692 to 0e04af825; `shared/` tree 8b347835 to 5dd0cda4. The difference is three new files,
+  `EndAbandonedTracksUseCase.kt`, `AbandonedTrackSweepOnce.kt`, `ErrorLog.kt`; nothing else in `shared/` changed.
+- `forager-schemas.pin`, `forager-fixture.pin`, `forager-replay.pin`: commit only; their trees are unchanged at 0e04af825
+  (c16a3d47, a12bf027, 412378c1), checked against Forager's objects before the push, and by the fetch in CI.
+- **The three files' first Kotlin/Native compile and link:** they compiled for `iosSimulatorArm64` and `iosArm64`
+  (shared-linux's compile tasks) and linked into the app's framework and the test binaries on the macOS runners (app and
+  shared-ios). The two Android tests (`EndAbandonedTracksUseCaseTest`, 13; `AbandonedTrackSweepOnceTest`, 2) were copied as
+  `kotlin.test` (JUnit's message-first asserts turned message-last, commas dropped from the names as the map's other rows
+  do), 15 rows added to `test-map.tsv`; all 15 passed on the JVM and on the simulator.
+- `SharedAbandonedTracks` is W5's sweep over the shared rule: the watch's track left alone, the cut-off given by its caller.
+  `SharedAbandonedTracksTest` (simulator, through the database and the controller): a track left open by an earlier process
+  was ended at its last stored point (3000), one started after the cut-off left open, W5 told once, a second sweep ended
+  nothing. That test was not red first; it was written with its adapter (section 12.5).
+
+### 12.4 What the tests show, and what they do not
+
+Shown, on the simulator, through the controller with the real holder, database and `ReturnWatch`: Record starts a recording
+through the holder; Stop raises the sheet, "Keep recording" keeps, "Stop recording" ends the track (end written, 3 points
+kept); the X and the lit Return ask "Exit navigation?" during the return, "Exit" ends navigation and not the recording, and
+while "Arrived" is held the X ends at once with no prompt; each of W2 to W7, P's key, Android's two location lines, with
+their buttons; the notification request at the first Record only; the way back: the line at Return and the line ahead both
+ending at the start, the dot on the newest fix, the distance equal to the shared `routeHome`'s (2112.7 m on the fed walk),
+and a fix 1.6 km off the line keeping the last line, faded, with no distance.
+
+Not shown: **nothing is drawn yet.** J's composables (the pill, the sheet, the prompt, the navigation card, the line layers)
+wait for the frame's slots (section 11.2) and are not in these commits; so there are **no coordinate-tap tests and no light
+or dark screenshots** yet, which the dispatch asks for. They come with the plug-in into `app-map-frame`'s
+`ForagerAppUITests` target (the frame's pre-build, 12441fd, section 6), not a second target (the planner, -313).
+Location states come from a double, not the simulator's privacy settings. The real Core Location adapter
+(`CoreLocationAccess`, the While Using and precise prompts) compiles and is not exercised by any test.
+
+### 12.5 Decisions beyond the dispatch's words
+
+1. The tests drive J's controller, not a screen, until the frame lands (above).
+2. Units: Return's label and the distance are in miles and feet, Android's default; the three small formatting functions
+   are copied from Android's `app` module (not in `:shared`); iOS has no units setting yet.
+3. The recording mode is `HIGH_ACCURACY`, as Android's Record passes.
+4. W5 and the location-lost line stay until dismissed; W6 and W7 take the bar's ordinary timing.
+5. A failed `start` (the holder refusing) is logged and nothing is posted: no approved words exist for it, and the red dot
+   stays, which is true.
+6. The way back is worked out on each position from the frame's source, conflated (a busy computation is not queued), with
+   the track read from the database; Android ticks every 5 s.
+7. The screen ends the return on the watch (`stopReturn`) when its recording ends; the watch's `begin`, `onFix`,
+   `onKeptPoint` and `end` stay the recording side's (K's swap in `IosRecording.kt`); the arrival test calls them as that
+   side will.
+8. The sweep's tests copied into `shared/` and mapped, as earlier pieces' tests were; `SharedAbandonedTracksTest` not split
+   into T and C.
+9. A few fields in the controller (the start point, the arrival timer) are written from more than one coroutine on the
+   default dispatcher without a lock; a race costs at most one recomputation. Not tested.
+
+### 12.6 For the frame coder and K
+
+- The frame's `FrameMessage` meets `MessagePost` (`staysUntilDismissed` = `UNTIL_DISMISSED` with dismiss); its sheet host
+  meets the sheet; `mapLayers` meets the line. **One open seam:** the frame asks J for "J's newest kept fix" through
+  `usePositionFixes`, and J's controller asks the frame for positions. The recording's fixes reach only the session's
+  listener, which is K's (`IosRecording.kt`). Who feeds the dot during a recording, so the line and the dot come from the
+  same fixes, is for the planner to place between the frame, K and J.
+- K: J calls `NotificationAccess`; K's `requestNotificationPermission()` and `readNotificationFacts()` meet it by an adapter
+  (`denied` is OFF, `notDetermined` is NOT_DETERMINED, anything else ALLOWED). J passes the shared `ReturnWatch` it is given;
+  in the app it is K's `IosAlerts` instance.
+- The app's process start time for the sweep's cut-off is captured at launch by whoever builds the screen (the frame's
+  holder or the plug-in).
+
+### 12.7 What a simulator cannot show
+
+Proposal section 7's table stands. For J in particular: the system prompts as a person meets them (While Using, then
+precise, then notifications, possibly three in a row at a first Record); a real force-quit and relaunch giving W5; the bar
+read in sunlight; a thumb on Stop and on the sheet; Location Services or a restriction set on a real iPhone; real fixes
+under trees for the way back's line.
