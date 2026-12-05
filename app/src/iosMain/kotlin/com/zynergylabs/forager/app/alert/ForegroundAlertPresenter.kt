@@ -15,7 +15,11 @@ import platform.darwin.NSObject
  * the list. Any other identifier gets none, iOS's own default with no delegate.
  */
 fun foregroundPresentationOptions(identifier: String): UNNotificationPresentationOptions =
-    0uL // T stub
+    if (identifier == OFF_TRACK_NOTIFICATION_IDENTIFIER) {
+        UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionSound or UNNotificationPresentationOptionList
+    } else {
+        0uL
+    }
 
 /**
  * The notification centre's delegate: answers "will present" with [foregroundPresentationOptions]. Nothing else is

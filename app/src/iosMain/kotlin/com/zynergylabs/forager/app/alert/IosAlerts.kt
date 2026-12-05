@@ -28,7 +28,8 @@ class IosAlerts(private val center: NotificationCenterPort) {
      * screen, and the clear of an alert a closed recording left (report section 3.2). Called from `MainViewController()`.
      */
     fun installAtLaunch() {
-        // T stub
+        center.setDelegate(presenter)
+        clearLeftAlerts()
     }
 
     /** The prompt and the facts for W7, for the screen (RECORD -313, U6). */
