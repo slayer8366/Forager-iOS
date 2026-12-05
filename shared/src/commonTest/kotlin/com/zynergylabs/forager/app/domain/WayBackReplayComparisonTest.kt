@@ -83,4 +83,38 @@ class WayBackReplayComparisonTest {
 
         assertTrue(refused.isEmpty(), "rows sameWithin refuses (${refused.size}): ${refused.take(5)}")
     }
+
+    /**
+     * The review's N1 (RECORD -308): the comparison's tolerance edge on a numeric column, in memory as the near-tie plant was.
+     * Android's first row whose seven metres cells all hold a measurement: each metres cell alone moved by +2 mm must be
+     * refused against the row computed here, naming that column; moved by +0.5 mm, accepted.
+     */
+    @Test
+    fun aMetresCellMovedBy2MmIsRefusedAndBy05MmIsAccepted() {
+        val platform = platformName()
+        val androidRows = readTextFile(FORAGER_REPLAY_PATH).lines().filter { it.isNotEmpty() && !it.startsWith("#") }
+        val rows = WayBackReplayWalk.rows()
+        val columns = WayBackReplayWalk.COLUMNS
+        val metres = columns.filter { it in WayBackReplayWalk.METERS_COLUMNS }
+        val at = androidRows.indexOfFirst { row -> row.split("\t").let { cells -> metres.all { cells[columns.indexOf(it)] != "-1.0" } } }
+        assertTrue(at >= 0, "a row with every metres cell measured")
+        assertEquals(null, WayBackReplayWalk.sameWithin(androidRows[at], rows[at]), "the unplanted row is accepted")
+        fun moved(name: String, by: Double): String {
+            val cells = androidRows[at].split("\t").toMutableList()
+            val c = columns.indexOf(name)
+            cells[c] = (cells[c].toDouble() + by).toString()
+            return cells.joinToString("\t")
+        }
+        val refused = mutableListOf<String>()
+        val accepted = mutableListOf<String>()
+        for (name in metres) {
+            val far = WayBackReplayWalk.sameWithin(moved(name, 0.002), rows[at])
+            assertTrue(far != null && far.startsWith("$name:"), "$name moved by 2 mm must be refused naming it: $far")
+            refused += name
+            val near = WayBackReplayWalk.sameWithin(moved(name, 0.0005), rows[at])
+            assertEquals(null, near, "$name moved by 0.5 mm must be accepted")
+            accepted += name
+        }
+        println("REPLAY $platform control row ${at + 1}: refused at 2 mm ${refused.joinToString(",")}; accepted at 0.5 mm ${accepted.joinToString(",")}")
+    }
 }

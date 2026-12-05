@@ -277,6 +277,43 @@ jobs:
             echo "OK: the control: a generator with its seed moved by one differs from Forager's"
           fi
           exit "$fail"
+      # The review's N2 (RECORD -308): wayhome/Ground.kt holds only the lines of Forager's Ground that ClimbWalks uses. Each of
+      # its imports must be a line of Forager's WayHomeFakes.kt at the pin, and its code from the KDoc line through fun at(...)
+      # one contiguous block of that file; the control, the same check on a copy with BASE moved, must fail.
+      - name: Gating - wayhome/Ground.kt's lines are Forager's at the pin, and a planted change is refused
+        if: ${{ !cancelled() }}
+        run: |
+          d="$RUNNER_TEMP/ground"
+          mkdir -p "$d"
+          printf 'com.zynergylabs.forager.app.domain.wayhome.WayHomeFakes\t-\t-\t-\n' > "$d/map.tsv"
+          bash tools/fetch-android-tests.sh shared/forager.pin "$d/map.tsv" "$d/files"
+          here=shared/src/commonTest/kotlin/com/zynergylabs/forager/app/domain/wayhome/Ground.kt
+          there="$d/files/com.zynergylabs.forager.app.domain.wayhome.WayHomeFakes.kt"
+          sed 's/LatLng(45.02, -120.01)/LatLng(45.03, -120.01)/' "$here" > "$d/planted.kt"
+          cat > "$d/check.py" <<'PY'
+          import sys
+          ours, theirs = open(sys.argv[1], encoding="utf-8").read(), open(sys.argv[2], encoding="utf-8").read()
+          lines = ours.splitlines()
+          imports = [l for l in lines if l.startswith("import ")]
+          missing = [l for l in imports if l not in theirs.splitlines()]
+          start = next(i for i, l in enumerate(lines) if l.startswith("/** Synthetic ground"))
+          end = next(i for i, l in enumerate(lines) if l.strip().startswith("fun at("))
+          block = "\n".join(lines[start:end + 1]) + "\n"
+          if missing or block not in theirs:
+              print(f"FAIL: {sys.argv[1]}: imports not in Forager's file: {missing}; code block ({end - start + 1} lines) in it: {block in theirs}")
+              sys.exit(1)
+          print(f"OK: {sys.argv[1]}: {len(imports)} imports and its {end - start + 1}-line block are Forager's lines")
+          PY
+          fail=0
+          python3 -I "$d/check.py" "$here" "$there" || fail=1
+          if cmp -s "$d/planted.kt" "$here"; then
+            echo "FAIL: the control could not be planted"; fail=1
+          elif python3 -I "$d/check.py" "$d/planted.kt" "$there"; then
+            echo "FAIL: the control: a Ground with BASE moved was taken as Forager's"; fail=1
+          else
+            echo "OK: the control: a Ground with BASE moved is refused"
+          fi
+          exit "$fail"
       - name: Gating - the controls of the S1, SF2, S5, S6 and S7 gates
         if: ${{ !cancelled() }}
         run: >-
