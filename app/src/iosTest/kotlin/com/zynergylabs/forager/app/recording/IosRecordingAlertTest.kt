@@ -15,6 +15,7 @@ import com.zynergylabs.forager.app.location.IosLocationTracker
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,12 +67,18 @@ class IosRecordingAlertTest {
             val track = holder.start(TrackRecordingMode.HIGH_ACCURACY).getOrThrow()
             assertEquals(track.id, alerts.returnWatch.state.value.trackId, "start begins the watch for the track")
             alerts.returnWatch.setStartPoint(track.id, TrackPoint(0.0, 0.0, 100.0, 4f, T0))
-            for (i in 0..OUT) events.trySend(CoreLocationEvent.Fix(reading(i, lat = i * 0.001, lng = 0.0)))
-            // Return, as the screen will tap it, once every point of the walk out is kept (a Return snapshots the kept path).
-            waitFor("the walk out kept, and Return taken on it") {
-                alerts.returnWatch.startReturn(track.id) && alerts.returnWatch.pathPointCount == OUT + 1
+            // The walk out, points 0 to OUT, and one more on the same line. The session hands a fix to the watch, then keeps
+            // it, one fix at a time; so once the watch has measured the last one, every point before it is kept. Return is
+            // tapped once, after that, as the screen would. (Tapping it while the walk out still arrived judged the rest of
+            // the walk out against a part of the path: run 47491291838 alerted twice.)
+            for (i in 0..OUT + 1) events.trySend(CoreLocationEvent.Fix(reading(i, lat = i * 0.001, lng = 0.0)))
+            waitFor("the watch has measured the last point of the walk out") {
+                (alerts.returnWatch.state.value.returnToStart?.distanceMeters ?: 0.0) > (OUT + 0.5) * 111.0
             }
-            for (i in 1..3) events.trySend(CoreLocationEvent.Fix(reading(OUT + i, lat = OUT * 0.001, lng = 0.001)))
+            assertEquals(true, alerts.returnWatch.startReturn(track.id), "Return accepted")
+            println("ALERT holder: path at Return=${alerts.returnWatch.pathPointCount} points")
+            assertTrue(alerts.returnWatch.pathPointCount >= OUT + 1, "the walk out is the path")
+            for (i in 2..4) events.trySend(CoreLocationEvent.Fix(reading(OUT + i, lat = (OUT + 1) * 0.001, lng = 0.001)))
             waitFor("one request") { center.added.size == 1 }
             val request = center.added.single()
             println("ALERT holder: id=${request.identifier}, level=${request.content.interruptionLevel}, title=${request.content.title}")
