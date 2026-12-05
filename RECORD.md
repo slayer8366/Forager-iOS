@@ -9643,3 +9643,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-05, verbatim choice:** the reason line: **"Shorter version"**: **"Forager uses your iPhone's barometer while recording to measure the heights of your walk more precisely."** (rejected: "Approve as written" with the coder's draft "Forager reads your iPhone's barometer while you record a track, to measure the heights of your walk more precisely than GPS alone.", "Leave it out for now").
 **Next:** the independent review; the approved line into `project.yml` with an app.yml check as for the location line.
 **Notes:** Written by the planner session by hand. Next free ID -316.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-316
+**Timestamp:** 2026-12-05T07:57:13Z
+**Continues:** 2026-10-28-315
+**Title:** The barometer's review, nothing blocking; the owner: fix S1 to S3, add the approved line, merge
+**The review:** `docs/audits/2026-12-05-barometer-ios-review.md` on `review-barometer-ios`, a50647e, a different model. Blocking none. S1: the real provider is still named `NoBarometer` (`IosRecordingInputs.kt:29`); S2: the Info.plist guard tested only through a fake, not test-first, no plant, the empty-string case open; S3: `hold(source)` before `source.start` in `IosPressureProvider.kt:58-59`, so a throwing start leaves it held. Notes N1 to N7. For release: a `PrivacyInfo.xcprivacy` with a reason for `systemUptime`; a first iPhone walk for rate, screen-off delivery, "Don't Allow" and the clock-age line.
+**The owner's words, 2026-12-05, verbatim choice:** **"Fix S1–S3, add line, merge (Recommended)"**: the rename now (one word in `IosRecording.kt`, coordinated with K); the guard asserted on the simulator and an app.yml check that the built Info.plist carries the approved line; the leak fixed; the line from -315 into `project.yml`; CI green; the merge (rejected: "Fix S2, S3, add line; rename later", "Merge now, line later").
+**Notes:** Written by the planner session by hand. Next free ID -317.
