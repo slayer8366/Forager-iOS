@@ -117,37 +117,49 @@ val fetchedFixture = fetchedParent.map { it.dir("android-made-database") }
 fun pinValue(f: File, key: String): String =
     f.readLines().filter { it.startsWith("$key=") }.singleOrNull()?.substringAfter("=")
         ?: throw GradleException("FAILED: ${f.name} has no single '$key=' line")
-val fetchForagerFixture by tasks.registering(Exec::class) {
-    description = "Fetches Forager's Android-made fixture databases at forager.pin's commit, refusing a wrong tree or hash."
-    dependsOn(fetchForagerShared)
-    inputs.file(fixturePin)
-    inputs.file(foragerPin)
-    inputs.file(fetchScript)
-    outputs.upToDateWhen { false }
-    val pinFile = fixturePin.asFile
-    val codePin = foragerPin.asFile
-    val dest = fetchedFixture.map { it.asFile }
-    doFirst {
-        val code = pinValue(codePin, "commit")
-        val fixture = pinValue(pinFile, "commit")
-        if (code != fixture) {
-            throw GradleException("REFUSED: forager-fixture.pin names commit $fixture, forager.pin $code; they must be one commit")
+// The same fetch and checks for each pinned fixture folder: the pin must name forager.pin's commit, the folder is fetched
+// by tools/fetch-shared.sh and refused unless it is the pinned tree, and the file named by file= is refused unless its
+// SHA-256 is the pin's sha256=.
+fun registerPinnedFixture(taskName: String, pin: RegularFile, dest: Provider<Directory>, what: String) =
+    tasks.register(taskName, Exec::class) {
+        description = "Fetches $what at forager.pin's commit, refusing a wrong tree or hash."
+        dependsOn(fetchForagerShared)
+        inputs.file(pin)
+        inputs.file(foragerPin)
+        inputs.file(fetchScript)
+        outputs.upToDateWhen { false }
+        val pinFile = pin.asFile
+        val codePin = foragerPin.asFile
+        val destDir = dest.map { it.asFile }
+        doFirst {
+            val code = pinValue(codePin, "commit")
+            val fixture = pinValue(pinFile, "commit")
+            if (code != fixture) {
+                throw GradleException("REFUSED: ${pinFile.name} names commit $fixture, forager.pin $code; they must be one commit")
+            }
+            println("OK: ${pinFile.name} and forager.pin name one commit, $code")
         }
-        println("OK: forager-fixture.pin and forager.pin name one commit, $code")
-    }
-    commandLine("bash", fetchScript.asFile.absolutePath, fixturePin.asFile.absolutePath, fetchedFixture.get().asFile.absolutePath)
-    doLast {
-        val name = pinValue(pinFile, "file")
-        val want = pinValue(pinFile, "sha256")
-        val file = File(dest.get(), name)
-        if (!file.isFile) throw GradleException("REFUSED: no $name in the fetched fixture folder ${dest.get()}")
-        val got = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-        if (got != want) {
-            throw GradleException("REFUSED: $name is SHA-256 $got, forager-fixture.pin says $want")
+        commandLine("bash", fetchScript.asFile.absolutePath, pinFile.absolutePath, dest.get().asFile.absolutePath)
+        doLast {
+            val name = pinValue(pinFile, "file")
+            val want = pinValue(pinFile, "sha256")
+            val file = File(destDir.get(), name)
+            if (!file.isFile) throw GradleException("REFUSED: no $name in the fetched fixture folder ${destDir.get()}")
+            val got = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+            if (got != want) {
+                throw GradleException("REFUSED: $name is SHA-256 $got, ${pinFile.name} says $want")
+            }
+            println("OK: $name is SHA-256 $got (${file.length()} bytes), as ${pinFile.name} says")
         }
-        println("OK: $name is SHA-256 $got (${file.length()} bytes), as forager-fixture.pin says")
     }
-}
+val fetchForagerFixture = registerPinnedFixture("fetchForagerFixture", fixturePin, fetchedFixture, "Forager's Android-made fixture databases")
+
+// Step 1's F (dispatch 2026-12-04-way-back-ios; RECORD -302, -303): Android's rows of the replayed walk, Forager's
+// app/src/test/resources/fixtures/way-back-replay at forager.pin's commit, compared with the rows computed here by the
+// copied WayBackReplayWalk (WayBackReplayComparisonTest). Checked as the fixture databases are.
+val replayPin = layout.projectDirectory.file("forager-replay.pin")
+val fetchedReplay = fetchedParent.map { it.dir("way-back-replay") }
+val fetchForagerReplay = registerPinnedFixture("fetchForagerReplay", replayPin, fetchedReplay, "Forager's replayed-walk rows")
 
 // The tests find the schemas by absolute path: the iOS simulator's test process reads the host's file system (probe B2).
 // The fixture's path is written here too, without fetching it, so the test compiles never wait on the fixture's fetch.
@@ -159,10 +171,14 @@ val generateSchemaPaths by tasks.registering {
     val dir = schemasRoot.map { it.asFile.absolutePath }
     val fixtureName = provider { pinValue(fixturePin.asFile, "file") }
     val fixture = fetchedFixture.map { it.asFile.absolutePath }
+    val replayName = provider { pinValue(replayPin.asFile, "file") }
+    val replay = fetchedReplay.map { it.asFile.absolutePath }
     outputs.dir(out)
     inputs.property("schemas", dir)
     inputs.property("fixture", fixture)
     inputs.property("fixtureName", fixtureName)
+    inputs.property("replay", replay)
+    inputs.property("replayName", replayName)
     doLast {
         val f = out.get().file("SchemaPaths.kt").asFile
         f.parentFile.mkdirs()
@@ -171,14 +187,17 @@ val generateSchemaPaths by tasks.registering {
                 "/** Written by :shared:generateSchemaPaths: Forager's exported ForagerDatabase schemas, fetched at the pin. */\n" +
                 "const val FORAGER_SCHEMA_DIR = \"${dir.get()}\"\n\n" +
                 "/** Written by :shared:generateSchemaPaths: Forager's emulator-written fixture, fetched at the pin by :shared:fetchForagerFixture. */\n" +
-                "const val FORAGER_FIXTURE_PATH = \"${fixture.get()}/${fixtureName.get()}\"\n",
+                "const val FORAGER_FIXTURE_PATH = \"${fixture.get()}/${fixtureName.get()}\"\n\n" +
+                "/** Written by :shared:generateSchemaPaths: Android's replayed-walk rows, fetched at the pin by :shared:fetchForagerReplay. */\n" +
+                "const val FORAGER_REPLAY_PATH = \"${replay.get()}/${replayName.get()}\"\n",
         )
     }
 }
 
-// Every task that runs the tests needs the fixture fetched and its hash checked first.
+// Every task that runs the tests needs the fixtures fetched and their hashes checked first.
 tasks.matching { it.name == "jvmTest" || it.name == "iosSimulatorArm64Test" }.configureEach {
     dependsOn(fetchForagerFixture)
+    dependsOn(fetchForagerReplay)
 }
 
 // RECORD -291: Forager's AndroidMadeDatabase.kt (copied byte for byte) names java.io.File from pre-main 163efcecd, which
