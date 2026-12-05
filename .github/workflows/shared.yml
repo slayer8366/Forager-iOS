@@ -84,6 +84,9 @@ env:
     com.zynergylabs.forager.app.domain.RouteHomeTest
     com.zynergylabs.forager.app.domain.BarometricHeightTest
     com.zynergylabs.forager.app.domain.WayBackReplayComparisonTest
+    com.zynergylabs.forager.app.domain.RecordingSessionBarometerTest
+    com.zynergylabs.forager.app.domain.RecordingSessionFixOrderTest
+    com.zynergylabs.forager.app.domain.RecordingSessionFlushTest
   # RECORD -275: JVM-only classes. The tie-order copy compares the moved search with java.util.PriorityQueue, which only the
   # JVM has; the stand-ins' check compares JdkRandom and jdkToRadians with java.util.Random and Math.toRadians.
   JVM_ONLY_CLASSES: >-
@@ -250,15 +253,16 @@ jobs:
         run: bash tools/shared-fixture-pin-control.sh build/shared-replay-pin-control shared/forager-replay.pin fetchForagerReplay
       # Step 1's F: Forager's replay generator and the climb tests' walks, copied byte for byte, compared with Forager's
       # app/src/test copies at the pinned commit; the control, a generator with its seed moved by one, must differ.
-      - name: Gating - WayBackReplayWalk.kt and ClimbWalks.kt are Forager's at the pin, byte for byte, and a planted change is refused
+      # Step 1's I (RECORD -310): the recording session's test rig, copied byte for byte, held the same way.
+      - name: Gating - WayBackReplayWalk.kt, ClimbWalks.kt and RecordingSessionRig.kt are Forager's at the pin, byte for byte, and a planted change is refused
         if: ${{ !cancelled() }}
         run: |
           d="$RUNNER_TEMP/way-back-copies"
           mkdir -p "$d"
-          printf 'com.zynergylabs.forager.app.domain.WayBackReplayWalk\t-\t-\t-\ncom.zynergylabs.forager.app.domain.ClimbWalks\t-\t-\t-\n' > "$d/map.tsv"
+          printf 'com.zynergylabs.forager.app.domain.WayBackReplayWalk\t-\t-\t-\ncom.zynergylabs.forager.app.domain.ClimbWalks\t-\t-\t-\ncom.zynergylabs.forager.app.domain.RecordingSessionRig\t-\t-\t-\n' > "$d/map.tsv"
           bash tools/fetch-android-tests.sh shared/forager.pin "$d/map.tsv" "$d/files"
           fail=0
-          for c in WayBackReplayWalk ClimbWalks; do
+          for c in WayBackReplayWalk ClimbWalks RecordingSessionRig; do
             here=shared/src/commonTest/kotlin/com/zynergylabs/forager/app/domain/$c.kt
             there="$d/files/com.zynergylabs.forager.app.domain.$c.kt"
             if cmp "$here" "$there"; then
