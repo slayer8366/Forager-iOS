@@ -54,5 +54,7 @@ fun mapFrameViewController(arguments: List<String>): UIViewController {
 @Suppress("DEPRECATION")
 private fun safeAreaText(): String {
     val window = UIApplication.sharedApplication.keyWindow ?: return "safeTop=-1;safeLeft=-1;safeBottom=-1;safeRight=-1"
-    return window.safeAreaInsets.useContents { "safeTop=$top;safeLeft=$left;safeBottom=$bottom;safeRight=$right" }
+    val style = window.traitCollection.userInterfaceStyle
+    val insets = window.safeAreaInsets.useContents { "safeTop=$top;safeLeft=$left;safeBottom=$bottom;safeRight=$right" }
+    return "$insets;uikitStyle=$style"
 }

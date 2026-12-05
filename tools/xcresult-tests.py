@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Gates an XCUITest run by name (dispatch 2026-12-05-map-frame-ios; RECORD -313).
 
-    xcresult-tests.py <tests.json> <Suite/testName>...
+    xcresult-tests.py <tests.json>[,<tests.json>...] <Suite/testName>...
 
-<tests.json> is `xcrun xcresulttool get test-results tests --path <bundle>`'s output. Every test case found is printed
+Each <tests.json> is `xcrun xcresulttool get test-results tests --path <bundle>`'s output; several bundles (a light and a
+dark pass) are read as one run, and a test skipped in one pass must have passed in another. Every test case found is printed
 with its result. Exit 0 only if every named test ran and passed and no test case anywhere failed or was skipped; a test
 that silently did not run fails the gate as surely as one that failed. Exit 2 if the file cannot be read.
 Standard library only.
@@ -28,16 +29,20 @@ def main(argv):
     if len(argv) < 2:
         print("usage: xcresult-tests.py <tests.json> <Suite/testName>...", file=sys.stderr)
         return 2
-    try:
-        with open(argv[1]) as f:
-            data = json.load(f)
-    except (OSError, ValueError) as e:
-        print(f"FAILED: cannot read {argv[1]}: {e}", file=sys.stderr)
-        return 2
     found = {}
-    for top in data.get("testNodes", []):
-        for ident, result in cases(top):
-            found[ident] = result
+    for path in argv[1].split(","):
+        try:
+            with open(path) as f:
+                data = json.load(f)
+        except (OSError, ValueError) as e:
+            print(f"FAILED: cannot read {path}: {e}", file=sys.stderr)
+            return 2
+        for top in data.get("testNodes", []):
+            for ident, result in cases(top):
+                # A pass in one bundle stands over a skip in another; a failure anywhere stands.
+                if found.get(ident) == "Failed" or (result == "Skipped" and ident in found):
+                    continue
+                found[ident] = result
     for ident in sorted(found):
         print(f"{found[ident]:>10}  {ident}")
     counts = {}

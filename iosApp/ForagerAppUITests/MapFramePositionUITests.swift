@@ -9,7 +9,6 @@ final class MapFramePositionUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
-        XCUIDevice.shared.appearance = .light
     }
 
     private let first = CLLocation(latitude: 40.7800, longitude: -73.9680)

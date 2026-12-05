@@ -68,12 +68,24 @@ extension XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: x, dy: y))
     }
 
-    /// Several real touch points across an element's own bounds: its centre and four points 4 pt in from its corners.
-    func samplePoints(_ frame: CGRect) -> [CGPoint] {
+    /// Several real touch points across an element's own bounds: its centre and four points 4 pt in from its corners. A
+    /// point outside the display's rounded corners is left out: no finger can touch it (the first run touched one,
+    /// a tab's corner 4 pt from the screen's edge, inside the display's corner curve).
+    func samplePoints(_ frame: CGRect, window: CGRect) -> [CGPoint] {
         let i: CGFloat = 4
-        return [CGPoint(x: frame.midX, y: frame.midY),
-                CGPoint(x: frame.minX + i, y: frame.minY + i), CGPoint(x: frame.maxX - i, y: frame.minY + i),
-                CGPoint(x: frame.minX + i, y: frame.maxY - i), CGPoint(x: frame.maxX - i, y: frame.maxY - i)]
+        let all = [CGPoint(x: frame.midX, y: frame.midY),
+                   CGPoint(x: frame.minX + i, y: frame.minY + i), CGPoint(x: frame.maxX - i, y: frame.minY + i),
+                   CGPoint(x: frame.minX + i, y: frame.maxY - i), CGPoint(x: frame.maxX - i, y: frame.maxY - i)]
+        return all.filter { onDisplay($0, window) }
+    }
+
+    /// Whether [p] is on the display, inside its rounded corners. The radius is UIKit's own figure for this screen,
+    /// read by a private key in test code only; 55 pt if it cannot be read.
+    func onDisplay(_ p: CGPoint, _ window: CGRect) -> Bool {
+        let r = (UIScreen.main.value(forKey: "_displayCornerRadius") as? CGFloat) ?? 55
+        let cx = min(max(p.x, window.minX + r), window.maxX - r)
+        let cy = min(max(p.y, window.minY + r), window.maxY - r)
+        return hypot(p.x - cx, p.y - cy) <= r
     }
 
     func tap(_ app: XCUIApplication, at p: CGPoint) {

@@ -2,11 +2,9 @@ package com.zynergylabs.forager.app.frame
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -65,16 +63,15 @@ internal fun BoxScope.FrameStrip(
                 .testTag("frame.strip.content")
                 .fillMaxWidth(),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                BasicText(STRIP_NO_COMPASS_TEXT, Modifier.testTag("frame.strip.heading"), style = style)
-                val shown = state.position.value
-                val dim = shown?.look == FramePositionLook.STALE || shown?.look == FramePositionLook.LAST_KNOWN
-                BasicText(
-                    positionText(shown),
-                    Modifier.testTag("frame.strip.position"),
-                    style = style.copy(color = if (dim) colors.onChrome.copy(alpha = 0.5f) else colors.onChrome),
-                )
-            }
+            // Android's strip: the heading on the first line, the position on its own line below it.
+            BasicText(STRIP_NO_COMPASS_TEXT, Modifier.testTag("frame.strip.heading"), style = style)
+            val shown = state.position.value
+            val dim = shown?.look == FramePositionLook.STALE || shown?.look == FramePositionLook.LAST_KNOWN
+            BasicText(
+                positionText(shown),
+                Modifier.padding(top = 2.dp).testTag("frame.strip.position"),
+                style = style.copy(color = if (dim) colors.onChrome.copy(alpha = 0.5f) else colors.onChrome),
+            )
             slots.topCard?.let { card ->
                 Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(colors.hairline))
                 Box(Modifier.semantics { isTraversalGroup = true }.testTag("frame.topCard")) { card() }

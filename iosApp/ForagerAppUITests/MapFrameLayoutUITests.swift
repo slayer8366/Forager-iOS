@@ -6,12 +6,10 @@ final class MapFrameLayoutUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
-        XCUIDevice.shared.appearance = .light
     }
 
     override func tearDown() {
         XCUIDevice.shared.orientation = .portrait
-        XCUIDevice.shared.appearance = .light
     }
 
     private let chrome = ["frame.map", "frame.strip", "frame.cluster", "frame.cluster.fullscreen", "frame.cluster.north",
@@ -28,6 +26,13 @@ final class MapFrameLayoutUITests: XCTestCase {
             XCTAssertTrue(e.waitForExistence(timeout: 10), "\(orientation): no \(id)")
             // The strip's and the tab bar's fills reach the screen's edges by design; what must be inside is their content.
             if id == "frame.strip" || id == "frame.tabbar" { continue }
+            // The handle is 20 pt wide; Compose reports its frame widened to its 48 pt minimum touch area (the first run:
+            // 48 wide in landscape, reaching 14 pt past the safe edge). Its own 20 pt box is what must be inside.
+            if id == "frame.cluster.minimise" {
+                let f = e.frame
+                assertInside(CGRect(x: f.midX - 10, y: f.minY, width: 20, height: f.height), safe, "\(orientation): \(id)'s own 20 pt box")
+                continue
+            }
             assertInside(e.frame, safe, "\(orientation): \(id)")
         }
         assertInside(element(app, "frame.strip.content").frame, safe, "\(orientation): the strip's content")
@@ -63,14 +68,14 @@ final class MapFrameLayoutUITests: XCTestCase {
         let journal = element(app, "frame.tab.journal").frame
         let tools = element(app, "frame.tab.tools").frame
         let maps = element(app, "frame.tab.maps").frame
-        for p in samplePoints(journal) {
+        for p in samplePoints(journal, window: app.windows.firstMatch.frame) {
             tap(app, at: p)
             XCTAssertTrue(element(app, "frame.page.journal").waitForExistence(timeout: 5), "Journal not shown after a touch at \(p)")
             XCTAssertFalse(element(app, "frame.cluster").exists, "the map's cluster still shown on Journal")
             tap(app, at: CGPoint(x: maps.midX, y: maps.midY))
             XCTAssertTrue(element(app, "frame.cluster").waitForExistence(timeout: 5))
         }
-        for p in samplePoints(tools) {
+        for p in samplePoints(tools, window: app.windows.firstMatch.frame) {
             tap(app, at: p)
             XCTAssertTrue(element(app, "frame.page.tools").waitForExistence(timeout: 5), "Tools not shown after a touch at \(p)")
             XCTAssertFalse(element(app, "frame.strip").exists, "the map's strip still shown on Tools")
@@ -88,7 +93,7 @@ final class MapFrameLayoutUITests: XCTestCase {
     func testFullscreenHidesTheTabBarAndTheClusterStaysAboveTheHomeIndicator() {
         let app = launchFrame()
         let tabTop = element(app, "frame.tabbar").frame.minY
-        for p in samplePoints(element(app, "frame.cluster.fullscreen").frame) {
+        for p in samplePoints(element(app, "frame.cluster.fullscreen").frame, window: app.windows.firstMatch.frame) {
             tap(app, at: p)
             XCTAssertTrue(waitUntil(5) { !element(app, "frame.tabbar").exists }, "the tab bar stayed after a touch at \(p)")
             tapCentre(app, "frame.cluster.fullscreen")
@@ -147,12 +152,13 @@ final class MapFrameLayoutUITests: XCTestCase {
         XCTAssertTrue(waitUntil(5) { !element(again, "frame.sheet").exists }, "a tap on the scrim did not close the sheet")
     }
 
+    /// Run alone, after app.yml sets the simulator dark with simctl (the first run set it with XCUIDevice.appearance and the
+    /// app stayed light); skipped in the light run.
     func testScreenshotsInDark() {
-        XCUIDevice.shared.appearance = .dark
         let app = launchFrame([FrameLaunch.postSticky])
         XCTAssertTrue(element(app, "frame.message").waitForExistence(timeout: 10))
-        XCTAssertEqual(probe(app)["dark"], "1", "the frame did not take the dark appearance")
         keepScreenshot("frame-portrait-dark")
+        XCTAssertEqual(probe(app)["dark"], "1", "the frame did not take the dark appearance (probe: \(probe(app)))")
         tapCentre(app, "frame.tab.journal")
         XCTAssertTrue(element(app, "frame.page.journal").waitForExistence(timeout: 5))
         keepScreenshot("frame-journal-dark")

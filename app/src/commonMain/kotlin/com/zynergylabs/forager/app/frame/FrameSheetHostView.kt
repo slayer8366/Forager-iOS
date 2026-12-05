@@ -2,9 +2,7 @@ package com.zynergylabs.forager.app.frame
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -25,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -60,12 +59,17 @@ internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors,
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .offset { IntOffset(0, dragPx.coerceAtLeast(0f).roundToInt()) }
-                .draggable(
-                    orientation = Orientation.Vertical,
-                    state = rememberDraggableState { dragPx += it },
-                    onDragStopped = { if (dragPx > closePx) state.sheet.dismiss() else dragPx = 0f },
-                )
+                // The drag is read before the offset, in the host's coordinates, which the sheet's own move does not change.
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = { if (dragPx > closePx) state.sheet.dismiss() else dragPx = 0f },
+                        onDragCancel = { dragPx = 0f },
+                    ) { change, amount ->
+                        change.consume()
+                        dragPx = (dragPx + amount).coerceAtLeast(0f)
+                    }
+                }
+                .offset { IntOffset(0, dragPx.roundToInt()) }
                 .semantics { isTraversalGroup = true }
                 .testTag("frame.sheet")
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))

@@ -129,8 +129,9 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
                     .onGloballyPositioned { clusterHeightPx = it.size.height.toFloat() }
                     .semantics { isTraversalGroup = true }
                     .testTag("frame.cluster")
-                    .clip(shape)
-                    .background(colors.chrome.copy(alpha = CLUSTER_CONTAINER_ALPHA))
+                    // Not clipped: a clip would take the touches at a button's rounded-off corners from it, and every row
+                    // takes touches across its whole 48 square (Android's ruling (d) for its landscape bar, applied here).
+                    .background(colors.chrome.copy(alpha = CLUSTER_CONTAINER_ALPHA), shape)
                     .border(1.dp, colors.hairline, shape)
                     .keepsTouches(),
             ) {
@@ -145,8 +146,7 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
                                 val centre = EDGE_INSET.value * density.density + it.positionInParent().y + it.size.height / 2f
                                 barCentreShiftPx = centre - rootHeight / 2f
                             }
-                            .clip(shape)
-                            .background(colors.chrome.copy(alpha = CLUSTER_CHILD_ALPHA))
+                            .background(colors.chrome.copy(alpha = CLUSTER_CHILD_ALPHA), shape)
                             .padding(vertical = ROW_SPACING),
                         verticalArrangement = Arrangement.spacedBy(ROW_SPACING),
                     ) {

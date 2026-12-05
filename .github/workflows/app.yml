@@ -1018,18 +1018,34 @@ jobs:
         run: |
           xcrun simctl install "$UDID" build/xcode-ui/Build/Products/Debug-iphonesimulator/ForagerApp.app
           xcrun simctl privacy "$UDID" grant location com.zynergylabs.forager.ios.dev
-      - name: The map frame's UI tests (gating)
+      # Light, then dark: the appearance is set with simctl, not from the tests (XCUIDevice.appearance left the app light in
+      # run 47494244541). The dark test runs alone in the dark pass and is skipped in the light one.
+      - name: The map frame's UI tests, light (gating)
         timeout-minutes: 30
         run: |
           set -o pipefail
+          xcrun simctl ui "$UDID" appearance light
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
+            -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
+      - name: The map frame's UI tests, dark (gating)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl ui "$UDID" appearance
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
+            -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
       - name: Gating - every planned UI test ran, and none failed or was skipped
         if: ${{ !cancelled() }}
         run: |
           xcrun xcresulttool get test-results tests --path build/ui/frame.xcresult > build/ui/tests.json
-          python3 -I tools/xcresult-tests.py build/ui/tests.json \
+          xcrun xcresulttool get test-results tests --path build/ui/frame-dark.xcresult > build/ui/tests-dark.json
+          python3 -I tools/xcresult-tests.py build/ui/tests.json,build/ui/tests-dark.json \
             MapFrameLayoutUITests/testEveryElementIsPresentAndInsideTheSafeAreaInPortrait \
             MapFrameLayoutUITests/testEveryElementIsInsideTheSafeAreaInLandscape \
             MapFrameLayoutUITests/testTabsSwitchAtEveryPointOfEachTab \
@@ -1049,6 +1065,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           xcrun xcresulttool export attachments --path build/ui/frame.xcresult --output-path build/ui/screenshots || echo "export failed"
+          xcrun xcresulttool export attachments --path build/ui/frame-dark.xcresult --output-path build/ui/screenshots-dark || echo "export failed"
           ls -la build/ui/screenshots || true
           cat build/ui/screenshots/manifest.json 2>/dev/null || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

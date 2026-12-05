@@ -6,7 +6,6 @@ final class MapFrameClusterUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
-        XCUIDevice.shared.appearance = .light
     }
 
     /// A long press on the handle, then a drag by (dx, dy) points.
