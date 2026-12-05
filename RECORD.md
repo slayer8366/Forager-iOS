@@ -9605,3 +9605,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The planner's reading:** start the step-1 work already ruled: J's build (-305, -306; -2293's return-only X; -311's no release until K), K's build (-305, -306, -311), and the barometer piece (-311), each on its own branch from `app-recording-session`, kept off Linden's holder files until I's fixes merge. Not started without a further word: the halt path's guard (Forager), the promotion docs fixes.
 **Dispatches:** `docs/dispatches/2026-12-05-record-screen-ios.md`, `2026-12-05-off-track-alert-ios.md`, `2026-12-05-barometer-ios.md`.
 **Notes:** Written by the planner session by hand. Next free ID -313.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-313
+**Timestamp:** 2026-12-05T05:27:30Z
+**Continues:** 2026-10-28-312
+**Title:** J's pre-build found no map screen on iOS; the owner: the map frame now with J alongside, W5 as approved, the abandoned-track rule into `:shared`, W6 once now
+**J's pre-build:** `docs/audits/2026-12-05-record-screen-ios.md` on `app-record-screen`, a1b0efc. The app has A1's screen and A2-2's test map only: no cluster, strip, tabs, Journal, message bar, quick settings, position dot, screen-state holder or UI test target. Real tiles (A2-3) still wait on the owner's repository variable (none set, checked 2026-12-05). Six paths U1 to U6.
+**The planner's correction:** the progress summary given to the owner the same day called the remaining step-1 work "J and K"; it is also the map screen's frame, and A2-3's tiles.
+**The owner's words, 2026-12-05, verbatim choices:** U1/U4: **"Map frame now, J alongside (Recommended)"** (rejected: "Frame first, then J", "J makes a minimal frame"); W5: **"Keep W5 as approved (Recommended)"** (true when Records lands; no build ships before; rejected: "Hold W5 until Journal"); the abandoned-track rule: **"Move it to :shared (Recommended)"** (Forager RECORD -2295; rejected: "Copy it into iOS"); W6: **"Once now, line in step 2 (Recommended)"** (rejected: "Line on the record screen").
+**The planner's ruling, U6:** the notification-authorization reader is K's file; J calls it at the first Record and reads its state for W7.
+**Dispatch:** `docs/dispatches/2026-12-05-map-frame-ios.md`.
+**Notes:** Written by the planner session by hand. Next free ID -314.
