@@ -1,7 +1,9 @@
 package com.zynergylabs.forager.app.sensor
 
+import com.zynergylabs.forager.app.domain.PressureProvider
 import com.zynergylabs.forager.app.domain.PressureReading
 import com.zynergylabs.forager.app.domain.pressureForPoint
+import com.zynergylabs.forager.app.recording.NoBarometer
 import com.zynergylabs.forager.app.recording.systemUptimeClock
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -188,5 +190,11 @@ class IosPressureProviderTest {
         println("BAROMETER simulator: isRelativeAltitudeAvailable=$available, NSMotionUsageDescription in the test binary's Info.plist=${real.usageDescribed}")
         assertFalse(available, "predicted: the simulator has no barometer (if not, nothing is started here)")
         assertEquals(listOf<PressureReading?>(null), IosPressureProvider().readings.toList())
+    }
+
+    @Test
+    fun theRecordingHoldersDefaultBarometerIsThisProvider() {
+        val wired: PressureProvider = NoBarometer
+        assertTrue(wired is IosPressureProvider, "IosRecording's default pressure provider is Core Motion's, not the stand-in")
     }
 }
