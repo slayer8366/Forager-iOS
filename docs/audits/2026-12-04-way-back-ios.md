@@ -198,7 +198,7 @@ From the REPLAY lines in shared-ios 145435735979 (C), against Android's 51 rows 
 | Column | JVM (shared-linux and shared-ios) | iOS simulator |
 |---|---|---|
 | `trackMeters` | 0 | 5.7e-14 m |
-| `hopMeters` | 0 | 0 |
+| `hopMeters` | 0 (shared-linux); 8.9e-16 m on shared-ios's arm64 JVM (section 10) | 0 |
 | `originLegMeters` | 0 | 0 |
 | `climbMeters` | 0 | 3.6e-15 m |
 | `descentMeters` | 0 | 7.4e-13 m |
@@ -208,7 +208,7 @@ From the REPLAY lines in shared-ios 145435735979 (C), against Android's 51 rows 
 | `speedMetersPerSecond` | 0 | 0 |
 | `case`, `points`, `route`, `joinsOnRoute`, `hopBand`, `routeKind`, `lookaheadIndex`, `aimsAtRouteEnd`, `routeHopBand`, `degradeReasons` | 0 rows differ | 0 rows differ |
 
-- JVM: all 51 rows identical to Android's text. Simulator: 12 of 51 rows identical as text, 0 refused; the largest metres
+- JVM: all 51 rows identical to Android's text on shared-linux; 50 of 51 on shared-ios's arm64 macOS JVM (corrected in section 10). Simulator: 12 of 51 rows identical as text, 0 refused; the largest metres
   difference is 7.4e-13 m (`descentMeters`, the barometer's `pow` through the heights), about nine orders of magnitude
   inside the 1 mm tolerance. Every index, count, band, kind, boolean and reason equal.
 - **The near-tie on the simulator:** both near-tie rows took Android's way home, `60,58,56,54,28,49,48,34,36,42,0`
@@ -272,3 +272,25 @@ The review: `docs/audits/2026-12-04-way-back-ios-review.md` (0311b76), nothing b
 **Prediction:** on the head, shared green (JVM 245 tests, simulator 242: one more each, the new control test; it passes on
 both, with refusals naming each of the seven metres columns at 2 mm and none at 0.5 mm; the Ground step "OK" and its control
 refused), app and brouter green. A runner not acquired or a 429 rerun once.
+
+## 10. S1, N1 and N2 as built, and the runs
+
+**Commits:** 80e370d (S1's three counts corrected; section 9, alone), c1d91d9 (N1's control test and N2's shared-linux step;
+`git diff --cached --stat`: `shared.yml` and `WayBackReplayComparisonTest.kt` only), and this section with the 8.3
+correction below (docs only, so no workflow runs on it: the code head is c1d91d9).
+
+**Runs on c1d91d9, attempt 1, all success:** shared 47459691520 (shared-linux 145481880101, shared-ios 145481879789), app
+47459691442 (app-klibs 145481880143, app-framework 145481879890, app-bundle 145481880028, png-region 145481879589), brouter
+47459691519 (jvm 145481880386, jvm-production 145481879906, ios-smoke 145481880090, ios-memory 145481880164).
+- **N1** (simulator-checked): "REPLAY iosSimulatorArm64 control row 1: refused at 2 mm trackMeters, hopMeters,
+  originLegMeters, climbMeters, descentMeters, routeMeters, lookaheadAlongMeters; accepted at 0.5 mm" the same seven, and
+  the same line from the JVM in both jobs. The row is the first `aims-at-end` row, the first with all seven measured.
+- **N2:** "Ground.kt: 2 imports and its 6-line block are Forager's lines" and "OK: the control: a Ground with BASE moved
+  is refused" (shared-linux 145481880101).
+- Counts: JVM 245 tests (shared-linux and shared-ios), simulator 242, 0 failures; all 33 classes ran on both; the 226
+  mapped tests passed on both. **Held as predicted in section 9.**
+
+**A correction to 8.3, found reading these logs:** the JVM in shared-ios (arm64 macOS) is not identical to Android's in
+every row: "identical-to-Android=50" and `hopMeters` largest difference 8.9e-16 m, at C (145435735979) and again here. I
+had filtered that job's JVM lines out when reading 8.3. shared-linux's JVM (x86-64 Linux) is identical in all 51. Both are
+far inside 1 mm and every exact column agrees; the table and the JVM line of 8.3 are corrected above.
