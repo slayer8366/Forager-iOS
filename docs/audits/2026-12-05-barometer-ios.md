@@ -281,3 +281,51 @@ as they must). **C:** green on app; shared and brouter as before (section 8.2; t
 unless a watched file changes). **The plant** (`app-barometer-plant`, rebuilt from C): the units plant kept, and the guard
 planted as always described; predicted red: the four pressure-value tests as before, the guard's function test, the
 provider-with-the-key-missing test and the real-altimeter-not-described test. Nothing else.
+
+## 10. The review's S1 to S3 and the approved line: built, and the evidence
+
+### 10.1 Commits
+
+| Commit | What |
+|---|---|
+| 7a2aea3 | section 9, alone |
+| 2656c68 | T: `IosPressureProviderGuardTest` (3 tests: the guard function, the provider over it, the hold), `IosBarometer` named in the two tests that named `NoBarometer`, the real guard asserted false in the simulator test, app.yml's motion line step with two controls and the new class in the gate list |
+| 3bcb739 | C: `IosBarometer` in `IosRecordingInputs.kt` and the one word at `IosRecording.kt` line 60 (nothing else there); `motionUsageDescribed` in `CoreMotionAltimeter.kt`; `hold` after `start` and `heldCount()` in `IosPressureProvider.kt`; the N4 sentence; `NSMotionUsageDescription` with the owner's line in `iosApp/project.yml` |
+| e8d1513 | brouter.yml's touch line, so shared and brouter run on the code head |
+| f1310c3, c58555c, branch `app-barometer-plant` | planted control, never to merge: 3bcb739 merged in with the units plant kept, then the guard planted as always described |
+
+### 10.2 Runs and jobs (all attempt 1)
+
+- **T, 2656c68:** app 47496731815 **failure**, as predicted. app-framework 145601433899: the test compile, 18 `e:` lines,
+  all unresolved `IosBarometer` (3), `motionUsageDescribed` (6), `heldCount` (4) and the errors that follow from them.
+  app-bundle 145601433844: the new step failed on both plists ("NSMotionUsageDescription is '', not the owner's words"),
+  and both controls failed the check as they must; the location step and its three controls unchanged. shared
+  47496731823 success.
+- **C, 3bcb739:** app 47496770806 **success**, all four jobs. app-framework 145601561611: 52 simulator tests, 0 failures
+  (`IosPressureProviderTest` 12, `IosPressureProviderGuardTest` 3, `IosRecordingTest` 4, `ForagerRepositoriesTest` 9,
+  `CoreLocationWrapperTest` 13, `IosLocationTrackerTest` 11). app-bundle 145601561388: "OK: iosApp/ForagerApp/Info.plist
+  carries the owner's motion line", the same for the built `ForagerApp.app/Info.plist`, "OK: the control without the key
+  failed the check", "OK: the control with the line changed (final full stop removed) failed the check".
+- **e8d1513 (brouter.yml only):** shared 47496784491 success (shared-linux, shared-ios); brouter 47496784586 success (jvm,
+  jvm-production, ios-smoke, ios-memory). app did not run (it ignores brouter.yml); nothing it reads changed after 3bcb739.
+- **Plant, c58555c:** app 47496863754 **failure**, app-framework 145601837757: "52 tests completed, 7 failed", exactly the
+  predicted seven: the four pressure-value tests (as in 8.2) and the three guard tests. The guard function's test fails on
+  its first assertion ("the key is spelled as Apple's, asked once. Expected [NSMotionUsageDescription], actual []": the
+  planted guard asks nothing); the real-guard assertion fails ("the test binary's Info.plist has no
+  NSMotionUsageDescription …"); the provider test with the key missing fails as `UncompletedCoroutinesError` after 1 minute:
+  the planted provider starts and never emits `null`, so the collection never completes. Red for the predicted reason (it
+  started), by a timeout, not an assertion. Nothing else red; app-bundle success.
+
+**Simulator-checked (145601561611):** "BAROMETER simulator: isRelativeAltitudeAvailable=false, NSMotionUsageDescription in
+the test binary's Info.plist=false", now asserted. The built app carries the owner's line (145601561388).
+
+### 10.3 Disclosures
+
+**Confirmed against inferred.** Confirmed from CI logs and XML: every run, job, count and line above. Run locally (Linux, not
+evidence): the test compile at T (the same unresolved references), at C and on the plant. **Could not determine:** what Core
+Motion does with an empty `NSMotionUsageDescription` (no altimeter and no motion prompt on a simulator); it is treated as
+missing. Anything on an iPhone, as section 8.4; with the line now in `project.yml`, an iPhone with an altimeter will start
+updates and show the prompt at a recording's start. **Premises that were wrong:** none. **Decided beyond the planner's words:**
+blank or non-string values read as missing; the hold kept and moved, not dropped (section 9); the guard tests in a new file
+of their own; the brouter.yml touch; the plant extended by merging C into the existing branch (no force push) rather than
+rebuilt; the provider's missing-key plant test reds by a 1-minute timeout.
