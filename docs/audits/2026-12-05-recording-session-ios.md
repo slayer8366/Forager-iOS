@@ -79,3 +79,88 @@ The way back is not run by anything here (the listener does nothing), so its sim
 found. **Decided beyond the dispatch's words:** no barometer in this piece; a do-nothing listener; the holder refuses a
 second start; the denial ends the recording without a halt channel to a screen that does not exist yet (recorded in the
 holder for J).
+
+## 6. Built, and the evidence
+
+### 6.1 Commits
+
+| Commit | What |
+|---|---|
+| f27d996 | sections 1 to 5, alone |
+| a2e3c02 | T: the three session test classes as kotlin.test in commonTest (13 tests, 11 renamed, 13 map rows; `test-map.tsv` 239 names in 29 classes), `RecordingSessionRig.kt` byte for byte (added to the shared-linux byte-for-byte step); `IosRecording.kt` and `IosRecordingInputs.kt` (`NoBarometer`, `systemUptimeClock`, `NoWatches`, `PrintedRecordingLog`) in `app/src/iosMain/.../recording`; `IosRecordingTest` in `app/src/iosTest`; `app-recording-session` in app.yml, `IosRecordingTest` in its simulator gate, RECORDING lines recorded; the three classes in shared.yml's `SHARED_CLASSES`. Pins at 2664a2dcb |
+| 5a5e136 | C: `forager.pin` 445fcf37 to 8b347835; `forager-schemas.pin` (c16a3d47), `forager-fixture.pin` (a12bf027), `forager-replay.pin` (412378c1) the commit only; all at 2e4199692 |
+| c0b489e, branch `app-recording-session-revert` | planted control, never to merge: the four pins at Forager 55cba6ee2 (`shared` tree 542cb711) |
+
+The copies: the rig compiled unchanged for the JVM and `iosSimulatorArm64`, `runBlocking` included (run locally, then in CI).
+The holder (read: the files): one `CoroutineScope(SupervisorJob() + Dispatchers.Default)`; `start` refuses while one runs,
+makes the track with `StartTrackUseCase`, builds a `RecordingSession` with G's `IosLocationTracker`, `NoBarometer`, the
+uptime clock, `RecordTrackPointsUseCase` over H's `tracks`, `NoWatches`, and launches its three jobs in one job in the
+service's order; `stop` cancels and joins that job, then flushes the ending session and ends the track with
+`EndTrackUseCase`; the permission's end records the track in `halts` and runs `stop` outside the collector.
+
+### 6.2 Runs and jobs, against section 4
+
+**T, a2e3c02** (predicted red on shared and app, green on brouter):
+- shared 47472844269 **failure**: shared-linux 145525271001 8 `e:` lines, shared-ios 145525271271 16, each "Unresolved
+  reference" to `RecordingSession`, `RecordingLog`, `RecordingFixListener` (and `ElapsedRealtimeClock`) in the copies.
+- app 47472844228 **failure**: app-klibs 145525271148 (15 `e:` lines) and app-framework 145525271154 (30), in
+  `IosRecording.kt` and `IosRecordingInputs.kt`; app-bundle 145525271147 the same as Xcode's `error:` lines ("Unresolved
+  reference 'ElapsedRealtimeClock'", "'RecordingLog'", "'RecordingSession'", …); png-region success.
+- brouter 47472844222: attempt 1, jvm-production 145525271010 failed in `:brouter:msunReference` on "curl: (22) The requested
+  URL returned error: 503", an outside download before any test (as in H); rerun once: **success on attempt 2**, all four
+  jobs (jvm-production 145542514297).
+- **Held**, after one rerun of an outside failure.
+
+**C, 5a5e136** (predicted green on all three):
+- shared 47472846847 **success**: shared-linux 145525279522 (JVM 258 tests, 0 failures; `RecordingSessionRig.kt` "Forager's
+  at 2e4199692…, byte for byte"); shared-ios 145525279321 (JVM 258 and **simulator 255**, 0 failures; "OK on the iOS
+  simulator: all 36 classes ran"; "the 239 mapped tests ran and passed on the JVM and on the iOS simulator"; the
+  iosArm64 and iosSimulatorArm64 compiles of the fetched `shared/`, so `RecordingSession` on Kotlin/Native, with 0 `e:` lines).
+- app 47472846817 **success**: app-klibs 145525279225, app-framework 145525279167 (the framework linked with the holder;
+  "OK on the iOS simulator: all 4 classes ran", 35 tests; `IosRecordingTest` 2 of 2), app-bundle 145525279141, png-region.
+- brouter 47472846813 **success**, attempt 1, all four jobs.
+- **Held**, counts as predicted.
+
+**The holder on the simulator (simulator-checked)**, from app-framework 145525279167:
+- "RECORDING iosSimulatorArm64 batches: stored before the stop=20, after=25, ended=true, with pressure=0, infos=[No barometer
+  on this phone; track 'track-1' reads its heights from smoothed GPS.]": 25 fake readings through `IosLocationTracker` and
+  the shared session into H's database, the batch of twenty written at the twentieth, the five by the stop's flush, all 25
+  in order, the track ended, no pressure on any point, the no-barometer line once; a second start while recording refused.
+- "RECORDING iosSimulatorArm64 denied: stored=3, ended=true, halts=[track-1]": a denial after three readings stops the
+  recording, flushes the three and ends the track.
+
+**Planted, c0b489e** (predicted: the three copies of Forager's (a), (b), (c) red on both platforms, nothing else):
+- shared 47472944699 **failure**. shared-linux 145525603269: "258 tests completed, 3 failed", exactly
+  `RecordingSessionFixOrderTest` "a cancellation thrown by a watch is not swallowed by the guard the collector ends and
+  nothing is logged", "a kept point reaches the three watches before it is in the buffer" and `RecordingSessionFlushTest`
+  "a stop during a batch write in flight cancels that write and the stop's flush does not write the batch again".
+  shared-ios 145525603462: the same three on the JVM ("258 tests completed, 3 failed") and on the simulator ("255 tests
+  completed, 3 failed"), with Forager's messages: "the fix collector ends cancelled", "nothing buffered yet during any of the
+  three expected … {returnOnKeptPoint=0, …}", "no second write begun: the stop's flush found the buffer empty … [20] …
+  [20, 20]".
+- **Held, with one red not written in my prediction:** shared-ios's "the mapped tests ran and passed on the JVM and on the
+  iOS simulator" gate also failed, because the three failing tests are mapped and that gate requires every mapped test to
+  pass. It follows from the plant; the build steps and that gate are the only failed steps. brouter 47472944588 success.
+  app.yml does not run on the plant branch.
+
+### 6.3 What the simulator cannot show
+
+Real GPS (the readings here are fakes through G's adapter); background location over a long walk with the screen off, and
+whether iOS keeps the process running for it; termination mid-recording (the buffer's up to 19 points lost, the track left
+open, section 3); any barometer (none on the simulator, none used here). The way back is not run here (`NoWatches`), so its
+simulator cost (about 36 times the JVM's, F's report 8.3) does not arise.
+
+### 6.4 Disclosures
+
+**Confirmed against inferred.** Confirmed from CI logs and XML: every run, job, count and line above. Run locally (Linux,
+not evidence): the JVM suite (258), the iOS test compiles of `:shared` and `:app`, the map's name gate, the byte-for-byte
+step, and the plant on the JVM (the same three reds) before pushing. Inferred: the background behaviour, the uptime clock as
+`CMAltimeter`'s, Room's insert not being cancelled once begun (Forager's [I]).
+
+**Could not determine.** Anything on an iPhone.
+
+**Premises that were wrong.** None in the dispatch. Mine: the plant's S6 gate red (6.2), not predicted.
+
+**Decided beyond the dispatch's words.** No barometer in this piece and the uptime clock; `NoWatches`; the holder refuses a
+second start; the permission's end recorded in `halts` (no screen to tell yet); the rig copied byte for byte and gated; the
+plant as a pin at Forager's own revert (all three of its plants at once, as Forager's CI ran them).
