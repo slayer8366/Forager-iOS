@@ -9533,3 +9533,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - **P (the one-time precise prompt's reason line):** "Forager needs your precise location to record your track and show you the way back."
 **Drafted from:** Android's "Recording stopped because Forager can't use your location. Allow location for Forager in your phone's Settings, then tap Record again.", "Your phone is silenced. If you go off track, the alert may not be felt.", "Notifications are off for Forager, so an off-track alert won't show on screen." and its "Settings" button.
 **Notes:** Written by the planner session by hand. Next free ID -307.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-307
+**Timestamp:** 2026-12-05T00:45:34Z
+**Continues:** 2026-10-28-303
+**Title:** F on iOS: the way back pinned; the seeded replay equal to Android's rows on the JVM and the simulator, the near-tie chosen the same way
+**Commits on `app-way-back`:** 157abfe (pre-build notes), 86fed21 (T: the generator and `ClimbWalks.kt` copied byte for byte and held equal by CI; `WayBackReplayComparisonTest`; ten way-back test classes, 79 tests, 79 map rows; a fourth pin file `shared/forager-replay.pin` with its hash; the fixture-pin controls generalised), 444cf74 (C: the code pins at Forager `pre-main` 2664a2dcb), c3e4b1d (evidence). Plant `app-way-back-plant` f7a7250 (a planted row), never merged.
+**What the planner verified from CI:** on 444cf74 shared 47446073333, app 47446073295 and brouter 47446073308 success; the plant's shared run 47446090390 failure, its simulator job reading "rows sameWithin refuses (1)" on the near-tie row.
+**Linden's findings, not re-derived:** 241 simulator and 244 JVM tests, 0 failures; the 51 rows identical as text on the JVM and within 7.4e-13 m on the simulator (largest, `descentMeters`), every exact column equal; both near-tie rows take Android's way home; the whole walk-back estimate about 36 times slower on the simulator than on the JVM on the same runner (3.7 s for 2,880 points; a debug binary, not a phone), which matters before J runs the way back every tick.
+**Next:** an independent review; the merge into `app` on the owner's word.
+**Notes:** Written by the planner session by hand. Next free ID -308.
