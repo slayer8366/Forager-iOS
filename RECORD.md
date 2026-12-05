@@ -9631,3 +9631,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Verified by the planner:** 948bdbe app 47482766717 success, attempt 1 (`IosRecordingTest` 4 of 4); the plant app 47482780361 failure, 3 of 37 (the three predicted). shared and brouter did not run on 948bdbe: nothing outside `app/src` and `docs` changed since 5a5e136, where both were green (47472846847, 47472846813). Not shown: the S1 test red on the pre-fix code (inferred).
 **The merge:** 2307dfa on `app`, per -311.
 **Notes:** Written by the planner session by hand. Next free ID -315.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-315
+**Timestamp:** 2026-12-05T07:55:15Z
+**Continues:** 2026-10-28-312, 2026-10-28-314
+**Title:** The barometer built (CMAltimeter), to review; the owner approves the Motion & Fitness reason line, the shorter version
+**Built:** `app-barometer`: 052501c pre-build; b119d23 T (app 47483959773 red on unresolved types; shared 47483959725, brouter 47483959796 green); 1996df8 C (app 47484969041 green, 48 simulator tests); wiring T 41e205c (47485086441, 2 predicted reds) and C e068ddb (47485088968 green, 49 tests); 30d4996 report. Plant `app-barometer-plant` 2f6d7b1 (kPa without the x10): 47484976266, 4 of 48 red, the pressure-value tests. Verified by the planner from CI; nothing outside `app/src` and `docs` changed after b119d23. Beyond the dispatch: an Info.plist guard (no `NSMotionUsageDescription` → the no-barometer path, since an unapproved line can't ship and a missing one crashes); the name `NoBarometer` kept for the real provider (K's file); the first reading's clock age logged. Release item noted: a `PrivacyInfo.xcprivacy` with a reason for `systemUptime`.
+**The owner's words, 2026-12-05, verbatim choice:** the reason line: **"Shorter version"**: **"Forager uses your iPhone's barometer while recording to measure the heights of your walk more precisely."** (rejected: "Approve as written" with the coder's draft "Forager reads your iPhone's barometer while you record a track, to measure the heights of your walk more precisely than GPS alone.", "Leave it out for now").
+**Next:** the independent review; the approved line into `project.yml` with an app.yml check as for the location line.
+**Notes:** Written by the planner session by hand. Next free ID -316.
