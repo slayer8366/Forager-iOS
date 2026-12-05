@@ -9546,3 +9546,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Linden's findings, not re-derived:** 241 simulator and 244 JVM tests, 0 failures; the 51 rows identical as text on the JVM and within 7.4e-13 m on the simulator (largest, `descentMeters`), every exact column equal; both near-tie rows take Android's way home; the whole walk-back estimate about 36 times slower on the simulator than on the JVM on the same runner (3.7 s for 2,880 points; a debug binary, not a phone), which matters before J runs the way back every tick.
 **Next:** an independent review; the merge into `app` on the owner's word.
 **Notes:** Written by the planner session by hand. Next free ID -308.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-308
+**Timestamp:** 2026-12-05T01:09:58Z
+**Continues:** 2026-10-28-307
+**Title:** F on iOS's review, nothing blocking; the owner: fix the counts, add a numeric plant and a check on `Ground.kt`, then merge
+**The review:** `docs/audits/2026-12-04-way-back-ios-review.md` on `app-way-back`, 0311b76, a fresh session on a different model. The generator and `ClimbWalks.kt` identical to Forager's; the ten copies faithful; the comparison calls Forager's `sameWithin` on every row and column after checking header and row count; the fixture pin's hash equals Forager's blob; the generalised control script loosened nothing. Should-fix: S1, 78 copied tests and 78 map rows, not 79. Notes: N1, the plant changes one exact column only; N2, `wayhome/Ground.kt` has no CI check holding it to Forager's lines.
+**The owner's words, 2026-12-05, verbatim choice:** **"Fix S1, add N1 and N2, merge (Recommended)"**: the counts corrected; a numeric plant (2 mm refused, 0.5 mm accepted); a check holding `Ground.kt` equal to Forager's lines; CI green; then the merge into `app` (rejected: "Fix S1 only, merge", "Merge now").
+**Notes:** Written by the planner session by hand. Next free ID -309.
