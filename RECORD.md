@@ -9654,3 +9654,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The review:** `docs/audits/2026-12-05-barometer-ios-review.md` on `review-barometer-ios`, a50647e, a different model. Blocking none. S1: the real provider is still named `NoBarometer` (`IosRecordingInputs.kt:29`); S2: the Info.plist guard tested only through a fake, not test-first, no plant, the empty-string case open; S3: `hold(source)` before `source.start` in `IosPressureProvider.kt:58-59`, so a throwing start leaves it held. Notes N1 to N7. For release: a `PrivacyInfo.xcprivacy` with a reason for `systemUptime`; a first iPhone walk for rate, screen-off delivery, "Don't Allow" and the clock-age line.
 **The owner's words, 2026-12-05, verbatim choice:** **"Fix S1–S3, add line, merge (Recommended)"**: the rename now (one word in `IosRecording.kt`, coordinated with K); the guard asserted on the simulator and an app.yml check that the built Info.plist carries the approved line; the leak fixed; the line from -315 into `project.yml`; CI green; the merge (rejected: "Fix S2, S3, add line; rename later", "Merge now, line later").
 **Notes:** Written by the planner session by hand. Next free ID -317.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-317
+**Timestamp:** 2026-12-05T08:54:31Z
+**Continues:** 2026-10-28-312, 2026-10-28-313
+**Title:** K's off-track alert built; the owner: sundown and Back-by with step 2 as ordinary, a banner and sound while on screen, no app haptics, no Focus prompt
+**Built:** `app-off-track-alert`: bfc446e pre-build; 4ca5d5e T (app 47486796596, 9 of 50 red as predicted); 6db8c44 C; 6748c2a the `NoWatches` swap; 3f53603 head, app 47494720779 green (51 simulator tests); shared 47489747582 green; plant df50b5e (Time Sensitive) app 47494722746, 4 of 51 red on the interruption level. Verified by the planner from CI. The seam J uses: `NotificationAuthorization` (`request()`, `current()` → `NotificationFacts`).
+**Wrong premise in the dispatch:** `SundownWatch`, `BackByWatch` and `WayHomeWatch` are in Forager's `app/`, not `:shared`; on Android sundown and Back-by override silence. And "clear on return" was the planner's own wording, not a ruling: K follows Android (the alert stays until the recording ends).
+**The owner's words, 2026-12-05, verbatim choices:** sundown and Back-by: **"With step 2, ordinary (Recommended)"** (their watches to `:shared` with step 2, posting as ordinary notifications on iPhone; the release still waits for both; rejected: "With step 2, Time Sensitive", "Apply for Critical Alerts"); with Forager on screen: **"Banner + sound (Recommended)"** (rejected: "Nothing on screen"); haptics: **"No app haptics (Recommended)"** (rejected: "Haptics when on screen"); Focus status: **"Don't ask (Recommended)"** (rejected: "Ask for Focus status").
+**Notes:** Written by the planner session by hand. Next free ID -318.
