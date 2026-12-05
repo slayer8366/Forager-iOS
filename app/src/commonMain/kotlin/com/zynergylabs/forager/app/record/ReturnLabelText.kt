@@ -17,7 +17,12 @@ private const val FEET_PER_METER = 3.28084
 private const val METERS_PER_FOOT = 0.3048
 
 /** Android's `returnControlDescription`, with the units fixed to miles. */
-fun returnControlLabel(isReturning: Boolean, isRecording: Boolean, info: ReturnToStartInfo?): String = "" // T: a stub
+fun returnControlLabel(isReturning: Boolean, isRecording: Boolean, info: ReturnToStartInfo?): String =
+    if (isReturning) {
+        RecordWords.LABEL_STOP_NAVIGATING
+    } else {
+        returnToStartText(isRecording, info).ifBlank { RecordWords.LABEL_RETURN_NOT_RECORDING }
+    }
 
 /** Android's `returnToStartStripText`: blank while not recording, waiting before a start, then bearing, distance, height. */
 fun returnToStartText(isRecording: Boolean, info: ReturnToStartInfo?): String {
@@ -29,7 +34,7 @@ fun returnToStartText(isRecording: Boolean, info: ReturnToStartInfo?): String {
 }
 
 /** Record's VoiceOver label. */
-fun recordControlLabel(isRecording: Boolean): String = "" // T: a stub
+fun recordControlLabel(isRecording: Boolean): String = if (isRecording) RecordWords.LABEL_STOP else RecordWords.LABEL_START
 
 /** Android's `formatDistanceMeters` in miles: feet below a quarter mile, tenths of a mile at or above. */
 fun formatDistanceMiles(distanceMeters: Double): String {

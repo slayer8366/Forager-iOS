@@ -178,7 +178,7 @@ class RecordScreenControllerTest {
             val withheld = rig.screen.state.value.wayBack!!
             assertNull(withheld.distanceHomeMeters, "no distance while withheld")
             assertFalse(assertNotNull(withheld.line).aheadIsCurrent, "the last line stays, faded")
-            assertEquals(line.ahead, withheld.line!!.ahead)
+            assertEquals(line.ahead, withheld.line.ahead)
 
             rig.screen.tapReturn()
             rig.screen.confirmExit()

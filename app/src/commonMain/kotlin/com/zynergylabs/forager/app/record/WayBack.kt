@@ -28,8 +28,21 @@ data class WayBackView(
  * the map keeps. One instance per return; [clear] at the return's end.
  */
 class WayBackTracker {
-    // T: a stub; nothing is worked out.
-    fun next(track: Track, current: LatLng): WayBackView = WayBackView(line = null, dot = current, distanceHomeMeters = null)
+    private var line: RouteLine? = null
+    private var hop: HopBand = HopBand.NONE
 
-    fun clear() = Unit
+    fun next(track: Track, current: LatLng): WayBackView {
+        val home = routeHome(track, current, origin = null, previousHopBand = hop)
+        hop = when (home) {
+            is RouteHome.Ahead -> home.hopBand
+            is RouteHome.Withheld -> home.hopBand ?: hop
+        }
+        line = nextRouteLine(line, home)
+        return WayBackView(line = line, dot = current, distanceHomeMeters = (home as? RouteHome.Ahead)?.routeMeters)
+    }
+
+    fun clear() {
+        line = null
+        hop = HopBand.NONE
+    }
 }
