@@ -13,6 +13,6 @@
 # schemas, fixture and replay folders unchanged (c16a3d47, a12bf027, 412378c1).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=2e4199692f520a23297b46e58b539eb7c0cb7ed5
+commit=55cba6ee2af540a77f2d50b6d7e5be2544b0bb37
 path=shared
-tree=8b3478350b2b3b47051fbdf6ec152c0fa7838d93
+tree=542cb7116004a74d95511d64aff125728cf5fbf5
