@@ -143,3 +143,111 @@ computed (Forager publishes the blob id, not a SHA-256); one Gradle function for
 `BarometricHeightTest` and `ClimbAllowanceCostTest` copied; `WayBackReplayTest` not copied; the plant as a planted row
 (section 5); the REPLAY lines recorded rather than compared JVM against simulator by a script (each side is compared with
 Android's by `sameWithin` in the test itself).
+
+## 8. Built, and the evidence
+
+### 8.1 Commits
+
+| Commit | What |
+|---|---|
+| 157abfe | sections 1 to 7 of this report, alone (`git diff --cached --stat`: this file only) |
+| 86fed21 | T: the generator and `ClimbWalks` copies, the comparison test, `readTextFile`, the ten copied classes (79 tests, 37 renamed, 79 map rows), `Ground.kt`, `forager-replay.pin`, `registerPinnedFixture` and `:shared:fetchForagerReplay`, the control script's arguments, shared.yml's steps and classes, `app-way-back` in app.yml; the three code pins unmoved |
+| 444cf74 | C: `forager.pin` (shared tree ff198e3c to 445fcf37), `forager-schemas.pin` and `forager-fixture.pin` (commit only) at 2664a2dcb |
+| f7a7250, branch `app-way-back-plant` | the planted row (section 5), from C, never to merge |
+
+### 8.2 Runs and jobs, against section 6
+
+**T, 86fed21** (predicted red on shared, green elsewhere):
+- shared 47445992966 **failure**. shared-linux 145435465072: the build step stopped on "REFUSED: forager-replay.pin names
+  commit 2664a2dcb…, forager.pin d3149e27e…; they must be one commit" (no `e:` line: Gradle stopped first, as allowed);
+  "FAILED: the android_class com.zynergylabs.forager.app.domain.WayBackReplayWalk has no file …" in the byte-for-byte step;
+  the replay pin's control 1 OK and control 2 "FAIL: control 2 was not refused as it must be" (the commit refusal first);
+  S5 "the map's 226 Android names in 26 classes are exactly the @Test names … at d3149e27e"; the fixture pin's controls and
+  `AndroidMadeDatabase.kt`'s comparison OK. **Not predicted:** the S7 controls in "the controls of the S1, SF2, S5, S6 and S7
+  gates" step also failed, "the control could not be planted in …/s7a.log" and s7b: they plant into the build log, which
+  held no compile task's header because Gradle stopped before compiling. A consequence of the refusal, not a gate fault.
+  shared-ios 145435465438: 1,075 `e:` lines in `:shared:compileTestKotlinJvm` and `:shared:compileTestKotlinIosSimulatorArm64`
+  (most: unresolved `HopBand`, `RouteHome`, `pathHome`, `DegradeReason`, `routeHome`, `ReturnWalkingTime`, `trackHeights`),
+  the same refusal, no class ran. **Held.**
+- app 47445992979 **success** (app-klibs, app-framework, app-bundle, png-region). brouter 47445993007 **success** (jvm,
+  jvm-production, ios-smoke, ios-memory). **Held.**
+
+**C, 444cf74** (predicted green on all three):
+- shared 47446073333 **success**. shared-linux 145435736456: both pin controls "commit check and hash check each refuse
+  their plant" for forager-fixture.pin and forager-replay.pin; `WayBackReplayWalk.kt`, `ClimbWalks.kt` and
+  `AndroidMadeDatabase.kt` "Forager's at 2664a2dcb…, byte for byte", and "a generator with its seed moved by one differs";
+  the map's 226 names at 2664a2dcb; all 33 classes and the 2 JVM-only ran. shared-ios 145435735979: "way-back-replay.tsv is
+  SHA-256 8fe21782… (15570 bytes), as forager-replay.pin says"; JVM 244 tests and simulator 241 tests, 0 failures; "OK on
+  the iOS simulator: all 33 classes ran"; "the 226 mapped tests ran and passed on the JVM and on the iOS simulator"; 0 `e:`
+  lines with every compile task run; the earlier comparisons and their controls as before. **Held**, counts as predicted.
+- app 47446073295 **success** (app-klibs, app-framework, app-bundle, png-region). brouter 47446073308: section 8.5.
+
+**Planted, f7a7250** (predicted: the comparison test alone red on both platforms):
+- shared 47446090390 **failure**: in each job only the build step failed. shared-linux 145435791077 "244 tests completed, 1
+  failed"; shared-ios 145435791511 "244 tests completed, 1 failed" (JVM) and "241 tests completed, 1 failed" (simulator),
+  each `WayBackReplayComparisonTest`, with "rows sameWithin refuses (1): [row 50 (near-tie): route:
+  60,58,56,54,8,49,48,34,36,42,0 and 60,58,56,54,28,49,48,34,36,42,0]" (`java.lang.AssertionError` on the JVM,
+  `kotlin.AssertionError` on the simulator) and REPLAY "rows-differing route=1", "identical-to-Android=50" on the JVM;
+  all 33 classes ran on both, the 226 mapped tests passed on both, every control green. **Held exactly.**
+  brouter 47446090464: section 8.5. app.yml does not run on this branch.
+
+### 8.3 The replayed walk on the simulator (simulator-checked) and on the JVM
+
+From the REPLAY lines in shared-ios 145435735979 (C), against Android's 51 rows by `sameWithin`:
+
+| Column | JVM (shared-linux and shared-ios) | iOS simulator |
+|---|---|---|
+| `trackMeters` | 0 | 5.7e-14 m |
+| `hopMeters` | 0 | 0 |
+| `originLegMeters` | 0 | 0 |
+| `climbMeters` | 0 | 3.6e-15 m |
+| `descentMeters` | 0 | 7.4e-13 m |
+| `routeMeters` | 0 | 5.7e-14 m |
+| `lookaheadAlongMeters` | 0 | 3.6e-15 m |
+| `walkingMillis`, `climbAllowanceMillis` | 0 | 0 |
+| `speedMetersPerSecond` | 0 | 0 |
+| `case`, `points`, `route`, `joinsOnRoute`, `hopBand`, `routeKind`, `lookaheadIndex`, `aimsAtRouteEnd`, `routeHopBand`, `degradeReasons` | 0 rows differ | 0 rows differ |
+
+- JVM: all 51 rows identical to Android's text. Simulator: 12 of 51 rows identical as text, 0 refused; the largest metres
+  difference is 7.4e-13 m (`descentMeters`, the barometer's `pow` through the heights), about nine orders of magnitude
+  inside the 1 mm tolerance. Every index, count, band, kind, boolean and reason equal.
+- **The near-tie on the simulator:** both near-tie rows took Android's way home, `60,58,56,54,28,49,48,34,36,42,0`
+  ("same-route=true"), with `routeMeters` printed exactly as Android's; the margin between the
+  two sides computed on the simulator is the JVM's to the last digit (about 0.3 mm). So the sub-millimetre tie and the
+  coincident second pass's equal alternatives resolved as on Android.
+- `ClimbAllowanceCostTest`'s figures (measured, not asserted; medians of 9): shared-linux JVM about 9 and 32 ms for 1,135
+  and 2,880 points (whole estimate); shared-ios JVM about 21 and 103 ms; **the simulator about 526 ms and 3.7 s**. Not a
+  phone's figure (an Apple-silicon runner's simulator, a debug test binary), but a factor of about 36 over the JVM on the
+  same machine is worth J's attention before the way back runs every tick on iOS.
+
+### 8.4 Against the predictions
+
+All held, with one unpredicted red at T (the S7 controls, 8.2) that follows from the refusal. Section 6's metres bound
+(0 or under 1e-6 m) held with a wide margin; the near-tie's route held.
+
+### 8.5 brouter
+
+T 47445993007 and C 47446073308: **success**, all four jobs (jvm, jvm-production, ios-smoke, ios-memory), attempt 1. The
+plant 47446090464: jvm, jvm-production and ios-smoke success; ios-memory 145435791891 still running at 00:44Z, not waited on
+(it is not part of the plant's result). No rerun was needed anywhere.
+
+So **T red on shared (where the change reaches), C green on all three workflows** (shared 47446073333, app 47446073295,
+brouter 47446073308), the planted row red for the predicted reason on the JVM and on the simulator.
+
+### 8.6 Disclosures
+
+**Confirmed against inferred.** Confirmed from CI logs and XML: every run, job, count, REPLAY line and message above.
+Run locally (Linux, not evidence): the JVM suite, the iOS test compile, the controls, the plant before pushing. Inferred:
+that the simulator's last-bit differences come from Apple's `libm` (`GeoDistance`'s trigonometry, the barometer's `pow`),
+not from the generator, whose walk digests matched (the header check passed); that an iPhone's `libm` matches the
+simulator's on Apple silicon.
+
+**What the simulator cannot show.** Anything on an iPhone: its arithmetic, and the way back's cost per tick there (8.3's
+simulator figures are a debug binary on a CI runner). The way back has no caller on iOS yet (Forager's report, section 2):
+nothing here shows it on a screen; that is J.
+
+**Premises that were wrong.** None in the dispatch. Mine: T's S7 controls (8.2), not predicted. Forager's "about 0.2 mm"
+near-tie margin is about 0.3 mm on both platforms here (section 7).
+
+**Decided beyond the dispatch's words.** As section 7; and the plant as a planted row because Forager's revert predates
+the replay's final generator and fixture (section 5); the `ClimbAllowanceCostTest` figures reported though not gated.
