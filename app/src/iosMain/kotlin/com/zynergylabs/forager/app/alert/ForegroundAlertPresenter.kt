@@ -16,7 +16,7 @@ import platform.darwin.NSObject
  */
 fun foregroundPresentationOptions(identifier: String): UNNotificationPresentationOptions =
     if (identifier == OFF_TRACK_NOTIFICATION_IDENTIFIER) {
-        UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionSound or UNNotificationPresentationOptionList
+        UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionList // PLANT: never merged, no sound
     } else {
         0uL
     }
