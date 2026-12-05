@@ -272,3 +272,42 @@ it). Never merged.
   system vibration, the silent switch, a Focus, delivery with the screen off over hours, and fixes under trees (1.8).
   Simulator-checked: the decision, the request's content and level, its identifier, its removal, and the holder's
   begin, feed and end.
+
+## 3. The owner's rulings on O1 to O5, and O2 built (written before the code)
+
+### 3.1 The rulings (RECORD -317, as the planner sent them)
+
+- **O1:** "With step 2, ordinary (Recommended)": sundown and Back by are not K's; they come with step 2, posting as
+  ordinary on iPhone. Nothing changes here: `IosAlertDelivery` keeps refusing those kinds, and `evaluateSundownNow` and
+  `evaluateBackByNow` stay empty.
+- **O2:** "Banner + sound (Recommended)": a `UNUserNotificationCenterDelegate` so that with Forager on screen the
+  off-track alert shows as a banner with sound (`willPresent`: banner, sound, list). Built below.
+- **O3:** "No app haptics (Recommended)". Nothing built.
+- **O4:** "Don't ask (Recommended)": no Focus status. Nothing built.
+- **O5:** the planner's, not a ruling: "clear on return" was the dispatch's wording; follow Android (the alert stays
+  until the recording ends), as built in section 2.
+
+### 3.2 O2, the plan
+
+- `alert/ForegroundAlertPresenter.kt` (new): `foregroundPresentationOptions(identifier)` gives banner, sound and list
+  for `forager.off-track`, and none for any other identifier (none exists; none is iOS's own default with no
+  delegate, so nothing else changes). `ForegroundAlertPresenter`, an `NSObject` implementing
+  `UNUserNotificationCenterDelegateProtocol`, answers `willPresentNotification` with those options for the request's
+  identifier. It implements nothing else: a tap keeps iOS's default (it opens Forager).
+- `NotificationCenterPort` gains `setDelegate`. The centre holds its delegate weakly, so `IosAlerts` keeps the
+  presenter.
+- `IosAlerts.installAtLaunch()` sets the delegate and calls `clearLeftAlerts()`. Apple asks for the delegate to be set
+  before the app finishes launching [general; not re-fetched].
+- **Where it is called: not my file.** The app's start is `MainViewController()` in
+  `app/src/iosMain/kotlin/com/zynergylabs/forager/app/MainViewController.kt`, called once by
+  `iosApp/ForagerApp/ForagerApp.swift` when the window is made. The map-frame coder's branch (`app-map-frame`) already
+  edits `MainViewController.kt`, so the call is theirs to add, as the first line of `MainViewController()`:
+  `IosAlerts.shared.installAtLaunch()` (import `com.zynergylabs.forager.app.alert.IosAlerts`). Until it is added, the
+  alert shows nothing with Forager in front, and a left alert is not cleared at launch.
+- **Tests, red first:** `IosForegroundAlertTest` (simulator): the off-track identifier's options are exactly banner,
+  sound and list; another identifier's are none; `installAtLaunch()` hands the port the alerts' own presenter and takes
+  the left alert down. T: stubs giving no options and installing nothing, predicted red in all three tests.
+  C: predicted green. Plant: the options without sound, predicted red in the first test only.
+- **Not testable on the simulator:** the presenter's `willPresent` method itself. It needs a `UNUserNotificationCenter`,
+  which a test executable without an app bundle cannot get, and a `UNNotification`, which has no public constructor. The
+  method is one line that hands the tested function's result to the completion handler.
