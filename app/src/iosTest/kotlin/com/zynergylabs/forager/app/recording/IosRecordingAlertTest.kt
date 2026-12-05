@@ -15,6 +15,7 @@ import com.zynergylabs.forager.app.location.IosLocationTracker
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +38,7 @@ import platform.UserNotifications.UNNotificationInterruptionLevel
  * the path on the return posts one request, and [IosRecording.stop] ends the watch and takes the request down. The
  * screen's calls at Return are made here as J will make them. Synthetic coordinates at 0, 0. Prints ALERT lines.
  */
+@OptIn(ExperimentalForeignApi::class)
 class IosRecordingAlertTest {
 
     @Test
