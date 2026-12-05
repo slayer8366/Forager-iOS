@@ -243,3 +243,41 @@ not evidence): `:app:compileTestKotlinIosSimulatorArm64` at T (the same unresolv
 commits. Inferred: everything section 7 names, and that Core Motion's handler is not called with neither data nor an
 error (handled anyway, as an error). **Could not determine:** anything on an iPhone. **Premises that were wrong:** none in
 the dispatch. **Decided beyond the dispatch's words:** section 7's list, and 8.3.
+
+## 9. The review's S1 to S3 and the approved line (RECORD -315, -316), written before the change
+
+The review: `docs/audits/2026-12-05-barometer-ios-review.md` on `review-barometer-ios` (a50647e), nothing blocking. The
+owner, RECORD -315, the reason line, verbatim: **"Forager uses your iPhone's barometer while recording to measure the heights
+of your walk more precisely."**; RECORD -316: **"Fix S1–S3, add line, merge (Recommended)"**. `origin/app` is still 2307dfa,
+already merged here (fcef0f8), so the merge the planner asked for is a no-op.
+
+- **S1, the name:** `NoBarometer` becomes `IosBarometer` in `IosRecordingInputs.kt`, the one reference in `IosRecording.kt`
+  (line 60, one word, nothing else in that file; K's coder is told by the planner) and the two tests that name it.
+- **S2, the guard on the simulator:** the guard becomes one function, `motionUsageDescribed(infoValue)`, which asks the Info
+  dictionary for exactly `NSMotionUsageDescription` and counts it as described only if it is a string that is not blank;
+  `CoreMotionAltimeter.usageDescribed` is that function over the main bundle. Tests on the simulator: the key asked is
+  spelled as Apple's; the approved line counts, a missing key, an empty string, spaces only and a non-string do not; the
+  provider over a source whose guard is that function, with the approved line present, **starts**, and with the key
+  missing emits one `null` and starts nothing; the real `CoreMotionAltimeter` in the test binary (no such key) is asserted
+  **not described** (C's run printed false; now it gates).
+  **The empty string:** what Core Motion does with an empty value cannot be determined here (no altimeter and no motion
+  prompt on a simulator; Apple's page says only that a missing string crashes). So an empty or blank value is treated as
+  missing: the no-barometer path, never a start that might crash or show an empty prompt.
+  **app.yml:** a gating step in app-bundle, beside the location keys' step: the generated and the built Info.plist carry
+  `NSMotionUsageDescription` equal to the approved line exactly; two controls on copies of the built plist, the key removed
+  and the line changed by one character (final full stop removed), must each fail the same check.
+- **S3, the hold:** `hold` moves after `start`, so a start that throws leaves nothing held. Kept rather than dropped: the
+  review's reasoning that Kotlin/Native keeps the block's lambda reachable is likely right, but only a device would show it,
+  and G's wrapper had exactly this failure on a simulator before its hold (run 47239428350). Test: a source whose start throws;
+  collecting fails with that exception and the held count is what it was before; and an ordinary collection holds one while
+  it runs and none after.
+- **The line:** `NSMotionUsageDescription` with the approved words in `iosApp/project.yml`, beside the location string. From
+  then on an iPhone with an altimeter starts updates (and shows the prompt) at a recording's start.
+- **N4 (a note):** one sentence by `SHARED_NO_BAROMETER` that a pin move changing the shared line turns `IosRecordingTest` red.
+
+**T** (tests and app.yml only): predicted red: app-framework's simulator test compile, unresolved `IosBarometer`,
+`motionUsageDescribed` and `heldCount`; app-bundle's new step, the key absent from both plists (the controls still fail,
+as they must). **C:** green on app; shared and brouter as before (section 8.2; the brouter.yml touch line is not needed again
+unless a watched file changes). **The plant** (`app-barometer-plant`, rebuilt from C): the units plant kept, and the guard
+planted as always described; predicted red: the four pressure-value tests as before, the guard's function test, the
+provider-with-the-key-missing test and the real-altimeter-not-described test. Nothing else.
