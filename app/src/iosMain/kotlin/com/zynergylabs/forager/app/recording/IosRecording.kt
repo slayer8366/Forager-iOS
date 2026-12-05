@@ -17,7 +17,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -32,8 +36,11 @@ import platform.Foundation.timeIntervalSince1970
  *
  * - [start] makes the track through the shared [StartTrackUseCase] and starts the session. A start while one runs is refused.
  * - [stop] cancels the recording's job, then, from outside it, flushes the ending session and ends the track through the
- *   shared [EndTrackUseCase], as `stopRecording` does, so the last points are written and not cancelled with the job.
- * - The location permission's end stops the recording the same way and is recorded in [halts] for the screen (J).
+ *   shared [EndTrackUseCase], as `stopRecording` does, so the last points are written and not cancelled with the job. The
+ *   stop runs in the holder's own scope, so a caller cancelled mid-stop does not leave the buffer unwritten or the track open
+ *   (the review's S1, RECORD -311).
+ * - The location permission's end stops that recording only, the same way, and is recorded in [halts] for the screen (J)
+ *   (S2). [recordingTrackId] and [halts] are state a screen can collect (S3).
  *
  * No service on iOS: the recording lives as long as the process (report, section 3). No UI here; J starts and stops it.
  */
@@ -65,13 +72,20 @@ class IosRecording internal constructor(
     private val startTrack = StartTrackUseCase(repositories.tracks, currentTime, idGenerator)
     private val endTrack = EndTrackUseCase(repositories.tracks, currentTime)
 
-    private val haltedTracks = mutableListOf<String>()
+    private val haltedTracks = MutableStateFlow<List<String>>(emptyList())
+    private val recordingTrack = MutableStateFlow<String?>(null)
 
     /** The tracks whose recording ended because the location permission was gone, oldest first. */
-    val halts: List<String> get() = haltedTracks.toList()
+    val halts: StateFlow<List<String>> = haltedTracks.asStateFlow()
 
-    /** The track being recorded, or `null`. */
-    val recordingTrackId: String? get() = running?.trackId
+    /**
+     * The track being recorded, or `null`. It turns `null` only once a stop has flushed the session and ended the track, so
+     * a screen reading `null` after a stop may reload the ended track.
+     */
+    val recordingTrackId: StateFlow<String?> = recordingTrack.asStateFlow()
+
+    /** The session's log, with the one line that is not true on iOS reworded (RECORD -311). */
+    private val sessionLog = IosWordedRecordingLog(log)
 
     /** Makes a track and records into it; fails without starting when a recording is already running. */
     suspend fun start(mode: TrackRecordingMode, name: String? = null): Result<Track> = lock.withLock {
@@ -85,15 +99,13 @@ class IosRecording internal constructor(
             elapsedRealtime = elapsedRealtime,
             recordTrackPoints = RecordTrackPointsUseCase(repositories.tracks),
             listener = NoWatches,
-            log = log,
+            log = sessionLog,
             evaluateSundownNow = {},
             evaluateBackByNow = {},
             onPermissionDenied = {
-                // Called inside the fix collector; the stop runs outside it, as the service's stopRecording does.
-                scope.launch {
-                    lock.withLock { haltedTracks += track.id }
-                    stop()
-                }
+                // Called inside the fix collector; the stop runs outside it, as the service's stopRecording does, and
+                // stops this recording only (S2).
+                scope.launch { haltFor(track.id) }
             },
         )
         // The service's order: the barometer, the fixes, the flush timer (launch order is behaviour).
@@ -103,17 +115,37 @@ class IosRecording internal constructor(
             session.launchFlushTimer(this)
         }
         running = Running(track.id, session, job)
+        recordingTrack.value = track.id
         Result.success(track)
     }
 
-    /** Ends the running recording: cancel, then flush from outside the cancelled job, then end the track. */
-    suspend fun stop(): Result<Unit> = lock.withLock {
-        val ending = running ?: return@withLock Result.success(Unit)
-        running = null
+    /**
+     * Ends the running recording: cancel, then flush from outside the cancelled job, then end the track. The work runs in
+     * the holder's scope and is awaited, so cancelling the caller stops the wait, not the stop (S1).
+     */
+    suspend fun stop(): Result<Unit> = scope.async { lock.withLock { stopLocked() } }.await()
+
+    /**
+     * The permission's end for [trackId]: records the halt and stops, only if [trackId] is still the one recording, so a
+     * late halt cannot end a recording started after it (S2). Done in the holder's scope, as [stop].
+     */
+    internal suspend fun haltFor(trackId: String) = scope.async {
+        lock.withLock {
+            if (running?.trackId != trackId) return@withLock
+            haltedTracks.value = haltedTracks.value + trackId
+            stopLocked()
+        }
+    }.await()
+
+    private suspend fun stopLocked(): Result<Unit> {
+        val ending = running ?: return Result.success(Unit)
         ending.job.cancel()
         ending.job.join()
         ending.session.flush()
-        endTrack(ending.trackId).onFailure { log.warn("Couldn't mark track '${ending.trackId}' ended.", it) }
+        val ended = endTrack(ending.trackId).onFailure { log.warn("Couldn't mark track '${ending.trackId}' ended.", it) }
+        running = null
+        recordingTrack.value = null
+        return ended
     }
 
     /** Cancels the holder's scope; a running recording is not flushed or ended (call [stop] first). */

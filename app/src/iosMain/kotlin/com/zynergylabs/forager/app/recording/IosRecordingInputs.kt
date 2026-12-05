@@ -44,3 +44,22 @@ internal object PrintedRecordingLog : RecordingLog {
     override fun info(message: String) = println("IosRecording: $message")
     override fun warn(message: String, error: Throwable?) = println("IosRecording: WARN $message${error?.let { " ($it)" } ?: ""}")
 }
+
+/**
+ * The session's log on iOS, with its one line that is not true here reworded (RECORD -311): the shared session says "No
+ * barometer on this phone" when the provider gives none, but almost every iPhone has one and [NoBarometer] only means it is
+ * not read yet (`CMAltimeter` is a later piece, before the release). Every other line passes through unchanged.
+ */
+internal class IosWordedRecordingLog(private val log: RecordingLog) : RecordingLog {
+    override fun info(message: String) = log.info(
+        if (message.startsWith(SHARED_NO_BAROMETER)) IOS_NO_BAROMETER + message.removePrefix(SHARED_NO_BAROMETER) else message,
+    )
+
+    override fun warn(message: String, error: Throwable?) = log.warn(message, error)
+
+    companion object {
+        /** The start of the shared session's line (RecordingSession.launchBarometer at Forager 2e4199692). */
+        const val SHARED_NO_BAROMETER = "No barometer on this phone;"
+        const val IOS_NO_BAROMETER = "Barometer not read yet on iOS (CMAltimeter is a later piece);"
+    }
+}

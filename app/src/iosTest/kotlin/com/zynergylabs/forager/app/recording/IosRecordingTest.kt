@@ -12,12 +12,18 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -38,8 +44,15 @@ class IosRecordingTest {
     private class Rig(name: String) {
         val path = freshFolder(name) + "/forager.db"
         val events = Channel<CoreLocationEvent>(Channel.UNLIMITED)
-        val infos = mutableListOf<String>()
-        val warnings = mutableListOf<String>()
+        val infos = MutableStateFlow<List<String>>(emptyList())
+        val warnings = MutableStateFlow<List<String>>(emptyList())
+
+        /** The session reads its clock once for each fix it takes in: the count of fixes consumed (the review's S4a). */
+        val fixesTaken = MutableStateFlow(0)
+
+        /** Run when the shared EndTrackUseCase reads the time, just before it writes the end: the S1 test's cancel. */
+        @Volatile var onEndClock: () -> Unit = {}
+        @Volatile private var ending = false
         lateinit var repositories: ForagerRepositories
         lateinit var holder: IosRecording
         private var nextId = 0
@@ -50,20 +63,29 @@ class IosRecordingTest {
                 repositories = repositories,
                 locationTracker = IosLocationTracker(events.receiveAsFlow()),
                 pressureProvider = NoBarometer,
-                elapsedRealtime = systemUptimeClock,
-                currentTime = { T0 + 1_000_000L },
+                elapsedRealtime = {
+                    fixesTaken.update { it + 1 }
+                    systemUptimeClock.nowNanos()
+                },
+                currentTime = {
+                    if (ending) onEndClock()
+                    T0 + 1_000_000L
+                },
                 idGenerator = { "track-${++nextId}" },
                 log = object : RecordingLog {
-                    override fun info(message: String) { infos += message }
-                    override fun warn(message: String, error: Throwable?) { warnings += message }
+                    override fun info(message: String) = infos.update { it + message }
+                    override fun warn(message: String, error: Throwable?) = warnings.update { it + message }
                 },
                 scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )
         }
 
+        /** From now on the clock read is the end's (every start's read is done). */
+        fun armEndClock() { ending = true }
+
         fun send(i: Int) = check(events.trySend(CoreLocationEvent.Fix(reading(i))).isSuccess)
 
-        suspend fun storedPoints(trackId: String): Int = repositories.tracks.getById(trackId).getOrThrow()?.points?.size ?: -1
+        suspend fun read(trackId: String) = checkNotNull(repositories.tracks.getById(trackId).getOrThrow()) { "no track $trackId" }
 
         fun close() {
             holder.close()
@@ -76,23 +98,27 @@ class IosRecordingTest {
         val rig = Rig("batches").apply { open() }
         try {
             val track = rig.holder.start(TrackRecordingMode.HIGH_ACCURACY, name = "Walk").getOrThrow()
-            assertEquals(track.id, rig.holder.recordingTrackId)
+            assertEquals(track.id, rig.holder.recordingTrackId.value)
             assertTrue(rig.holder.start(TrackRecordingMode.HIGH_ACCURACY).isFailure, "a second start while recording is refused")
             (1..25).forEach { rig.send(it) }
-            // The twentieth kept point writes a batch at once; the five after it wait for the timer or the stop.
-            waitFor("the batch of twenty is stored") { rig.storedPoints(track.id) >= 20 }
-            val beforeStop = rig.storedPoints(track.id)
+            // Every fix taken in by the session (S4a), and the twentieth's batch stored; the five after it wait.
+            waitFor("all 25 fixes taken in and the batch of twenty stored") { rig.fixesTaken.value == 25 && rig.read(track.id).points.size >= 20 }
+            val beforeStop = rig.read(track.id).points.size
             rig.holder.stop().getOrThrow()
-            assertNull(rig.holder.recordingTrackId)
-            val read = checkNotNull(rig.repositories.tracks.getById(track.id).getOrThrow())
-            println("RECORDING ${platform()} batches: stored before the stop=$beforeStop, after=${read.points.size}, ended=${read.endedAtEpochMillis != null}, with pressure=${read.points.count { it.pressureHpa != null }}, infos=${rig.infos}")
+            assertNull(rig.holder.recordingTrackId.value, "not recording once the stop has returned")
+            val read = rig.read(track.id)
+            println("RECORDING ${platform()} batches: stored before the stop=$beforeStop, after=${read.points.size}, ended=${read.endedAtEpochMillis != null}, with pressure=${read.points.count { it.pressureHpa != null }}, infos=${rig.infos.value}")
             assertEquals(20, beforeStop, "the batch of twenty, and not the five after it, before the stop")
             assertEquals((1..25).map { reading(it).timestampEpochMillis }, read.points.map { it.timestampEpochMillis }, "every fix kept, in order")
             assertEquals((1..25).map { reading(it).lat }, read.points.map { it.lat })
             assertEquals(T0 + 1_000_000L, read.endedAtEpochMillis, "the stop ends the track")
-            assertTrue(read.points.all { it.pressureHpa == null }, "no barometer: no point carries a pressure")
-            assertEquals(1, rig.infos.count { it.startsWith("No barometer on this phone") }, "no barometer is said once")
-            assertEquals(emptyList(), rig.warnings)
+            assertTrue(read.points.all { it.pressureHpa == null }, "no barometer read: no point carries a pressure")
+            assertEquals(
+                listOf("Barometer not read yet on iOS (CMAltimeter is a later piece); track '${track.id}' reads its heights from smoothed GPS."),
+                rig.infos.value,
+                "the barometer line, worded for iOS, once (RECORD -311)",
+            )
+            assertEquals(emptyList(), rig.warnings.value)
         } finally {
             rig.close()
         }
@@ -105,12 +131,58 @@ class IosRecordingTest {
             val track = rig.holder.start(TrackRecordingMode.HIGH_ACCURACY).getOrThrow()
             (1..3).forEach { rig.send(it) }
             check(rig.events.trySend(CoreLocationEvent.Denied(LocationAuthorization.DENIED)).isSuccess)
-            waitFor("the holder stops itself") { rig.holder.recordingTrackId == null && rig.holder.halts.isNotEmpty() }
-            val read = checkNotNull(rig.repositories.tracks.getById(track.id).getOrThrow())
-            println("RECORDING ${platform()} denied: stored=${read.points.size}, ended=${read.endedAtEpochMillis != null}, halts=${rig.holder.halts}")
-            assertEquals(listOf(track.id), rig.holder.halts)
+            // The track's end in the database, not the holder's state (S4b).
+            waitFor("the track is ended") { rig.read(track.id).endedAtEpochMillis != null }
+            val read = rig.read(track.id)
+            println("RECORDING ${platform()} denied: stored=${read.points.size}, ended=${read.endedAtEpochMillis != null}, halts=${rig.holder.halts.value}")
             assertEquals(3, read.points.size, "the three fixes before the denial are flushed by the stop")
             assertEquals(T0 + 1_000_000L, read.endedAtEpochMillis)
+            assertEquals(listOf(track.id), rig.holder.halts.value)
+            assertNull(rig.holder.recordingTrackId.value)
+        } finally {
+            rig.close()
+        }
+    }
+
+    /** S1: the caller of stop() is cancelled mid-stop, inside the end's clock read; the stop still writes and ends. */
+    @Test
+    fun aStopWhoseCallerIsCancelledMidStopStillFlushesAndEndsTheTrack() = runTest {
+        val rig = Rig("cancelled-caller").apply { open() }
+        try {
+            val track = rig.holder.start(TrackRecordingMode.HIGH_ACCURACY).getOrThrow()
+            (1..3).forEach { rig.send(it) }
+            waitFor("all 3 fixes taken in") { rig.fixesTaken.value == 3 }
+            val caller = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch(start = CoroutineStart.LAZY) { rig.holder.stop() }
+            rig.onEndClock = { caller.cancel() }
+            rig.armEndClock()
+            caller.start()
+            caller.join()
+            assertTrue(caller.isCancelled, "the caller was cancelled mid-stop")
+            waitFor("the track is ended") { rig.read(track.id).endedAtEpochMillis != null }
+            val read = rig.read(track.id)
+            println("RECORDING ${platform()} cancelled caller: stored=${read.points.size}, ended=${read.endedAtEpochMillis != null}")
+            assertEquals(3, read.points.size, "the three fixes are flushed though the caller was cancelled")
+            assertEquals(T0 + 1_000_000L, read.endedAtEpochMillis)
+            waitFor("not recording") { rig.holder.recordingTrackId.value == null }
+        } finally {
+            rig.close()
+        }
+    }
+
+    /** S2: a halt for a track that is no longer recording leaves the recording started after it alone. */
+    @Test
+    fun aLateHaltForAnEndedTrackDoesNotStopTheNextRecording() = runTest {
+        val rig = Rig("late-halt").apply { open() }
+        try {
+            val first = rig.holder.start(TrackRecordingMode.HIGH_ACCURACY).getOrThrow()
+            rig.holder.stop().getOrThrow()
+            val second = rig.holder.start(TrackRecordingMode.HIGH_ACCURACY).getOrThrow()
+            rig.holder.haltFor(first.id)
+            println("RECORDING ${platform()} late halt: recording=${rig.holder.recordingTrackId.value}, second ended=${rig.read(second.id).endedAtEpochMillis != null}, halts=${rig.holder.halts.value}")
+            assertEquals(second.id, rig.holder.recordingTrackId.value, "the second recording still runs")
+            assertNull(rig.read(second.id).endedAtEpochMillis, "the second track is not ended")
+            assertEquals(emptyList(), rig.holder.halts.value, "no halt recorded for a track already ended")
+            rig.holder.stop().getOrThrow()
         } finally {
             rig.close()
         }
