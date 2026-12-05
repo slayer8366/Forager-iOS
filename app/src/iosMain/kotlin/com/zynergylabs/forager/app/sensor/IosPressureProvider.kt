@@ -55,7 +55,6 @@ class IosPressureProvider internal constructor(
             return@callbackFlow
         }
         var first = true
-        hold(source)
         source.start(
             onReading = { kPa, timestampSeconds ->
                 val reading = pressureReadingOf(kPa, timestampSeconds)
@@ -76,23 +75,28 @@ class IosPressureProvider internal constructor(
                 close()
             },
         )
+        // Held only once start has returned, so a start that throws leaves nothing held (the review's S3).
+        hold(source)
         awaitClose {
             source.stop()
             release(source)
         }
     }.conflate()
 
-    private companion object {
+    internal companion object {
         /**
          * Every live collection's altimeter: a root for Kotlin/Native's garbage collector while it delivers, as G's
-         * `CoreLocationWrapper` holds its delegate. Core Motion keeps the handler strongly, so this may be unneeded (report,
-         * section 3). Guarded: collections may start and end on any thread.
+         * `CoreLocationWrapper` holds its delegate. Core Motion keeps the handler strongly, so this may be unneeded; kept
+         * until a device shows otherwise (report, sections 3 and 9). Guarded: collections may start and end on any thread.
          */
-        val held = mutableSetOf<AltimeterSource>()
-        val lock = NSLock()
+        private val held = mutableSetOf<AltimeterSource>()
+        private val lock = NSLock()
 
-        fun hold(source: AltimeterSource) { lock.lock(); try { held += source } finally { lock.unlock() } }
-        fun release(source: AltimeterSource) { lock.lock(); try { held -= source } finally { lock.unlock() } }
+        private fun hold(source: AltimeterSource) { lock.lock(); try { held += source } finally { lock.unlock() } }
+        private fun release(source: AltimeterSource) { lock.lock(); try { held -= source } finally { lock.unlock() } }
+
+        /** How many collections are held now: for the tests of the hold. */
+        internal fun heldCount(): Int { lock.lock(); try { return held.size } finally { lock.unlock() } }
     }
 }
 

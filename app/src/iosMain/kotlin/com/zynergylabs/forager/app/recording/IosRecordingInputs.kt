@@ -20,13 +20,12 @@ import platform.Foundation.NSProcessInfo
 internal val systemUptimeClock = ElapsedRealtimeClock { (NSProcessInfo.processInfo.systemUptime * 1_000_000_000.0).toLong() }
 
 /**
- * The recording's barometer: [IosPressureProvider] over Core Motion (dispatch 2026-12-05-barometer-ios; RECORD -311). With
- * no altimeter, no `NSMotionUsageDescription` in the Info.plist, a denied or restricted motion permission, or a Core Motion
- * error it emits one `null`, Android's no-barometer path. The name is the stand-in's it replaces, kept only because
- * `IosRecording.kt`'s constructor names it and that file is K's while K's work runs (RECORD -314): a one-word rename there
- * for whoever next edits it. Declared after [systemUptimeClock], which the provider's constructor reads.
+ * The recording's barometer: [IosPressureProvider] over Core Motion (dispatch 2026-12-05-barometer-ios; RECORD -311, -316).
+ * With no altimeter, no `NSMotionUsageDescription` in the Info.plist, a denied or restricted motion permission, or a Core
+ * Motion error it emits one `null`, Android's no-barometer path. Declared after [systemUptimeClock], which the provider's
+ * constructor reads.
  */
-internal val NoBarometer: PressureProvider = IosPressureProvider()
+internal val IosBarometer: PressureProvider = IosPressureProvider()
 
 /** The watches are J's and K's: until then every call does nothing and asks for no evaluation. */
 internal object NoWatches : RecordingFixListener {
@@ -59,7 +58,10 @@ internal class IosWordedRecordingLog(private val log: RecordingLog) : RecordingL
     override fun warn(message: String, error: Throwable?) = log.warn(message, error)
 
     companion object {
-        /** The start of the shared session's line (RecordingSession.launchBarometer at Forager 2e4199692). */
+        /**
+         * The start of the shared session's line (RecordingSession.launchBarometer at Forager 2e4199692). A pin move that
+         * changes it turns `IosRecordingTest`'s barometer line red, rather than letting the false wording back silently.
+         */
         const val SHARED_NO_BAROMETER = "No barometer on this phone;"
         const val IOS_NO_BAROMETER = "No barometer readings on iOS (no altimeter, no motion permission or a Core Motion error; IosPressureProvider's line says which);"
     }
