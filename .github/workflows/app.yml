@@ -31,7 +31,9 @@ on:
     # app-return-watch added for step 1's E, ReturnWatch on the pin (RECORD -294, dispatch 2026-12-04-return-watch-ios).
     # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
     # app-recording-session added for step 1's I, the recording session and its iOS holder (RECORD -310).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session]
+    # app-record-screen and its planted control app-record-screen-plant added for step 1's J, the record screen (RECORD -312,
+    # -313; dispatch 2026-12-05-record-screen-ios).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-record-screen, app-record-screen-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -334,7 +336,10 @@ jobs:
             com.zynergylabs.forager.app.location.CoreLocationWrapperTest \
             com.zynergylabs.forager.app.location.IosLocationTrackerTest \
             com.zynergylabs.forager.app.data.ForagerRepositoriesTest \
-            com.zynergylabs.forager.app.recording.IosRecordingTest
+            com.zynergylabs.forager.app.recording.IosRecordingTest \
+            com.zynergylabs.forager.app.record.RecordScreenControllerTest \
+            com.zynergylabs.forager.app.record.RecordPermissionFlowTest \
+            com.zynergylabs.forager.app.record.RecordLabelsTest
       # H (RECORD -291, -295): the holder's gate lines from the XML: the database folder and every file in it, by name; the
       # backup exclusion as read back (each file's own key and the folder's); the protection class only as a record that the
       # class-C call succeeded, since the simulator cannot read the class back (the URL value printed is constant there, not
@@ -346,6 +351,10 @@ jobs:
       - name: Recorded, not gating - the recording holder's RECORDING lines (I)
         if: ${{ !cancelled() }}
         run: grep -h -o 'RECORDING [a-zA-Z0-9]* [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.recording.IosRecordingTest.xml || echo "no RECORDING line"
+      # J (RECORD -313): the record screen's RECORD-SCREEN lines: the waits, the stop, the way back's figures.
+      - name: Recorded, not gating - the record screen's RECORD-SCREEN lines (J)
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'RECORD-SCREEN [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.record.*.xml || echo "no RECORD-SCREEN line"
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |
@@ -795,6 +804,28 @@ jobs:
           plutil -replace NSLocationWhenInUseUsageDescription -string "${G_PROMPT_WORDS%.}" build/g/control-words.plist
           if check build/g/control-words.plist; then echo "FAIL: the control with the words changed passed the check"; fail=1
           else echo "OK: the control with the words changed (final full stop removed) failed the check"; fi
+          exit "$fail"
+      # J (RECORD -305 answer 5, -306): P, the one-time precise prompt's reason line, in the generated and the built
+      # Info.plist under the key the screen asks with, equal to the screen's own constant; a control with one character
+      # removed must fail.
+      - name: P under its purpose key in the generated and the built Info.plist, with a control (J, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          APP=build/xcode/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          SRC=app/src/commonMain/kotlin/com/zynergylabs/forager/app/record/RecordWords.kt
+          P=$(python3 -I -c 'import re,sys; print(re.search(r"P_PRECISE_PURPOSE = \"([^\"]*)\"", open(sys.argv[1]).read()).group(1))' "$SRC")
+          KEY=$(python3 -I -c 'import re,sys; print(re.search(r"PRECISE_PURPOSE_KEY = \"([^\"]*)\"", open(sys.argv[1]).read()).group(1))' "$SRC")
+          echo "the screen's key: $KEY; the screen's P: $P"
+          check() { [ "$(plutil -extract "NSLocationTemporaryUsageDescriptionDictionary.$KEY" raw -o - "$1" 2>/dev/null || true)" = "$P" ]; }
+          fail=0
+          for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
+            if check "$f"; then echo "OK: $f carries P under $KEY"; else echo "FAIL: $f does not carry P under $KEY"; plutil -p "$f" | grep -A3 Temporary || true; fail=1; fi
+          done
+          mkdir -p build/j
+          cp "$APP/Info.plist" build/j/control-p.plist
+          plutil -replace "NSLocationTemporaryUsageDescriptionDictionary.$KEY" -string "${P%.}" build/j/control-p.plist
+          if check build/j/control-p.plist; then echo "FAIL: the control with P changed passed the check"; fail=1
+          else echo "OK: the control with P changed (final full stop removed) failed the check"; fi
           exit "$fail"
       - name: The checker's self-test (G, gating)
         if: ${{ !cancelled() }}

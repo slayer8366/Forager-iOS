@@ -1,0 +1,97 @@
+package com.zynergylabs.forager.app.record
+
+import com.zynergylabs.forager.app.domain.model.Track
+import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
+import kotlinx.coroutines.flow.StateFlow
+
+// The record screen's narrow interfaces (docs/audits/2026-12-05-record-screen-ios.md, section 11.1). Each is met by a small
+// adapter over the thing that owns it: the recording holder, Core Location, K's notification reader, the shared
+// abandoned-track sweep, the frame's message bar. The screen's logic depends on these only.
+
+/** The recording holder, as the screen uses it (met by an adapter over `IosRecording`). */
+interface RecordingControl {
+    val recordingTrackId: StateFlow<String?>
+
+    /** Tracks whose recording ended because location was lost, oldest first. */
+    val halts: StateFlow<List<String>>
+
+    suspend fun start(mode: TrackRecordingMode): Result<Track>
+
+    suspend fun stop(): Result<Unit>
+}
+
+/** What Core Location says about location for Forager, in the screen's terms (section 3's table). */
+enum class LocationState {
+    NOT_DETERMINED,
+    DENIED,
+    RESTRICTED,
+
+    /** Location Services is off for the whole iPhone. */
+    SERVICES_OFF,
+    ALLOWED_PRECISE,
+
+    /** Allowed, with Precise Location off for Forager. */
+    ALLOWED_REDUCED,
+}
+
+interface LocationAccess {
+    fun state(): LocationState
+
+    /** Shows the system's While Using prompt and returns the state once the person has answered. */
+    suspend fun requestWhenInUse(): LocationState
+
+    /** The one-time full-accuracy prompt whose reason line is the Info.plist's value for [purposeKey]; true if granted. */
+    suspend fun requestPreciseOnce(purposeKey: String): Boolean
+}
+
+enum class NotificationState { NOT_DETERMINED, ALLOWED, OFF }
+
+/** Forager's notification authorization (RECORD -313, U6: K's reader, met by an adapter). */
+interface NotificationAccess {
+    suspend fun state(): NotificationState
+
+    /** The system's notification prompt; the recording never waits on it for anything but ordering. */
+    suspend fun request()
+}
+
+/**
+ * Ends the tracks an earlier process left open (Android's abandoned-track sweep, to move into `:shared`, RECORD -313).
+ * Returns how many it ended; never a track started in this process.
+ */
+fun interface AbandonedTracks {
+    suspend fun endLeftOpen(): Int
+}
+
+/** A button on a message bar item and what it does. */
+enum class MessageAction { OPEN_SETTINGS, OPEN_NOTIFICATION_SETTINGS }
+
+/**
+ * One message bar item. [staysUntilDismissed] for something that stopped while the person may not have been looking;
+ * otherwise the bar's ordinary timing.
+ */
+data class MessageItem(
+    val text: String,
+    val action: MessageAction? = null,
+    val staysUntilDismissed: Boolean = false,
+) {
+    val buttonLabel: String? get() = action?.let { RecordWords.W1_SETTINGS }
+}
+
+/** The frame's message bar post call (section 11.2, seam 3). */
+fun interface MessagePost {
+    fun post(item: MessageItem)
+}
+
+/** Flags kept across launches. */
+interface OnceFlags {
+    fun isSet(name: String): Boolean
+
+    fun set(name: String)
+}
+
+/** Opens Forager's pages in the iPhone's Settings. */
+interface SettingsOpener {
+    fun openAppSettings()
+
+    fun openNotificationSettings()
+}

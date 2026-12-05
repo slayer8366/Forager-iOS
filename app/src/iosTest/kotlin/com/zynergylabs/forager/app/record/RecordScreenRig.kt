@@ -1,0 +1,203 @@
+package com.zynergylabs.forager.app.record
+
+import com.zynergylabs.forager.app.data.ForagerRepositories
+import com.zynergylabs.forager.app.domain.AlertDelivery
+import com.zynergylabs.forager.app.domain.ComputeReturnToStartUseCase
+import com.zynergylabs.forager.app.domain.RecordingLog
+import com.zynergylabs.forager.app.domain.ReturnWatch
+import com.zynergylabs.forager.app.domain.model.Track
+import com.zynergylabs.forager.app.domain.model.TrackPoint
+import com.zynergylabs.forager.app.location.CoreLocationEvent
+import com.zynergylabs.forager.app.location.CoreLocationReading
+import com.zynergylabs.forager.app.location.IosLocationTracker
+import com.zynergylabs.forager.app.location.LocationAuthorization
+import com.zynergylabs.forager.app.recording.IosRecording
+import com.zynergylabs.forager.app.recording.NoBarometer
+import com.zynergylabs.forager.app.recording.systemUptimeClock
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSTemporaryDirectory
+
+/**
+ * The record screen's controller over the real pieces (report section 11.3): H's database at a test path, G's tracker fed
+ * fake Core Location readings, the real recording holder and the real shared [ReturnWatch]; doubles for what the frame and
+ * K will supply. [positions] is the frame's position source; [send] feeds the holder's tracker.
+ */
+@OptIn(ExperimentalForeignApi::class)
+class RecordScreenRig(private val name: String) {
+    val location = FakeLocationAccess()
+    val notifications = FakeNotificationAccess()
+    var abandonedEnded = 0
+    val posted = MutableStateFlow<List<MessageItem>>(emptyList())
+    val flags = MemoryOnceFlags()
+    val settings = RecordingSettingsOpener()
+    val returnWatch = ReturnWatch(ComputeReturnToStartUseCase(), AlertDelivery { })
+    val positions = MutableSharedFlow<TrackPoint>(extraBufferCapacity = 64)
+
+    private val path = freshFolder(name) + "/forager.db"
+    private val events = Channel<CoreLocationEvent>(Channel.UNLIMITED)
+    private val holderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var nextId = 0
+    lateinit var repositories: ForagerRepositories
+    lateinit var holder: IosRecording
+    lateinit var screen: RecordScreenController
+
+    suspend fun open(arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS, sharedFlags: OnceFlags = flags) {
+        repositories = ForagerRepositories.open(path)
+        holder = IosRecording(
+            repositories = repositories,
+            locationTracker = IosLocationTracker(events.receiveAsFlow()),
+            pressureProvider = NoBarometer,
+            elapsedRealtime = systemUptimeClock,
+            currentTime = { T0 + 1_000_000L },
+            idGenerator = { "$name-track-${++nextId}" },
+            log = object : RecordingLog {
+                override fun info(message: String) = Unit
+                override fun warn(message: String, error: Throwable?) = println("RECORD-SCREEN warn: $message")
+            },
+            scope = holderScope,
+        )
+        screen = newScreen(sharedFlags, arrivalHoldMillis)
+        screen.start()
+    }
+
+    /** A second screen over the same holder and watch (a relaunch's controller, for the "once" flags). */
+    fun newScreen(sharedFlags: OnceFlags, arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS) = RecordScreenController(
+        recording = HolderRecordingControl(holder),
+        location = location,
+        notifications = notifications,
+        abandoned = { abandonedEnded },
+        messages = { item -> posted.update { it + item } },
+        flags = sharedFlags,
+        settings = settings,
+        returnWatch = returnWatch,
+        positions = positions,
+        readTrack = { id -> repositories.tracks.getById(id).getOrThrow() },
+        scope = screenScope,
+        arrivalHoldMillis = arrivalHoldMillis,
+    )
+
+    fun texts(): List<String> = posted.value.map { it.text }
+
+    fun send(i: Int) = check(events.trySend(CoreLocationEvent.Fix(reading(i))).isSuccess)
+
+    fun deny() = check(events.trySend(CoreLocationEvent.Denied(LocationAuthorization.DENIED)).isSuccess)
+
+    suspend fun read(trackId: String): Track = checkNotNull(repositories.tracks.getById(trackId).getOrThrow()) { "no track $trackId" }
+
+    fun close() {
+        screenScope.cancel()
+        holder.close()
+        repositories.close()
+    }
+
+    companion object {
+        const val T0 = 1_790_000_000_000L
+
+        /** Fix [i]: 10 s and 0.001 degree north (about 111 m) after fix i - 1, 4 m accuracy: every mode keeps it. */
+        fun reading(i: Int) = CoreLocationReading(
+            lat = 45.0 + i * 0.001,
+            lng = -122.0,
+            altitudeMeters = 100.0,
+            horizontalAccuracyMeters = 4.0,
+            verticalAccuracyMeters = 3.0,
+            speedMetersPerSecond = 1.4,
+            speedAccuracyMetersPerSecond = 0.5,
+            courseDegrees = null,
+            courseAccuracyDegrees = null,
+            timestampEpochMillis = T0 + i * 10_000L,
+            isSimulatedBySoftware = false,
+        )
+
+        fun point(lat: Double, lng: Double, at: Long = T0 + 900_000L) =
+            TrackPoint(lat = lat, lng = lng, altitude = 100.0, accuracyMeters = 4f, timestampEpochMillis = at)
+
+        fun platform(): String =
+            if (NSProcessInfo.processInfo.environment["SIMULATOR_UDID"] != null) "iosSimulatorArm64" else "ios (no SIMULATOR_UDID)"
+
+        suspend fun waitFor(what: String, condition: suspend () -> Boolean) = withContext(Dispatchers.Default) {
+            withTimeout(20_000L) {
+                while (!condition()) delay(20L)
+            }
+            println("RECORD-SCREEN ${platform()} waited for: $what")
+        }
+
+        private fun freshFolder(name: String): String {
+            val folder = NSTemporaryDirectory().trimEnd('/') + "/record-screen-test/" + name
+            val fm = NSFileManager.defaultManager
+            fm.removeItemAtPath(folder, null)
+            check(fm.createDirectoryAtPath(folder, withIntermediateDirectories = true, attributes = null, error = null)) { "could not create $folder" }
+            return folder
+        }
+    }
+}
+
+class FakeLocationAccess : LocationAccess {
+    var current = LocationState.ALLOWED_PRECISE
+    var answerToWhenInUse = LocationState.ALLOWED_PRECISE
+    var grantsPrecise = true
+    val asked = mutableListOf<String>()
+
+    override fun state() = current
+
+    override suspend fun requestWhenInUse(): LocationState {
+        asked += "when-in-use"
+        current = answerToWhenInUse
+        return current
+    }
+
+    override suspend fun requestPreciseOnce(purposeKey: String): Boolean {
+        asked += "precise:$purposeKey"
+        if (grantsPrecise) current = LocationState.ALLOWED_PRECISE
+        return grantsPrecise
+    }
+}
+
+class FakeNotificationAccess : NotificationAccess {
+    var current = NotificationState.ALLOWED
+    var answer = NotificationState.ALLOWED
+    var requests = 0
+
+    override suspend fun state() = current
+
+    override suspend fun request() {
+        requests++
+        current = answer
+    }
+}
+
+class MemoryOnceFlags : OnceFlags {
+    private val set = mutableSetOf<String>()
+
+    override fun isSet(name: String) = name in set
+
+    override fun set(name: String) {
+        set += name
+    }
+}
+
+class RecordingSettingsOpener : SettingsOpener {
+    val opened = mutableListOf<String>()
+
+    override fun openAppSettings() {
+        opened += "app"
+    }
+
+    override fun openNotificationSettings() {
+        opened += "notifications"
+    }
+}
