@@ -9581,3 +9581,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-05, verbatim choices (multi-select):** **"I on iOS (Recommended)"**, **"Android: Stop + X confirms"**, **"Guard the late stopSelf()"** (not chosen: "Docs fixes for promotion"). The two Android pieces: Forager RECORD -2292.
 **Dispatch:** `docs/dispatches/2026-12-05-recording-session-ios.md`.
 **Notes:** Written by the planner session by hand. Next free ID -311.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-311
+**Timestamp:** 2026-12-05T05:11:08Z
+**Continues:** 2026-10-28-310
+**Title:** I on iOS built and reviewed, nothing blocking; the owner: fix S1 to S5 then merge; the barometer before the release; no release with recording until K
+**Built (Linden Caliper):** `app-recording-session`: f27d996 pre-build; a2e3c02 T (red on unresolved session types: shared 47472844269, app 47472844228); 5a5e136 C, all four pins at Forager 2e4199692 (shared tree 8b347835), green on attempt 1 on shared 47472846847, app 47472846817, brouter 47472846813 (258 JVM, 255 simulator, 239 mapped tests; `RecordingSession` compiled on Kotlin/Native; `IosRecordingTest` 2 of 2); 81a161a report. Plant `app-recording-session-revert` c0b489e, pins at Forager's revert 55cba6ee2: shared 47472944699 red in exactly Forager's three planted tests. Verified by the planner from CI.
+**The review:** `docs/audits/2026-12-05-recording-session-ios-review.md` on `review-recording-session-ios`, 535c228, a different model. Blocking none. S1 `stop()` runs in the caller's coroutine, so a cancelled caller loses the buffer and leaves the track open; S2 the denial's `stop()` ends whatever runs, not its own track (S1 and S2 confirmed by the planner at `IosRecording.kt`); S3 `halts` and `recordingTrackId` read across threads unguarded; S4 two timing races in `IosRecordingTest` (spurious failure only); S5 no planted control on the holder. Notes N1 to N6. For the owner: O1 no barometer; O2 no watches wired.
+**The owner's words, 2026-12-05, verbatim choices:** **"Fix S1–S5, then merge (Recommended)"** (rejected: "Fix S1–S3 only, merge", "Merge now"); the barometer: **"Before the release (Recommended)"** (a separate small piece, not blocking J or K; the false "No barometer on this phone" line on iPhones fixed now; rejected: "Before J", "After the release"); the alerts: **"No release until K (Recommended)"** (J may be built and merged, but no build goes out with recording until K wires the alerts; rejected: "Show that alerts are off").
+**Notes:** Written by the planner session by hand. Next free ID -312.
