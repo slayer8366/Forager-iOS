@@ -41,6 +41,9 @@ class RecordScreenRig(private val name: String) {
     val location = FakeLocationAccess()
     val notifications = FakeNotificationAccess()
     var abandonedEnded = 0
+
+    /** When set, W5's sweep is this one (the shared sweep's adapter) instead of [abandonedEnded]. */
+    var abandonedPort: AbandonedTracks? = null
     val posted = MutableStateFlow<List<MessageItem>>(emptyList())
     val flags = MemoryOnceFlags()
     val settings = RecordingSettingsOpener()
@@ -56,8 +59,13 @@ class RecordScreenRig(private val name: String) {
     lateinit var holder: IosRecording
     lateinit var screen: RecordScreenController
 
+    /** Opens the database only; [open] after it builds the holder and the screen over the same file. */
+    suspend fun openDatabase() {
+        if (!::repositories.isInitialized) repositories = ForagerRepositories.open(path)
+    }
+
     suspend fun open(arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS, sharedFlags: OnceFlags = flags) {
-        repositories = ForagerRepositories.open(path)
+        openDatabase()
         holder = IosRecording(
             repositories = repositories,
             locationTracker = IosLocationTracker(events.receiveAsFlow()),
@@ -80,7 +88,7 @@ class RecordScreenRig(private val name: String) {
         recording = HolderRecordingControl(holder),
         location = location,
         notifications = notifications,
-        abandoned = { abandonedEnded },
+        abandoned = abandonedPort ?: AbandonedTracks { abandonedEnded },
         messages = { item -> posted.update { it + item } },
         flags = sharedFlags,
         settings = settings,
