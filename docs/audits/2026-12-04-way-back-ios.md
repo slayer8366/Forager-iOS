@@ -69,10 +69,10 @@ Scanned at 2664a2dcb for names Kotlin/Native refuses (`, ( ) % & ? # * @ $ | ~ {
 | `RouteHomeTest` | 12 | 9 | `Math.toRadians` (`jdkToRadians`) | yes |
 | `BarometricHeightTest` | 14 | 2 | none | yes now: the leaves left it uncopied because it called `:app`'s `trackHeights`, `smoothedGpsHeights` and `ComputeTrackStatisticsUseCase` (their report, section 2), all in `shared/` at the pin |
 
-79 tests, 37 renamed: each name has its refused characters removed and nothing else changed; JUnit 4's message-first
+78 tests (plus the unmapped `WayBackReplayComparisonTest`, the 79th new test), 37 renamed: each name has its refused characters removed and nothing else changed; JUnit 4's message-first
 assertions reordered to kotlin.test's message-last form with the same tolerances (by a script that refused any call it
 could not decide; one flagged, `assertEquals(30.0, …, ElevationHysteresis.THRESHOLD_METERS)`, is expected-actual-delta and
-kept); `Math.toRadians` and the two timing calls replaced as above; every other line as Forager's. 79 rows in
+kept); `Math.toRadians` and the two timing calls replaced as above; every other line as Forager's. 78 rows in
 `shared/test-map.tsv`, all ten classes complete. The helpers: `ClimbWalks.kt` copied byte for byte (held by the same CI
 step as the generator), and `domain/wayhome/Ground.kt` holding only the lines of Forager's `Ground` it uses (`BASE`,
 `perDegree`, `at`), since the rest of `WayHomeFakes.kt` names `:app` types and `java.io.File`.
@@ -151,7 +151,7 @@ Android's by `sameWithin` in the test itself).
 | Commit | What |
 |---|---|
 | 157abfe | sections 1 to 7 of this report, alone (`git diff --cached --stat`: this file only) |
-| 86fed21 | T: the generator and `ClimbWalks` copies, the comparison test, `readTextFile`, the ten copied classes (79 tests, 37 renamed, 79 map rows), `Ground.kt`, `forager-replay.pin`, `registerPinnedFixture` and `:shared:fetchForagerReplay`, the control script's arguments, shared.yml's steps and classes, `app-way-back` in app.yml; the three code pins unmoved |
+| 86fed21 | T: the generator and `ClimbWalks` copies, the comparison test, `readTextFile`, the ten copied classes (78 tests, 37 renamed, 78 map rows; the comparison test unmapped), `Ground.kt`, `forager-replay.pin`, `registerPinnedFixture` and `:shared:fetchForagerReplay`, the control script's arguments, shared.yml's steps and classes, `app-way-back` in app.yml; the three code pins unmoved |
 | 444cf74 | C: `forager.pin` (shared tree ff198e3c to 445fcf37), `forager-schemas.pin` and `forager-fixture.pin` (commit only) at 2664a2dcb |
 | f7a7250, branch `app-way-back-plant` | the planted row (section 5), from C, never to merge |
 
@@ -251,3 +251,24 @@ near-tie margin is about 0.3 mm on both platforms here (section 7).
 
 **Decided beyond the dispatch's words.** As section 7; and the plant as a planted row because Forager's revert predates
 the replay's final generator and fixture (section 5); the `ClimbAllowanceCostTest` figures reported though not gated.
+
+## 9. The review's S1, N1 and N2 (RECORD -308), written before the change
+
+The review: `docs/audits/2026-12-04-way-back-ios-review.md` (0311b76), nothing blocking. The owner, RECORD -308, verbatim:
+**"Fix S1, add N1 and N2, merge (Recommended)"**, relayed by the planner.
+
+- **S1.** The counts at lines 72, 75 and 154 above corrected in place, as the planner asked: the ten classes hold 78 tests
+  (14+1+5+11+11+2+12+12+5+5) and the map gained 78 rows; the 79th new test is `WayBackReplayComparisonTest`, unmapped. The
+  suite totals (165 plus 79 is 244; 162 plus 79 is 241) were and are right.
+- **N1, a committed control test, not a throwaway branch**, so it runs on the JVM and the simulator on every run:
+  `WayBackReplayComparisonTest.aMetresCellMovedBy2MmIsRefusedAndBy05MmIsAccepted`. In memory, as the near-tie plant: it
+  takes Android's first row whose seven metres cells all hold a measurement (none `-1.0`), and for each metres column moves
+  that one cell of Android's row by +2 mm and by +0.5 mm, then compares it with the row computed on the platform by
+  `sameWithin`: each +2 mm must be refused naming that column, each +0.5 mm accepted. It prints a REPLAY control line.
+- **N2, a shared-linux step:** Forager's `app/src/test/.../domain/wayhome/WayHomeFakes.kt` fetched at `forager.pin`'s commit;
+  every import of `Ground.kt` must be a line of it, and `Ground.kt`'s code from its KDoc line through `fun at(…)` must occur in
+  it as one contiguous block. The control: the same check on a copy with `BASE` moved (`45.02` to `45.03`) must fail.
+
+**Prediction:** on the head, shared green (JVM 245 tests, simulator 242: one more each, the new control test; it passes on
+both, with refusals naming each of the seven metres columns at 2 mm and none at 0.5 mm; the Ground step "OK" and its control
+refused), app and brouter green. A runner not acquired or a 429 rerun once.
