@@ -199,3 +199,39 @@ blocking. The owner, RECORD -311, verbatim: **"Fix S1–S5, then merge (Recommen
 `docs/**` only, which shared.yml does not list and brouter.yml ignores, so neither runs on it; their runs at C (5a5e136,
 shared 47472846847 and brouter 47472846813, both green) are on the same inputs (to be shown by `git diff --stat 5a5e136` at
 the head). The plant red as above.
+
+## 8. S1 to S5 and the barometer line as built, and the runs
+
+**Commits:** bba101f (section 7, alone), 948bdbe (the holder and its test; `git diff --cached --stat`: `IosRecording.kt`,
+`IosRecordingInputs.kt`, `IosRecordingTest.kt` only), and on `app-recording-session-holder-revert` cc295ec (the plant, never
+to merge: the stop's `flush()` removed and the branch added to app.yml's list).
+
+**Corrections to section 7, as written there:** it says `IosRecordingTest` "5 of 5"; it holds 4 tests (the two before and
+the two new), as 948bdbe's message says. Its S5 bullet ends in a half-finished sentence about the class-ran gate; what was
+meant is that `junit-ran --simulator` checks only that each class ran, so it stays green and the test step is the red one.
+cc295ec's message says brouter runs on the plant: it does not (brouter.yml ignores `app/src/**` and app.yml); shared ran.
+
+**The head 948bdbe:** app 47482766717 **success**, attempt 1 (app-klibs 145557332451, app-framework 145557332389,
+app-bundle 145557332132, png-region 145557332430). On the simulator (simulator-checked), app-framework: `IosRecordingTest`
+4 of 4, "all 4 classes ran", 37 tests in the app's simulator suite, and:
+- "batches: stored before the stop=20, after=25, ended=true, with pressure=0, infos=[Barometer not read yet on iOS
+  (CMAltimeter is a later piece); track 'track-1' reads its heights from smoothed GPS.]", after "waited for: all 25 fixes
+  taken in and the batch of twenty stored" (S4a; the reworded line, once);
+- "denied: stored=3, ended=true, halts=[track-1]", after "waited for: the track is ended" (S4b);
+- "cancelled caller: stored=3, ended=true" (S1: the caller was cancelled inside the end's clock read, asserted
+  `isCancelled`, and the three points and the end were still written);
+- "late halt: recording=track-2, second ended=false, halts=[]" (S2).
+shared.yml and brouter.yml did not run on 948bdbe: `git diff --stat 5a5e136 948bdbe` outside `app/src` and `docs` is empty,
+so their inputs are C's, whose runs are green (shared 47472846847, brouter 47472846813). So all three workflows are green on
+the code at the head.
+
+**The plant cc295ec:** app 47482780361 **failure** in app-framework 145557377756 only (app-klibs, app-bundle, png-region
+success): "37 tests completed, 3 failed", exactly the three predicted `IosRecordingTest` cases, each for its predicted reason:
+"every fix kept, in order" (the RECORDING line: "after=20"), "the three fixes before the denial are flushed by the stop.
+Expected <3>, actual <0>", "the three fixes are flushed though the caller was cancelled. Expected <3>, actual <0>"; the
+late-halt test passed. The failed step is the simulator test step alone. shared 47482780385 success. **Held exactly.**
+
+**Not shown:** S1's test on the code before the fix (section 7 predicted it red there, inferred: the end's write would run in
+the cancelled caller and throw); the review's N1 (`close()` leaves state set), N3 (Room and a cancelled in-flight batch on iOS),
+N4 and N5 beyond the late-halt case, not asked. N2: `recordingTrackId` turning `null` only after the end is stored is the
+signal a screen can reload on.
