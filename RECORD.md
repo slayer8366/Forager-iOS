@@ -9619,3 +9619,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The planner's ruling, U6:** the notification-authorization reader is K's file; J calls it at the first Record and reads its state for W7.
 **Dispatch:** `docs/dispatches/2026-12-05-map-frame-ios.md`.
 **Notes:** Written by the planner session by hand. Next free ID -314.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-314
+**Timestamp:** 2026-12-05T05:34:27Z
+**Continues:** 2026-10-28-311
+**Title:** I on iOS merged into `app` after S1 to S5
+**Done on `app-recording-session`:** bba101f plan; 948bdbe the fixes (S1 `stop()` as one job in the holder's scope; S2 `haltFor(trackId)` stops only its own track; S3 `recordingTrackId` and `halts` as StateFlows, the id null only after the end is stored; S4 both waits fixed; the barometer line reworded on iOS; two new tests); 599e8fc evidence. S5's plant `app-recording-session-holder-revert` cc295ec (the stop's flush removed).
+**Verified by the planner:** 948bdbe app 47482766717 success, attempt 1 (`IosRecordingTest` 4 of 4); the plant app 47482780361 failure, 3 of 37 (the three predicted). shared and brouter did not run on 948bdbe: nothing outside `app/src` and `docs` changed since 5a5e136, where both were green (47472846847, 47472846813). Not shown: the S1 test red on the pre-fix code (inferred).
+**The merge:** 2307dfa on `app`, per -311.
+**Notes:** Written by the planner session by hand. Next free ID -315.
