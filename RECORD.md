@@ -9569,3 +9569,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Verified by the planner:** c1d91d9 green on attempt 1 on shared 47459691520, app 47459691442, brouter 47459691519.
 **The merge:** ab82aa6 on `app` (a merge commit of `app-way-back` at e00a4eb; `app` 3c4d7a6 was its ancestor), per the owner's "Fix S1, add N1 and N2, merge (Recommended)" (-308). The pin is unchanged: Forager 2664a2dcb, tree 445fcf37.
 **Notes:** Written by the planner session by hand. Next free ID -310.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-310
+**Timestamp:** 2026-12-05T03:15:50Z
+**Continues:** 2026-10-28-309
+**Title:** What runs next: I on iOS (with, on Forager, the Stop and X confirms and the late stopSelf() guard)
+**Forager:** the recording session merged into `pre-main` as PR #528, 2e4199692, `shared` tree 8b3478350b2b… (Forager RECORD -2291). F on iOS's merge ab82aa6 green on all three workflows on `app` (shared 47466087348, app 47466087260, brouter 47466087473).
+**The owner's words, 2026-12-05, verbatim choices (multi-select):** **"I on iOS (Recommended)"**, **"Android: Stop + X confirms"**, **"Guard the late stopSelf()"** (not chosen: "Docs fixes for promotion"). The two Android pieces: Forager RECORD -2292.
+**Dispatch:** `docs/dispatches/2026-12-05-recording-session-ios.md`.
+**Notes:** Written by the planner session by hand. Next free ID -311.
