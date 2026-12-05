@@ -190,3 +190,124 @@ run by any test (1.3).
 - **Decided beyond the dispatch's words:** the identifier's text; `.sound = default` (Android's channel sound);
   "notifications off" = `denied` only; `isReminderOn` and `wayHomeTrail` left at their defaults; a port seam for tests;
   test coordinates are a synthetic grid at 0, 0, no real place.
+
+## 2. Built, and the evidence (written after the build; section 1 left as written)
+
+### 2.1 What was asked of K after section 1, and what changed
+
+- **The planner, RECORD -313, U6:** the notification-authorization reader is K's file and a seam J can fake. Built as
+  `NotificationAuthorization` (`alert/IosNotificationFacts.kt`):
+  `suspend fun request(): Boolean` (the system prompt, alerts and sound) and `suspend fun current(): NotificationFacts?`
+  (`permission`, `alerts`, `sound`, `lockScreen`, and `notificationsOff`, true for `DENIED` only). The app's instance
+  is `IosAlerts.shared.authorization`; J fakes the interface. Nothing for W6 (1.5, O4): no Focus or silence fact.
+- **The planner, RECORD -314:** I merged into `app` (2307dfa); merged here (8108ffe); the swap is K's. Done in 6748c2a.
+  It is five lines, not one (1.6): the watches as a constructor parameter (`IosAlerts.shared.watches` in the public
+  constructor), `listener = watches`, `watches.begin(track.id, mode)` before the jobs launch, and `watches.end(trackId)`
+  after the job is joined. **One change from 1.6:** `end` runs before the flush, not after it, as Android's
+  `stopRecording` ends its watches before launching the flush (`TrackRecordingService.kt:324` to `:337`).
+  `evaluateSundownNow` and `evaluateBackByNow` stay empty (O1). `NoWatches` is now unused, left in
+  `IosRecordingInputs.kt`, which is the barometer coder's file.
+- `IosRecordingTest` (I's) gains one constructor argument, a recording centre, so it never reaches the system centre.
+
+### 2.2 Commits on `app-off-track-alert`
+
+| Commit | What |
+|---|---|
+| bfc446e | Section 1, before code |
+| 544b08f | T: tests and stubs; `app.yml` runs the branch and gates the classes |
+| 8108ffe | Merge of `app` at 2307dfa |
+| 4ca5d5e | T again: 544b08f did not compile (2.3) |
+| 6db8c44 | C: the listener, the delivery, the facts |
+| 6748c2a | The swap in `IosRecording.kt`, `IosRecordingAlertTest`, the gate |
+| d995d02 | The holder test's foreign-API opt-in (2.3) |
+| 3f53603 | The holder test taps Return once (2.3) |
+
+Plant: `app-off-track-alert-plant` at df50b5e (the plant 488989a, then d995d02's and 3f53603's test fixes picked onto
+it). Never merged.
+
+### 2.3 Runs, by commit
+
+- **544b08f, T:** app 47484061553 **did not compile** (`Unresolved reference 'UNNotificationInterruptionLevelActive'`):
+  Kotlin/Native imports `UNNotificationInterruptionLevel` as an enum class, so the value is
+  `UNNotificationInterruptionLevel.UNNotificationInterruptionLevelActive`. Red, but not for the predicted reason, so not
+  evidence; cancelled. shared 47484061515 success (shared-linux and shared-ios).
+- **4ca5d5e, T:** app 47486796596, app-framework **red as predicted**: 50 simulator tests, 9 failed, every one on a
+  request not made, a removal not made, or a mapping to `UNKNOWN` (`status 0. Expected <NOT_ASKED>, actual <UNKNOWN>`;
+  `one request on the third off reading, 20 s after the first. Expected <1>, actual <0>`). The five predicted green
+  with stubs passed (not returning; coarse fixes; the listener's two `false`s; the refusal of what is not built). One
+  more failed than 1.7 listed by name: the prompt test, whose stub returns `false`. app-klibs, app-bundle, png-region
+  success.
+- **6748c2a:** app 47489747581 cancelled (superseded); its plant run 47489757632 showed the holder test did not compile
+  (`This declaration needs opt-in`, `ExperimentalForeignApi`), fixed in d995d02. shared 47489747582 **success**
+  (shared-linux, shared-ios); no shared file changed after it.
+- **d995d02:** app 47491291838 app-framework red in `IosRecordingAlertTest` only: two requests where one was
+  expected. The test's fault: it tapped Return in a loop while the walk out was still arriving, so the rest of the walk
+  out was judged against part of the path. Fixed in 3f53603 (Return tapped once, after the watch has measured a point
+  past the walk out, which the session hands it only after keeping every point before). Every other class green.
+- **3f53603, the head:** app 47494720779 **success**, all four jobs (app-klibs, app-framework, app-bundle,
+  png-region). On the simulator, 51 tests, 0 failed: CoreLocationWrapperTest 13, IosLocationTrackerTest 11,
+  ForagerRepositoriesTest 9, IosRecordingTest 4, IosOffTrackAlertTest 9, IosNotificationFactsTest 4,
+  IosRecordingAlertTest 1. The ALERT lines read: `id=forager.off-track, title=Off track, body=You're far from the trail
+  and your track. The line on the map shows the way back., level=UNNotificationInterruptionLevelActive, sound=true,
+  trigger=null`; second stray `[forager.off-track, forager.off-track]`; at the end `removed delivered=[[forager.off-track]],
+  pending=[[forager.off-track]]`; the session `raw=14, kept=12, requests=1`; the holder `path at Return=12 points`.
+  shared did not run on 3f53603 (no path it watches changed after 6748c2a).
+- **brouter did not run on this branch at all.** Its trigger ignores `docs/**`, `app/src/**` and `.github/workflows/app.yml`,
+  which are the only paths K changed, and it has no manual trigger; so "green on all three" holds for app and shared
+  only. Nothing K changed is in brouter's build.
+- **The plant, df50b5e** (the off-track request at `.timeSensitive`): app 47494722746, app-framework **red as
+  predicted** in section 1.7, corrected for its count: 51 tests, 4 failed, each on the level assertion and nothing else
+  (`Expected <UNNotificationInterruptionLevelActive>, actual <UNNotificationInterruptionLevelTimeSensitive>`): the three
+  `IosOffTrackAlertTest` tests that check a request (1.7 said "test 1"; tests 3 and 8 check the same request) and
+  `IosRecordingAlertTest`. Every other class green. app-klibs and png-region success.
+
+### 2.4 What is still not built, and what a simulator cannot show
+
+- O1 to O5 stand as written in 1.5: no sundown or Back-by alerts on iOS; nothing heard, seen or felt with Forager in
+  front beyond J's screen; no app buzz; no Focus fact; the notification stays when the walker is back on the path and
+  goes at the recording's end. Each needs a ruling or, for O1, a Forager piece.
+- `IosAlerts.shared.clearLeftAlerts()` has no caller yet: it belongs at app start-up, which is not K's file.
+- The production `SystemNotificationCenter` is not run by any test: the simulator tests run without an app bundle.
+  Whether `UNUserNotificationCenter` accepts the request and shows it is unseen; so are the prompt, the sound, the
+  system vibration, the silent switch, a Focus, delivery with the screen off over hours, and fixes under trees (1.8).
+  Simulator-checked: the decision, the request's content and level, its identifier, its removal, and the holder's
+  begin, feed and end.
+
+## 3. The owner's rulings on O1 to O5, and O2 built (written before the code)
+
+### 3.1 The rulings (RECORD -317, as the planner sent them)
+
+- **O1:** "With step 2, ordinary (Recommended)": sundown and Back by are not K's; they come with step 2, posting as
+  ordinary on iPhone. Nothing changes here: `IosAlertDelivery` keeps refusing those kinds, and `evaluateSundownNow` and
+  `evaluateBackByNow` stay empty.
+- **O2:** "Banner + sound (Recommended)": a `UNUserNotificationCenterDelegate` so that with Forager on screen the
+  off-track alert shows as a banner with sound (`willPresent`: banner, sound, list). Built below.
+- **O3:** "No app haptics (Recommended)". Nothing built.
+- **O4:** "Don't ask (Recommended)": no Focus status. Nothing built.
+- **O5:** the planner's, not a ruling: "clear on return" was the dispatch's wording; follow Android (the alert stays
+  until the recording ends), as built in section 2.
+
+### 3.2 O2, the plan
+
+- `alert/ForegroundAlertPresenter.kt` (new): `foregroundPresentationOptions(identifier)` gives banner, sound and list
+  for `forager.off-track`, and none for any other identifier (none exists; none is iOS's own default with no
+  delegate, so nothing else changes). `ForegroundAlertPresenter`, an `NSObject` implementing
+  `UNUserNotificationCenterDelegateProtocol`, answers `willPresentNotification` with those options for the request's
+  identifier. It implements nothing else: a tap keeps iOS's default (it opens Forager).
+- `NotificationCenterPort` gains `setDelegate`. The centre holds its delegate weakly, so `IosAlerts` keeps the
+  presenter.
+- `IosAlerts.installAtLaunch()` sets the delegate and calls `clearLeftAlerts()`. Apple asks for the delegate to be set
+  before the app finishes launching [general; not re-fetched].
+- **Where it is called: not my file.** The app's start is `MainViewController()` in
+  `app/src/iosMain/kotlin/com/zynergylabs/forager/app/MainViewController.kt`, called once by
+  `iosApp/ForagerApp/ForagerApp.swift` when the window is made. The map-frame coder's branch (`app-map-frame`) already
+  edits `MainViewController.kt`, so the call is theirs to add, as the first line of `MainViewController()`:
+  `IosAlerts.shared.installAtLaunch()` (import `com.zynergylabs.forager.app.alert.IosAlerts`). Until it is added, the
+  alert shows nothing with Forager in front, and a left alert is not cleared at launch.
+- **Tests, red first:** `IosForegroundAlertTest` (simulator): the off-track identifier's options are exactly banner,
+  sound and list; another identifier's are none; `installAtLaunch()` hands the port the alerts' own presenter and takes
+  the left alert down. T: stubs giving no options and installing nothing, predicted red in all three tests.
+  C: predicted green. Plant: the options without sound, predicted red in the first test only.
+- **Not testable on the simulator:** the presenter's `willPresent` method itself. It needs a `UNUserNotificationCenter`,
+  which a test executable without an app bundle cannot get, and a `UNNotification`, which has no public constructor. The
+  method is one line that hands the tested function's result to the completion handler.
