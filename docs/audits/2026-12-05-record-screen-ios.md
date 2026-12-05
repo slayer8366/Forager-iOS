@@ -189,3 +189,73 @@ K's file), or J owns the request and the read and K reads J's.
 The proposal's prior-art check (sections 2.2, 3.2, 5.2) is taken as it stands, not repeated: a two-step finish in the
 outdoor apps it could read; Apple's ask-at-use and one-time precise prompt; a 44-point hit region, cleared by Android's
 48. Nothing here departs from it.
+
+## 11. The answers to section 8 (RECORD -313), and the build that follows
+
+**The owner's words, 2026-12-05, verbatim choices (-313):** U1/U4: **"Map frame now, J alongside (Recommended)"**; W5:
+**"Keep W5 as approved (Recommended)"**; the abandoned-track rule: **"Move it to :shared (Recommended)"** (Forager RECORD
+-2295); W6: **"Once now, line in step 2 (Recommended)"**. **The planner's ruling, U6:** the notification-authorization reader
+is K's file; J calls it at the first Record and reads its state for W7. **The planner, U2a:** draw over the current test
+map; tiles come later. The planner also confirmed section 9's decisions, the message bar coming from the frame
+(dispatch `2026-12-05-map-frame-ios.md`, branch `app-map-frame`), not from J.
+
+### 11.1 What J builds now, and against what
+
+J's parts depend only on narrow interfaces J owns, each to be met by a small adapter when the frame, K's file and the
+`:shared` sweep land. Nothing in J reaches into the frame's, K's or Linden's files.
+
+| J's interface | Met now by | Met later by |
+|---|---|---|
+| `RecordingControl`: start, stop, the recording track, the halts | An adapter over `IosRecording` (its public members only) | The same |
+| `LocationAccess`: the state of section 3's table; ask for while-using; ask for precise once with P's key | A Core Location adapter (new file) | The same |
+| `NotificationAccess`: the authorization (not asked / allowed / off); ask | Nothing in the app yet: tests use a double | K's reader (`requestNotificationPermission`, `readNotificationFacts` in K's pre-build 1.6), by an adapter |
+| `AbandonedTracks`: end the tracks an earlier process left open, and say whether any was | Tests use a double; the app's adapter calls nothing until the pin | The shared sweep after the pin move (-313) |
+| `MessagePost`: post one bar item (text, an optional button, stays until dismissed or not) | Tests record the posts | The frame's message bar post call |
+| `OnceFlags`: "W6 shown" kept across launches | `NSUserDefaults` (new file) | The same |
+| `SettingsOpener`: Forager's page in Settings; its notification page | `UIApplication` (new file) | The same |
+| The way back's inputs: the newest fix, the track's points | Tests feed them | The frame's location source; the repositories |
+| `ReturnWatch` (`:shared`): start and stop a return, its state | The shared class, driven in tests as the recording service drives it | K's `IosAlerts` instance once K's swap is in |
+
+### 11.2 The seams J asks of the frame (for the frame coder; agreed through this file and theirs)
+
+1. **The pill slot** in the cluster: a composable slot of two 48 by 48 point buttons stacked (sideways in landscape),
+   which J fills with Record and Return.
+2. **The top card slot:** a composable slot at the top inside the safe area, empty unless J puts the navigation card
+   there.
+3. **The message bar's post call:** `post(text, button label or none, button action, stays until dismissed: yes/no)`,
+   and a way to dismiss an item J posted.
+4. **The sheet host:** show a bottom sheet with J's content; and an alert host for "Exit navigation?" (two buttons).
+5. **A map-layer slot:** J's line layers (the way back at Return, dimmed; the line ahead, bright) inside the map, under
+   the frame's position dot.
+6. **The position source:** the newest fix as a flow, the same one the dot is drawn from, so the line reaches the dot.
+7. **The UI test target:** J's coordinate taps and screenshots run in the frame's target; J adds none of its own
+   (the planner, -313). Until it lands, J's tests are Kotlin tests on the simulator (`:app:iosSimulatorArm64Test`), and the
+   coordinate-tap tests and the light and dark screenshots are listed as owed.
+
+### 11.3 The tests, red first
+
+`RecordScreenControllerTest` (simulator, `iosTest`), all through J's controller with the real `IosRecording` over H's
+database at a test path and G's tracker fed fake readings (as `IosRecordingTest` does), the real shared `ReturnWatch`, and
+doubles for location access, notifications, the sweep, the bar and the flags:
+
+1. Record, location allowed and precise: a recording starts through the holder; the state shows recording.
+2. Stop: the sheet is asked for; "Keep recording" leaves it running; "Stop recording" ends the track, its end read back
+   from the database.
+3. Not asked: the while-using request is made, then the recording starts with no second tap.
+4. Denied: nothing starts; Android's denied line with W1. Services off: W2, no button. Restricted: W3, no button.
+5. Reduced accuracy: the precise request made with P's key; granted starts; declined: W4 with W1, nothing starts.
+6. The permission lost mid-recording (a `Denied` event to the tracker): Android's halt line with W1, staying.
+7. W5 on launch when the sweep ended a track; nothing when it ended none.
+8. W6 at the first recording only: a second recording (and a second controller over the same flags) shows none.
+9. W7 at each recording's start when notifications are off; none when allowed.
+10. The notification request at the first Record only while not asked; not when already answered.
+11. Return during a recording starts a return; the X and the lit Return during it raise "Exit navigation?"; "Keep
+    navigating" keeps it; "Exit" ends navigation and the recording goes on; while "Arrived" is held (the watch's
+    arrival), the X ends at once with no prompt.
+12. The way back: a fed walk out and a fix on the way back give a line at Return, a line ahead ending at the start, and
+    the distance home equal to the shared `routeHome`'s figure; a fix far off the walked line keeps the last line faded.
+13. The labels: Record's and Return's VoiceOver labels in each state.
+
+**T:** the controller and its interfaces committed as stubs that compile and do nothing; predicted red in every test
+above. **C:** the implementation, predicted green on all three workflows. **Planted control:** a throwaway branch
+`app-record-screen-plant` where Stop's tap stops at once with no sheet; predicted red in test 2 only (and in no other).
