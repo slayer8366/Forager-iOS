@@ -164,3 +164,38 @@ step, and the plant on the JVM (the same three reds) before pushing. Inferred: t
 **Decided beyond the dispatch's words.** No barometer in this piece and the uptime clock; `NoWatches`; the holder refuses a
 second start; the permission's end recorded in `halts` (no screen to tell yet); the rig copied byte for byte and gated; the
 plant as a pin at Forager's own revert (all three of its plants at once, as Forager's CI ran them).
+
+## 7. The review's S1 to S5 and the barometer line (RECORD -311), written before the change
+
+The review: `docs/audits/2026-12-05-recording-session-ios-review.md` on `review-recording-session-ios` (535c228), nothing
+blocking. The owner, RECORD -311, verbatim: **"Fix S1–S5, then merge (Recommended)"**; the barometer **"Before the release
+(Recommended)"**, a separate piece, with the false "No barometer on this phone" line fixed now; **"No release until K
+(Recommended)"**.
+
+- **S1, `stop()` cancellation-safe:** its body (cancel, join, flush, end) runs as one `async` in the holder's own scope and the
+  caller awaits it, so a cancelled caller stops waiting but the stop still completes, as Android's flush and end run in the
+  service's scope. Test: a caller coroutine calls `stop()` and is cancelled from inside the end's clock read (the shared
+  `EndTrackUseCase` reads the holder's `currentTime` just before it writes the end); the track must still be ended with every
+  point written. On the code before this fix the end is cancelled and the track stays open (predicted red there).
+- **S2, the denial stops its own track only:** the permission's end calls an internal `haltFor(trackId)`, which, under the
+  lock, records the halt and stops only if that track is the one running; otherwise it does nothing. Test: start A, stop A,
+  start B, then `haltFor(A)`: B is still recording and not ended, and no halt is recorded.
+- **S3, observable state:** `recordingTrackId: StateFlow<String?>` and `halts: StateFlow<List<String>>`, set under the lock;
+  the track id is cleared only after the stop has flushed and ended the track, so "not recording" means "ended".
+- **S4, the test's races:** (a) the batch test counts the session's clock reads (one per fix it takes in) and stops only
+  after all 25; (b) the denial test waits for the track's end in the database, not for the holder's state.
+- **S5, a planted control on the holder, run by app.yml:** a throwaway branch `app-recording-session-holder-revert` from the
+  fixed head, one commit: `stop()`'s `flush()` deleted, and the branch added to app.yml's list so app.yml runs. Predicted red
+  in `IosRecordingTest` only, on the simulator: the batch test "every fix kept, in order" (20 stored, not 25), the denial test
+  "the three fixes before the denial are flushed by the stop" (0, not 3), and the cancelled-caller test's point count (0, not
+  its 3); the other tests and app.yml's other gates green except the gate that every listed class ran and passed? No: that
+  gate (`junit-ran --simulator`) checks only that each class ran, so it stays green; the test step itself is red.
+- **The barometer line:** the shared session writes "No barometer on this phone; …" when the provider says none. The holder
+  wraps the log it gives the session and rewrites that one line on iOS to "Barometer not read yet on iOS (CMAltimeter is a
+  later piece); track '…' reads its heights from smoothed GPS.", true on every iPhone. Nothing in `shared/` changes. The test
+  asserts the iOS wording once.
+
+**Prediction:** on the head, app green with `IosRecordingTest` 5 of 5 on the simulator. The change is under `app/src/**` and
+`docs/**` only, which shared.yml does not list and brouter.yml ignores, so neither runs on it; their runs at C (5a5e136,
+shared 47472846847 and brouter 47472846813, both green) are on the same inputs (to be shown by `git diff --stat 5a5e136` at
+the head). The plant red as above.
