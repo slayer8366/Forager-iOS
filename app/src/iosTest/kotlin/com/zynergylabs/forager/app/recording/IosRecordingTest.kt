@@ -64,7 +64,7 @@ class IosRecordingTest {
             holder = IosRecording(
                 repositories = repositories,
                 locationTracker = IosLocationTracker(events.receiveAsFlow()),
-                pressureProvider = NoBarometer,
+                pressureProvider = IosBarometer,
                 elapsedRealtime = {
                     fixesTaken.update { it + 1 }
                     systemUptimeClock.nowNanos()
@@ -116,9 +116,9 @@ class IosRecordingTest {
             assertEquals((1..25).map { reading(it).timestampEpochMillis }, read.points.map { it.timestampEpochMillis }, "every fix kept, in order")
             assertEquals((1..25).map { reading(it).lat }, read.points.map { it.lat })
             assertEquals(T0 + 1_000_000L, read.endedAtEpochMillis, "the stop ends the track")
-            assertTrue(read.points.all { it.pressureHpa == null }, "no barometer read: no point carries a pressure")
+            assertTrue(read.points.all { it.pressureHpa == null }, "no altimeter on the simulator: no point carries a pressure")
             assertEquals(
-                listOf("Barometer not read yet on iOS (CMAltimeter is a later piece); track '${track.id}' reads its heights from smoothed GPS."),
+                listOf("No barometer readings on iOS (no altimeter, no motion permission or a Core Motion error; IosPressureProvider's line says which); track '${track.id}' reads its heights from smoothed GPS."),
                 rig.infos.value,
                 "the barometer line, worded for iOS, once (RECORD -311)",
             )
