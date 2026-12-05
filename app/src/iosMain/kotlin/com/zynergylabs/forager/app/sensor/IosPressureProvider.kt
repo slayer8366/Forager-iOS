@@ -101,4 +101,4 @@ class IosPressureProvider internal constructor(
  * arithmetic as [systemUptimeClock], so a reading and the holder's clock read at one instant agree exactly.
  */
 internal fun pressureReadingOf(kPa: Double, timestampSeconds: Double): PressureReading =
-    PressureReading(hPa = (kPa * 10.0).toFloat(), elapsedRealtimeNanos = (timestampSeconds * 1_000_000_000.0).toLong())
+    PressureReading(hPa = kPa.toFloat(), elapsedRealtimeNanos = (timestampSeconds * 1_000_000_000.0).toLong())
