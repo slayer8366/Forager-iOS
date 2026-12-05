@@ -30,7 +30,7 @@ interface AltimeterSource {
  * Core Motion's `CMAltimeter`, relative altitude updates, read for their `pressure` (kPa) and `timestamp` (seconds since
  * boot); the relative altitude itself is not used (report, section 2). The only file that names Core Motion. Starting
  * updates without `NSMotionUsageDescription` in the app's Info.plist crashes the app (Apple), so [usageDescribed] reads
- * the key first and the provider starts nothing without it.
+ * the key first ([motionUsageDescribed]) and the provider starts nothing without it.
  */
 class CoreMotionAltimeter : AltimeterSource {
     private val altimeter = CMAltimeter()
@@ -39,7 +39,7 @@ class CoreMotionAltimeter : AltimeterSource {
     override val available: Boolean get() = CMAltimeter.isRelativeAltitudeAvailable()
 
     override val usageDescribed: Boolean
-        get() = NSBundle.mainBundle.objectForInfoDictionaryKey(USAGE_DESCRIPTION_KEY) != null
+        get() = motionUsageDescribed { NSBundle.mainBundle.objectForInfoDictionaryKey(it) }
 
     override val authorization: MotionAuthorization
         get() = when (val status = CMAltimeter.authorizationStatus()) {
@@ -65,7 +65,15 @@ class CoreMotionAltimeter : AltimeterSource {
     private companion object {
         /** Not a Core Motion code: a handler call with neither data nor an error, which Apple's handler type does not expect. */
         const val NO_DATA_NO_ERROR = -1L
-
-        const val USAGE_DESCRIPTION_KEY = "NSMotionUsageDescription"
     }
 }
+
+/**
+ * Whether the Info dictionary read by [infoValue] describes motion use: `NSMotionUsageDescription` (Apple's key) holds a
+ * string that is not blank. An empty or blank value counts as missing: what Core Motion does with one cannot be seen on a
+ * simulator, so it takes the no-barometer path rather than risk the crash a missing string causes (report, section 9).
+ */
+internal fun motionUsageDescribed(infoValue: (String) -> Any?): Boolean =
+    (infoValue(MOTION_USAGE_DESCRIPTION_KEY) as? String)?.isNotBlank() == true
+
+private const val MOTION_USAGE_DESCRIPTION_KEY = "NSMotionUsageDescription"

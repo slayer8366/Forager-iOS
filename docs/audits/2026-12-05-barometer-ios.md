@@ -168,3 +168,116 @@ error a denial sends; the clock pairing (an Apple engineer's informal word); the
 documentation alone does not establish it (section 2). **Decided beyond the dispatch's words:** relative updates for the
 pressure; not-determined starts updates; an error ends the stream with `null`; the hold; the printed clock check; the
 permission key left out of `project.yml` until approved; a brouter.yml touch line; the plant's choice.
+
+## 8. Built, and the evidence
+
+The planner, after section 7 was pushed: I on iOS merged into `app` (2307dfa, RECORD -314); merge `app` in and do the
+wiring in `IosRecordingInputs.kt`; K owns `IosRecording.kt`, which is not edited here.
+
+### 8.1 Commits (`app-barometer`)
+
+| Commit | What |
+|---|---|
+| 052501c | sections 1 to 7, alone |
+| b119d23 | T: `IosPressureProviderTest` (10 tests), app.yml's branches, gate list and BAROMETER step, brouter.yml's touch line; no provider |
+| fcef0f8 | merge of `origin/app` 2307dfa (docs only against b119d23) |
+| 1996df8 | C: `sensor/IosPressureProvider.kt`, `sensor/CoreMotionAltimeter.kt`; and an 11th test, for a step added after T (8.3) |
+| 41e205c | wiring T: a 12th test (the holder's default provider is this one) and `IosRecordingTest`'s barometer line in its new words |
+| e068ddb | wiring C: `IosRecordingInputs.kt` gives the holder the provider and rewords the line |
+| 2f6d7b1, branch `app-barometer-plant` | planted control from 1996df8, never to merge: the conversion without the × 10 |
+
+### 8.2 Runs and jobs (all attempt 1)
+
+- **T, b119d23:** app 47483959773 **failure**, app-framework 145561165891: `:app:compileTestKotlinIosSimulatorArm64 FAILED`,
+  17 `e:` lines, all in `IosPressureProviderTest.kt`, unresolved `MotionAuthorization`, `AltimeterSource`,
+  `IosPressureProvider`, `CoreMotionAltimeter` (and the inference errors that follow from them), as predicted; app-klibs,
+  png-region, app-bundle success. shared 47483959725 **success** (shared-linux, shared-ios); brouter 47483959796
+  **success** (jvm, jvm-production, ios-smoke, ios-memory), as predicted.
+- **C, 1996df8:** app 47484969041 **success**, all four jobs. app-framework 145564395358: 48 simulator tests, 0 failures
+  (`IosPressureProviderTest` 11, `IosRecordingTest` 4, `ForagerRepositoriesTest` 9, `CoreLocationWrapperTest` 13,
+  `IosLocationTrackerTest` 11).
+- **Planted, 2f6d7b1:** app 47484976266 **failure**, app-framework 145564420280: "48 tests completed, 4 failed", exactly the
+  four tests that assert a pressure value: the units test ("Expected 1013.25 … actual 101.325"), not-determined (1000.0
+  against 100.0), the error test (the same), the pairing ("Expected 1010.0, actual 101.0"). Nothing else red. Section 5
+  named the units test and the pairing; the other two assert values too and were added to the prediction before the run.
+- **Wiring T, 41e205c:** app 47485086441 **failure**, app-framework 145564764355: "49 tests completed, 2 failed", exactly
+  `theRecordingHoldersDefaultBarometerIsThisProvider` and `IosRecordingTest`'s batches test (the old line against the new
+  words), as predicted.
+- **Wiring C, e068ddb:** app 47485088968 **success**, all four jobs; app-framework 145564771754: 49 tests, 0 failures.
+- shared and brouter did not run after T: every later push changed only `app/src/**` and `docs/**`, which both ignore.
+  Nothing either reads changed after b119d23 (read: `git diff --stat b119d23 e068ddb` over `shared`, `tools`, `brouter`,
+  the Gradle files and `.github` is empty). So their green is b119d23's.
+
+**Simulator-checked, recorded lines (145564771754):** "BAROMETER simulator: isRelativeAltitudeAvailable=false,
+NSMotionUsageDescription in the test binary's Info.plist=false": the simulator has no altimeter, as predicted. "RECORDING
+… batches: … with pressure=0, infos=[No barometer readings on iOS (…); track 'track-1' reads its heights from smoothed
+GPS.]": the holder, now on the real provider, takes the no-barometer path through Core Motion on the simulator. "BAROMETER
+pairing: reading at 642224384083 ns, the holder's clock at 642224862000 ns": a reading stamped with the uptime now and the
+holder's clock agree (under half a millisecond apart, the read order). The fake's readings: 1013.25, 990.0 and 985.0 hPa
+at the expected nanoseconds.
+
+### 8.3 Beyond section 3
+
+- **The Info.plist key is read before anything starts.** With the planner's word to wire now and the permission words not
+  approved, the app would crash on any iPhone at a recording's start (Apple, section 2). So `AltimeterSource` gained
+  `usageDescribed` (the main bundle's `NSMotionUsageDescription`), read after availability and before authorization; without
+  it the provider emits `null`, logs why and starts nothing. Adding the approved words to `project.yml` is then all that
+  turns the barometer on. Its test (the 11th) went in with C, not in T: disclosed, not test-first.
+- **The wiring keeps the name `NoBarometer`.** `IosRecording.kt`'s constructor names it and that file is K's, so the
+  declaration in `IosRecordingInputs.kt` became `internal val NoBarometer: PressureProvider = IosPressureProvider()`, with
+  a KDoc saying the name is the stand-in's; a one-word rename in `IosRecording.kt` for whoever next edits it. It is
+  declared after `systemUptimeClock`, which the provider's constructor reads (file-level initialisation order).
+- **The reworded line:** "No barometer readings on iOS (no altimeter, no motion permission or a Core Motion error;
+  IosPressureProvider's line says which);" followed by the shared line's rest.
+
+### 8.4 What a simulator cannot show
+
+As section 6: every real reading, its units, rate and clock on an iPhone (the clock check line is there for the first
+walk), background delivery, the prompt and a denial's error, and the crash the key guard prevents. Until the owner approves
+the words and they are in `project.yml`, every iPhone also takes the no-barometer path, by design.
+
+### 8.5 Disclosures
+
+**Confirmed against inferred.** Confirmed from CI logs and XML: every run, job, count and line above. Run locally (Linux,
+not evidence): `:app:compileTestKotlinIosSimulatorArm64` at T (the same unresolved references), at C and at both wiring
+commits. Inferred: everything section 7 names, and that Core Motion's handler is not called with neither data nor an
+error (handled anyway, as an error). **Could not determine:** anything on an iPhone. **Premises that were wrong:** none in
+the dispatch. **Decided beyond the dispatch's words:** section 7's list, and 8.3.
+
+## 9. The review's S1 to S3 and the approved line (RECORD -315, -316), written before the change
+
+The review: `docs/audits/2026-12-05-barometer-ios-review.md` on `review-barometer-ios` (a50647e), nothing blocking. The
+owner, RECORD -315, the reason line, verbatim: **"Forager uses your iPhone's barometer while recording to measure the heights
+of your walk more precisely."**; RECORD -316: **"Fix S1–S3, add line, merge (Recommended)"**. `origin/app` is still 2307dfa,
+already merged here (fcef0f8), so the merge the planner asked for is a no-op.
+
+- **S1, the name:** `NoBarometer` becomes `IosBarometer` in `IosRecordingInputs.kt`, the one reference in `IosRecording.kt`
+  (line 60, one word, nothing else in that file; K's coder is told by the planner) and the two tests that name it.
+- **S2, the guard on the simulator:** the guard becomes one function, `motionUsageDescribed(infoValue)`, which asks the Info
+  dictionary for exactly `NSMotionUsageDescription` and counts it as described only if it is a string that is not blank;
+  `CoreMotionAltimeter.usageDescribed` is that function over the main bundle. Tests on the simulator: the key asked is
+  spelled as Apple's; the approved line counts, a missing key, an empty string, spaces only and a non-string do not; the
+  provider over a source whose guard is that function, with the approved line present, **starts**, and with the key
+  missing emits one `null` and starts nothing; the real `CoreMotionAltimeter` in the test binary (no such key) is asserted
+  **not described** (C's run printed false; now it gates).
+  **The empty string:** what Core Motion does with an empty value cannot be determined here (no altimeter and no motion
+  prompt on a simulator; Apple's page says only that a missing string crashes). So an empty or blank value is treated as
+  missing: the no-barometer path, never a start that might crash or show an empty prompt.
+  **app.yml:** a gating step in app-bundle, beside the location keys' step: the generated and the built Info.plist carry
+  `NSMotionUsageDescription` equal to the approved line exactly; two controls on copies of the built plist, the key removed
+  and the line changed by one character (final full stop removed), must each fail the same check.
+- **S3, the hold:** `hold` moves after `start`, so a start that throws leaves nothing held. Kept rather than dropped: the
+  review's reasoning that Kotlin/Native keeps the block's lambda reachable is likely right, but only a device would show it,
+  and G's wrapper had exactly this failure on a simulator before its hold (run 47239428350). Test: a source whose start throws;
+  collecting fails with that exception and the held count is what it was before; and an ordinary collection holds one while
+  it runs and none after.
+- **The line:** `NSMotionUsageDescription` with the approved words in `iosApp/project.yml`, beside the location string. From
+  then on an iPhone with an altimeter starts updates (and shows the prompt) at a recording's start.
+- **N4 (a note):** one sentence by `SHARED_NO_BAROMETER` that a pin move changing the shared line turns `IosRecordingTest` red.
+
+**T** (tests and app.yml only): predicted red: app-framework's simulator test compile, unresolved `IosBarometer`,
+`motionUsageDescribed` and `heldCount`; app-bundle's new step, the key absent from both plists (the controls still fail,
+as they must). **C:** green on app; shared and brouter as before (section 8.2; the brouter.yml touch line is not needed again
+unless a watched file changes). **The plant** (`app-barometer-plant`, rebuilt from C): the units plant kept, and the guard
+planted as always described; predicted red: the four pressure-value tests as before, the guard's function test, the
+provider-with-the-key-missing test and the real-altimeter-not-described test. Nothing else.
