@@ -9666,3 +9666,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Wrong premise in the dispatch:** `SundownWatch`, `BackByWatch` and `WayHomeWatch` are in Forager's `app/`, not `:shared`; on Android sundown and Back-by override silence. And "clear on return" was the planner's own wording, not a ruling: K follows Android (the alert stays until the recording ends).
 **The owner's words, 2026-12-05, verbatim choices:** sundown and Back-by: **"With step 2, ordinary (Recommended)"** (their watches to `:shared` with step 2, posting as ordinary notifications on iPhone; the release still waits for both; rejected: "With step 2, Time Sensitive", "Apply for Critical Alerts"); with Forager on screen: **"Banner + sound (Recommended)"** (rejected: "Nothing on screen"); haptics: **"No app haptics (Recommended)"** (rejected: "Haptics when on screen"); Focus status: **"Don't ask (Recommended)"** (rejected: "Ask for Focus status").
 **Notes:** Written by the planner session by hand. Next free ID -318.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-318
+**Timestamp:** 2026-12-05T09:33:40Z
+**Continues:** 2026-10-28-316
+**Title:** The iPhone barometer merged into `app`, with the owner's Motion & Fitness line
+**Done after the review:** 7a2aea3 plan; 2656c68 T (`IosPressureProviderGuardTest`, an app.yml check of the built Info.plist's line with two controls); 3bcb739 C (S1 `NoBarometer` → `IosBarometer`, one word at `IosRecording.kt:60`; S2 `motionUsageDescribed`, blank counts as missing; S3 `hold` after `start`; the line in `iosApp/project.yml`); e8d1513 a brouter.yml comment so all three ran; 6c3be03 report.
+**Verified by the planner:** T app 47496731815 red as predicted; C app 47496770806 green (52 simulator tests); shared 47496784491 and brouter 47496784586 green on e8d1513; nothing app reads changed after 3bcb739; the plant `app-barometer-plant` c58555c, app 47496863754, 7 of 52 red as predicted. `project.yml` carries the -315 line exactly.
+**The merge:** 3df98a6 on `app`. iPhones with an altimeter now start pressure updates, with the Motion & Fitness prompt, at a recording's start.
+**Open for release:** a first iPhone walk (rate, screen off, "Don't Allow", the clock-age line); `PrivacyInfo.xcprivacy` with a reason for `systemUptime`.
+**Notes:** Written by the planner session by hand. Next free ID -319.
