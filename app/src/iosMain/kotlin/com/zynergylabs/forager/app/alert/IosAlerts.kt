@@ -20,6 +20,17 @@ class IosAlerts(private val center: NotificationCenterPort) {
     /** Android cancels a recording's alerts at process start (`ForagerApplication.kt:61`): call once at the app's launch. */
     fun clearLeftAlerts() = delivery.removeRecordingAlerts()
 
+    /** The centre's delegate, kept here because the centre holds it weakly (O2, RECORD -317). */
+    val presenter = ForegroundAlertPresenter()
+
+    /**
+     * Once, at the app's start, before it finishes launching: the delegate that shows the off-track alert with Forager on
+     * screen, and the clear of an alert a closed recording left (report section 3.2). Called from `MainViewController()`.
+     */
+    fun installAtLaunch() {
+        // T stub
+    }
+
     /** The prompt and the facts for W7, for the screen (RECORD -313, U6). */
     val authorization: NotificationAuthorization = CenterNotificationAuthorization(center)
 
