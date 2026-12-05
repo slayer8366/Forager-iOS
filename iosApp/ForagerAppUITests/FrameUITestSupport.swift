@@ -1,0 +1,141 @@
+// What the map frame's UI tests share (dispatch 2026-12-05-map-frame-ios; pre-build docs/audits/2026-12-05-map-frame-ios.md,
+// section 6). Every tap and drag here is at screen coordinates, never a semantic tap (Forager's CLAUDE.md: a semantic tap
+// asserts wiring, not what a finger gets). Elements are found by the frame's tags, which Compose gives iOS as accessibility
+// identifiers.
+import XCTest
+import UIKit
+
+/// The launch arguments: the frame, its test probe, and a clean cluster placement unless a test keeps it.
+enum FrameLaunch {
+    static let frame = "map-frame"
+    static let probe = "frame-ui-test"
+    static let resetPlacement = "frame-reset-placement"
+    static let postSticky = "frame-post-sticky"
+    static let postShort = "frame-post-short"
+    static let showSheet = "frame-show-sheet"
+}
+
+extension XCTestCase {
+    /// Launches the app on the frame. [extra] adds arguments; [resetPlacement] false keeps a stored cluster placement.
+    func launchFrame(_ extra: [String] = [], resetPlacement: Bool = true) -> XCUIApplication {
+        let app = XCUIApplication()
+        var args = [FrameLaunch.frame, FrameLaunch.probe]
+        if resetPlacement { args.append(FrameLaunch.resetPlacement) }
+        app.launchArguments = args + extra
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
+        XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "no frame.probe: the frame is not shown")
+        return app
+    }
+
+    func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    /// The probe's label as a dictionary: safe-area insets, the dot, the camera (see FrameProbe.kt).
+    func probe(_ app: XCUIApplication) -> [String: String] {
+        let label = element(app, "frame.probe").label
+        var out: [String: String] = [:]
+        for pair in label.split(separator: ";") {
+            let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            if kv.count == 2 { out[kv[0]] = kv[1] }
+        }
+        return out
+    }
+
+    func probeDouble(_ app: XCUIApplication, _ key: String) -> Double? {
+        guard let v = probe(app)[key] else { return nil }
+        return Double(v)
+    }
+
+    /// The window's safe area, in points, as UIKit reports it to the app.
+    func safeArea(_ app: XCUIApplication) -> (top: CGFloat, left: CGFloat, bottom: CGFloat, right: CGFloat) {
+        let p = probe(app)
+        func v(_ k: String) -> CGFloat { CGFloat(Double(p[k] ?? "") ?? -1) }
+        return (v("safeTop"), v("safeLeft"), v("safeBottom"), v("safeRight"))
+    }
+
+    /// The window's rectangle inside the safe area, in points.
+    func safeRect(_ app: XCUIApplication) -> CGRect {
+        let window = app.windows.firstMatch.frame
+        let s = safeArea(app)
+        return CGRect(x: window.minX + s.left, y: window.minY + s.top,
+                      width: window.width - s.left - s.right, height: window.height - s.top - s.bottom)
+    }
+
+    /// A point on the screen, in points from the window's top left.
+    func point(_ app: XCUIApplication, _ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: x, dy: y))
+    }
+
+    /// Several real touch points across an element's own bounds: its centre and four points 4 pt in from its corners.
+    func samplePoints(_ frame: CGRect) -> [CGPoint] {
+        let i: CGFloat = 4
+        return [CGPoint(x: frame.midX, y: frame.midY),
+                CGPoint(x: frame.minX + i, y: frame.minY + i), CGPoint(x: frame.maxX - i, y: frame.minY + i),
+                CGPoint(x: frame.minX + i, y: frame.maxY - i), CGPoint(x: frame.maxX - i, y: frame.maxY - i)]
+    }
+
+    func tap(_ app: XCUIApplication, at p: CGPoint) {
+        point(app, p.x, p.y).tap()
+    }
+
+    func tapCentre(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let e = element(app, id)
+        XCTAssertTrue(e.waitForExistence(timeout: 10), "no \(id)", file: file, line: line)
+        tap(app, at: CGPoint(x: e.frame.midX, y: e.frame.midY))
+    }
+
+    /// Waits until [condition] holds, polling; false on timeout.
+    func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        return condition()
+    }
+
+    func assertInside(_ inner: CGRect, _ outer: CGRect, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        let tolerance: CGFloat = 0.5
+        XCTAssertTrue(inner.minX >= outer.minX - tolerance && inner.minY >= outer.minY - tolerance &&
+                      inner.maxX <= outer.maxX + tolerance && inner.maxY <= outer.maxY + tolerance,
+                      "\(what) \(inner) is not inside \(outer)", file: file, line: line)
+    }
+
+    /// Keeps a screenshot in the result bundle under [name].
+    func keepScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// Counts near-white pixels (each channel 230 or more) in a square of [halfSide] points around [centre], in a
+    /// screenshot. The test map is one blue layer, so near-white there is the dot's ring and nothing else.
+    func whitePixels(in shot: XCUIScreenshot, around centre: CGPoint, halfSide: CGFloat) -> Int {
+        guard let cg = shot.image.cgImage else { return -1 }
+        let scale = CGFloat(cg.width) / shot.image.size.width
+        let x0 = max(0, Int((centre.x - halfSide) * scale)), y0 = max(0, Int((centre.y - halfSide) * scale))
+        let x1 = min(cg.width, Int((centre.x + halfSide) * scale)), y1 = min(cg.height, Int((centre.y + halfSide) * scale))
+        guard x1 > x0, y1 > y0 else { return 0 }
+        let w = cg.width, h = cg.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = data.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return -1 }
+        var count = 0
+        for y in y0..<y1 {
+            for x in x0..<x1 {
+                let o = (y * w + x) * 4
+                if data[o] >= 230 && data[o + 1] >= 230 && data[o + 2] >= 230 { count += 1 }
+            }
+        }
+        return count
+    }
+}

@@ -31,7 +31,8 @@ on:
     # app-return-watch added for step 1's E, ReturnWatch on the pin (RECORD -294, dispatch 2026-12-04-return-watch-ios).
     # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
     # app-recording-session added for step 1's I, the recording session and its iOS holder (RECORD -310).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session]
+    # app-map-frame and its planted control app-map-frame-plant added for the map screen's frame (RECORD -313).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-map-frame, app-map-frame-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -52,6 +53,8 @@ on:
       - 'tools/strip-maplibre-sqlite.sh'
       # RECORD -281: the G steps' reader of the app's stdout.
       - 'tools/g-location-check.py'
+      # RECORD -313: the map frame's UI test result reader.
+      - 'tools/xcresult-tests.py'
 
 permissions:
   contents: read
@@ -334,7 +337,11 @@ jobs:
             com.zynergylabs.forager.app.location.CoreLocationWrapperTest \
             com.zynergylabs.forager.app.location.IosLocationTrackerTest \
             com.zynergylabs.forager.app.data.ForagerRepositoriesTest \
-            com.zynergylabs.forager.app.recording.IosRecordingTest
+            com.zynergylabs.forager.app.recording.IosRecordingTest \
+            com.zynergylabs.forager.app.frame.ClusterBoundsTest \
+            com.zynergylabs.forager.app.frame.ShownFramePositionTest \
+            com.zynergylabs.forager.app.frame.FrameMessagesTest \
+            com.zynergylabs.forager.app.frame.ClusterPlacementStoreTest
       # H (RECORD -291, -295): the holder's gate lines from the XML: the database folder and every file in it, by name; the
       # backup exclusion as read back (each file's own key and the folder's); the protection class only as a record that the
       # class-C call succeeded, since the simulator cannot read the class back (the URL value printed is constant there, not
@@ -939,3 +946,113 @@ jobs:
             ~/.konan
             !~/.konan/*/klib/cache
           key: ${{ steps.konan.outputs.cache-primary-key }}
+
+  # The map frame's UI tests (dispatch 2026-12-05-map-frame-ios; pre-build docs/audits/2026-12-05-map-frame-ios.md, section
+  # 6): the XCUITest target ForagerAppUITests on a fresh iPhone 17 (iOS 26.2), every tap at screen coordinates. Location is
+  # granted to the app before the run so the tests can inject fixes (XCUIDevice.location); the screenshots, light and dark,
+  # are exported from the result bundle. Its own job, so the gates above are untouched. Simulator-checked only.
+  app-ui:
+    runs-on: macos-26 # arm64; not macos-latest, which moves
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+      # RECORD -263, -266: restore only, from app-bundle's entries (the same Gradle build); this job never saves.
+      - name: Restore Gradle's downloaded dependencies and wrapper (app-bundle's entries)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-app-bundle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-app-bundle-
+      - name: The Kotlin version, for the Kotlin/Native cache key (RECORD -263)
+        id: kotlin
+        run: |
+          v=$(sed -nE 's/^kotlin = "([^"]+)"$/\1/p' gradle/libs.versions.toml)
+          [ -n "$v" ] || { echo "FAIL: no 'kotlin = \"...\"' line in gradle/libs.versions.toml"; exit 1; }
+          echo "kotlin=$v" | tee -a "$GITHUB_OUTPUT"
+      - name: Restore the Kotlin/Native toolchain (RECORD -263)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            !~/.konan/*/klib/cache
+          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.kotlin }}
+      - name: Select Xcode 26.2 (RECORD -208), and fail unless it is the one selected
+        run: |
+          set -o pipefail
+          WANT="Xcode 26.2"
+          mkdir -p build
+          sudo xcode-select -s /Applications/Xcode_26.2.app
+          xcodebuild -version | tee build/xcodebuild-version.txt
+          got=$(head -n 1 build/xcodebuild-version.txt)
+          if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
+          echo "OK: the selected Xcode is $WANT"
+      - name: XcodeGen 2.46.0, pinned
+        run: |
+          bash tools/fetch-pinned.sh build/xcodegen/xcodegen-2.46.0.zip \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip \
+            4278764 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+          unzip -q -o build/xcodegen/xcodegen-2.46.0.zip -d build/xcodegen
+          build/xcodegen/xcodegen/bin/xcodegen --version
+      - name: Generate the Xcode project
+        run: build/xcodegen/xcodegen/bin/xcodegen generate --spec iosApp/project.yml
+      - name: Create and boot ui-sim (iPhone 17, iOS 26.2)
+        timeout-minutes: 8
+        run: |
+          UDID=$(xcrun simctl create ui-sim "iPhone 17" com.apple.CoreSimulator.SimRuntime.iOS-26-2)
+          echo "UDID=$UDID" | tee -a "$GITHUB_ENV"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Build the app and its UI tests for the simulator
+        run: |
+          set -o pipefail
+          mkdir -p build/ui
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | tee build/ui/build-for-testing.log
+      - name: Install the app and grant it location, so the tests can inject fixes
+        run: |
+          xcrun simctl install "$UDID" build/xcode-ui/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          xcrun simctl privacy "$UDID" grant location com.zynergylabs.forager.ios.dev
+      - name: The map frame's UI tests (gating)
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
+      - name: Gating - every planned UI test ran, and none failed or was skipped
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun xcresulttool get test-results tests --path build/ui/frame.xcresult > build/ui/tests.json
+          python3 -I tools/xcresult-tests.py build/ui/tests.json \
+            MapFrameLayoutUITests/testEveryElementIsPresentAndInsideTheSafeAreaInPortrait \
+            MapFrameLayoutUITests/testEveryElementIsInsideTheSafeAreaInLandscape \
+            MapFrameLayoutUITests/testTabsSwitchAtEveryPointOfEachTab \
+            MapFrameLayoutUITests/testFullscreenHidesTheTabBarAndTheClusterStaysAboveTheHomeIndicator \
+            MapFrameLayoutUITests/testAStickyMessageShowsAboveTheTabBarAndGoesOnDismiss \
+            MapFrameLayoutUITests/testAShortMessageGoesByItself \
+            MapFrameLayoutUITests/testTheSheetClosesOnASwipeDownAndOnTheScrim \
+            MapFrameLayoutUITests/testScreenshotsInDark \
+            MapFrameClusterUITests/testALongPressDragMovesTheClusterDownAndPastNinetySixPointsToTheLeft \
+            MapFrameClusterUITests/testTheSideAndHeightAreKeptAcrossARelaunch \
+            MapFrameClusterUITests/testADragStopsAtTheStripAndAtTheTabBar \
+            MapFrameClusterUITests/testMinimiseAndRestore \
+            MapFrameClusterUITests/testResetToNorthTurnsTheMapBackToNorth \
+            MapFramePositionUITests/testTheDotFollowsAnInjectedLocation \
+            MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome
+      - name: Recorded, not gating - the screenshots, exported from the result bundle
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun xcresulttool export attachments --path build/ui/frame.xcresult --output-path build/ui/screenshots || echo "export failed"
+          ls -la build/ui/screenshots || true
+          cat build/ui/screenshots/manifest.json 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: frame-ui
+          path: build/ui/

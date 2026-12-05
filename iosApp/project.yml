@@ -75,10 +75,33 @@ targets:
           cd "$SRCROOT/.."
           ./gradlew --console=plain :app:embedAndSignAppleFrameworkForXcode
 
+  # The map frame's UI tests (dispatch 2026-12-05-map-frame-ios; pre-build docs/audits/2026-12-05-map-frame-ios.md, section
+  # 6): XCUITest, run by app.yml's app-ui job on a simulator. Taps at screen coordinates only. Unsigned, as the app.
+  ForagerAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: ForagerAppUITests
+    dependencies:
+      - target: ForagerApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zynergylabs.forager.ios.dev.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+        CODE_SIGNING_ALLOWED: "NO"
+        TEST_TARGET_NAME: ForagerApp
+        # Swift 5 mode: XCTest's UI calls are main-actor in recent SDKs, and a test's setUp is not; 5 makes that a warning.
+        SWIFT_VERSION: "5.0"
+
 schemes:
   ForagerApp:
     build:
       targets:
         ForagerApp: all
+        ForagerAppUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - ForagerAppUITests
