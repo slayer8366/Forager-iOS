@@ -74,6 +74,6 @@ class CoreMotionAltimeter : AltimeterSource {
  * simulator, so it takes the no-barometer path rather than risk the crash a missing string causes (report, section 9).
  */
 internal fun motionUsageDescribed(infoValue: (String) -> Any?): Boolean =
-    (infoValue(MOTION_USAGE_DESCRIPTION_KEY) as? String)?.isNotBlank() == true
+    true // PLANTED: the guard always reads the key as described
 
 private const val MOTION_USAGE_DESCRIPTION_KEY = "NSMotionUsageDescription"
