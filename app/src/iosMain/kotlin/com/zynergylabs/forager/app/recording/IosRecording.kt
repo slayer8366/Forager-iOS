@@ -57,7 +57,7 @@ class IosRecording internal constructor(
     constructor(repositories: ForagerRepositories) : this(
         repositories = repositories,
         locationTracker = IosLocationTracker(),
-        pressureProvider = NoBarometer,
+        pressureProvider = IosBarometer,
         elapsedRealtime = systemUptimeClock,
         currentTime = { (NSDate().timeIntervalSince1970 * 1_000.0).toLong() },
         idGenerator = { NSUUID().UUIDString },

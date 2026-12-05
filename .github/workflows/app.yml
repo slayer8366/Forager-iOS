@@ -31,9 +31,10 @@ on:
     # app-return-watch added for step 1's E, ReturnWatch on the pin (RECORD -294, dispatch 2026-12-04-return-watch-ios).
     # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
     # app-recording-session added for step 1's I, the recording session and its iOS holder (RECORD -310).
+    # app-barometer and its planted control app-barometer-plant added for the barometer on iOS (RECORD -311, -312).
     # app-record-screen and its planted control app-record-screen-plant added for step 1's J, the record screen (RECORD -312,
     # -313; dispatch 2026-12-05-record-screen-ios).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-record-screen, app-record-screen-plant]
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-record-screen, app-record-screen-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -337,6 +338,8 @@ jobs:
             com.zynergylabs.forager.app.location.IosLocationTrackerTest \
             com.zynergylabs.forager.app.data.ForagerRepositoriesTest \
             com.zynergylabs.forager.app.recording.IosRecordingTest \
+            com.zynergylabs.forager.app.sensor.IosPressureProviderTest \
+            com.zynergylabs.forager.app.sensor.IosPressureProviderGuardTest \
             com.zynergylabs.forager.app.record.RecordScreenControllerTest \
             com.zynergylabs.forager.app.record.RecordPermissionFlowTest \
             com.zynergylabs.forager.app.record.RecordLabelsTest \
@@ -352,6 +355,11 @@ jobs:
       - name: Recorded, not gating - the recording holder's RECORDING lines (I)
         if: ${{ !cancelled() }}
         run: grep -h -o 'RECORDING [a-zA-Z0-9]* [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.recording.IosRecordingTest.xml || echo "no RECORDING line"
+      # The barometer (RECORD -311, -312): the provider's BAROMETER lines: the fake's readings, the clock check, the pairing
+      # with the holder's clock, and whether the simulator reports an altimeter.
+      - name: Recorded, not gating - the barometer provider's BAROMETER lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'BAROMETER [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.sensor.IosPressureProviderTest.xml || echo "no BAROMETER line"
       # J (RECORD -313): the record screen's RECORD-SCREEN lines: the waits, the stop, the way back's figures.
       - name: Recorded, not gating - the record screen's RECORD-SCREEN lines (J)
         if: ${{ !cancelled() }}
@@ -805,6 +813,37 @@ jobs:
           plutil -replace NSLocationWhenInUseUsageDescription -string "${G_PROMPT_WORDS%.}" build/g/control-words.plist
           if check build/g/control-words.plist; then echo "FAIL: the control with the words changed passed the check"; fail=1
           else echo "OK: the control with the words changed (final full stop removed) failed the check"; fi
+          exit "$fail"
+      # The barometer (RECORD -315, -316; docs/audits/2026-12-05-barometer-ios.md, section 9): without NSMotionUsageDescription
+      # the app crashes at Core Motion's first use (Apple), and the provider's guard then takes the no-barometer path. Both the
+      # generated and the built Info.plist must carry the owner's approved line exactly; the controls (the key removed, the line
+      # changed by one character) must fail the same check.
+      - name: The motion usage line in the generated and the built Info.plist, with two controls (barometer, gating)
+        if: ${{ !cancelled() }}
+        env:
+          # The owner's words for the Motion & Fitness prompt, verbatim choice "Shorter version" (RECORD -315).
+          MOTION_PROMPT_WORDS: Forager uses your iPhone's barometer while recording to measure the heights of your walk more precisely.
+        run: |
+          APP=build/xcode/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          mkdir -p build/baro
+          check() {
+            local f=$1 words
+            words=$(plutil -extract NSMotionUsageDescription raw -o - "$f" 2>/dev/null || true)
+            [ "$words" = "$MOTION_PROMPT_WORDS" ] || { echo "  $f: NSMotionUsageDescription is '$words', not the owner's words"; return 1; }
+          }
+          fail=0
+          for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
+            echo "== $f"; plutil -p "$f" | grep -E 'NSMotion' || true
+            if check "$f"; then echo "OK: $f carries the owner's motion line"; else echo "FAIL: $f"; fail=1; fi
+          done
+          cp "$APP/Info.plist" build/baro/control-removed.plist
+          plutil -remove NSMotionUsageDescription build/baro/control-removed.plist || true
+          if check build/baro/control-removed.plist; then echo "FAIL: the control without the key passed the check"; fail=1
+          else echo "OK: the control without the key failed the check"; fi
+          cp "$APP/Info.plist" build/baro/control-words.plist
+          plutil -replace NSMotionUsageDescription -string "${MOTION_PROMPT_WORDS%.}" build/baro/control-words.plist
+          if check build/baro/control-words.plist; then echo "FAIL: the control with the line changed passed the check"; fail=1
+          else echo "OK: the control with the line changed (final full stop removed) failed the check"; fi
           exit "$fail"
       # J (RECORD -305 answer 5, -306): P, the one-time precise prompt's reason line, in the generated and the built
       # Info.plist under the key the screen asks with, equal to the screen's own constant; a control with one character

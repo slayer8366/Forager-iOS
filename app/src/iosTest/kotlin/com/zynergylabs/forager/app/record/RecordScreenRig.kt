@@ -3,6 +3,8 @@ package com.zynergylabs.forager.app.record
 import com.zynergylabs.forager.app.data.ForagerRepositories
 import com.zynergylabs.forager.app.domain.AlertDelivery
 import com.zynergylabs.forager.app.domain.ComputeReturnToStartUseCase
+import com.zynergylabs.forager.app.domain.PressureProvider
+import com.zynergylabs.forager.app.domain.PressureReading
 import com.zynergylabs.forager.app.domain.RecordingLog
 import com.zynergylabs.forager.app.domain.ReturnWatch
 import com.zynergylabs.forager.app.domain.model.Track
@@ -12,7 +14,6 @@ import com.zynergylabs.forager.app.location.CoreLocationReading
 import com.zynergylabs.forager.app.location.IosLocationTracker
 import com.zynergylabs.forager.app.location.LocationAuthorization
 import com.zynergylabs.forager.app.recording.IosRecording
-import com.zynergylabs.forager.app.recording.NoBarometer
 import com.zynergylabs.forager.app.recording.systemUptimeClock
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.withContext
@@ -69,7 +71,7 @@ class RecordScreenRig(private val name: String) {
         holder = IosRecording(
             repositories = repositories,
             locationTracker = IosLocationTracker(events.receiveAsFlow()),
-            pressureProvider = NoBarometer,
+            pressureProvider = NoReadings,
             elapsedRealtime = systemUptimeClock,
             currentTime = { T0 + 1_000_000L },
             idGenerator = { "$name-track-${++nextId}" },
@@ -152,6 +154,11 @@ class RecordScreenRig(private val name: String) {
             return folder
         }
     }
+}
+
+/** No barometer readings: the screen's tests are not about heights (the holder's own tests read the real altimeter). */
+object NoReadings : PressureProvider {
+    override val readings = flowOf<PressureReading?>(null)
 }
 
 class FakeLocationAccess : LocationAccess {

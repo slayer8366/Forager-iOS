@@ -42,6 +42,10 @@ targets:
         # (Recommended)"); the owner's verbatim choice "Record and find the way back" (RECORD -282). app.yml checks the
         # built Info.plist carries exactly this string.
         NSLocationWhenInUseUsageDescription: "Forager uses your location to record your track and show you the way back, including while the screen is off during a recording."
+        # The barometer (RECORD -315, -316): the Motion & Fitness prompt's words, the owner's verbatim choice "Shorter version".
+        # Without this key Core Motion's first use crashes the app (Apple); the provider's guard then reads no barometer.
+        # app.yml checks the built Info.plist carries exactly this string.
+        NSMotionUsageDescription: "Forager uses your iPhone's barometer while recording to measure the heights of your walk more precisely."
         # J (dispatch 2026-12-05-record-screen-ios; RECORD -305 answer 5, "Ask for precise once"): the one-time precise
         # prompt's reason line, P, approved as written (RECORD -306). The key is RecordWords.PRECISE_PURPOSE_KEY; app.yml checks
         # the built Info.plist carries exactly RecordWords.P_PRECISE_PURPOSE under it.
