@@ -11,7 +11,8 @@ import kotlin.test.Test
 
 // Forager's app/src/test/.../domain/SundownWatchWayHomeTest.kt at 5ab4ed49f, copied to commonTest (dispatch 2026-12-05-step2-alerts-ios;
 // RECORD -326): kotlin.test in place of JUnit 4's Assert (the message moved last), and names without commas, which
-// Kotlin/Native refuses (shared/test-map.tsv pairs them). Nothing else changed unless a note below says so.
+// Kotlin/Native refuses (shared/test-map.tsv pairs them). Nothing else changed except one
+// line: java.lang.Math.toRadians, which Kotlin/Native lacks, written as its definition (degrees times pi over 180).
 
 /**
  * Sundown's walk back along the way home shown (dispatch 2026-10-24-10 Amendment 1, PR C; RECORD -1589, "app-wide",
@@ -88,7 +89,7 @@ class SundownWatchWayHomeTest {
         val t = Track("t1", null, points.first().timestampEpochMillis, null, points, originWaypointId = origin.id)
         track = t
         val last = points.last()
-        fun east(m: Double) = last.copy(lng = last.lng + m / (111_195.0 * kotlin.math.cos(Math.toRadians(last.lat))), timestampEpochMillis = now / 1_000L * 1_000L)
+        fun east(m: Double) = last.copy(lng = last.lng + m / (111_195.0 * kotlin.math.cos(last.lat * kotlin.math.PI / 180.0)), timestampEpochMillis = now / 1_000L * 1_000L)
         watch.begin("t1")
         along = PathHome(trackMeters = 3_000.0, hopMeters = 0.0, hopBand = HopBand.NONE, originLegMeters = null, pointCount = 0)
         watch.onFix(east(30.0), FixProvider.GPS)
