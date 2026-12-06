@@ -32,7 +32,8 @@ kotlin {
             script.set(rootProject.layout.projectDirectory.file("tools/strip-maplibre-sqlite.sh"))
             klib.set(layout.buildDirectory.file("stripped-klibs/${target.name}/maplibre-native-runtime-stripped.klib"))
         }
-        test.compileDependencyFiles = files(original.filter { !it.name.contains(MAPLIBRE_RUNTIME_KLIB) }, stripped.flatMap { it.klib })
+        // PLANT (RECORD -328), never to merge: the substitution taken out, so the test link has MapLibre's unstripped SQLite.
+        if (false) test.compileDependencyFiles = files(original.filter { !it.name.contains(MAPLIBRE_RUNTIME_KLIB) }, stripped.flatMap { it.klib })
         // Static (T7): it links into the app executable, so nothing is embedded or signed at run time. A technical
         // name, not the app's display name.
         target.binaries.framework {
@@ -61,7 +62,7 @@ kotlin {
             dependencies {
                 // Room's native driver over iOS's own libsqlite3 (the owner: "Switch to iOS's SQLite", RECORD -322, superseding
                 // -272's bundled SQLite). The app links -lsqlite3 (iosApp/project.yml); no SQLite is compiled into the app.
-                implementation(libs.sqlite.bundled) // PLANT
+                implementation(libs.sqlite.framework)
                 // The Core Location wrapper's flow (dispatch 2026-12-03-location-adapter-ios): named, as :shared names it,
                 // rather than reached through Compose.
                 implementation(libs.coroutines.core)
