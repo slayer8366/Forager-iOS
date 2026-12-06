@@ -42,6 +42,11 @@ class MapScreenState(
     placementStore: ClusterPlacementStore,
     /** Wall-clock milliseconds, for the dot's freshness. */
     private val nowEpochMillis: () -> Long,
+    /**
+     * When this process started, captured once at launch by `MainViewController()` (RECORD -319, the planner's launch
+     * ruling): J's abandoned-track sweep reads it, so a track left open by an earlier process is told from this one's.
+     */
+    val processStartEpochMillis: Long,
 ) {
     val messages = FrameMessages()
     val sheet = FrameSheetHost()

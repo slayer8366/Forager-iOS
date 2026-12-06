@@ -22,11 +22,14 @@ private const val POST_STICKY_ARGUMENT = "frame-post-sticky"
 private const val POST_SHORT_ARGUMENT = "frame-post-short"
 private const val SHOW_SHEET_ARGUMENT = "frame-show-sheet"
 
-/** The frame's view controller, its holder made once here and kept for the process. */
-fun mapFrameViewController(arguments: List<String>): UIViewController {
+/**
+ * The frame's view controller, its holder made once here and kept for the process. [processStartEpochMillis] is the
+ * launch time `MainViewController()` captured (RECORD -319).
+ */
+fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Long): UIViewController {
     val store = UserDefaultsClusterPlacementStore()
     if (RESET_PLACEMENT_ARGUMENT in arguments) store.clear()
-    val state = MapScreenState(store) { (NSDate().timeIntervalSince1970 * 1000.0).toLong() }
+    val state = MapScreenState(store, ::nowEpochMillis, processStartEpochMillis)
     val platform = IosFramePlatform()
     val testing = PROBE_ARGUMENT in arguments
     var sheetDismissals by mutableIntStateOf(0)
@@ -48,6 +51,9 @@ fun mapFrameViewController(arguments: List<String>): UIViewController {
     }
     return ComposeUIViewController { MapFrame(state, MapFrameSlots(), platform, probe) }
 }
+
+/** Wall-clock milliseconds now. */
+fun nowEpochMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
 
 /** The key window's safe-area insets in points, as UIKit reports them: what the UI tests check the frame against. */
 @OptIn(ExperimentalForeignApi::class)

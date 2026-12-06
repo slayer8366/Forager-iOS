@@ -79,10 +79,13 @@ extension XCTestCase {
         return all.filter { onDisplay($0, window) }
     }
 
-    /// Whether [p] is on the display, inside its rounded corners. The radius is UIKit's own figure for this screen,
-    /// read by a private key in test code only; 55 pt if it cannot be read.
+    /// Whether [p] is on the display, inside its rounded corners. The radius is the larger of UIKit's own figure for this
+    /// screen (a private key, test code only) and 62 pt; iPhone corners are not circles, and a 55 pt circle kept the
+    /// Tools tab's corner point (398, 836), which no touch reached (run 47498946204).
     func onDisplay(_ p: CGPoint, _ window: CGRect) -> Bool {
-        let r = (UIScreen.main.value(forKey: "_displayCornerRadius") as? CGFloat) ?? 55
+        let read = UIScreen.main.value(forKey: "_displayCornerRadius") as? CGFloat
+        let r = max(read ?? 0, 62)
+        print("FRAME-UI-TEST: display corner radius read \(read.map { "\($0)" } ?? "none"), used \(r)")
         let cx = min(max(p.x, window.minX + r), window.maxX - r)
         let cy = min(max(p.y, window.minY + r), window.maxY - r)
         return hypot(p.x - cx, p.y - cy) <= r

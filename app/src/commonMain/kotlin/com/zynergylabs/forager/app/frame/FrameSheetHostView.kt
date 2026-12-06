@@ -29,6 +29,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -40,7 +42,9 @@ private val SHEET_CLOSE_DRAG = 80.dp
 
 /**
  * The sheet host (-245 "Android's, iPhone rules"): a scrim, then the sheet from the bottom with a grabber; a swipe down past
- * 80 dp, a tap on the scrim or on the grabber closes it, and its caller is told once. Content above the home indicator.
+ * 80 dp or a tap on the scrim closes it, and its caller is told once. Content above the home indicator. The grabber takes
+ * no touch of its own (a touch on it is the start of the swipe, as on iPhone's own sheets); VoiceOver closes the sheet
+ * through its action.
  */
 @Composable
 internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors, safeBottom: Dp, safeLeft: Dp, safeRight: Dp) {
@@ -80,8 +84,11 @@ internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors,
                     Modifier
                         .align(Alignment.CenterHorizontally)
                         .size(width = 48.dp, height = 24.dp)
-                        .clickable(role = Role.Button) { state.sheet.dismiss() }
-                        .semantics { contentDescription = "Close" }
+                        .semantics {
+                            contentDescription = "Close"
+                            role = Role.Button
+                            onClick { state.sheet.dismiss(); true }
+                        }
                         .testTag("frame.sheet.grabber"),
                     contentAlignment = Alignment.Center,
                 ) {

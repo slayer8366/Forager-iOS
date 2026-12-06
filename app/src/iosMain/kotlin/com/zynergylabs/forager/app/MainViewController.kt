@@ -3,6 +3,7 @@ package com.zynergylabs.forager.app
 import androidx.compose.ui.window.ComposeUIViewController
 import com.zynergylabs.forager.app.frame.MAP_FRAME_ARGUMENT
 import com.zynergylabs.forager.app.frame.mapFrameViewController
+import com.zynergylabs.forager.app.frame.nowEpochMillis
 import com.zynergylabs.forager.app.location.G_CANCEL_ARGUMENT
 import com.zynergylabs.forager.app.location.G_LOCATION_ARGUMENT
 import com.zynergylabs.forager.app.location.LocationCancelRun
@@ -21,11 +22,15 @@ const val A2_LOCAL_ARGUMENT = "a2-local"
  * S2); without either no location manager is created.
  */
 fun MainViewController(): UIViewController {
+    // RECORD -319 (the planner's launch ruling): the alerts installed first, then the process start time captured once.
+    // TODO(RECORD -319): IosAlerts.shared.installAtLaunch() goes here, first, once K's app-off-track-alert is merged
+    // into app; it is not in app yet, and K's code is not copied here.
+    val processStartEpochMillis = nowEpochMillis()
     val arguments = NSProcessInfo.processInfo.arguments
     if (arguments.any { it == G_LOCATION_ARGUMENT }) LocationRun.start()
     if (arguments.any { it == G_CANCEL_ARGUMENT }) LocationCancelRun.start()
     // The map screen's frame (dispatch 2026-12-05-map-frame-ios; RECORD -313), behind its own argument (pre-build F1).
-    if (arguments.any { it == MAP_FRAME_ARGUMENT }) return mapFrameViewController(arguments.map { it.toString() })
+    if (arguments.any { it == MAP_FRAME_ARGUMENT }) return mapFrameViewController(arguments.map { it.toString() }, processStartEpochMillis)
     val local = arguments.any { it == A2_LOCAL_ARGUMENT }
     if (!local) return ComposeUIViewController { App() }
     println("A2: launched with $A2_LOCAL_ARGUMENT")

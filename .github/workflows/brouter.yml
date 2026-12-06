@@ -18,6 +18,7 @@ on:
     # app-barometer (RECORD -312): this line is its touch, so the engine runs on a branch whose other files it ignores.
     # app-barometer's review fixes (RECORD -316): this line is their touch, so the engine and shared run on that head too.
     # app-map-frame (RECORD -313): this line is its touch, so the engine runs on a branch whose other files it ignores.
+    # app-map-frame's launch seam and test fixes (RECORD -319): this line is their touch, so the engine and shared run on that head.
     # And this one Part B's change's, whose other files are all ignored below, so the engine's counts are compared on it too.
     paths-ignore:
       - 'docs/**'
