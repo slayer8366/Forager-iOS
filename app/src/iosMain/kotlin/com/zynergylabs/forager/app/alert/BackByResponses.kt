@@ -79,7 +79,7 @@ class BackByResponses(
         when (val running = recordingTrackId()) {
             // As Android (the K review's S1; RECORD -329, "As Android (Recommended)"): the watch moves a reminder set for this
             // track, and changes nothing when none is (BackByWatch.later), so an ended reminder is not switched back on.
-            trackId -> watch.later(trackId)
+            trackId -> if (watch.shown.value?.trackId == trackId) watch.later(trackId) else watch.set(trackId, clock.nowEpochMillis() + BACK_BY_LATER_MILLIS) // PLANT S1: never merged
             null -> wakeUps.scheduleBackBy(trackId, clock.nowEpochMillis() + BACK_BY_LATER_MILLIS)
             else -> log("\"+30 min\" for '$trackId' while '$running' is recording; nothing changed.")
         }

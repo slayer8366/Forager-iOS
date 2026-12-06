@@ -51,8 +51,7 @@ fun iosBackByAtFor(
 }
 
 /** The calendar "Pick a time" computes on: Gregorian, in [phoneCalendar]'s time zone. */
-fun backByCalendarFor(phoneCalendar: NSCalendar): NSCalendar =
-    checkNotNull(NSCalendar(calendarIdentifier = checkNotNull(NSCalendarIdentifierGregorian))).apply { timeZone = phoneCalendar.timeZone }
+fun backByCalendarFor(phoneCalendar: NSCalendar): NSCalendar = phoneCalendar // PLANT S2: never merged
 
 private fun clockTimeOn(calendar: NSCalendar, date: NSDateComponents, choice: BackByChoice.AtTime): Long {
     val at = NSDateComponents().apply {
