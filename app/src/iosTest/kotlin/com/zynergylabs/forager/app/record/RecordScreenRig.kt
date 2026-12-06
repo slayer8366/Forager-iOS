@@ -1,5 +1,7 @@
 package com.zynergylabs.forager.app.record
 
+import com.zynergylabs.forager.app.alert.IosAlerts
+import com.zynergylabs.forager.app.alert.RecordingNotificationCenter
 import com.zynergylabs.forager.app.data.ForagerRepositories
 import com.zynergylabs.forager.app.domain.AlertDelivery
 import com.zynergylabs.forager.app.domain.ComputeReturnToStartUseCase
@@ -80,6 +82,8 @@ class RecordScreenRig(private val name: String) {
                 override fun warn(message: String, error: Throwable?) = println("RECORD-SCREEN warn: $message")
             },
             scope = holderScope,
+            // K (RECORD -325): the holder now takes its watches; these are on their own recording centre, as K's tests do.
+            watches = IosAlerts(RecordingNotificationCenter()).watches,
         )
         screen = newScreen(sharedFlags, arrivalHoldMillis)
         screen.start()

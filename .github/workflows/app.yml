@@ -32,9 +32,10 @@ on:
     # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
     # app-recording-session added for step 1's I, the recording session and its iOS holder (RECORD -310).
     # app-barometer and its planted control app-barometer-plant added for the barometer on iOS (RECORD -311, -312).
+    # app-off-track-alert and its plant added for step 1's K, the off-track alert (RECORD -312, dispatch 2026-12-05-off-track-alert-ios).
     # app-record-screen and its planted control app-record-screen-plant added for step 1's J, the record screen (RECORD -312,
     # -313; dispatch 2026-12-05-record-screen-ios).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-record-screen, app-record-screen-plant]
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-record-screen, app-record-screen-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -340,6 +341,11 @@ jobs:
             com.zynergylabs.forager.app.recording.IosRecordingTest \
             com.zynergylabs.forager.app.sensor.IosPressureProviderTest \
             com.zynergylabs.forager.app.sensor.IosPressureProviderGuardTest \
+            com.zynergylabs.forager.app.alert.IosOffTrackAlertTest \
+            com.zynergylabs.forager.app.alert.IosNotificationFactsTest \
+            com.zynergylabs.forager.app.alert.IosForegroundAlertTest \
+            com.zynergylabs.forager.app.recording.IosRecordingAlertTest \
+            com.zynergylabs.forager.app.recording.IosRecordingFixesTest \
             com.zynergylabs.forager.app.record.RecordScreenControllerTest \
             com.zynergylabs.forager.app.record.RecordPermissionFlowTest \
             com.zynergylabs.forager.app.record.RecordLabelsTest \
@@ -360,6 +366,11 @@ jobs:
       - name: Recorded, not gating - the barometer provider's BAROMETER lines
         if: ${{ !cancelled() }}
         run: grep -h -o 'BAROMETER [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.sensor.IosPressureProviderTest.xml || echo "no BAROMETER line"
+      # K (RECORD -312; docs/audits/2026-12-05-off-track-alert-ios.md): the off-track alert's ALERT lines: the requests made
+      # to the notification centre, as read back on the simulator. The gate is the tests' assertions; this step only prints.
+      - name: Recorded, not gating - the off-track alert's ALERT lines (K)
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'ALERT [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.alert.*.xml app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.recording.IosRecordingAlertTest.xml || echo "no ALERT line"
       # J (RECORD -313): the record screen's RECORD-SCREEN lines: the waits, the stop, the way back's figures.
       - name: Recorded, not gating - the record screen's RECORD-SCREEN lines (J)
         if: ${{ !cancelled() }}

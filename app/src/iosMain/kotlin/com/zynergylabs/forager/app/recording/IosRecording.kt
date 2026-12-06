@@ -1,9 +1,11 @@
 package com.zynergylabs.forager.app.recording
 
+import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.data.ForagerRepositories
 import com.zynergylabs.forager.app.domain.CurrentTimeProvider
 import com.zynergylabs.forager.app.domain.ElapsedRealtimeClock
 import com.zynergylabs.forager.app.domain.EndTrackUseCase
+import com.zynergylabs.forager.app.domain.LocationFix
 import com.zynergylabs.forager.app.domain.LocationTracker
 import com.zynergylabs.forager.app.domain.PressureProvider
 import com.zynergylabs.forager.app.domain.RecordTrackPointsUseCase
@@ -20,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -53,6 +56,8 @@ class IosRecording internal constructor(
     private val idGenerator: () -> String,
     private val log: RecordingLog,
     private val scope: CoroutineScope,
+    /** K (dispatch 2026-12-05-off-track-alert-ios): the off-track alert's watch, begun, fed and ended with each recording. */
+    private val watches: IosRecordingWatches,
 ) {
     constructor(repositories: ForagerRepositories) : this(
         repositories = repositories,
@@ -63,6 +68,7 @@ class IosRecording internal constructor(
         idGenerator = { NSUUID().UUIDString },
         log = PrintedRecordingLog,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        watches = IosAlerts.shared.watches,
     )
 
     private class Running(val trackId: String, val session: RecordingSession, val job: Job)
@@ -84,6 +90,12 @@ class IosRecording internal constructor(
      */
     val recordingTrackId: StateFlow<String?> = recordingTrack.asStateFlow()
 
+    /**
+     * The raw fixes the running recording's session receives, and nothing between recordings (the planner, RECORD -319):
+     * the one position source the frame's dot and the way back read while recording. See [IosRecordingWatches.fixes].
+     */
+    val fixes: SharedFlow<LocationFix.Update> = watches.fixes
+
     /** The session's log, with the one line that is not true on iOS reworded (RECORD -311). */
     private val sessionLog = IosWordedRecordingLog(log)
 
@@ -98,7 +110,7 @@ class IosRecording internal constructor(
             pressureProvider = pressureProvider,
             elapsedRealtime = elapsedRealtime,
             recordTrackPoints = RecordTrackPointsUseCase(repositories.tracks),
-            listener = NoWatches,
+            listener = watches,
             log = sessionLog,
             evaluateSundownNow = {},
             evaluateBackByNow = {},
@@ -108,6 +120,8 @@ class IosRecording internal constructor(
                 scope.launch { haltFor(track.id) }
             },
         )
+        // The watch is begun before the session's jobs, as the service begins it (TrackRecordingService.kt:181).
+        watches.begin(track.id, mode)
         // The service's order: the barometer, the fixes, the flush timer (launch order is behaviour).
         val job = scope.launch {
             session.launchBarometer(this)
@@ -141,6 +155,8 @@ class IosRecording internal constructor(
         val ending = running ?: return Result.success(Unit)
         ending.job.cancel()
         ending.job.join()
+        // The watch ends and the off-track alert is taken down before the flush, as the service's stopRecording does (K).
+        watches.end(ending.trackId)
         ending.session.flush()
         val ended = endTrack(ending.trackId).onFailure { log.warn("Couldn't mark track '${ending.trackId}' ended.", it) }
         running = null
