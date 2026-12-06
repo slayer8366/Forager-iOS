@@ -391,8 +391,8 @@ blocking. The owner, verbatim (RECORD -330): **"Fix S1, S2, then merge (Recommen
 **Is MapLibre's HTTP stack already in the binary? Yes** (observed, the `privacy-manifest` artifact of app run 47626448284):
 `mln::HTTPFileSource` is defined in the app's code; it imports `NSURLSession`, `NSURLSessionConfiguration`, `NSURL`,
 `NSURLComponents`, `NSURLQueryItem` and Network.framework's `nw_path_monitor_*` (reachability). The URL-shaped strings in the
-app's code are 12 library constants: `https://demotiles.maplibre.org` (MapLibre Native's `tile_server_options` and MapLibre
-Compose's default), `pmtiles://` (MapLibre's pmtiles source), `http://www.unicode.org/copyright.html`, the W3C, IEC, Adobe XMP
+app's code are 13 library constants: `https://demotiles.maplibre.org` (MapLibre Native's `tile_server_options` and MapLibre
+Compose's default), `maplibre://maps/style` (MapLibre Native's style-URL template), `pmtiles://` (MapLibre's pmtiles source), `http://www.unicode.org/copyright.html`, the W3C, IEC, Adobe XMP
 and SIL OFL namespaces, and two `youtrack.jetbrains.com` issue links in Kotlin's runtime. None is a request the app makes: the
 style is inline JSON with no sources. So a tripwire on "any HTTP in the binary" would always fire; it is made precise instead.
 

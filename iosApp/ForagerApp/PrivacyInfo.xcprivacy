@@ -5,8 +5,8 @@
   and 7). No tracking, no tracking domains, no collected data (the tracks stay on the phone, kept out of iCloud backup,
   RECORD -289). One entry per category of required-reason API the built app's code references; app.yml checks this file
   in the built app against the expected keys and against a scan of the app's binary.
-  - File timestamp, C617.1: stat, fstat and lstat on files in the app's container (Skia, ICU, MapLibre Native's mbtiles
-    check).
+  - File timestamp, C617.1: stat and fstat on files in the app's container (Skia, ICU, MapLibre Native's mbtiles check;
+    lstat was the bundled SQLite's, gone with RECORD -322).
   - System boot time, 35F9.1: systemUptime for elapsed time between in-app events (the recording's clock ages a barometer
     reading; MapLibre Compose's frame clock).
   - User defaults, CA92.1: MapLibre Native reads one key of the app's own defaults.

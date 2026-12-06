@@ -58,6 +58,7 @@ on:
       - 'tools/g-location-check.py'
       # RECORD -322: the privacy manifest's checker.
       - 'tools/privacy-manifest-check.py'
+      - 'tools/network-tripwire.py'
 
 permissions:
   contents: read
@@ -449,6 +450,139 @@ jobs:
   # The Xcode project, generated from iosApp/project.yml by XcodeGen, and the unsigned simulator app bundle (A1-2; pre-build
   # sections 4 and 5). A job of its own rather than app-framework extended: there the link would already be up to date
   # when the Run Script phase asks Gradle for it, so this job could not show Gradle linking from inside xcodebuild.
+  # The review's S2 (RECORD -330; report section 10): App Store Connect scans the Release device build, not the Debug
+  # simulator one. The app built unsigned for devices in Release (the Kotlin framework linked in release mode for iosArm64
+  # and stripped by tools/strip-maplibre-sqlite.sh inside xcodebuild), and its executable scanned as the simulator build's
+  # is: the privacy manifest at its root and the checker, no disk-space API, the network tripwire, one SQLite (iOS's) with
+  # every undefined _sqlite3_ name exported by the device SDK's libsqlite3.tbd. Not an archive, not signed: "built for
+  # devices on a macOS runner", never run.
+  app-release-device:
+    runs-on: macos-26 # arm64; not macos-latest, which moves
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+      # RECORD -263, -266: restore only, from app-bundle's entries (the same dependencies); this job saves nothing.
+      - name: Restore Gradle's downloaded dependencies and wrapper (RECORD -263), app-bundle's entries
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-app-bundle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-app-bundle-
+      - name: The Kotlin version, for the Kotlin/Native cache key (RECORD -263)
+        id: kotlin
+        run: |
+          v=$(sed -nE 's/^kotlin = "([^"]+)"$/\1/p' gradle/libs.versions.toml)
+          [ -n "$v" ] || { echo "FAIL: no 'kotlin = \"...\"' line in gradle/libs.versions.toml"; exit 1; }
+          echo "kotlin=$v" | tee -a "$GITHUB_OUTPUT"
+      - name: Restore the Kotlin/Native toolchain (RECORD -263)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            !~/.konan/*/klib/cache
+          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.kotlin }}
+      - name: Select Xcode 26.2 (RECORD -208), and fail unless it is the one selected
+        run: |
+          set -o pipefail
+          WANT="Xcode 26.2"
+          mkdir -p build
+          sudo xcode-select -s /Applications/Xcode_26.2.app
+          xcodebuild -version | tee build/xcodebuild-version.txt
+          got=$(head -n 1 build/xcodebuild-version.txt)
+          if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
+          echo "OK: the selected Xcode is $WANT"
+      - name: XcodeGen 2.46.0, pinned
+        run: |
+          bash tools/fetch-pinned.sh build/xcodegen/xcodegen-2.46.0.zip \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip \
+            4278764 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+          unzip -q -o build/xcodegen/xcodegen-2.46.0.zip -d build/xcodegen
+          build/xcodegen/xcodegen/bin/xcodegen --version
+      - name: Generate the Xcode project
+        run: build/xcodegen/xcodegen/bin/xcodegen generate --spec iosApp/project.yml
+      - name: Build the app for devices, Release, unsigned
+        run: |
+          set -o pipefail
+          mkdir -p build
+          echo "xcodebuild started $(date -u +%H:%M:%S)"
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/xcode-release \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/xcodebuild-release.log
+          echo "xcodebuild ended $(date -u +%H:%M:%S)"
+      - name: The Release device app scanned - manifest, required-reason APIs, network tripwire, one SQLite (iOS's), the device tbd (S2, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          APP=build/xcode-release/Build/Products/Release-iphoneos/ForagerApp.app
+          BIN="$APP/ForagerApp"
+          mkdir -p build/release-scan
+          fail=0
+          ls -la "$APP" || { echo "FAIL: no $APP"; exit 1; }
+          [ -f "$BIN" ] || { echo "FAIL: no executable $BIN"; exit 1; }
+          [ -f "$APP/ForagerApp.debug.dylib" ] && echo "note: a debug dylib is present in the Release app"
+          lipo -info "$BIN"; file "$BIN"
+          grep -E '^> Task :app:link(Release|Debug)FrameworkIosArm64' build/xcodebuild-release.log || true
+          grep -qE '^> Task :app:linkReleaseFrameworkIosArm64$' build/xcodebuild-release.log || { echo "FAIL: the xcodebuild log does not show the Release iosArm64 framework link"; fail=1; }
+          grep -qE '^OK: strip-maplibre-sqlite: removed' build/xcodebuild-release.log || { echo "FAIL: the xcodebuild log has no OK line of tools/strip-maplibre-sqlite.sh"; fail=1; }
+          M="$APP/PrivacyInfo.xcprivacy"
+          if [ -f "$M" ]; then plutil -lint "$M" || fail=1; else echo "FAIL: no $M at the bundle's root"; fail=1; fi
+          nm "$BIN" > build/release-scan/nm.txt 2>/dev/null || echo "(nm exit $?)"
+          nm -m "$BIN" > build/release-scan/nm-m.txt 2>/dev/null || echo "(nm -m exit $?)"
+          strings -a "$BIN" > build/release-scan/strings.txt
+          echo "nm lines: $(wc -l < build/release-scan/nm.txt | tr -d ' ')"
+          echo "== the checker"
+          python3 -I tools/privacy-manifest-check.py --manifest "$M" --nm build/release-scan/nm.txt --strings build/release-scan/strings.txt || fail=1
+          ds=$(grep -cE ' U _(f?statv?fs)$' build/release-scan/nm.txt || true)
+          echo "undefined statfs, fstatfs, statvfs, fstatvfs in the Release device executable: $ds"
+          [ "$ds" = 0 ] || { echo "FAIL: the Release device executable calls a disk-space API"; fail=1; }
+          echo "== the network tripwire"
+          python3 -I tools/network-tripwire.py --nm build/release-scan/nm.txt --strings build/release-scan/strings.txt || fail=1
+          echo "== one SQLite, iOS's"
+          def=$(grep -E ' [TDSBC] _sqlite3_' build/release-scan/nm.txt | grep -cvE ' _sqlite3_[A-Za-z0-9_]*_wrapper[0-9]+$' || true)
+          und=$(grep -cE '[(]undefined[)] .*external _sqlite3_' build/release-scan/nm-m.txt || true)
+          fromlib=$(grep -cE '[(]undefined[)] .*external _sqlite3_[A-Za-z0-9_]+ [(]from libsqlite3[)]$' build/release-scan/nm-m.txt || true)
+          echo "Release device executable: _sqlite3_ defined $def; undefined $und, of which bound from libsqlite3 $fromlib"
+          [ "$def" = 0 ] || { echo "FAIL: the Release device executable defines $def _sqlite3_ symbols"; fail=1; }
+          [ "$und" -gt 0 ] || { echo "FAIL: the Release device executable names no undefined _sqlite3_ symbol"; fail=1; }
+          [ "$und" = "$fromlib" ] || { echo "FAIL: $((und - fromlib)) _sqlite3_ symbols not bound from libsqlite3"; fail=1; }
+          if grep -qE ' _sqlite3_(enable_)?load_extension$' build/release-scan/nm.txt; then echo "FAIL: the Release device executable names sqlite3 extension loading"; fail=1; fi
+          otool -L "$BIN" | tee build/release-scan/otool.txt
+          grep -q '/usr/lib/libsqlite3.dylib' build/release-scan/otool.txt || { echo "FAIL: the Release device executable does not load /usr/lib/libsqlite3.dylib"; fail=1; }
+          for id in "$ANDROIDX_SQLITE_ID" "$MAPLIBRE_SQLITE_ID"; do if grep -qF "$id" build/release-scan/strings.txt; then echo "FAIL: the Release device executable carries the SQLite with source id '$id'"; fail=1; fi; done
+          # The device SDK's libsqlite3.tbd (the review's S2): every _sqlite3_ name the Release framework leaves undefined is
+          # exported there, the two extension-loading names apart (RECORD -328), as the simulator SDK's tbd is checked in
+          # app-framework.
+          TBD="$(xcrun --sdk iphoneos --show-sdk-path)/usr/lib/libsqlite3.tbd"
+          FW=$(ls app/build/xcode-frameworks/Release/iphoneos*/ForagerApp.framework/ForagerApp 2>/dev/null | head -1)
+          echo "the device SDK's tbd: $TBD; the Release framework: ${FW:-not found}"
+          [ -n "$FW" ] || { echo "FAIL: no Release device framework found"; fail=1; }
+          grep -oE '_sqlite3_[A-Za-z0-9_]+' "$TBD" 2>/dev/null | sort -u > build/release-scan/tbd.txt || true
+          nm "$FW" 2>/dev/null | awk '$(NF-1)=="U" && $NF ~ /^_sqlite3_/ {print $NF}' | sort -u > build/release-scan/fw-undefined.txt || true
+          comm -23 build/release-scan/fw-undefined.txt build/release-scan/tbd.txt > build/release-scan/fw-unresolved.txt
+          printf '%s\n' _sqlite3_enable_load_extension _sqlite3_load_extension > build/release-scan/not-on-ios.txt
+          comm -23 build/release-scan/fw-unresolved.txt build/release-scan/not-on-ios.txt > build/release-scan/fw-unresolved-other.txt
+          echo "Release framework: undefined _sqlite3_ $(wc -l < build/release-scan/fw-undefined.txt | tr -d ' '); exported by the device tbd: $(wc -l < build/release-scan/tbd.txt | tr -d ' '); not exported: $(tr '\n' ' ' < build/release-scan/fw-unresolved.txt)"
+          [ -s build/release-scan/tbd.txt ] || { echo "FAIL: no _sqlite3_ export read from $TBD"; fail=1; }
+          [ -s build/release-scan/fw-undefined.txt ] || { echo "FAIL: the Release framework names no undefined _sqlite3_ symbol"; fail=1; }
+          if [ -s build/release-scan/fw-unresolved-other.txt ]; then echo "FAIL: the Release framework leaves _sqlite3_ names the device SDK does not export, beyond the two"; fail=1; fi
+          # Recorded, not gating: the simulator and device SDKs' tbd exports compared (the review: "expected identical").
+          grep -oE '_sqlite3_[A-Za-z0-9_]+' "$(xcrun --sdk iphonesimulator --show-sdk-path)/usr/lib/libsqlite3.tbd" | sort -u > build/release-scan/tbd-sim.txt || true
+          echo "Recorded: _sqlite3_ exports in the device tbd only: $(comm -23 build/release-scan/tbd.txt build/release-scan/tbd-sim.txt | tr '\n' ' '); in the simulator tbd only: $(comm -13 build/release-scan/tbd.txt build/release-scan/tbd-sim.txt | tr '\n' ' ')"
+          echo "Recorded: the Release device executable, in bytes: $(stat -f%z "$BIN")"
+          [ "$fail" = 0 ] && echo "OK: the Release device app carries the manifest, declares every required-reason category its executable references, calls no disk-space API, passes the network tripwire, and runs iOS's SQLite only"
+          exit "$fail"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: release-device-scan
+          path: |
+            build/release-scan/
+            build/xcodebuild-release.log
   app-bundle:
     runs-on: macos-26 # arm64; not macos-latest, which moves
     timeout-minutes: 45
@@ -982,7 +1116,7 @@ jobs:
           control tracking-true build/privacy/c-tracking.plist "${args[@]}"
           cp "$M" build/privacy/c-category.plist; plutil -remove NSPrivacyAccessedAPITypes.2 build/privacy/c-category.plist
           control category-removed build/privacy/c-category.plist "${args[@]}"
-          cp "$M" build/privacy/c-reason.plist; plutil -replace NSPrivacyAccessedAPITypes.1.NSPrivacyAccessedAPITypeReasons.0 -string 8FFB.1 build/privacy/c-reason.plist
+          cp "$M" build/privacy/c-reason.plist; plutil -replace NSPrivacyAccessedAPITypes.1.NSPrivacyAccessedAPITypeReasons -json '["8FFB.1"]' build/privacy/c-reason.plist; plutil -p build/privacy/c-reason.plist | grep -A3 SystemBootTime
           control reason-changed build/privacy/c-reason.plist "${args[@]}"
           cp "$M" build/privacy/c-disk.plist
           plutil -insert NSPrivacyAccessedAPITypes.3 -json '{"NSPrivacyAccessedAPIType":"NSPrivacyAccessedAPICategoryDiskSpace","NSPrivacyAccessedAPITypeReasons":["E174.1"]}' build/privacy/c-disk.plist
@@ -991,6 +1125,28 @@ jobs:
           echo "                 U _statfs" >> build/privacy/c-nm-statfs.txt
           cargs=(--nm build/privacy/c-nm-statfs.txt); for f in build/privacy/strings-*.txt; do cargs+=(--strings "$f"); done
           control binary-statfs "$M" "${cargs[@]}"
+          # The review's S1 (RECORD -330): the network tripwire (tools/network-tripwire.py) on the app's own sources (the
+          # fetched Forager shared/ included) and on this binary; three controls, each refused: a source copy with a tile URL,
+          # a strings copy with a new URL, an nm copy importing nw_connection_create.
+          SRC=(--source app/src/commonMain --source app/src/iosMain --source app/src/iosDatabase --source iosApp --source shared/build/fetched/shared/src/commonMain)
+          echo "== the network tripwire"
+          python3 -I tools/network-tripwire.py "${SRC[@]}" "${args[@]}" || fail=1
+          tripwire_control() {
+            local name=$1; shift
+            if python3 -I tools/network-tripwire.py "$@" > "build/privacy/tripwire-control-$name.txt" 2>&1; then
+              cat "build/privacy/tripwire-control-$name.txt"; echo "FAIL: the tripwire control '$name' passed"; fail=1
+            else
+              grep -E '^(FAIL|REFUSED)' "build/privacy/tripwire-control-$name.txt" | head -2 | sed -E 's#^(FAIL: the app.s sources: )[^:]*/#\1#'
+              echo "OK: the tripwire control '$name' failed"
+            fi
+          }
+          rm -rf build/privacy/c-src && mkdir -p build/privacy/c-src && cp -R app/src/iosMain build/privacy/c-src/
+          echo 'private const val TILES = "https://tiles.example.org/{z}/{x}/{y}.pbf"' >> build/privacy/c-src/iosMain/kotlin/com/zynergylabs/forager/app/MainViewController.kt
+          tripwire_control source-url --source build/privacy/c-src/iosMain
+          cat build/privacy/strings-ForagerApp.debug.dylib.txt > build/privacy/c-strings-url.txt; echo "https://tiles.example.org/{z}/{x}/{y}.pbf" >> build/privacy/c-strings-url.txt
+          tripwire_control binary-url --strings build/privacy/c-strings-url.txt
+          cat build/privacy/nm-ForagerApp.debug.dylib.txt > build/privacy/c-nm-nw.txt; echo "                 U _nw_connection_create" >> build/privacy/c-nm-nw.txt
+          tripwire_control binary-import --nm build/privacy/c-nm-nw.txt
           # Recorded, not gating: where SQLite's statfs and fstatfs live now, iOS's own libsqlite3 (a system library).
           L=$(find /Library/Developer/CoreSimulator -path '*RuntimeRoot/usr/lib/libsqlite3.dylib' 2>/dev/null | head -1 || true)
           if [ -n "$L" ]; then echo "the simulator runtime's $L: undefined statfs/fstatfs: $(nm -u "$L" 2>/dev/null | grep -cE '^_f?statfs$' || true)"; else echo "Recorded: no libsqlite3.dylib file in the simulator runtime's root (its libraries are in the runtime's shared cache)"; fi
