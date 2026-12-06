@@ -367,3 +367,24 @@ publishes the fixes its session receives (a `SharedFlow<LocationFix.Update>` on 
   green, as predicted.
 - Not shown on the simulator: J's way back and the frame's dot reading this flow (J wires both, RECORD -319); a real
   iPhone's fix rate and whether a collector keeps up with it.
+
+## 4. The review's S1 and S2 (written before the change)
+
+The review: `docs/audits/2026-12-05-off-track-alert-ios-review.md` on `review-off-track-alert` (ca7f4f1), nothing
+blocking. The owner (RECORD -324, verbatim): "Fix S1, S2, then merge (Recommended)". `app` has not moved since 3df98a6,
+which this branch already holds, so there is nothing to merge first. N3 (no replay on `fixes`) stays as built unless J
+reports a gap.
+
+- **S1.** `installAtLaunch()` would clear a live off-track alert, and set the delegate again, every time SwiftUI rebuilds
+  the view controller that calls it. Fix, the planner's guard: a once-per-process flag in `IosAlerts`. The first call sets
+  the delegate and clears; any later call does neither and logs that it did nothing. `IosAlerts.shared` is the process's
+  one instance, so once per instance is once per process; a test's own `IosAlerts` starts fresh.
+  Test (`IosForegroundAlertTest`): install, post a live off-track alert, install again; the delegate is set once, the
+  clear ran once, the live alert's request is not removed, and the second call's log line is there. Predicted red against
+  the code as it is (a second delegate, a second clear). Plant: the flag removed, predicted red in that test only.
+- **S2.** The drop in `IosAlertDelivery.deliver` becomes two cases with their own words: a kind not built on iOS
+  (sundown's three and Back by, which come with step 2, -317 O1), and an off-track alert asking to override silence, which
+  is built but posted only as ordinary (-305, -317), so it is refused, not called "not built". The mixed test
+  (`IosNotificationFactsTest.kt:64-76`) is replaced by two: every unbuilt kind is logged as not built and posts nothing;
+  the off-track alert with `overridesSilence = true` is logged as refused for overriding silence, not as "not built", and
+  posts nothing. Predicted red against the code as it is in the second test (its line says "not built on iOS").
