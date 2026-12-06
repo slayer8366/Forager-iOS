@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.flow.filterNotNull
@@ -90,33 +91,37 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         val onMaps = state.tab == FrameTab.MAPS
         val tabBarShown = !(onMaps && state.isFullscreen)
 
-        Box(Modifier.fillMaxSize().semantics { contentDescription = "Map" }.testTag("frame.map")) {
-            MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, overlay = {})
+        val sheetUp = state.sheet.shown != null
+        // While a sheet is up, everything under it is hidden from VoiceOver, so the sheet is all it reaches (the review's S3).
+        Box(Modifier.fillMaxSize().then(if (sheetUp) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Box(Modifier.fillMaxSize().semantics { contentDescription = "Map" }.testTag("frame.map")) {
+                MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, overlay = {})
+            }
+            if (onMaps) {
+                FrameStrip(state, slots, colors, safeTop, safeLeft, safeRight) { stripBottomPx = it }
+                FrameCluster(
+                    state, slots, colors,
+                    ClusterInputs(
+                        boxHeightPx = boxHeightPx,
+                        topLimitPx = maxOf(stripBottomPx, safeTopPx),
+                        tabBarTopPx = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx else null,
+                        safeBottomPx = safeBottomPx,
+                        safeLeft = safeLeft,
+                        safeRight = safeRight,
+                        landscape = landscape,
+                        onToggleFullscreen = { state.isFullscreen = !state.isFullscreen },
+                        onNorth = { scope.launch { mapState.animateCamera(CameraUpdate(bearing = 0.0)) } },
+                        onLocate = { locate() },
+                        onBoundsMeasured = if (probe != null) { top, bottom -> clusterTopPx = top; clusterBottomPx = bottom } else { _, _ -> },
+                    ),
+                )
+            } else {
+                FramePage(state.tab, colors, safeTop, safeLeft)
+            }
+            val messageBottom = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
+            FrameMessageBar(state, colors, messageBottom, safeLeft, safeRight, paused = sheetUp)
+            if (tabBarShown) FrameTabBar(state, colors, safeBottom, safeLeft, safeRight) { tabBarTopPx = it }
         }
-        if (onMaps) {
-            FrameStrip(state, slots, colors, safeTop, safeLeft, safeRight) { stripBottomPx = it }
-            FrameCluster(
-                state, slots, colors,
-                ClusterInputs(
-                    boxHeightPx = boxHeightPx,
-                    topLimitPx = maxOf(stripBottomPx, safeTopPx),
-                    tabBarTopPx = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx else null,
-                    safeBottomPx = safeBottomPx,
-                    safeLeft = safeLeft,
-                    safeRight = safeRight,
-                    landscape = landscape,
-                    onToggleFullscreen = { state.isFullscreen = !state.isFullscreen },
-                    onNorth = { scope.launch { mapState.animateCamera(CameraUpdate(bearing = 0.0)) } },
-                    onLocate = { locate() },
-                    onBoundsMeasured = if (probe != null) { top, bottom -> clusterTopPx = top; clusterBottomPx = bottom } else { _, _ -> },
-                ),
-            )
-        } else {
-            FramePage(state.tab, colors, safeTop, safeLeft)
-        }
-        val messageBottom = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
-        FrameMessageBar(state, colors, messageBottom, safeLeft, safeRight)
-        if (tabBarShown) FrameTabBar(state, colors, safeBottom, safeLeft, safeRight) { tabBarTopPx = it }
         FrameSheetView(state, colors, safeBottom, safeLeft, safeRight)
         if (probe != null) {
             // The layout as Compose placed it, in points: the bounds tests read these. In the planted control's run

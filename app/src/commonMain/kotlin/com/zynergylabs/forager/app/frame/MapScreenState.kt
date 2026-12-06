@@ -35,8 +35,9 @@ class ClusterState(private val store: ClusterPlacementStore) {
 }
 
 /**
- * The map screen's state holder (pre-build section 5): one per process, made once and kept above the tabs, so nothing the
- * person set is lost by a tab change (field rule 5). It does not hold the recording; J's state does, and plugs into this.
+ * The map screen's state holder (pre-build section 5): one per process (on iOS `FrameProcess` makes it once and hands
+ * it to every build of the view controller), kept above the tabs, so nothing the person set is lost by a tab change or a
+ * rebuild (field rule 5). Main thread only, like [FrameMessages] and [FrameSheetHost]. It does not hold the recording; J's state does, and plugs into this.
  */
 class MapScreenState(
     placementStore: ClusterPlacementStore,

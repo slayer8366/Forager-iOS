@@ -142,6 +142,9 @@ final class MapFrameLayoutUITests: XCTestCase {
         let sheet = element(app, "frame.sheet")
         XCTAssertTrue(sheet.waitForExistence(timeout: 10), "no sheet")
         XCTAssertTrue(element(app, "frame.sheet.grabber").exists, "no grabber")
+        // While the sheet is up the frame under it is hidden from VoiceOver, so from the accessibility tree too.
+        XCTAssertFalse(element(app, "frame.tabbar").exists, "the tab bar under the sheet is still reachable")
+        XCTAssertFalse(element(app, "frame.cluster").exists, "the cluster under the sheet is still reachable")
         assertInside(element(app, "frame.sheet.content").frame, safeRect(app), "the sheet's content")
         keepScreenshot("frame-sheet-light")
         let s = sheet.frame
@@ -156,6 +159,36 @@ final class MapFrameLayoutUITests: XCTestCase {
         XCTAssertTrue(element(again, "frame.sheet").waitForExistence(timeout: 10))
         tap(again, at: CGPoint(x: again.windows.firstMatch.frame.midX, y: safeRect(again).minY + 80))
         XCTAssertTrue(waitUntil(5) { !element(again, "frame.sheet").exists }, "a tap on the scrim did not close the sheet")
+    }
+
+    /// The review's S3: a short fast flick down closes the sheet; the same distance dragged slowly does not.
+    func testTheSheetClosesOnAFastFlickAndNotOnASlowShortDrag() {
+        let app = launchFrame([FrameLaunch.showSheet])
+        let sheet = element(app, "frame.sheet")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "no sheet")
+        var s = sheet.frame
+        point(app, s.midX, s.minY + 12).press(forDuration: 0.05, thenDragTo: point(app, s.midX, s.minY + 32),
+                                              withVelocity: .slow, thenHoldForDuration: 0.3)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        XCTAssertTrue(element(app, "frame.sheet").exists, "a slow 20 pt drag closed the sheet")
+        s = element(app, "frame.sheet").frame
+        point(app, s.midX, s.minY + 12).press(forDuration: 0.05, thenDragTo: point(app, s.midX, s.minY + 32),
+                                              withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a fast 20 pt flick did not close the sheet")
+        XCTAssertEqual(probe(app)["sheetDismissed"], "1", "the caller was not told once")
+    }
+
+    /// The review's S5: a message posted while a sheet is up waits, and shows (then goes by itself) once the sheet closes.
+    func testAMessagePostedUnderASheetWaitsUntilItCloses() {
+        let app = launchFrame([FrameLaunch.showSheet, FrameLaunch.postShort])
+        XCTAssertTrue(element(app, "frame.sheet").waitForExistence(timeout: 10), "no sheet")
+        RunLoop.current.run(until: Date().addingTimeInterval(6))
+        XCTAssertFalse(element(app, "frame.message").exists, "the message showed under the sheet")
+        tap(app, at: CGPoint(x: app.windows.firstMatch.frame.midX, y: safeRect(app).minY + 80))
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "the scrim did not close the sheet")
+        XCTAssertTrue(element(app, "frame.message").waitForExistence(timeout: 5),
+                      "the message did not show after the sheet closed (its 4 s may have run under the sheet)")
+        XCTAssertTrue(waitUntil(8) { !element(app, "frame.message").exists }, "the short message did not go by itself")
     }
 
     /// Run alone, after app.yml sets the simulator dark with simctl (the first run set it with XCUIDevice.appearance and the

@@ -350,7 +350,9 @@ jobs:
             com.zynergylabs.forager.app.frame.ClusterBoundsTest \
             com.zynergylabs.forager.app.frame.ShownFramePositionTest \
             com.zynergylabs.forager.app.frame.FrameMessagesTest \
-            com.zynergylabs.forager.app.frame.ClusterPlacementStoreTest
+            com.zynergylabs.forager.app.frame.ClusterPlacementStoreTest \
+            com.zynergylabs.forager.app.frame.FrameProcessTest \
+            com.zynergylabs.forager.app.frame.FrameSheetSemanticsTest
       # H (RECORD -291, -295): the holder's gate lines from the XML: the database folder and every file in it, by name; the
       # backup exclusion as read back (each file's own key and the folder's); the protection class only as a record that the
       # class-C call succeeded, since the simulator cannot read the class back (the URL value printed is constant there, not
@@ -1113,6 +1115,8 @@ jobs:
             MapFrameLayoutUITests/testAStickyMessageShowsAboveTheTabBarAndGoesOnDismiss \
             MapFrameLayoutUITests/testAShortMessageGoesByItself \
             MapFrameLayoutUITests/testTheSheetClosesOnASwipeDownAndOnTheScrim \
+            MapFrameLayoutUITests/testTheSheetClosesOnAFastFlickAndNotOnASlowShortDrag \
+            MapFrameLayoutUITests/testAMessagePostedUnderASheetWaitsUntilItCloses \
             MapFrameLayoutUITests/testScreenshotsInDark \
             MapFrameClusterUITests/testALongPressDragMovesTheClusterDownAndPastNinetySixPointsToTheLeft \
             MapFrameClusterUITests/testTheSideAndHeightAreKeptAcrossARelaunch \
