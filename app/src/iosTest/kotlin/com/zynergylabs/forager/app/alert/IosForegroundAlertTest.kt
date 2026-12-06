@@ -1,5 +1,7 @@
 package com.zynergylabs.forager.app.alert
 
+import com.zynergylabs.forager.app.domain.Alert
+import com.zynergylabs.forager.app.domain.AlertKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
@@ -41,4 +43,23 @@ class IosForegroundAlertTest {
         assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), center.removedDelivered)
         assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), center.removedPending)
     }
+
+    @Test
+    fun aSecondLaunchCallSetsNothingAgainAndLeavesALiveOffTrackAlert() {
+        val center = RecordingNotificationCenter()
+        val logged = mutableListOf<String>()
+        val alerts = IosAlerts(center) { logged += it }
+        alerts.installAtLaunch()
+        // A recording's live alert, posted after the launch (the walker strayed).
+        alerts.delivery.deliver(Alert(kind = AlertKind.OFF_TRACK, overridesSilence = false))
+        // SwiftUI rebuilds the view controller, and MainViewController() calls this again (the review's S1).
+        alerts.installAtLaunch()
+        println("ALERT launch twice: delegates=${center.delegates.size}, removed delivered=${center.removedDelivered}, added=${center.added.size}, log=$logged")
+        assertEquals(1, center.delegates.size, "the delegate set once")
+        assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), center.removedDelivered, "cleared once, at the first call only")
+        assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), center.removedPending)
+        assertEquals(1, center.added.size, "the live alert's request stands")
+        assertEquals(1, logged.count { it.contains("installAtLaunch called again") }, "the second call says it did nothing: $logged")
+    }
 }
+

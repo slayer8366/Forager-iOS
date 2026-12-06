@@ -12,7 +12,10 @@ import com.zynergylabs.forager.app.recording.IosRecordingWatches
  * `isReminderOn` and `wayHomeTrail` keep [ReturnWatch]'s defaults: on (Settings' "Off-track reminder" arrives with step
  * 2, proposal 5.3) and no way-home trail (no way-home watch on iOS; the way back is drawn along the path walked).
  */
-class IosAlerts(private val center: NotificationCenterPort) {
+class IosAlerts(
+    private val center: NotificationCenterPort,
+    private val log: (String) -> Unit = { println("IosAlerts: $it") },
+) {
     val delivery = IosAlertDelivery(center)
     val returnWatch = ReturnWatch(ComputeReturnToStartUseCase(), delivery)
     val watches = IosRecordingWatches(returnWatch, delivery)
