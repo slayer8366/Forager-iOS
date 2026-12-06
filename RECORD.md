@@ -9782,3 +9782,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Why now:** K is merged (-325) and Forager's step-2 watches are in `pre-main` 5ab4ed49f (Forager -2304); the owner's standing "Use as many coders as you need and don't worry about session limits" (2026-12-05).
 **Dispatch:** `docs/dispatches/2026-12-05-step2-alerts-ios.md` (K's coder). The step-2 screen (the evening lines, the quick-settings panel, Back by's sheet) follows the frame's merge.
 **Notes:** Written by the planner session by hand. Next free ID -327.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-327
+**Timestamp:** 2026-12-06T06:23:27Z
+**Continues:** 2026-10-28-326, 2026-10-28-321
+**Title:** Step 2's alerts pre-build: a Back by outliving its recording; the owner: keep it, and +30 min reschedules
+**The pre-build:** `docs/audits/2026-12-05-step2-alerts-ios.md` section 1 on `app-step2-alerts`, dc87203. Scheduled Back by follows `BackByWatch`'s own `alarms.schedule`/`cancel` hooks as the notification `forager.back-by` with the two actions and the track id.
+**The owner's words, 2026-12-05, verbatim choices:** A (Forager reopened after being closed mid-recording, a Back by pending): **"Keep it (Recommended)"** (rejected: "Remove it at launch"); B (answered with no recording running): **"Reschedule 30 min (Recommended)"** ('+30 min' schedules another Back by in 30 minutes without a recording; 'I'm back' ends it; rejected: "Just dismiss").
+**The planner's readings:** when Back by's time is reached while recording, the scheduled notification is the one alert; the live watch's delivery posts nothing more for that time, and posts it only if scheduling was refused. The delegate's install moves into the App's `init()` (the review's N2), done by the frame coder in `ForagerApp.swift`; `installAtLaunch()` is once per process, so the call may stay in both places.
+**Notes:** Written by the planner session by hand. Next free ID -328.
