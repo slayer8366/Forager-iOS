@@ -178,3 +178,16 @@ scheduling and delivery; delivery hours later. The tests show the requests made 
   person answers it). Android changes nothing then and takes the notification down. On iOS "+30 min" could schedule
   another alert in 30 minutes without a recording, or do nothing. Not built until ruled: an answer with no
   watch for its track is not given a behaviour.
+
+### 1.10 The rulings on A and B (RECORD -327, as the planner sent them), before the code
+
+- **A:** "Keep it (Recommended)": a pending Back by survives reopening Forager after a closed recording and fires at its
+  time. So the launch clear removes delivered alerts (sundown, Back by, off-track) and the pending off-track only;
+  never a pending Back by.
+- **B:** "Reschedule 30 min (Recommended)": with no recording running, "+30 min" schedules another Back by in 30 minutes
+  (the same title form, the new time, the same track id); "I'm back" ends it: the pending one cancelled and the delivered
+  one taken down. The sheet's two buttons do the same through the same calls.
+- My reading of Q2 (one alert, the scheduled one; the live delivery posts only if scheduling was refused) is accepted.
+- The delegate's install moves to `ForagerApp.swift`'s `init()` through the frame coder; I edit neither file.
+- Tests for A and B, red first, each with a plant: A, a launch clear that also removes the pending Back by (red in the
+  launch test); B, "+30 min" with no watch doing nothing (red in the no-recording test).
