@@ -45,19 +45,27 @@ final class MapFrameClusterUITests: XCTestCase {
         XCTAssertEqual(restored.midY, placed.midY, accuracy: 2, "the height was not kept")
     }
 
+    /// The bounds are read from the probe (Compose's own layout): in the planted control's run (47598030443) the
+    /// accessibility frames kept the cluster above the tab bar while it was under it. The drags end on the screen, 6 pt
+    /// from its edge: a finger that leaves the screen cancels the touch.
     func testADragStopsAtTheStripAndAtTheTabBar() {
         let app = launchFrame()
         let window = app.windows.firstMatch.frame
-        dragHandle(app, dx: 0, dy: window.height)
-        let low = element(app, "frame.cluster").frame
-        let tabTop = element(app, "frame.tabbar").frame.minY
-        XCTAssertLessThanOrEqual(low.maxY, tabTop + 0.5, "the cluster went under the tab bar")
-        XCTAssertGreaterThan(low.maxY, tabTop - 4, "the cluster stopped short of the tab bar")
-        dragHandle(app, dx: 0, dy: -window.height)
-        let high = element(app, "frame.cluster").frame
-        let stripBottom = element(app, "frame.strip").frame.maxY
-        XCTAssertGreaterThanOrEqual(high.minY, stripBottom - 0.5, "the cluster went into the strip")
-        XCTAssertLessThan(high.minY, stripBottom + 4, "the cluster stopped short of the strip")
+        let h = element(app, "frame.cluster.minimise").frame
+        point(app, h.midX, h.midY).press(forDuration: 0.8, thenDragTo: point(app, h.midX, window.maxY - 6))
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        let tabTop = probeDouble(app, "tabTop") ?? -1
+        let low = probeDouble(app, "clusterBottom") ?? 9999
+        XCTAssertGreaterThan(tabTop, 0, "the probe reports no tab bar")
+        XCTAssertLessThanOrEqual(low, tabTop + 0.5, "the cluster went under the tab bar (probe: \(probe(app)))")
+        XCTAssertGreaterThan(low, tabTop - 4, "the cluster stopped short of the tab bar (probe: \(probe(app)))")
+        let h2 = element(app, "frame.cluster.minimise").frame
+        point(app, h2.midX, h2.midY).press(forDuration: 0.8, thenDragTo: point(app, h2.midX, window.minY + 6))
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        let stripBottom = probeDouble(app, "stripBottom") ?? 9999
+        let high = probeDouble(app, "clusterTop") ?? -1
+        XCTAssertGreaterThanOrEqual(high, stripBottom - 0.5, "the cluster went into the strip (probe: \(probe(app)))")
+        XCTAssertLessThan(high, stripBottom + 4, "the cluster stopped short of the strip (probe: \(probe(app)))")
     }
 
     func testMinimiseAndRestore() {

@@ -18,12 +18,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -37,7 +39,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/** How far a swipe down must go to close the sheet. */
+/** How far a swipe down must go to close the sheet: 80 dp, or a third of a sheet shorter than that allows. */
 private val SHEET_CLOSE_DRAG = 80.dp
 
 /**
@@ -57,7 +59,10 @@ internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors,
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { state.sheet.dismiss() }
                 .testTag("frame.sheet.scrim"),
         )
-        val closePx = with(LocalDensity.current) { SHEET_CLOSE_DRAG.toPx() }
+        val closeMaxPx = with(LocalDensity.current) { SHEET_CLOSE_DRAG.toPx() }
+        var sheetHeightPx by remember { mutableFloatStateOf(0f) }
+        val closePx = if (sheetHeightPx > 0f) minOf(closeMaxPx, sheetHeightPx / 3f) else closeMaxPx
+        val currentClosePx by rememberUpdatedState(closePx)
         var dragPx by remember { mutableFloatStateOf(0f) }
         Box(
             Modifier
@@ -66,7 +71,7 @@ internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors,
                 // The drag is read before the offset, in the host's coordinates, which the sheet's own move does not change.
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
-                        onDragEnd = { if (dragPx > closePx) state.sheet.dismiss() else dragPx = 0f },
+                        onDragEnd = { if (dragPx > currentClosePx) state.sheet.dismiss() else dragPx = 0f },
                         onDragCancel = { dragPx = 0f },
                     ) { change, amount ->
                         change.consume()
@@ -74,6 +79,7 @@ internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors,
                     }
                 }
                 .offset { IntOffset(0, dragPx.roundToInt()) }
+                .onSizeChanged { sheetHeightPx = it.height.toFloat() }
                 .semantics { isTraversalGroup = true }
                 .testTag("frame.sheet")
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))

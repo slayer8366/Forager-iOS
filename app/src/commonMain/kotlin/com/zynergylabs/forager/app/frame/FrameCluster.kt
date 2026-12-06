@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -66,6 +67,8 @@ internal class ClusterInputs(
     val onToggleFullscreen: () -> Unit,
     val onNorth: () -> Unit,
     val onLocate: () -> Unit,
+    /** The container's top and bottom in the window, px, as laid out: what the UI tests' probe reports. */
+    val onBoundsMeasured: (top: Float, bottom: Float) -> Unit = { _, _ -> },
 )
 
 /**
@@ -126,7 +129,11 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
             Box(
                 Modifier
                     .padding(EDGE_INSET)
-                    .onGloballyPositioned { clusterHeightPx = it.size.height.toFloat() }
+                    .onGloballyPositioned {
+                        clusterHeightPx = it.size.height.toFloat()
+                        val b = it.boundsInRoot()
+                        inputs.onBoundsMeasured(b.top, b.bottom)
+                    }
                     .semantics { isTraversalGroup = true }
                     .testTag("frame.cluster")
                     // Not clipped: a clip would take the touches at a button's rounded-off corners from it, and every row
