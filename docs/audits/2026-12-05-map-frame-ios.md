@@ -176,3 +176,130 @@ the app leaves the front).
 - **F6.** Map type and add are absent until there is something behind them.
 - New files only in `app/`, except one line in `MainViewController.kt` for the launch argument; `iosApp/project.yml` gains
   the test target; `app.yml` gains the branch, the job and the gate list's classes; `brouter.yml` gets this branch's touch.
+
+---
+
+# Post-build (RECORD -313, -319)
+
+Every iOS result below is **simulator-checked** (iPhone 17, iOS 26.2, Xcode 26.2, GitHub's macOS runners), never "checked".
+
+## 10. What landed
+
+| Commit | What |
+|---|---|
+| 12441fd | This pre-build, before any code |
+| fd0f61b | T: the XCUITest target `ForagerAppUITests` (15 tests), `app.yml`'s `app-ui` job and its gate (`tools/xcresult-tests.py`), four Kotlin test classes in the gate list, `brouter.yml`'s touch |
+| b04f38c | C: the frame, new files under `app/src/commonMain/.../frame/` and `app/src/iosMain/.../frame/`, one line in `MainViewController.kt` |
+| c38ce9e | The UI test target's floor at iOS 17 (`XCUIDevice.location` needs 16.4) |
+| 9f1c8b6 | Fixes for five reds of run 47494244541 (section 12) |
+| f079bcd | Merge of `app` 3df98a6 (the barometer) |
+| 514890f | The launch seam (RECORD -319); the sheet's grabber a VoiceOver action only; the display-corner radius in the tests |
+| 6622455 | Bounds tests read Compose's layout; test drags end on the screen; a short sheet closes on a third of its height |
+| 07d05f4 | Merge of `app` 9be619d (K's off-track alert) |
+| 9673eee | `IosAlerts.shared.installAtLaunch()` first in `MainViewController()`; the process start captured once per process |
+| 6dd6703 | `IosAlerts.companion.shared.installAtLaunch()` in the Swift App's `init()` (RECORD -327), and its gate in app-bundle |
+| 7813402, d92fd25 | Workflow comments only, so that all three workflows run on one head |
+
+The planted control is on `app-map-frame-plant` (section 13), never to be merged.
+
+## 11. Evidence
+
+**The head d92fd25, all three workflows green:** app 47627738331 (app-klibs, app-framework, app-bundle, app-ui,
+png-region), shared 47627738335, brouter 47627738442.
+
+- **UI tests (app-ui, job 146012964525):** 15 of 15 passed, the light pass (14) and the dark pass (1); the gate
+  (`tools/xcresult-tests.py`) named all 15.
+- **Kotlin tests on the simulator (app-framework, job 146012964732):** the frame's 22 (`ClusterBoundsTest` 7,
+  `ShownFramePositionTest` 7, `FrameMessagesTest` 5, `ClusterPlacementStoreTest` 3), and every earlier class as before;
+  95 cases in the gate's list, none failed or skipped.
+- **The launch gate (app-bundle, job 146012964573):** one "installAtLaunch called again" line in the A1 launch's stdout.
+- **Red first:** T fd0f61b, app 47485408026: app-framework red on the frame's unresolved names (predicted); app-ui red
+  on a test build error (not predicted, section 12). T' 96f0f28, app 47494252074: 15 of 15 UI tests red on "no
+  frame.probe" (predicted).
+- **An outside failure, rerun:** at 6622455 app-bundle went red on G's gate "update 1's timestamp ... is no raw fix's
+  timestamp rounded down" (app 47604759714), which J's branch met too (RECORD -319) and this piece does not touch; the
+  failed job's rerun was green (attempt 2), as was every app-bundle before and after it. Not diagnosed here.
+- **Screenshots** (light and dark, simulator-checked): run 47627738331's artifact `frame-ui`, `screenshots/` (portrait,
+  landscape, journal, tools, fullscreen, message, sheet, minimised, cluster on the left, dot following, dot after a pan)
+  and `screenshots-dark/` (portrait with a message and a stale dot, journal, minimised). Read by eye on run 47604759714's
+  copies: the frame in both appearances, the dot drawn where the probe puts it, a stale dot dimmed with its position.
+
+## 12. What the runs found, and what changed
+
+- **T's UI tests did not build** (run 47485408026, app-ui): `XCUIDevice.location` needs iOS 16.4 and the target took the
+  app's 16.0 floor. Not the predicted reason. The floor went to 17.0 for the test target only (c38ce9e), and T was run
+  again as T' on `app-map-frame-plant` (96f0f28 = fd0f61b plus that one change): run 47494252074, **15 of 15 red, each
+  "no frame.probe: the frame is not shown"**, the predicted reason; app-framework red on the frame's unresolved names,
+  as predicted.
+- **The cluster's rounded clip took its buttons' corners** (run 47494244541): a touch 4 pt inside the fullscreen
+  button's top-left corner reached nothing. The container and the bar are no longer clipped; their shape is drawn under
+  rows that take touches across their whole 48 squares. This is Android's ruling (d) for its landscape bar, applied to
+  the portrait column too; Android's portrait bar clips (a departure, to the planner).
+- **The handle's frame** is reported 48 pt wide: Compose widens a small control's touch area to its 48 pt minimum. In
+  landscape that reaches 14 pt past the safe edge, over the screen's edge. The test checks the handle's own 20 pt box
+  against the safe area and says so.
+- **A touch at a tab's outer corner** (398, 836), 4 pt from the screen's edge, never reached the app. The display's
+  corners are rounded; the private corner-radius key reads 0 in the test runner, so the tests use 62 pt and leave out
+  sample points outside that curve.
+- **Dark:** `XCUIDevice.appearance` left the app light. app.yml now sets the appearance with `simctl ui` and runs the
+  dark test alone in a second pass; the gate reads both result bundles.
+- **The sheet's swipe** never closed it, under `draggable` and then under `detectVerticalDragGestures`. Two causes found:
+  the grabber's own click took the swipe's start (it is now a VoiceOver action with no touch of its own), and the test
+  dragged 300 pt down, past the screen's bottom, where iOS cancels the touch instead of ending it. Every test drag now
+  ends 6 pt inside the screen. The sheet closes past 80 dp or a third of its own height, whichever is less.
+- **The accessibility frames hid the plant.** At aabdf0b the planted control (the cluster allowed under the tab bar)
+  was red in its Kotlin test but **green** in the two UI bounds tests: the cluster's handle sat at y 756, its cluster's
+  bottom about 836, below the tab bar's top near 775, yet the accessibility frame of `frame.cluster` ended at or above
+  the tab bar. The probe now reports the cluster's, the strip's and the tab bar's edges as Compose laid them out, and the
+  bounds tests read those.
+
+## 13. The planted control
+
+`app-map-frame-plant`: `clusterBottomLimitPx` ignores the tab bar. Predicted red, and nothing else:
+`ClusterBoundsTest.theBottomLimitIsTheTabBarsTopOutOfFullscreenAndTheHomeIndicatorsInIt`; the UI tests
+`testADragStopsAtTheStripAndAtTheTabBar` and `testFullscreenHidesTheTabBarAndTheClusterStaysAboveTheHomeIndicator`.
+
+**Red as predicted, and nothing else:** at 105e5ad (the plant on 6622455's code), app 47604767116: app-framework red in
+`theBottomLimitIsTheTabBarsTopOutOfFullscreenAndTheHomeIndicatorsInIt` alone (expected 780, actual 866); app-ui 13 of
+15, red in exactly the two bounds tests (the cluster's bottom at 840 against the tab bar's 776.5; out of fullscreen 825
+against 776). shared 47604767122 green; brouter 47604767137 green on its rerun (attempt 1 failed fetching the msun
+reference sources, a 503, outside). The plant at aabdf0b, before the probe, is what showed the accessibility frames
+hiding it (section 12).
+
+## 14. The launch seam (RECORD -319, -325, -327)
+
+- `MainViewController()` calls `IosAlerts.shared.installAtLaunch()` first, then reads the process start time from
+  `ProcessStart`, an object initialised once per process, so a SwiftUI rebuild of the view controller hands the frame
+  the same value. J reads it as `MapScreenState.processStartEpochMillis`. Only the frame's launch (`map-frame`) hands
+  it on; the other launches read it and use nothing.
+- The Swift App's `init()` calls `IosAlerts.companion.shared.installAtLaunch()` (K's review N2), so the notification
+  delegate is set before any view. `installAtLaunch` acts once per process; the second call, `MainViewController()`'s,
+  prints that it did nothing, and app-bundle gates on that line in the A1 launch's stdout, which shows both calls ran.
+  There is no control for that gate in this piece (a build without the Swift line, red on it, is not run).
+
+## 15. Decisions beyond the dispatch (to overrule)
+
+F1 to F6 as in section 9, and since:
+- The minimise handle's tap box is 48 tall (Android's landscape figure), not 72: with three rows a 72 box would reach two
+  buttons' outer edges.
+- Full-square touches in the portrait column (section 12).
+- A sheet closes on a third of its height when that is under 80 dp.
+- The probe (`frame-ui-test` only) carries the layout edges and UIKit's own interface style besides the section 6 list.
+- Light and dark are set from app.yml with `simctl`, not from the tests.
+
+## 16. Conventions checked
+
+As in section 7; nothing new departs, except full-square touches in portrait (Android clips there) and the sheet's
+threshold.
+
+## 17. What a simulator cannot show
+
+As in section 8, and: whether a real finger at a tab's outer corner lands (the simulator dropped one); the touch area
+Compose adds to the 20 pt handle, which reaches over the screen's edge in landscape; whether the dot's foreground-only
+collection costs what it should behind the lock screen (reasoned from the code, not measured).
+
+## 18. Not done here
+
+The landscape L (F2); Noto Sans (F5); map type and add (F6); MGRS, elevation and the compass readouts (F3); a control
+for the launch gate (section 14). The one-position-source wiring of RECORD -319 (the recording's fixes into
+`usePositionFixes`) is J's.
