@@ -391,3 +391,22 @@ reports a gap.
 - **A correction to the prediction, written after pushing 8d8e6cf and before its run finished.** The new unbuilt-kinds
   test checks for "the SUNSET alert is not built on iOS"; the current line reads "the SUNSET alert (overridesSilence=true)
   is not built on iOS", so that test will be red too. Predicted red in all three new tests, then, not two.
+
+### 4.1 Built, and the runs
+
+- 8d8e6cf, T (the tests against the code as it was): app 47610519741 red, 73 tests, 3 failed, as corrected above:
+  `the delegate set once. Expected <1>, actual <2>` (S1); the override test's line still read "the OFF_TRACK alert
+  (overridesSilence=true) is not built on iOS" (S2); and the unbuilt-kinds test, whose wording the old line did not
+  match.
+- 6443042, C: `installAtLaunch()` acts at its first call only, under a lock, and a later call logs "installAtLaunch called
+  again; the delegate and the launch clear were done at the first call, nothing done."; `IosAlertDelivery` refuses an
+  unbuilt kind ("the X alert is not built on iOS") and an off-track alert asking to override silence ("an off-track alert
+  asked to override silence; iOS posts it as ordinary only") in separate branches. App 47615027785 **success** on all four
+  jobs, 73 simulator tests, 0 failed. ALERT line: `launch twice: delegates=1, removed delivered=[[forager.off-track]],
+  added=1` and the second call's log line.
+- Plant 119b475 (the once-flag's effect removed; the fixes plant taken back out): app 47615029061 **red as predicted**,
+  73 tests, 1 failed, `aSecondLaunchCallSetsNothingAgainAndLeavesALiveOffTrackAlert`, `delegates=2, removed
+  delivered=[[forager.off-track], [forager.off-track]]`, no log line.
+- shared: no file under its trigger paths changed after b126996 (the only changes since are under `app/src/` and
+  `docs/`), so it did not run; its last run, 47598000165 on b126996, is green. brouter likewise; its last run is
+  47505771855 on 7e76cb0, green.
