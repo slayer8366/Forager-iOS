@@ -272,6 +272,9 @@ above. **C:** the implementation, predicted green on all three workflows. **Plan
 | 092fe96 | T: the interfaces, words, adapters, P in the plist and its gate; the controller, the way back and the two labels as stubs; 16 tests |
 | 918c4e4 | C: the controller, the way back and the labels |
 | 06dd0fb | The four pins at Forager `pre-main` 0e04af825 (RECORD -313, Forager -2299); the shared sweep wired to W5 |
+| a700c77 | `origin/app` merged (3df98a6, the barometer): conflicts kept both sides (app.yml's lists, steps and plist gates; brouter.yml's touch; project.yml's motion line beside P); the screen's rig given its own no-readings pressure provider, `NoBarometer` being gone |
+| 1698e4a | WIP: this section drafted, before the reboot |
+| f599178 | W6 and W7 in the owner's widened words (RECORD -323), with a test holding them letter for letter |
 
 Plant: `app-record-screen-plant` bf1fc5b (from 918c4e4), never merged: Stop's tap stops at once with no sheet.
 
@@ -283,7 +286,9 @@ Plant: `app-record-screen-plant` bf1fc5b (from 918c4e4), never merged: Stop's ta
 | shared 47484743839, brouter 47484743922 | 092fe96 | success |
 | app 47492513036 | 918c4e4 (C) | success, attempt 1: 53 simulator tests, 0 failures, "all 7 classes ran"; the P gate OK on the generated and the built plist, its control refused |
 | app 47492529696 | bf1fc5b (plant) | **failure**, as predicted: `53 tests completed, 1 failed`, `stopRaisesTheSheetAndOnlyStopRecordingStops` ("a tap on Stop raises the sheet"), no other |
-| shared 47496425432, app 47496425371, brouter 47496425403 | 06dd0fb (pins) | shared and app success, attempt 1; brouter: see 12.6 |
+| shared 47496425432, app 47496425371, brouter 47496425403 | 06dd0fb (pins) | success, attempt 1, all three |
+| shared 47504948569, brouter 47504948557 | a700c77 (merge) | success, attempt 1 |
+| app 47504948461 | a700c77 (merge) | attempt 1 **failure** in app-bundle's G route check, "update 1's timestamp 1796468100000 is no raw fix's timestamp rounded down"; attempt 2 (failed jobs rerun) **success**. Diagnosis in 12.8 |
 
 On 06dd0fb: `app`'s simulator tests 54 of 54 (`SharedAbandonedTracksTest` added), "all 8 classes ran"; `shared`: "the 254 mapped tests ran and passed on the JVM and on the iOS simulator", the map's 254 Android names exactly the `@Test` names at 0e04af825, 273 JVM tests on Linux.
 
@@ -342,15 +347,14 @@ Location states come from a double, not the simulator's privacy settings. The re
 ### 12.6 For the frame coder and K
 
 - The frame's `FrameMessage` meets `MessagePost` (`staysUntilDismissed` = `UNTIL_DISMISSED` with dismiss); its sheet host
-  meets the sheet; `mapLayers` meets the line. **One open seam:** the frame asks J for "J's newest kept fix" through
-  `usePositionFixes`, and J's controller asks the frame for positions. The recording's fixes reach only the session's
-  listener, which is K's (`IosRecording.kt`). Who feeds the dot during a recording, so the line and the dot come from the
-  same fixes, is for the planner to place between the frame, K and J.
+  meets the sheet; `mapLayers` meets the line.
+- **Ruled since (RECORD -319):** during a recording the dot and J's way back both read one `SharedFlow<LocationFix.Update>`
+  on `IosRecording` (K adds it in K's file); with no recording the frame's own fixes feed the dot. J wires both consumers
+  once K's flow and the frame land. The process start time for the sweep's cut-off is captured in `MainViewController()`
+  by the frame coder and exposed on the frame's screen-state holder; `SharedAbandonedTracks` takes it from there.
 - K: J calls `NotificationAccess`; K's `requestNotificationPermission()` and `readNotificationFacts()` meet it by an adapter
   (`denied` is OFF, `notDetermined` is NOT_DETERMINED, anything else ALLOWED). J passes the shared `ReturnWatch` it is given;
   in the app it is K's `IosAlerts` instance.
-- The app's process start time for the sweep's cut-off is captured at launch by whoever builds the screen (the frame's
-  holder or the plug-in).
 
 ### 12.7 What a simulator cannot show
 
@@ -358,3 +362,25 @@ Proposal section 7's table stands. For J in particular: the system prompts as a 
 precise, then notifications, possibly three in a row at a first Record); a real force-quit and relaunch giving W5; the bar
 read in sunlight; a thumb on Stop and on the sheet; Location Services or a restriction set on a real iPhone; real fixes
 under trees for the way back's line.
+
+### 12.8 The a700c77 app-bundle failure: the G check's two-manager race, neither the barometer nor J
+
+- **What failed:** `tools/g-location-check.py route` on the G harness's stdout (`a2-local` and A1 untouched). The tracker's
+  update 1 is stamped 1796468100000; the wrapper's fix 1 is 1796468099916 and its fix 2 1796468109612. So the tracker's own
+  manager was handed a fix (100.0xx s) that the wrapper's manager never was, after the wrapper's first. The check already
+  allows the other direction ("an update from before the wrapper's first fix", run a150b42's case), not this one.
+- **Not caused by the merge or by J:** between 918c4e4 (green) and a700c77 nothing changed in `LocationRun.kt`,
+  `IosLocationTracker.kt`, `CoreLocationWrapper.kt` or `tools/g-location-check.py`; `shared/`'s only change at the pin is
+  the three sweep files; the barometer touches the recording holder's pressure provider, which the G harness does not use.
+- **Flaky, shown by a rerun:** attempt 2 of the same run, same commit, passed, its update 1 again from a fix the wrapper
+  never saw, this time before the wrapper's first ("printed, not matched").
+- **For the G check's owner, not changed here:** the check could treat an update from a fix the wrapper never saw as
+  printed, not matched, in both directions (for example, any update whose floor lies between two consecutive wrapper
+  fixes more than a second apart). The file is G's; J does not edit it.
+
+### 12.9 Words since -306
+
+W6 and W7 are now the owner's widened words (RECORD -323): W6 "If your iPhone is silenced or in a Focus, Forager's alerts
+may not be heard or felt."; W7 "Notifications are off for Forager, so its alerts won't reach you while Forager isn't on
+screen." The bar's tests compare with the constants; `w6AndW7AreTheOwnersWidenedWords` holds the constants to the
+letter. Its run is the one this push starts (see the hand-back).
