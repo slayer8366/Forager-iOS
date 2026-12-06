@@ -1,6 +1,6 @@
 // The position dot following an injected location, and the map keeping its touches beside the chrome (dispatch
 // 2026-12-05-map-frame-ios; pre-build section 6, tests 7 and 8). Location is granted to the app by simctl before the run
-// (app.yml, app-ui). The points are synthetic, at and near 0,0 (RECORD -331). Simulator-checked only: every simulated fix
+// (app.yml, app-ui). The points are synthetic, near 0,0 (RECORD -331). Simulator-checked only: every simulated fix
 // reports a fixed accuracy.
 import XCTest
 import CoreLocation
@@ -11,11 +11,12 @@ final class MapFramePositionUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    // Synthetic points at and near 0,0 (the owner, RECORD -331: "Move it to 0,0"); no real place. Near enough that the
-    // dot stays on screen at zoom 16: the third is about 60 m north and 130 m west of the second.
-    private let first = CLLocation(latitude: 0.0, longitude: 0.0)
-    private let second = CLLocation(latitude: 0.0025, longitude: 0.0020)
-    private let third = CLLocation(latitude: 0.0030, longitude: 0.0008)
+    // Synthetic points near 0,0 (the owner, RECORD -331: "Move it to 0,0"); no real place. Not 0,0 itself: a location
+    // injected at exactly 0,0 brought no fix in 30 s (run 47648390517). The dot stays on screen at zoom 16: the third
+    // is about 60 m north and 130 m west of the second.
+    private let first = CLLocation(latitude: 0.0010, longitude: 0.0010)
+    private let second = CLLocation(latitude: 0.0035, longitude: 0.0030)
+    private let third = CLLocation(latitude: 0.0040, longitude: 0.0018)
 
     private func inject(_ location: CLLocation) {
         XCUIDevice.shared.location = XCUILocation(location: location)
@@ -74,7 +75,7 @@ final class MapFramePositionUITests: XCTestCase {
             let p = dotPoint(app)
             return probe(app)["follow"] == "1" && abs(p.x - centre.x) < 3 && abs(p.y - centre.y) < 3
         }, "Center on my location did not bring the dot back to the centre")
-        XCTAssertTrue(element(app, "frame.strip.position").label.contains("0.00300"), "the strip does not show the dot's position")
+        XCTAssertTrue(element(app, "frame.strip.position").label.contains("0.00400"), "the strip does not show the dot's position")
     }
 
     func testTheMapTakesDragsBesideTheChrome() {
