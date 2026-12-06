@@ -131,7 +131,7 @@ layout (`MapFrame.kt:121-129`, `FrameCluster.kt:236-238`) is better evidence. Th
 
 **N6. Committed coordinates (item 5).** The Swift tests carry three points (`MapFramePositionUITests.swift`): the first two equal the public
 place already in `app.yml` (lines 882 and 889, the G steps) and `tools/g-location-check.py`; the third is a new point about three hundred
-metres of longitude-offset from the first, near the same place. All three are the one public landmark's neighbourhood [read: I did
+metres from the first (same longitude), near the same place. All three are the one public landmark's neighbourhood [read: I did
 not identify the place from outside the repository, I only matched the repository's own existing numbers]. The Kotlin tests use
 0.0, 0.0. Nothing else in the diff has a coordinate (grep of added lines), nor any file outside `app/`, `iosApp/`, `.github/`, `docs/`,
 `tools/`. The CI artifact's dark screenshot shows the first point's decimal degrees on the strip; it is a CI artifact, not committed.
