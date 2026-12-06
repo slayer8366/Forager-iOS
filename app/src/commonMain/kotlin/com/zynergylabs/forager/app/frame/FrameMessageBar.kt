@@ -47,14 +47,20 @@ internal fun BoxScope.FrameMessageBar(
     bottom: Dp,
     safeLeft: Dp,
     safeRight: Dp,
+    /**
+     * True while a sheet is up (the review's S5): the bar waits, not shown and its time not running, and shows when the
+     * sheet closes. Drawn above the sheet it would cover the sheet's buttons at the bottom (J's stop sheet).
+     */
+    paused: Boolean = false,
 ) {
     val shown = state.messages.current
-    LaunchedEffect(shown) {
+    LaunchedEffect(shown, paused) {
+        if (paused) return@LaunchedEffect
         val millis = shown?.message?.duration?.millis ?: return@LaunchedEffect
         delay(millis)
         state.messages.expire(shown)
     }
-    shown ?: return
+    if (shown == null || paused) return
     val message = shown.message
     val overMap = state.tab == FrameTab.MAPS
     val shape = RoundedCornerShape(4.dp)

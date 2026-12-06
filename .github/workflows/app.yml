@@ -32,8 +32,9 @@ on:
     # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
     # app-recording-session added for step 1's I, the recording session and its iOS holder (RECORD -310).
     # app-barometer and its planted control app-barometer-plant added for the barometer on iOS (RECORD -311, -312).
+    # app-off-track-alert and its plant added for step 1's K, the off-track alert (RECORD -312, dispatch 2026-12-05-off-track-alert-ios).
     # app-map-frame and its planted control app-map-frame-plant added for the map screen's frame (RECORD -313).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-map-frame, app-map-frame-plant]
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-map-frame, app-map-frame-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -341,10 +342,17 @@ jobs:
             com.zynergylabs.forager.app.recording.IosRecordingTest \
             com.zynergylabs.forager.app.sensor.IosPressureProviderTest \
             com.zynergylabs.forager.app.sensor.IosPressureProviderGuardTest \
+            com.zynergylabs.forager.app.alert.IosOffTrackAlertTest \
+            com.zynergylabs.forager.app.alert.IosNotificationFactsTest \
+            com.zynergylabs.forager.app.alert.IosForegroundAlertTest \
+            com.zynergylabs.forager.app.recording.IosRecordingAlertTest \
+            com.zynergylabs.forager.app.recording.IosRecordingFixesTest \
             com.zynergylabs.forager.app.frame.ClusterBoundsTest \
             com.zynergylabs.forager.app.frame.ShownFramePositionTest \
             com.zynergylabs.forager.app.frame.FrameMessagesTest \
-            com.zynergylabs.forager.app.frame.ClusterPlacementStoreTest
+            com.zynergylabs.forager.app.frame.ClusterPlacementStoreTest \
+            com.zynergylabs.forager.app.frame.FrameProcessTest \
+            com.zynergylabs.forager.app.frame.FrameSheetSemanticsTest
       # H (RECORD -291, -295): the holder's gate lines from the XML: the database folder and every file in it, by name; the
       # backup exclusion as read back (each file's own key and the folder's); the protection class only as a record that the
       # class-C call succeeded, since the simulator cannot read the class back (the URL value printed is constant there, not
@@ -361,6 +369,11 @@ jobs:
       - name: Recorded, not gating - the barometer provider's BAROMETER lines
         if: ${{ !cancelled() }}
         run: grep -h -o 'BAROMETER [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.sensor.IosPressureProviderTest.xml || echo "no BAROMETER line"
+      # K (RECORD -312; docs/audits/2026-12-05-off-track-alert-ios.md): the off-track alert's ALERT lines: the requests made
+      # to the notification centre, as read back on the simulator. The gate is the tests' assertions; this step only prints.
+      - name: Recorded, not gating - the off-track alert's ALERT lines (K)
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'ALERT [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.alert.*.xml app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.recording.IosRecordingAlertTest.xml || echo "no ALERT line"
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |
@@ -578,6 +591,15 @@ jobs:
           python3 -I tools/png-region.py build/a1-3/after.png --colour E0218A --tolerance 8 --threshold 0.98 || rc=$?
           if [ "$rc" = 0 ]; then echo "OK: the colour check passed on after.png (E0218A, tolerance 8, threshold 0.98)"; exit 0; fi
           echo "FAIL: the colour check on after.png exited $rc (E0218A, tolerance 8, threshold 0.98)"
+          exit 1
+      # RECORD -327: IosAlerts.installAtLaunch() runs from the Swift App's init() and again first in MainViewController(); the
+      # second call prints that it did nothing. Seeing that line in the launch's stdout shows both calls ran in this process.
+      - name: Both launch calls of IosAlerts.installAtLaunch ran, the second doing nothing (RECORD -327, gating)
+        run: |
+          OUT=build/a1-3/app-stdout.txt
+          n=$(grep -c '^IosAlerts: installAtLaunch called again' "$OUT" || true)
+          if [ "${n:-0}" -ge 1 ]; then echo "OK: $n 'installAtLaunch called again' line(s) in the launch's stdout"; exit 0; fi
+          echo "FAIL: no 'IosAlerts: installAtLaunch called again' line in $OUT: one of the two launch calls did not run"
           exit 1
       # A2-1 (RECORD -225; docs/audits/2026-11-19-app-phase-a2/a2-1.md), after A1's gates so those run first and unchanged.
       # The app's own code must define _mln_c_version: the framework is static, so it reaches the app only through the
@@ -990,6 +1012,7 @@ jobs:
   # 6): the XCUITest target ForagerAppUITests on a fresh iPhone 17 (iOS 26.2), every tap at screen coordinates. Location is
   # granted to the app before the run so the tests can inject fixes (XCUIDevice.location); the screenshots, light and dark,
   # are exported from the result bundle. Its own job, so the gates above are untouched. Simulator-checked only.
+  # Light and dark are two passes (RECORD -319's head): see their steps.
   app-ui:
     runs-on: macos-26 # arm64; not macos-latest, which moves
     timeout-minutes: 60
@@ -1092,6 +1115,8 @@ jobs:
             MapFrameLayoutUITests/testAStickyMessageShowsAboveTheTabBarAndGoesOnDismiss \
             MapFrameLayoutUITests/testAShortMessageGoesByItself \
             MapFrameLayoutUITests/testTheSheetClosesOnASwipeDownAndOnTheScrim \
+            MapFrameLayoutUITests/testTheSheetClosesOnAFastFlickAndNotOnASlowShortDrag \
+            MapFrameLayoutUITests/testAMessagePostedUnderASheetWaitsUntilItCloses \
             MapFrameLayoutUITests/testScreenshotsInDark \
             MapFrameClusterUITests/testALongPressDragMovesTheClusterDownAndPastNinetySixPointsToTheLeft \
             MapFrameClusterUITests/testTheSideAndHeightAreKeptAcrossARelaunch \

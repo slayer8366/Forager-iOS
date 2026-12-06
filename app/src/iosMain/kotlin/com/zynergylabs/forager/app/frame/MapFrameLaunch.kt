@@ -23,33 +23,55 @@ private const val POST_SHORT_ARGUMENT = "frame-post-short"
 private const val SHOW_SHEET_ARGUMENT = "frame-show-sheet"
 
 /**
- * The frame's view controller, its holder made once here and kept for the process. [processStartEpochMillis] is the
- * launch time `MainViewController()` captured (RECORD -319).
+ * The frame's process-level parts (the review's S1): the screen-state holder, its cluster store and the platform with
+ * its one `CLLocationManager`, made at the first [frameProcess] call and handed back at every later one. SwiftUI may build
+ * the view controller again (`ForagerApp.swift`'s `makeUIViewController`); each build gets this same holder, so the tab,
+ * the sheet, the messages and the minimised cluster survive it and no second location manager is made. The launch's test
+ * arguments act only at the first call. Main thread only.
+ */
+internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Long) {
+    val store = UserDefaultsClusterPlacementStore()
+    val state: MapScreenState
+    val platform = IosFramePlatform()
+    val probe: (() -> String)?
+    private var sheetDismissals by mutableIntStateOf(0)
+
+    init {
+        if (RESET_PLACEMENT_ARGUMENT in arguments) store.clear()
+        state = MapScreenState(store, ::nowEpochMillis, processStartEpochMillis)
+        val testing = PROBE_ARGUMENT in arguments
+        if (testing) {
+            // Test words only, shown only under the UI tests' arguments.
+            if (POST_STICKY_ARGUMENT in arguments) {
+                state.messages.post(FrameMessage("UI test: a message until dismissed", withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
+            }
+            if (SHOW_SHEET_ARGUMENT in arguments) {
+                state.sheet.show(FrameSheet(onDismissed = { sheetDismissals++ }) { BasicText("UI test: a sheet") })
+            }
+            if (POST_SHORT_ARGUMENT in arguments) state.messages.post(FrameMessage("UI test: a short message"))
+        }
+        println("FRAME: launched${if (testing) " with the UI test probe" else ""}")
+        probe = if (testing) {
+            { safeAreaText() + ";sheetDismissed=$sheetDismissals" }
+        } else {
+            null
+        }
+    }
+}
+
+private var process: FrameProcess? = null
+
+/** The process's [FrameProcess]: made at the first call, the same one after. Later calls' arguments are not read. */
+internal fun frameProcess(arguments: List<String>, processStartEpochMillis: Long): FrameProcess =
+    process ?: FrameProcess(arguments, processStartEpochMillis).also { process = it }
+
+/**
+ * The frame's view controller. Every call shares the one [FrameProcess]; [processStartEpochMillis] is the launch time
+ * `MainViewController()` captured (RECORD -319), read at the first call.
  */
 fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Long): UIViewController {
-    val store = UserDefaultsClusterPlacementStore()
-    if (RESET_PLACEMENT_ARGUMENT in arguments) store.clear()
-    val state = MapScreenState(store, ::nowEpochMillis, processStartEpochMillis)
-    val platform = IosFramePlatform()
-    val testing = PROBE_ARGUMENT in arguments
-    var sheetDismissals by mutableIntStateOf(0)
-    if (testing) {
-        // Test words only, shown only under the UI tests' arguments.
-        if (POST_STICKY_ARGUMENT in arguments) {
-            state.messages.post(FrameMessage("UI test: a message until dismissed", withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
-        }
-        if (POST_SHORT_ARGUMENT in arguments) state.messages.post(FrameMessage("UI test: a short message"))
-        if (SHOW_SHEET_ARGUMENT in arguments) {
-            state.sheet.show(FrameSheet(onDismissed = { sheetDismissals++ }) { BasicText("UI test: a sheet") })
-        }
-    }
-    println("FRAME: launched${if (testing) " with the UI test probe" else ""}")
-    val probe: (() -> String)? = if (testing) {
-        { safeAreaText() + ";sheetDismissed=$sheetDismissals" }
-    } else {
-        null
-    }
-    return ComposeUIViewController { MapFrame(state, MapFrameSlots(), platform, probe) }
+    val p = frameProcess(arguments, processStartEpochMillis)
+    return ComposeUIViewController { MapFrame(p.state, MapFrameSlots(), p.platform, p.probe) }
 }
 
 /** Wall-clock milliseconds now. */
