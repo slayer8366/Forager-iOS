@@ -9718,3 +9718,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **For the build (the planner's, from the proposal):** Android's sundown and Back-by alerts carry `overridesSilence = true` (`SundownWatch.kt:343`, `BackByWatch.kt:227`), and K's `IosAlertDelivery` posts nothing for such an alert; on iOS the flag maps to an ordinary notification (-317), never a drop. The frame needs two more strip slots (the evening lines, the three-dot button). The notification delegate needs a response handler for taps and Back by's actions. Open: the polar-night words (unruled on Android too).
 **Wordings owed:** widened W6 and W7; the Back-by-with-notifications-off line (the planner drafts; the owner approves).
 **Notes:** Written by the planner session by hand. Next free ID -322.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-322
+**Timestamp:** 2026-12-06T02:37:16Z
+**Continues:** 2026-10-28-320, 2026-10-28-272, 2026-10-28-273
+**Supersedes:** the SQLite choice in 2026-10-28-272 ("Bundled SQLite (Recommended)") and the one-SQLite choice in -273 ("One SQLite: androidx's (Recommended)")
+**Title:** The privacy manifest's disk-space question; the owner: switch to iOS's system SQLite
+**The pre-build:** `docs/audits/2026-12-05-privacy-manifest-ios.md` on `app-privacy-manifest`, 76f92a3. Required-reason APIs in the linked app (Debug simulator build of `app` 3df98a6): `stat`/`fstat`/`lstat` (C617.1), `systemUptime` (35F9.1), `NSUserDefaults` from MapLibre (CA92.1), and `statfs`/`fstatfs` from the bundled SQLite's locking-method choice, which none of Apple's disk-space reasons describe (an Apple DTS reply, Developer Forums thread 861564). Tracking none; collected data none (A2-3's tile server to be re-judged when set).
+**The owner's words, 2026-12-05, verbatim choice:** **"Switch to iOS's SQLite"** (asked with the note that it reverses -272 and its checks; rejected: "Declare E174.1 + ask Apple", "Only ask Apple").
+**What it means (the planner's reading):** Room on iOS uses the system SQLite (`-lsqlite3`, androidx's native driver) instead of the bundled one; MapLibre's copy stays stripped (-273's gated step) so the app still holds one SQLite, now the system's; every gate and test that names the bundled engine or its version is revisited, none loosened; the Android-made fixture still reads back on the simulator; the protection-class and iCloud-exclusion gates (-289, -291) still hold. Then the manifest without a disk-space entry.
+**Notes:** Written by the planner session by hand. Next free ID -323.
