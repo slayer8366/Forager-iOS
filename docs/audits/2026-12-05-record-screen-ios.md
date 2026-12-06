@@ -384,3 +384,24 @@ W6 and W7 are now the owner's widened words (RECORD -323): W6 "If your iPhone is
 may not be heard or felt."; W7 "Notifications are off for Forager, so its alerts won't reach you while Forager isn't on
 screen." The bar's tests compare with the constants; `w6AndW7AreTheOwnersWidenedWords` holds the constants to the
 letter. Its run is the one this push starts (see the hand-back).
+
+### 12.10 K merged, the -319 consumers wired (RECORD -325)
+
+- **3262968:** `origin/app` merged (9be619d, K). app.yml's conflicts kept both sides; the holder now takes its watches, so the
+  rig passes K's on a recording centre (needed for the merge to compile).
+- **4bebcc3:** `RecordingControl.fixes`, met by `IosRecording.fixes`; the controller's separate position source is gone, so
+  the way back reads the recording's own fixes. `AlertsNotificationAccess` reads K's `NotificationAuthorization`: OFF only
+  for DENIED (K's `notificationsOff`), provisional and ephemeral as allowed, no answer or an unknown value as UNKNOWN (no
+  prompt, no W7; `NotificationState.UNKNOWN` added for it). The rig runs K's `IosAlerts` end to end: the holder begins and
+  feeds the watch the screen reads, and the arrival and way-back tests send every fix through the holder. New:
+  `AlertsNotificationAccessTest` (2) and `aScreenJoiningMidRecordingDrawsTheWayBackFromTheNextFix`. app 47617471832:
+  **failure**, one test: the way back was drawn from fix 20 (the conflated collector was still on the walk out when Return
+  was tapped) and the test read that as fix 21's. A test race; the screen drew the newest fix it had. shared 47617471886
+  success.
+- **43aa0b0:** the two tests wait for the way back from the fix they sent; the joining test lets every earlier fix through
+  first. app 47619177169 success, attempt 1: 94 simulator tests, 0 failures, "all 16 classes ran".
+- **N3, a collector joining mid-recording:** a screen started in the middle of a recording sees the recording and the
+  return at once (both are state), and has no way back until the recording's next fix, about a second; it is never handed
+  an older fix. No gap beyond that one fix was seen on the simulator. K's flow unchanged.
+- **The dot** is not wired: it waits for the frame's `usePositionFixes`.
+- The two commits were not split into red and green: 4bebcc3 rewires existing tests and adds two.
