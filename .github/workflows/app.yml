@@ -56,6 +56,8 @@ on:
       - 'tools/strip-maplibre-sqlite.sh'
       # RECORD -281: the G steps' reader of the app's stdout.
       - 'tools/g-location-check.py'
+      # RECORD -322: the privacy manifest's checker.
+      - 'tools/privacy-manifest-check.py'
 
 permissions:
   contents: read
@@ -932,6 +934,68 @@ jobs:
           if check build/baro/control-words.plist; then echo "FAIL: the control with the line changed passed the check"; fail=1
           else echo "OK: the control with the line changed (final full stop removed) failed the check"; fi
           exit "$fail"
+      # The privacy manifest (RECORD -315, -318, -320, -322; docs/audits/2026-12-05-privacy-manifest-ios.md, sections 5 and 7).
+      # Fails unless the built app carries PrivacyInfo.xcprivacy at its root, plutil -lint passes, and
+      # tools/privacy-manifest-check.py passes on it: exactly the expected keys (no tracking, no domains, no collected data;
+      # file timestamp C617.1, system boot time 35F9.1, user defaults CA92.1) and every required-reason category the app's
+      # code references declared, from nm and strings of the executable and its debug dylib. The controls, each a copy that
+      # must fail the same check: a top-level key removed, tracking set true, a category removed, a reason changed, a disk
+      # space reason added, and the binary's nm with an undefined _statfs added (the bundled SQLite's, before RECORD -322).
+      - name: The privacy manifest in the built app, against its expected keys and a scan of the app's binary, with six controls (gating)
+        if: ${{ !cancelled() }}
+        run: |
+          APP=build/xcode/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          M="$APP/PrivacyInfo.xcprivacy"
+          mkdir -p build/privacy
+          fail=0
+          ls -la "$APP" | grep -i privacy || true
+          if [ ! -f "$M" ]; then echo "FAIL: no $M at the bundle's root"; exit 1; fi
+          plutil -lint "$M" || { echo "FAIL: plutil -lint refused $M"; fail=1; }
+          plutil -p "$M"
+          cp "$M" build/privacy/built-PrivacyInfo.xcprivacy
+          args=()
+          for f in "$APP/ForagerApp" "$APP/ForagerApp.debug.dylib"; do
+            [ -f "$f" ] || continue
+            b=$(basename "$f")
+            nm "$f" > "build/privacy/nm-$b.txt" 2>/dev/null || echo "(nm exit $?)"
+            strings -a "$f" > "build/privacy/strings-$b.txt"
+            args+=(--nm "build/privacy/nm-$b.txt" --strings "build/privacy/strings-$b.txt")
+          done
+          echo "== the built app's manifest"
+          python3 -I tools/privacy-manifest-check.py --manifest "$M" "${args[@]}" || fail=1
+          # RECORD -322: the disk-space APIs are no longer in the app's own code.
+          ds=$(cat build/privacy/nm-*.txt | grep -cE ' U _(f?statv?fs)$' || true)
+          echo "undefined statfs, fstatfs, statvfs, fstatvfs in the app's code: $ds"
+          [ "$ds" = 0 ] || { echo "FAIL: the app's code still calls a disk-space API"; fail=1; }
+          control() {
+            local name=$1 file=$2; shift 2
+            if python3 -I tools/privacy-manifest-check.py --manifest "$file" "$@" > "build/privacy/control-$name.txt" 2>&1; then
+              cat "build/privacy/control-$name.txt"; echo "FAIL: the control '$name' passed the check"; fail=1
+            else
+              grep -E '^(FAIL|REFUSED)' "build/privacy/control-$name.txt" | head -3
+              echo "OK: the control '$name' failed the check"
+            fi
+          }
+          cp "$M" build/privacy/c-key.plist; plutil -remove NSPrivacyCollectedDataTypes build/privacy/c-key.plist
+          control key-removed build/privacy/c-key.plist "${args[@]}"
+          cp "$M" build/privacy/c-tracking.plist; plutil -replace NSPrivacyTracking -bool true build/privacy/c-tracking.plist
+          control tracking-true build/privacy/c-tracking.plist "${args[@]}"
+          cp "$M" build/privacy/c-category.plist; plutil -remove NSPrivacyAccessedAPITypes.2 build/privacy/c-category.plist
+          control category-removed build/privacy/c-category.plist "${args[@]}"
+          cp "$M" build/privacy/c-reason.plist; plutil -replace NSPrivacyAccessedAPITypes.1.NSPrivacyAccessedAPITypeReasons.0 -string 8FFB.1 build/privacy/c-reason.plist
+          control reason-changed build/privacy/c-reason.plist "${args[@]}"
+          cp "$M" build/privacy/c-disk.plist
+          plutil -insert NSPrivacyAccessedAPITypes.3 -json '{"NSPrivacyAccessedAPIType":"NSPrivacyAccessedAPICategoryDiskSpace","NSPrivacyAccessedAPITypeReasons":["E174.1"]}' build/privacy/c-disk.plist
+          control disk-space-added build/privacy/c-disk.plist "${args[@]}"
+          cp build/privacy/nm-ForagerApp.debug.dylib.txt build/privacy/c-nm-statfs.txt 2>/dev/null || cp build/privacy/nm-ForagerApp.txt build/privacy/c-nm-statfs.txt
+          echo "                 U _statfs" >> build/privacy/c-nm-statfs.txt
+          cargs=(--nm build/privacy/c-nm-statfs.txt); for f in build/privacy/strings-*.txt; do cargs+=(--strings "$f"); done
+          control binary-statfs "$M" "${cargs[@]}"
+          # Recorded, not gating: where SQLite's statfs and fstatfs live now, iOS's own libsqlite3 (a system library).
+          L=$(find /Library/Developer/CoreSimulator -path '*RuntimeRoot/usr/lib/libsqlite3.dylib' 2>/dev/null | head -1 || true)
+          if [ -n "$L" ]; then echo "the simulator runtime's $L: undefined statfs/fstatfs: $(nm -u "$L" 2>/dev/null | grep -cE '^_f?statfs$' || true)"; else echo "Recorded: no libsqlite3.dylib file in the simulator runtime's root (its libraries are in the runtime's shared cache)"; fi
+          [ "$fail" = 0 ] && echo "OK: the built app's privacy manifest is as expected, declares every required-reason category its code references, and every control failed"
+          exit "$fail"
       - name: The checker's self-test (G, gating)
         if: ${{ !cancelled() }}
         run: python3 -I tools/g-location-check.py --self-test
@@ -1039,6 +1103,11 @@ jobs:
         with:
           name: g-location
           path: build/g/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: privacy-manifest
+          path: build/privacy/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
