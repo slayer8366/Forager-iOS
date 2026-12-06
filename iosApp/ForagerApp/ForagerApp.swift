@@ -9,9 +9,7 @@ struct ForagerAppMain: App {
     // RECORD -327 (K's review N2): the notification delegate set while the app is launching, before any view, so a tap on
     // an alert that cold-launches Forager reaches it. installAtLaunch acts once per process; MainViewController() calls it
     // too, and that second call does nothing (app.yml's app-bundle gates on the line it prints).
-    init() {
-        IosAlerts.companion.shared.installAtLaunch()
-    }
+    // PLANTED CONTROL (app-map-frame-plant only, never merged; the review's S4): the Swift init() call removed.
 
     var body: some Scene {
         WindowGroup {

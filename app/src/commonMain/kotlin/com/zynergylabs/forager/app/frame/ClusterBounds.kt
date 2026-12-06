@@ -28,8 +28,7 @@ fun clampClusterOffset(offsetPx: Float, bounds: ClusterBounds): Float {
  */
 fun clusterBottomLimitPx(boxHeightPx: Float, tabBarTopPx: Float?, bottomInsetPx: Float): Float {
     val aboveHomeIndicator = boxHeightPx - bottomInsetPx
-    // PLANTED CONTROL (app-map-frame-plant only, never merged): the tab bar is ignored, so the cluster may go under it.
-    return aboveHomeIndicator
+    return if (tabBarTopPx == null) aboveHomeIndicator else minOf(tabBarTopPx, aboveHomeIndicator)
 }
 
 /** Android's side snap: a sideways drag of [thresholdPx] or more towards the other side moves the cluster there. */
