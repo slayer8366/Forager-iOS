@@ -21,39 +21,76 @@ const val OFF_TRACK_NOTIFICATION_BODY = "You're far from the trail and your trac
  * active, "Ordinary" (the owner, RECORD -305 answer 6), and no trigger, so it is delivered at once, with the screen off
  * too, while the recording keeps the app running.
  *
- * Refused, each in its own logged words and posting nothing (report 1.5 and 4): the sundown and Back-by kinds, not built
- * on iOS until step 2 (RECORD -317, O1); and an off-track alert asking to override silence, since on an iPhone only a
- * Critical alert passes the silent switch and the off-track alert is ruled ordinary. No app haptic (O3). With Forager on
- * screen the banner and sound are [ForegroundAlertPresenter]'s (O2). Delivery is fire-and-forget, as
+ * Step 2 (RECORD -326): the three sundown alerts post under one identifier, [SUNDOWN_NOTIFICATION_IDENTIFIER], with
+ * Android's words ([sundownNotificationText]); Back by's under [BACK_BY_NOTIFICATION_IDENTIFIER] with its two actions. Both
+ * are built with `overridesSilence = true` on Android and are posted here as ordinary, not refused (RECORD -317: "With step
+ * 2, ordinary (Recommended)"). Back by is handed to iOS when it is set ([IosWakeUpAlarms]); the live watch's alert at the
+ * time posts nothing more when iOS accepted that schedule, and posts it when iOS did not ([backByScheduled]).
+ *
+ * Still refused, in its own logged words (K's review, S2): an off-track alert asking to override silence, since the
+ * off-track alert is ruled ordinary (-305, -317) and nothing here may decide otherwise for it. No app haptic (O3). With
+ * Forager on screen the banner and sound are [ForegroundAlertPresenter]'s. Delivery is fire-and-forget, as
  * `AlertDelivery.deliver`; a refusal from the centre is logged.
  */
 class IosAlertDelivery(
     private val center: NotificationCenterPort,
     private val log: (String) -> Unit = { println("IosAlertDelivery: $it") },
+    private val clockText: ClockText = SystemClockText,
+    /** Whether iOS already holds Back by's scheduled notification for this track and time ([IosWakeUpAlarms.isScheduled]). */
+    private val backByScheduled: (trackId: String, atEpochMillis: Long) -> Boolean = { _, _ -> false },
 ) : AlertDelivery {
 
     override fun deliver(alert: Alert) {
-        if (alert.kind != AlertKind.OFF_TRACK) {
-            // Sundown's three and Back by come with step 2 (the owner, RECORD -317, O1).
-            log("WARN the ${alert.kind} alert is not built on iOS (overridesSilence=${alert.overridesSilence}); nothing posted.")
-            return
+        when (alert.kind) {
+            AlertKind.OFF_TRACK -> deliverOffTrack(alert)
+            AlertKind.HEADS_UP, AlertKind.LEAVE_BY, AlertKind.SUNSET -> deliverSundown(alert)
+            AlertKind.BACK_BY -> deliverBackBy(alert)
         }
+    }
+
+    private fun deliverOffTrack(alert: Alert) {
         if (alert.overridesSilence) {
             // The off-track alert is built, as ordinary only (RECORD -305, -317); overriding silence would need a Critical
             // alert, which nobody ruled for. The review's S2: refused in its own words, not called "not built".
             log("WARN an off-track alert asked to override silence; iOS posts it as ordinary only, so nothing posted.")
             return
         }
-        center.add(offTrackNotificationRequest()) { error ->
-            if (error != null) log("WARN the off-track notification was not added: ${error.domain} ${error.code} ${error.localizedDescription}")
+        add(offTrackNotificationRequest(), "off-track")
+    }
+
+    private fun deliverSundown(alert: Alert) {
+        val (title, body) = sundownNotificationText(alert, clockText)
+        add(UNNotificationRequest.requestWithIdentifier(SUNDOWN_NOTIFICATION_IDENTIFIER, ordinaryContent(title, body), null), "${alert.kind}")
+    }
+
+    private fun deliverBackBy(alert: Alert) {
+        val detail = alert.backBy ?: run {
+            // As Android's postBackByNotification: an alert with no time is not posted.
+            log("WARN a Back by alert with no time was not posted.")
+            return
+        }
+        if (backByScheduled(detail.trackId, detail.backByAtEpochMillis)) {
+            log("Back by for '${detail.trackId}' at ${detail.backByAtEpochMillis} is iOS's scheduled notification; not posted again.")
+            return
+        }
+        add(backByRequest(detail.trackId, detail.backByAtEpochMillis, 0L, clockText), "Back by")
+    }
+
+    private fun add(request: UNNotificationRequest, what: String) {
+        center.add(request) { error ->
+            if (error != null) log("WARN the $what notification was not added: ${error.domain} ${error.code} ${error.localizedDescription}")
         }
     }
 
-    /** Takes the recording's alerts down, delivered and pending: at the recording's end and at the app's launch (RECORD -800, -801). */
+    /**
+     * Takes the recording's alerts down: the delivered off-track, sundown and Back by notifications, and the pending
+     * off-track and sundown ones (none is ever pending; removed as before). Never a pending Back by: at a recording's end
+     * the Back by watch cancels its own, and at launch a pending Back by is kept (RECORD -327, A: "Keep it (Recommended)").
+     * At a recording's end and at the app's launch (RECORD -800, -801).
+     */
     fun removeRecordingAlerts() {
-        val ids = listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)
-        center.removeDelivered(ids)
-        center.removePending(ids)
+        center.removeDelivered(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER, SUNDOWN_NOTIFICATION_IDENTIFIER, BACK_BY_NOTIFICATION_IDENTIFIER))
+        center.removePending(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER, SUNDOWN_NOTIFICATION_IDENTIFIER))
     }
 }
 
