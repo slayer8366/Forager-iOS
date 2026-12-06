@@ -9,7 +9,6 @@ import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,9 +24,9 @@ const val ARRIVAL_HOLD_MILLIS = 10_000L
  * Record, the Stop sheet, Return and "Exit navigation?", the permission flow (section 3), W5 to W7 and the notification
  * prompt (section 4), and the way back (section 5). The frame's slots draw [state]; every tap comes here.
  *
- * Nothing here starts a recording but [tapRecord]. [start] begins watching the holder, the watch and the positions, and
- * runs the abandoned-track sweep once (W5). [positions] is the frame's position source, the same fixes the dot is drawn
- * from; [readTrack] reads a track with its stored points.
+ * Nothing here starts a recording but [tapRecord]. [start] begins watching the holder, the watch and the recording's fixes, and
+ * runs the abandoned-track sweep once (W5). The way back reads the recording's own fixes ([RecordingControl.fixes],
+ * RECORD -319), the source the dot reads during a recording; [readTrack] reads a track with its stored points.
  */
 class RecordScreenController(
     private val recording: RecordingControl,
@@ -38,7 +37,6 @@ class RecordScreenController(
     private val flags: OnceFlags,
     private val settings: SettingsOpener,
     private val returnWatch: ReturnWatch,
-    private val positions: Flow<TrackPoint>,
     private val readTrack: suspend (String) -> Track?,
     private val scope: CoroutineScope,
     private val arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS,
@@ -63,7 +61,7 @@ class RecordScreenController(
         scope.launch { watchRecording() }
         scope.launch { watchHalts() }
         scope.launch { watchReturn() }
-        scope.launch { positions.conflate().collect { onPosition(it) } }
+        scope.launch { recording.fixes.conflate().collect { onPosition(it) } }
     }
 
     /** Record's tap: the sheet while recording; otherwise the permission flow, then the recording. */

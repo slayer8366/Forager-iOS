@@ -1,7 +1,9 @@
 package com.zynergylabs.forager.app.record
 
 import com.zynergylabs.forager.app.domain.model.Track
+import com.zynergylabs.forager.app.domain.model.TrackPoint
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 // The record screen's narrow interfaces (docs/audits/2026-12-05-record-screen-ios.md, section 11.1). Each is met by a small
@@ -14,6 +16,12 @@ interface RecordingControl {
 
     /** Tracks whose recording ended because location was lost, oldest first. */
     val halts: StateFlow<List<String>>
+
+    /**
+     * The running recording's raw fixes, nothing between recordings (RECORD -319: `IosRecording.fixes`, no replay). The way
+     * back reads these, so its line and the dot come from the same fixes.
+     */
+    val fixes: Flow<TrackPoint>
 
     suspend fun start(mode: TrackRecordingMode): Result<Track>
 
@@ -44,7 +52,11 @@ interface LocationAccess {
     suspend fun requestPreciseOnce(purposeKey: String): Boolean
 }
 
-enum class NotificationState { NOT_DETERMINED, ALLOWED, OFF }
+/**
+ * Forager's notifications as the screen needs them: asked yet, off (W7), or allowed. [UNKNOWN] when the system gives no
+ * answer: neither prompted for nor told as off, since W7 would then say more than is known.
+ */
+enum class NotificationState { NOT_DETERMINED, ALLOWED, OFF, UNKNOWN }
 
 /** Forager's notification authorization (RECORD -313, U6: K's reader, met by an adapter). */
 interface NotificationAccess {

@@ -3,12 +3,9 @@ package com.zynergylabs.forager.app.record
 import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.alert.RecordingNotificationCenter
 import com.zynergylabs.forager.app.data.ForagerRepositories
-import com.zynergylabs.forager.app.domain.AlertDelivery
-import com.zynergylabs.forager.app.domain.ComputeReturnToStartUseCase
 import com.zynergylabs.forager.app.domain.PressureProvider
 import com.zynergylabs.forager.app.domain.PressureReading
 import com.zynergylabs.forager.app.domain.RecordingLog
-import com.zynergylabs.forager.app.domain.ReturnWatch
 import com.zynergylabs.forager.app.domain.model.Track
 import com.zynergylabs.forager.app.domain.model.TrackPoint
 import com.zynergylabs.forager.app.location.CoreLocationEvent
@@ -24,7 +21,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
@@ -38,7 +34,9 @@ import platform.Foundation.NSTemporaryDirectory
 /**
  * The record screen's controller over the real pieces (report section 11.3): H's database at a test path, G's tracker fed
  * fake Core Location readings, the real recording holder and the real shared [ReturnWatch]; doubles for what the frame and
- * K will supply. [positions] is the frame's position source; [send] feeds the holder's tracker.
+ * the frame will supply. K's alerts holder on a recording centre gives the holder its watches and the screen its
+ * [returnWatch], as in the app; [send] and [sendAt] feed the holder's tracker, whose fixes reach the screen through
+ * `IosRecording.fixes` (RECORD -319, -325).
  */
 @OptIn(ExperimentalForeignApi::class)
 class RecordScreenRig(private val name: String) {
@@ -51,8 +49,8 @@ class RecordScreenRig(private val name: String) {
     val posted = MutableStateFlow<List<MessageItem>>(emptyList())
     val flags = MemoryOnceFlags()
     val settings = RecordingSettingsOpener()
-    val returnWatch = ReturnWatch(ComputeReturnToStartUseCase(), AlertDelivery { })
-    val positions = MutableSharedFlow<TrackPoint>(extraBufferCapacity = 64)
+    val alerts = IosAlerts(RecordingNotificationCenter())
+    val returnWatch = alerts.returnWatch
 
     private val path = freshFolder(name) + "/forager.db"
     private val events = Channel<CoreLocationEvent>(Channel.UNLIMITED)
@@ -82,8 +80,7 @@ class RecordScreenRig(private val name: String) {
                 override fun warn(message: String, error: Throwable?) = println("RECORD-SCREEN warn: $message")
             },
             scope = holderScope,
-            // K (RECORD -325): the holder now takes its watches; these are on their own recording centre, as K's tests do.
-            watches = IosAlerts(RecordingNotificationCenter()).watches,
+            watches = alerts.watches,
         )
         screen = newScreen(sharedFlags, arrivalHoldMillis)
         screen.start()
@@ -99,7 +96,6 @@ class RecordScreenRig(private val name: String) {
         flags = sharedFlags,
         settings = settings,
         returnWatch = returnWatch,
-        positions = positions,
         readTrack = { id -> repositories.tracks.getById(id).getOrThrow() },
         scope = screenScope,
         arrivalHoldMillis = arrivalHoldMillis,
@@ -108,6 +104,10 @@ class RecordScreenRig(private val name: String) {
     fun texts(): List<String> = posted.value.map { it.text }
 
     fun send(i: Int) = check(events.trySend(CoreLocationEvent.Fix(reading(i))).isSuccess)
+
+    /** A fix at [lat], [lng], stamped as fix [i] would be (so after every earlier one). */
+    fun sendAt(lat: Double, lng: Double, i: Int) =
+        check(events.trySend(CoreLocationEvent.Fix(reading(i).copy(lat = lat, lng = lng))).isSuccess)
 
     fun deny() = check(events.trySend(CoreLocationEvent.Denied(LocationAuthorization.DENIED)).isSuccess)
 

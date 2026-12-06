@@ -1,12 +1,9 @@
 package com.zynergylabs.forager.app.record
 
-import com.zynergylabs.forager.app.domain.FixProvider
 import com.zynergylabs.forager.app.domain.RouteHome
 import com.zynergylabs.forager.app.domain.model.LatLng
-import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import com.zynergylabs.forager.app.domain.routeHome
 import com.zynergylabs.forager.app.record.RecordScreenRig.Companion.platform
-import com.zynergylabs.forager.app.record.RecordScreenRig.Companion.point
 import com.zynergylabs.forager.app.record.RecordScreenRig.Companion.reading
 import com.zynergylabs.forager.app.record.RecordScreenRig.Companion.waitFor
 import kotlin.test.Test
@@ -107,7 +104,10 @@ class RecordScreenControllerTest {
         }
     }
 
-    /** Test 11, Forager -2293 Q-B: while "Arrived" is held the X ends at once, with no prompt. */
+    /**
+     * Test 11, Forager -2293 Q-B: while "Arrived" is held the X ends at once, with no prompt. The watch is K's, begun and
+     * fed by the holder (RECORD -325); every fix goes in through the holder's tracker.
+     */
     @Test
     fun whileArrivedIsHeldTheXEndsAtOnceWithNoPrompt() = runTest {
         val rig = RecordScreenRig("arrived").apply { open(arrivalHoldMillis = 120_000L) }
@@ -115,19 +115,17 @@ class RecordScreenControllerTest {
             rig.screen.tapRecord()
             waitFor("recording") { rig.screen.state.value.isRecording }
             val id = rig.screen.state.value.recordingTrackId!!
-            // As the recording service does (K's swap): begin the watch, then feed it.
-            rig.returnWatch.begin(id, TrackRecordingMode.HIGH_ACCURACY)
             (1..20).forEach { rig.send(it) }
             waitFor("twenty points stored") { rig.read(id).points.size >= 20 }
             val start = rig.read(id).points.first()
-            rig.positions.emit(point(start.lat, start.lng))
+            val last = reading(20)
+            rig.sendAt(last.lat + 0.0001, last.lng, 21)
             waitFor("start known to the screen") { rig.screen.state.value.returnToStart != null }
 
             rig.screen.tapReturn()
             waitFor("returning") { rig.screen.state.value.returning }
-            val away = reading(10)
-            rig.returnWatch.onFix(point(away.lat, away.lng), FixProvider.CORE_LOCATION)
-            rig.returnWatch.onFix(point(start.lat, start.lng), FixProvider.CORE_LOCATION)
+            rig.sendAt(last.lat + 0.0002, last.lng, 22)
+            rig.sendAt(start.lat, start.lng, 23)
             waitFor("Arrived held") { rig.screen.state.value.arrivedHeld }
             assertFalse(rig.screen.state.value.returning)
             assertTrue(rig.screen.state.value.navigationShown, "the display holds Arrived")
@@ -142,7 +140,10 @@ class RecordScreenControllerTest {
         }
     }
 
-    /** Test 12: the way back's line, dot and distance during a return; a fix far off keeps the last line, faded. */
+    /**
+     * Test 12: the way back's line, dot and distance during a return, from the recording's own fixes (`IosRecording.fixes`,
+     * RECORD -319); a fix far off keeps the last line, faded.
+     */
     @Test
     fun theWayBackDrawsTheLineToTheStartTheDotAndTheDistanceHome() = runTest {
         val rig = RecordScreenRig("way-back").apply { open() }
@@ -156,24 +157,22 @@ class RecordScreenControllerTest {
             waitFor("returning") { rig.screen.state.value.returning }
 
             val last = reading(20)
-            val here = point(last.lat + 0.0001, last.lng)
-            rig.positions.emit(here)
+            rig.sendAt(last.lat + 0.0001, last.lng, 21)
             waitFor("a way back") { rig.screen.state.value.wayBack != null }
             val view = rig.screen.state.value.wayBack!!
             val track = rig.read(id)
-            val expected = routeHome(track, LatLng(here.lat, here.lng), origin = null) as RouteHome.Ahead
+            val expected = routeHome(track, view.dot, origin = null) as RouteHome.Ahead
             val start = track.points.first()
             val line = assertNotNull(view.line)
-            println("RECORD-SCREEN ${platform()} way back: distance=${view.distanceHomeMeters}, at return=${line.atReturn.size}, ahead=${line.ahead.size}")
-            assertEquals(LatLng(here.lat, here.lng), view.dot, "the dot is the newest fix")
+            println("RECORD-SCREEN ${platform()} way back: distance=${view.distanceHomeMeters}, stored=${track.points.size}, at return=${line.atReturn.size}, ahead=${line.ahead.size}")
+            assertEquals(LatLng(last.lat + 0.0001, last.lng), view.dot, "the dot is the recording's newest fix")
             assertEquals(expected.routeMeters, view.distanceHomeMeters, "the distance home is the shared route's")
             assertTrue(line.aheadIsCurrent)
             assertEquals(LatLng(start.lat, start.lng), line.ahead.last(), "the line ahead ends at the start")
             assertEquals(LatLng(start.lat, start.lng), line.atReturn.last(), "the line at Return ends at the start")
             assertTrue(rig.screen.state.value.navigationShown)
 
-            val farOff = point(last.lat, last.lng + 0.02)
-            rig.positions.emit(farOff)
+            rig.sendAt(last.lat, last.lng + 0.02, 22)
             waitFor("the way back withheld") { rig.screen.state.value.wayBack?.isWithheld == true }
             val withheld = rig.screen.state.value.wayBack!!
             assertNull(withheld.distanceHomeMeters, "no distance while withheld")
@@ -183,6 +182,35 @@ class RecordScreenControllerTest {
             rig.screen.tapReturn()
             rig.screen.confirmExit()
             waitFor("no way back once navigation ends") { rig.screen.state.value.wayBack == null }
+        } finally {
+            rig.close()
+        }
+    }
+
+    /**
+     * The planner's N3 question (RECORD -325): a screen that starts collecting in the middle of a recording (no replay on
+     * `IosRecording.fixes`) shows the return at once and the way back from the next fix, and nothing older.
+     */
+    @Test
+    fun aScreenJoiningMidRecordingDrawsTheWayBackFromTheNextFix() = runTest {
+        val rig = RecordScreenRig("join-mid").apply { open() }
+        try {
+            rig.screen.tapRecord()
+            waitFor("recording") { rig.screen.state.value.isRecording }
+            (1..20).forEach { rig.send(it) }
+            waitFor("twenty points stored") { rig.read(rig.screen.state.value.recordingTrackId!!).points.size >= 20 }
+            rig.screen.tapReturn()
+            waitFor("returning") { rig.screen.state.value.returning }
+
+            val joined = rig.newScreen(rig.flags).also { it.start() }
+            waitFor("the joined screen sees the recording and the return") { joined.state.value.isRecording && joined.state.value.returning }
+            assertNull(joined.state.value.wayBack, "no old fix is handed to a late collector")
+
+            val last = reading(20)
+            rig.sendAt(last.lat + 0.0001, last.lng, 21)
+            waitFor("the joined screen's way back") { joined.state.value.wayBack != null }
+            assertEquals(LatLng(last.lat + 0.0001, last.lng), joined.state.value.wayBack!!.dot, "from the next fix")
+            println("RECORD-SCREEN ${platform()} joined mid-recording: way back from the next fix, distance=${joined.state.value.wayBack!!.distanceHomeMeters}")
         } finally {
             rig.close()
         }
