@@ -43,10 +43,7 @@ class IosAlerts(
         } finally {
             installLock.unlock()
         }
-        if (!first) {
-            log("installAtLaunch called again; the delegate and the launch clear were done at the first call, nothing done.")
-            return
-        }
+        // PLANT: never merged, the once-flag's effect removed (first is ignored)
         center.setDelegate(presenter)
         clearLeftAlerts()
     }
