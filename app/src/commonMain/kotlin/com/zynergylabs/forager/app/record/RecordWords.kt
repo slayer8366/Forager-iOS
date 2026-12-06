@@ -2,8 +2,8 @@ package com.zynergylabs.forager.app.record
 
 /**
  * Every word the record screen shows or speaks (dispatch 2026-12-05-record-screen-ios). W1 to W7 and P are the planner's
- * drafts approved by the owner as written (RECORD -306: "Approved as written"); the rest are Android's own, named where
- * they come from. Nothing here is reworded: a change is a new ruling.
+ * drafts approved by the owner as written (RECORD -306: "Approved as written"), W6 and W7 widened since (RECORD -323);
+ * the rest are Android's own, named where they come from. Nothing here is reworded: a change is a new ruling.
  */
 object RecordWords {
     /** W1, the button that opens Forager's page in Settings. */
@@ -23,12 +23,14 @@ object RecordWords {
     /** W5, on the next launch after a recording the process did not end (owner: "Keep W5 as approved", RECORD -313). */
     const val W5_CLOSED_DURING_RECORDING = "Recording stopped when Forager was closed. Your track up to then is in Journal."
 
-    /** W6, once at the first recording on this iPhone (owner: "Once now, line in step 2", RECORD -313). */
-    const val W6_SILENCED_OR_FOCUS = "If your iPhone is silenced or in a Focus, the off-track alert may not be heard or felt."
+    /**
+     * W6, once at the first recording on this iPhone (owner: "Once now, line in step 2", RECORD -313). Widened to all of
+     * Forager's alerts by the owner (RECORD -323), superseding -306's words.
+     */
+    const val W6_SILENCED_OR_FOCUS = "If your iPhone is silenced or in a Focus, Forager's alerts may not be heard or felt."
 
-    /** W7, at each recording's start while Forager's notifications are off. */
-    const val W7_NOTIFICATIONS_OFF =
-        "Notifications are off for Forager, so an off-track alert won't reach you while Forager isn't on screen."
+    /** W7, at each recording's start while Forager's notifications are off. Widened by the owner (RECORD -323). */
+    const val W7_NOTIFICATIONS_OFF = "Notifications are off for Forager, so its alerts won't reach you while Forager isn't on screen."
 
     /**
      * P, the one-time precise prompt's reason line. The same text is the Info.plist's value for [PRECISE_PURPOSE_KEY]

@@ -30,4 +30,11 @@ class RecordLabelsTest {
         assertEquals(false, RecordScreenState().returnEnabled)
         assertEquals(true, RecordScreenState(recordingTrackId = "t").returnEnabled)
     }
+
+    /** W6 and W7 as the owner widened them (RECORD -323), letter for letter: the bar's tests compare with these constants. */
+    @Test
+    fun w6AndW7AreTheOwnersWidenedWords() {
+        assertEquals("If your iPhone is silenced or in a Focus, Forager's alerts may not be heard or felt.", RecordWords.W6_SILENCED_OR_FOCUS)
+        assertEquals("Notifications are off for Forager, so its alerts won't reach you while Forager isn't on screen.", RecordWords.W7_NOTIFICATIONS_OFF)
+    }
 }
