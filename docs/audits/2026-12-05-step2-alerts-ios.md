@@ -290,3 +290,25 @@ stay for sundown and Back by, as built); O2 / S1 **"As Android (Recommended)"**;
   an hour earlier than Android, the time the person asked for. **They differ. Per the planner, I stop on this and report
   it rather than choose;** the code is not changed for it. A simulator test records what the iPhone gives on these three
   inputs (printed, not asserted), so the difference is seen on Foundation and not only reasoned.
+
+### 3.1 Built, and the runs
+
+- **T 67b1708** (the tests; `backByCalendarFor` a stub returning the phone's calendar): app 47632098181, 109 tests, **2
+  failed as predicted**: the S1 test (`the reminder stays ended. Expected value to be null, but was: <BackByShown(…)>`)
+  and the S2 calendar test (`for a japanese phone. Expected <gregorian>, actual <japanese>`). The non-Gregorian answers
+  test passed with the stub: Foundation's round trip gave the Gregorian answers on a Japanese, Buddhist, Hebrew and
+  Islamic phone calendar alike, so the hazard the review named is not seen for these four; the fix stands on the ruling.
+- **C 51f2579:** `backByCalendarFor` is a new Gregorian calendar in the phone calendar's zone; `iosBackByAtFor`'s default
+  phone calendar is `NSCalendar.autoupdatingCurrentCalendar`. `BackByResponses`: for the running track, "+30 min" calls
+  `BackByWatch.later` and "I'm back" `imBack`, each of which changes nothing when no time is set; the take-down follows
+  either way. "I'm back" there also stopped cancelling a pending Back by when no time is set: Android's `endBy` does
+  not, and with the recording running none can be pending (the watch cancels its own). App 47633901482 **success** on
+  all four jobs, 109 simulator tests, 0 failed (IosPickATimeTest now 10).
+- **Plant 516e40b** (the `set` put back; the phone's own calendar): app 47633920369 **red as predicted**, 109 tests, 2
+  failed, the same two, each for its own plant. The plant branch now carries only these two plants (its app/ taken
+  whole from the branch before them).
+- **shared and brouter:** since 316ab1e (shared 47625845815, brouter 47625845821, both green) this branch changed only
+  `app/src/` and `docs/`, which neither workflow watches, so neither ran on 51f2579.
+- **N6 on the simulator** (printed): "now=1772989200000 pick 2:30: iPhone=1773048600000 Java=1773052200000 differ by 60
+  min"; the other two inputs "same". Java gives 9 March 3:30 PDT; the iPhone rule gives 9 March 2:30 PDT. Not chosen;
+  for the planner (section 3).
