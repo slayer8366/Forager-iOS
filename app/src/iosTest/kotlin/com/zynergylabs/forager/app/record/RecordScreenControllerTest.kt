@@ -157,15 +157,16 @@ class RecordScreenControllerTest {
             waitFor("returning") { rig.screen.state.value.returning }
 
             val last = reading(20)
-            rig.sendAt(last.lat + 0.0001, last.lng, 21)
-            waitFor("a way back") { rig.screen.state.value.wayBack != null }
+            val here = LatLng(last.lat + 0.0001, last.lng)
+            rig.sendAt(here.lat, here.lng, 21)
+            // The collector is conflated and may still be on an earlier fix of the walk out: wait for this one's.
+            waitFor("a way back from the fix sent") { rig.screen.state.value.wayBack?.dot == here }
             val view = rig.screen.state.value.wayBack!!
             val track = rig.read(id)
             val expected = routeHome(track, view.dot, origin = null) as RouteHome.Ahead
             val start = track.points.first()
             val line = assertNotNull(view.line)
             println("RECORD-SCREEN ${platform()} way back: distance=${view.distanceHomeMeters}, stored=${track.points.size}, at return=${line.atReturn.size}, ahead=${line.ahead.size}")
-            assertEquals(LatLng(last.lat + 0.0001, last.lng), view.dot, "the dot is the recording's newest fix")
             assertEquals(expected.routeMeters, view.distanceHomeMeters, "the distance home is the shared route's")
             assertTrue(line.aheadIsCurrent)
             assertEquals(LatLng(start.lat, start.lng), line.ahead.last(), "the line ahead ends at the start")
@@ -202,14 +203,19 @@ class RecordScreenControllerTest {
             rig.screen.tapReturn()
             waitFor("returning") { rig.screen.state.value.returning }
 
+            // Every fix of the walk out handed on before the second screen joins: the first screen has drawn from fix 21.
+            val last = reading(20)
+            val first = LatLng(last.lat + 0.0001, last.lng)
+            rig.sendAt(first.lat, first.lng, 21)
+            waitFor("the first screen's way back from fix 21") { rig.screen.state.value.wayBack?.dot == first }
+
             val joined = rig.newScreen(rig.flags).also { it.start() }
             waitFor("the joined screen sees the recording and the return") { joined.state.value.isRecording && joined.state.value.returning }
             assertNull(joined.state.value.wayBack, "no old fix is handed to a late collector")
 
-            val last = reading(20)
-            rig.sendAt(last.lat + 0.0001, last.lng, 21)
-            waitFor("the joined screen's way back") { joined.state.value.wayBack != null }
-            assertEquals(LatLng(last.lat + 0.0001, last.lng), joined.state.value.wayBack!!.dot, "from the next fix")
+            val next = LatLng(last.lat + 0.0002, last.lng)
+            rig.sendAt(next.lat, next.lng, 22)
+            waitFor("the joined screen's way back from the next fix") { joined.state.value.wayBack?.dot == next }
             println("RECORD-SCREEN ${platform()} joined mid-recording: way back from the next fix, distance=${joined.state.value.wayBack!!.distanceHomeMeters}")
         } finally {
             rig.close()
