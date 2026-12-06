@@ -562,7 +562,7 @@ jobs:
           echo "the device SDK's tbd: $TBD; the Release framework: ${FW:-not found}"
           [ -n "$FW" ] || { echo "FAIL: no Release device framework found"; fail=1; }
           grep -oE '_sqlite3_[A-Za-z0-9_]+' "$TBD" 2>/dev/null | sort -u > build/release-scan/tbd.txt || true
-          nm "$FW" 2>/dev/null | awk '$(NF-1)=="U" && $NF ~ /^_sqlite3_/ {print $NF}' | sort -u > build/release-scan/fw-undefined.txt || true
+          nm "$FW" 2>/dev/null | awk 'NF >= 2 && $(NF-1) == "U" && $NF ~ /^_sqlite3_/ {print $NF}' | sort -u > build/release-scan/fw-undefined.txt || true
           comm -23 build/release-scan/fw-undefined.txt build/release-scan/tbd.txt > build/release-scan/fw-unresolved.txt
           printf '%s\n' _sqlite3_enable_load_extension _sqlite3_load_extension > build/release-scan/not-on-ios.txt
           comm -23 build/release-scan/fw-unresolved.txt build/release-scan/not-on-ios.txt > build/release-scan/fw-unresolved-other.txt
