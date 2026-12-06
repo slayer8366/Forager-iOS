@@ -2,7 +2,7 @@ package com.zynergylabs.forager.app.data.local
 
 import androidx.room3.RoomDatabase
 import androidx.room3.testing.MigrationTestHelper
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.driver.NativeSQLiteDriver
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CFunction
 import kotlinx.cinterop.CPointer
@@ -30,7 +30,7 @@ actual fun migrationHelper(schemaDir: String, databasePath: String): MigrationTe
     MigrationTestHelper(
         schemaDirectoryPath = schemaDir,
         fileName = databasePath,
-        driver = BundledSQLiteDriver(),
+        driver = NativeSQLiteDriver(), // iOS's own SQLite, as the app (RECORD -322)
         databaseClass = ForagerDatabase::class,
         databaseFactory = { ForagerDatabaseConstructor.initialize() },
     )
