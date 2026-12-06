@@ -35,7 +35,8 @@ on:
     # app-off-track-alert and its plant added for step 1's K, the off-track alert (RECORD -312, dispatch 2026-12-05-off-track-alert-ios).
     # app-privacy-manifest and its planted control app-privacy-manifest-plant added for iOS's SQLite and the privacy manifest
     # (RECORD -320, -322).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-privacy-manifest, app-privacy-manifest-plant]
+    # app-step2-alerts and its plant added for step 2's alerts (RECORD -326, dispatch 2026-12-05-step2-alerts-ios).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -364,7 +365,14 @@ jobs:
             com.zynergylabs.forager.app.alert.IosNotificationFactsTest \
             com.zynergylabs.forager.app.alert.IosForegroundAlertTest \
             com.zynergylabs.forager.app.recording.IosRecordingAlertTest \
-            com.zynergylabs.forager.app.recording.IosRecordingFixesTest
+            com.zynergylabs.forager.app.recording.IosRecordingFixesTest \
+            com.zynergylabs.forager.app.alert.IosStep2AlertTest \
+            com.zynergylabs.forager.app.alert.IosBackByScheduleTest \
+            com.zynergylabs.forager.app.alert.IosBackByResponseTest \
+            com.zynergylabs.forager.app.alert.IosStep2LaunchTest \
+            com.zynergylabs.forager.app.alert.IosPickATimeTest \
+            com.zynergylabs.forager.app.alert.IosSundownPreferencesTest \
+            com.zynergylabs.forager.app.recording.IosRecordingStep2Test
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
@@ -424,6 +432,11 @@ jobs:
       - name: Recorded, not gating - the app's SQLITE line
         if: ${{ !cancelled() }}
         run: grep -h -o 'SQLITE [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.data.local.SystemSqliteTest.xml || echo "no SQLITE line"
+      # Step 2's alerts (RECORD -326; docs/audits/2026-12-05-step2-alerts-ios.md): the STEP2 lines, the requests made and
+      # scheduled as read back on the simulator, and what Foundation's calendar did at the two daylight-saving edges.
+      - name: Recorded, not gating - step 2's STEP2 lines
+        if: ${{ !cancelled() }}
+        run: cat app/build/test-results/iosSimulatorArm64Test/TEST-*.xml | grep -h -o 'STEP2 [^&<]*' || echo "no STEP2 line"
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |
