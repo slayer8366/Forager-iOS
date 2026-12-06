@@ -327,3 +327,18 @@ before the gap; the fall-back day from the evening before, and from inside each 
 London's repeated hour. Predicted red against the code as it is in exactly two: N6's first input and London's gap day
 after the gap (both carry a gap-moved time into the next day). Then `iosBackByAtFor` resolves on the time zone's own
 offsets, as Java does; the plant puts back today's rule, predicted red in those two again.
+
+### 4.1 Built, and the runs
+
+- **T 564a72a** (the fourteen cases, the code as it was): app 47648117459, 109 tests, the edge test **red as predicted** on
+  exactly "N6 after the gap" (iPhone 9 March 2:30, Java 3:30) and "London gap day after the gap" (iPhone 30 March 1:30,
+  Java 2:30 BST); the other twelve "same". The same run also failed `IosRecordingTest`'s barometer-line assertion
+  (`actual <[]>`: the line not yet logged when the test read it). That test is not this branch's and passed on every run
+  before and after (51f2579, c145e1b); I take it for a timing race in that test and note it for its owner, not fixed here.
+- **C c145e1b:** `iosBackByAtFor` resolves as Java does, on the zone's own offsets (`secondsFromGMTForDate`) and day
+  arithmetic on local milliseconds; no calendar is used, so S2's `backByCalendarFor` and its calendar-identity test are
+  gone (a calendar the rule no longer reads cannot be wrong), and the non-Gregorian phones' answers test stays. App
+  47648845997 **success** on all four jobs, 108 simulator tests, 0 failed (one fewer: the identity test).
+- **Plant 8f2be65** (the rule as it was before -332; the S1 and S2 plants out; a merge commit of the branch carrying the
+  plant): app 47648847912 **red as predicted**, 108 tests, 1 failed, the edge test, on the same two cases.
+- shared and brouter: unchanged since 316ab1e's green runs (only `app/src/` and `docs/` changed).
