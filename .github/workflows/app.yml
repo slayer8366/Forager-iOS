@@ -31,8 +31,9 @@ on:
     # app-return-watch added for step 1's E, ReturnWatch on the pin (RECORD -294, dispatch 2026-12-04-return-watch-ios).
     # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
     # app-recording-session added for step 1's I, the recording session and its iOS holder (RECORD -310).
+    # app-barometer and its planted control app-barometer-plant added for the barometer on iOS (RECORD -311, -312).
     # app-map-frame and its planted control app-map-frame-plant added for the map screen's frame (RECORD -313).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-map-frame, app-map-frame-plant]
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-map-frame, app-map-frame-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -338,6 +339,8 @@ jobs:
             com.zynergylabs.forager.app.location.IosLocationTrackerTest \
             com.zynergylabs.forager.app.data.ForagerRepositoriesTest \
             com.zynergylabs.forager.app.recording.IosRecordingTest \
+            com.zynergylabs.forager.app.sensor.IosPressureProviderTest \
+            com.zynergylabs.forager.app.sensor.IosPressureProviderGuardTest \
             com.zynergylabs.forager.app.frame.ClusterBoundsTest \
             com.zynergylabs.forager.app.frame.ShownFramePositionTest \
             com.zynergylabs.forager.app.frame.FrameMessagesTest \
@@ -353,6 +356,11 @@ jobs:
       - name: Recorded, not gating - the recording holder's RECORDING lines (I)
         if: ${{ !cancelled() }}
         run: grep -h -o 'RECORDING [a-zA-Z0-9]* [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.recording.IosRecordingTest.xml || echo "no RECORDING line"
+      # The barometer (RECORD -311, -312): the provider's BAROMETER lines: the fake's readings, the clock check, the pairing
+      # with the holder's clock, and whether the simulator reports an altimeter.
+      - name: Recorded, not gating - the barometer provider's BAROMETER lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'BAROMETER [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.sensor.IosPressureProviderTest.xml || echo "no BAROMETER line"
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |
@@ -803,6 +811,37 @@ jobs:
           if check build/g/control-words.plist; then echo "FAIL: the control with the words changed passed the check"; fail=1
           else echo "OK: the control with the words changed (final full stop removed) failed the check"; fi
           exit "$fail"
+      # The barometer (RECORD -315, -316; docs/audits/2026-12-05-barometer-ios.md, section 9): without NSMotionUsageDescription
+      # the app crashes at Core Motion's first use (Apple), and the provider's guard then takes the no-barometer path. Both the
+      # generated and the built Info.plist must carry the owner's approved line exactly; the controls (the key removed, the line
+      # changed by one character) must fail the same check.
+      - name: The motion usage line in the generated and the built Info.plist, with two controls (barometer, gating)
+        if: ${{ !cancelled() }}
+        env:
+          # The owner's words for the Motion & Fitness prompt, verbatim choice "Shorter version" (RECORD -315).
+          MOTION_PROMPT_WORDS: Forager uses your iPhone's barometer while recording to measure the heights of your walk more precisely.
+        run: |
+          APP=build/xcode/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          mkdir -p build/baro
+          check() {
+            local f=$1 words
+            words=$(plutil -extract NSMotionUsageDescription raw -o - "$f" 2>/dev/null || true)
+            [ "$words" = "$MOTION_PROMPT_WORDS" ] || { echo "  $f: NSMotionUsageDescription is '$words', not the owner's words"; return 1; }
+          }
+          fail=0
+          for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
+            echo "== $f"; plutil -p "$f" | grep -E 'NSMotion' || true
+            if check "$f"; then echo "OK: $f carries the owner's motion line"; else echo "FAIL: $f"; fail=1; fi
+          done
+          cp "$APP/Info.plist" build/baro/control-removed.plist
+          plutil -remove NSMotionUsageDescription build/baro/control-removed.plist || true
+          if check build/baro/control-removed.plist; then echo "FAIL: the control without the key passed the check"; fail=1
+          else echo "OK: the control without the key failed the check"; fi
+          cp "$APP/Info.plist" build/baro/control-words.plist
+          plutil -replace NSMotionUsageDescription -string "${MOTION_PROMPT_WORDS%.}" build/baro/control-words.plist
+          if check build/baro/control-words.plist; then echo "FAIL: the control with the line changed passed the check"; fail=1
+          else echo "OK: the control with the line changed (final full stop removed) failed the check"; fi
+          exit "$fail"
       - name: The checker's self-test (G, gating)
         if: ${{ !cancelled() }}
         run: python3 -I tools/g-location-check.py --self-test
@@ -1018,18 +1057,34 @@ jobs:
         run: |
           xcrun simctl install "$UDID" build/xcode-ui/Build/Products/Debug-iphonesimulator/ForagerApp.app
           xcrun simctl privacy "$UDID" grant location com.zynergylabs.forager.ios.dev
-      - name: The map frame's UI tests (gating)
+      # Light, then dark: the appearance is set with simctl, not from the tests (XCUIDevice.appearance left the app light in
+      # run 47494244541). The dark test runs alone in the dark pass and is skipped in the light one.
+      - name: The map frame's UI tests, light (gating)
         timeout-minutes: 30
         run: |
           set -o pipefail
+          xcrun simctl ui "$UDID" appearance light
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
+            -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
+      - name: The map frame's UI tests, dark (gating)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl ui "$UDID" appearance
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
+            -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
       - name: Gating - every planned UI test ran, and none failed or was skipped
         if: ${{ !cancelled() }}
         run: |
           xcrun xcresulttool get test-results tests --path build/ui/frame.xcresult > build/ui/tests.json
-          python3 -I tools/xcresult-tests.py build/ui/tests.json \
+          xcrun xcresulttool get test-results tests --path build/ui/frame-dark.xcresult > build/ui/tests-dark.json
+          python3 -I tools/xcresult-tests.py build/ui/tests.json,build/ui/tests-dark.json \
             MapFrameLayoutUITests/testEveryElementIsPresentAndInsideTheSafeAreaInPortrait \
             MapFrameLayoutUITests/testEveryElementIsInsideTheSafeAreaInLandscape \
             MapFrameLayoutUITests/testTabsSwitchAtEveryPointOfEachTab \
@@ -1049,6 +1104,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           xcrun xcresulttool export attachments --path build/ui/frame.xcresult --output-path build/ui/screenshots || echo "export failed"
+          xcrun xcresulttool export attachments --path build/ui/frame-dark.xcresult --output-path build/ui/screenshots-dark || echo "export failed"
           ls -la build/ui/screenshots || true
           cat build/ui/screenshots/manifest.json 2>/dev/null || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

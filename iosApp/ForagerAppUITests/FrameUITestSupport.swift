@@ -68,12 +68,27 @@ extension XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: x, dy: y))
     }
 
-    /// Several real touch points across an element's own bounds: its centre and four points 4 pt in from its corners.
-    func samplePoints(_ frame: CGRect) -> [CGPoint] {
+    /// Several real touch points across an element's own bounds: its centre and four points 4 pt in from its corners. A
+    /// point outside the display's rounded corners is left out: no finger can touch it (the first run touched one,
+    /// a tab's corner 4 pt from the screen's edge, inside the display's corner curve).
+    func samplePoints(_ frame: CGRect, window: CGRect) -> [CGPoint] {
         let i: CGFloat = 4
-        return [CGPoint(x: frame.midX, y: frame.midY),
-                CGPoint(x: frame.minX + i, y: frame.minY + i), CGPoint(x: frame.maxX - i, y: frame.minY + i),
-                CGPoint(x: frame.minX + i, y: frame.maxY - i), CGPoint(x: frame.maxX - i, y: frame.maxY - i)]
+        let all = [CGPoint(x: frame.midX, y: frame.midY),
+                   CGPoint(x: frame.minX + i, y: frame.minY + i), CGPoint(x: frame.maxX - i, y: frame.minY + i),
+                   CGPoint(x: frame.minX + i, y: frame.maxY - i), CGPoint(x: frame.maxX - i, y: frame.maxY - i)]
+        return all.filter { onDisplay($0, window) }
+    }
+
+    /// Whether [p] is on the display, inside its rounded corners. The radius is the larger of UIKit's own figure for this
+    /// screen (a private key, test code only) and 62 pt; iPhone corners are not circles, and a 55 pt circle kept the
+    /// Tools tab's corner point (398, 836), which no touch reached (run 47498946204).
+    func onDisplay(_ p: CGPoint, _ window: CGRect) -> Bool {
+        let read = UIScreen.main.value(forKey: "_displayCornerRadius") as? CGFloat
+        let r = max(read ?? 0, 62)
+        print("FRAME-UI-TEST: display corner radius read \(read.map { "\($0)" } ?? "none"), used \(r)")
+        let cx = min(max(p.x, window.minX + r), window.maxX - r)
+        let cy = min(max(p.y, window.minY + r), window.maxY - r)
+        return hypot(p.x - cx, p.y - cy) <= r
     }
 
     func tap(_ app: XCUIApplication, at p: CGPoint) {
