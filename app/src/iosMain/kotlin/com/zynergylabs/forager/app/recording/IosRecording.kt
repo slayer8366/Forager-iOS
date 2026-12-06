@@ -5,6 +5,7 @@ import com.zynergylabs.forager.app.data.ForagerRepositories
 import com.zynergylabs.forager.app.domain.CurrentTimeProvider
 import com.zynergylabs.forager.app.domain.ElapsedRealtimeClock
 import com.zynergylabs.forager.app.domain.EndTrackUseCase
+import com.zynergylabs.forager.app.domain.LocationFix
 import com.zynergylabs.forager.app.domain.LocationTracker
 import com.zynergylabs.forager.app.domain.PressureProvider
 import com.zynergylabs.forager.app.domain.RecordTrackPointsUseCase
@@ -21,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -60,7 +62,7 @@ class IosRecording internal constructor(
     constructor(repositories: ForagerRepositories) : this(
         repositories = repositories,
         locationTracker = IosLocationTracker(),
-        pressureProvider = NoBarometer,
+        pressureProvider = IosBarometer,
         elapsedRealtime = systemUptimeClock,
         currentTime = { (NSDate().timeIntervalSince1970 * 1_000.0).toLong() },
         idGenerator = { NSUUID().UUIDString },
@@ -87,6 +89,12 @@ class IosRecording internal constructor(
      * a screen reading `null` after a stop may reload the ended track.
      */
     val recordingTrackId: StateFlow<String?> = recordingTrack.asStateFlow()
+
+    /**
+     * The raw fixes the running recording's session receives, and nothing between recordings (the planner, RECORD -319):
+     * the one position source the frame's dot and the way back read while recording. See [IosRecordingWatches.fixes].
+     */
+    val fixes: SharedFlow<LocationFix.Update> = watches.fixes
 
     /** The session's log, with the one line that is not true on iOS reworded (RECORD -311). */
     private val sessionLog = IosWordedRecordingLog(log)
