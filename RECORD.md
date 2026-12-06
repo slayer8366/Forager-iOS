@@ -9692,3 +9692,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - **One position source during a recording.** While a recording runs, the recording holder publishes the fixes its session receives (a `SharedFlow<LocationFix.Update>` on `IosRecording`, fed from K's listener, K's file); the frame's dot (`usePositionFixes`) and J's way back both read that one flow, so the dot, the line and the distance come from the same fixes. With no recording, the frame's own foreground fixes feed the dot. J wires the two consumers.
 - **Launch.** `MainViewController()` (the frame coder's file) captures the process start time once at launch and calls `IosAlerts.shared.installAtLaunch()` first; J's abandoned-track sweep reads that start time from the frame's screen-state holder.
 **Notes:** Written by the planner session by hand. Next free ID -320.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-320
+**Timestamp:** 2026-12-06T02:26:06Z
+**Continues:** 2026-10-28-319
+**Title:** More in parallel: the privacy manifest, step 2's design, and step 2's watches into `:shared`
+**The owner's words, 2026-12-05, verbatim:** "Use as many coders as you need and don't worry about session limits".
+**The planner's reading:** start what is already ruled or required: the privacy manifest (a release item, -315, -318); the designer's step-2 proposal (-244's order; -313, -317); on Forager, the sundown and Back-by watches into `:shared` (Forager RECORD -2301, from -317). Still waiting on the owner: A2-3's tile-server variable.
+**Dispatches:** `docs/dispatches/2026-12-05-privacy-manifest-ios.md`, `docs/dispatches/2026-12-05-design-step2-ios.md`.
+**Notes:** Written by the planner session by hand. Next free ID -321.
