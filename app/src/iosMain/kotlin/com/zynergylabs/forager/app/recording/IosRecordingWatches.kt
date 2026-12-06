@@ -2,10 +2,16 @@ package com.zynergylabs.forager.app.recording
 
 import com.zynergylabs.forager.app.alert.IosAlertDelivery
 import com.zynergylabs.forager.app.domain.FixProvider
+import com.zynergylabs.forager.app.domain.LocationFix
 import com.zynergylabs.forager.app.domain.RecordingFixListener
 import com.zynergylabs.forager.app.domain.ReturnWatch
 import com.zynergylabs.forager.app.domain.model.TrackPoint
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
+import kotlin.concurrent.Volatile
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /**
  * The iOS recording's [RecordingFixListener], as Android's `RecordingWatches` (dispatch 2026-12-05-off-track-alert-ios;
@@ -17,14 +23,34 @@ import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
  * ([recordingLineOnKeptPoint]) is the screen's, not the alert's.
  *
  * [begin] and [end] are the service's calls around a recording (`TrackRecordingService.kt:181`, `:324` to `:331`): the
- * holder calls [begin] before the session's jobs launch and [end] after its stop has flushed.
+ * holder calls [begin] before the session's jobs launch and [end] once the job is joined, before the flush.
+ *
+ * [fixes] (the planner, RECORD -319): every raw fix the session hands this listener, between [begin] and [end], as the
+ * [LocationFix.Update] it came from, so the frame's dot and the way back read one source during a recording.
  */
 class IosRecordingWatches(
     val returnWatch: ReturnWatch,
     private val delivery: IosAlertDelivery,
 ) : RecordingFixListener {
 
-    fun begin(trackId: String, mode: TrackRecordingMode) = returnWatch.begin(trackId, mode)
+    private val publishedFixes = MutableSharedFlow<LocationFix.Update>(
+        extraBufferCapacity = FIX_BUFFER,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    @Volatile private var publishing = false
+
+    /**
+     * The recording's raw fixes, as the session receives them, while a recording runs (RECORD -319). No replay: a
+     * collector that starts late, or after the recording, is never handed an old fix as if it were now; the next one
+     * comes within about a second. A slow collector loses the oldest, never blocks the session.
+     */
+    val fixes: SharedFlow<LocationFix.Update> = publishedFixes.asSharedFlow()
+
+    fun begin(trackId: String, mode: TrackRecordingMode) {
+        returnWatch.begin(trackId, mode)
+        publishing = true
+    }
 
     /**
      * Ends the watch for [trackId] and takes its off-track alert down (RECORD -801: a recording that has ended has no
@@ -32,11 +58,16 @@ class IosRecordingWatches(
      */
     fun end(trackId: String) {
         val wasFor = returnWatch.state.value.trackId == trackId
+        if (wasFor) publishing = false
         returnWatch.end(trackId)
         if (wasFor) delivery.removeRecordingAlerts()
     }
 
-    override fun returnOnFix(point: TrackPoint, provider: FixProvider) = returnWatch.onFix(point, provider)
+    /** Published first, so a return watch that throws (the session logs and drops it) does not cost the dot its fix. */
+    override fun returnOnFix(point: TrackPoint, provider: FixProvider) {
+        // T stub: nothing published
+        returnWatch.onFix(point, provider)
+    }
 
     override fun returnOnKeptPoint(point: TrackPoint) = returnWatch.onKeptPoint(point)
 
@@ -50,3 +81,18 @@ class IosRecordingWatches(
 
     override fun recordingLineOnKeptPoint(trackId: String, point: TrackPoint) = Unit
 }
+
+/** Room for a collector to fall behind by, in fixes (about a second each), before the oldest is dropped. */
+private const val FIX_BUFFER = 64
+
+/** The inverse of the shared `LocationFix.Update.toTrackPoint()`, which carries every field of the update across. */
+private fun TrackPoint.toUpdate(provider: FixProvider) = LocationFix.Update(
+    lat = lat,
+    lng = lng,
+    altitude = altitude,
+    accuracyMeters = accuracyMeters,
+    timestampEpochMillis = timestampEpochMillis,
+    provider = provider,
+    speedMetersPerSecond = speedMetersPerSecond,
+    speedAccuracyMetersPerSecond = speedAccuracyMetersPerSecond,
+)

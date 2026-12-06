@@ -342,7 +342,8 @@ jobs:
             com.zynergylabs.forager.app.alert.IosOffTrackAlertTest \
             com.zynergylabs.forager.app.alert.IosNotificationFactsTest \
             com.zynergylabs.forager.app.alert.IosForegroundAlertTest \
-            com.zynergylabs.forager.app.recording.IosRecordingAlertTest
+            com.zynergylabs.forager.app.recording.IosRecordingAlertTest \
+            com.zynergylabs.forager.app.recording.IosRecordingFixesTest
       # H (RECORD -291, -295): the holder's gate lines from the XML: the database folder and every file in it, by name; the
       # backup exclusion as read back (each file's own key and the folder's); the protection class only as a record that the
       # class-C call succeeded, since the simulator cannot read the class back (the URL value printed is constant there, not
