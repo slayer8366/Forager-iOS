@@ -2,6 +2,7 @@ package com.zynergylabs.forager.app.alert
 
 import com.zynergylabs.forager.app.domain.BackByChoice
 import platform.Foundation.NSCalendar
+import platform.Foundation.NSCalendarIdentifierGregorian
 import platform.Foundation.NSCalendarUnitDay
 import platform.Foundation.NSCalendarUnitMonth
 import platform.Foundation.NSCalendarUnitYear
@@ -50,7 +51,8 @@ fun iosBackByAtFor(
 }
 
 /** The calendar "Pick a time" computes on: Gregorian, in [phoneCalendar]'s time zone. */
-fun backByCalendarFor(phoneCalendar: NSCalendar): NSCalendar = phoneCalendar // T stub: S2 not yet fixed
+fun backByCalendarFor(phoneCalendar: NSCalendar): NSCalendar =
+    checkNotNull(NSCalendar(calendarIdentifier = checkNotNull(NSCalendarIdentifierGregorian))).apply { timeZone = phoneCalendar.timeZone }
 
 private fun clockTimeOn(calendar: NSCalendar, date: NSDateComponents, choice: BackByChoice.AtTime): Long {
     val at = NSDateComponents().apply {

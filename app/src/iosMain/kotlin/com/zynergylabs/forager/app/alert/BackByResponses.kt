@@ -19,7 +19,7 @@ data class BackByTap(val trackId: String, val backByAtEpochMillis: Long)
  *
  * - **With the recording running for that track:** as Android's `onBackByAction`, "I'm back" ends the reminder
  *   (`BackByWatch.imBack`, which cancels the scheduled one) and "+30 min" moves it to now plus 30 minutes (`later`, which
- *   schedules again; `set`, when the reminder had already ended, so the watch and its line know the new time).
+ *   schedules again); with no reminder set for it, neither changes anything (-329: "As Android (Recommended)").
  * - **With no recording running** (Forager was closed and the scheduled notification arrived; RECORD -327, B: "Reschedule
  *   30 min (Recommended)"): "+30 min" schedules another Back by in 30 minutes for the same track; "I'm back" cancels the
  *   pending one.
@@ -66,7 +66,8 @@ class BackByResponses(
     /** "I'm back", from the notification or the sheet. */
     fun imBack(trackId: String) {
         when (val running = recordingTrackId()) {
-            trackId -> if (watch.shown.value?.trackId == trackId) watch.imBack(trackId) else wakeUps.cancel(WakeUpAlarm.BACK_BY)
+            // As Android: the watch ends a reminder set for this track, and does nothing when none is (BackByWatch.endBy).
+            trackId -> watch.imBack(trackId)
             null -> wakeUps.cancel(WakeUpAlarm.BACK_BY)
             else -> log("\"I'm back\" for '$trackId' while '$running' is recording; nothing changed.")
         }
@@ -76,7 +77,9 @@ class BackByResponses(
     /** "+30 min", from the notification or the sheet. */
     fun later(trackId: String) {
         when (val running = recordingTrackId()) {
-            trackId -> if (watch.shown.value?.trackId == trackId) watch.later(trackId) else watch.set(trackId, clock.nowEpochMillis() + BACK_BY_LATER_MILLIS)
+            // As Android (the K review's S1; RECORD -329, "As Android (Recommended)"): the watch moves a reminder set for this
+            // track, and changes nothing when none is (BackByWatch.later), so an ended reminder is not switched back on.
+            trackId -> watch.later(trackId)
             null -> wakeUps.scheduleBackBy(trackId, clock.nowEpochMillis() + BACK_BY_LATER_MILLIS)
             else -> log("\"+30 min\" for '$trackId' while '$running' is recording; nothing changed.")
         }
