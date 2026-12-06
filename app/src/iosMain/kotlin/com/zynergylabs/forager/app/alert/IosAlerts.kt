@@ -3,6 +3,7 @@ package com.zynergylabs.forager.app.alert
 import com.zynergylabs.forager.app.domain.ComputeReturnToStartUseCase
 import com.zynergylabs.forager.app.domain.ReturnWatch
 import com.zynergylabs.forager.app.recording.IosRecordingWatches
+import platform.Foundation.NSLock
 
 /**
  * K's holder, as Android's `AppContainer` holds the return watch (`AppContainer.kt:465` to `:474`): one [ReturnWatch] for
@@ -26,11 +27,26 @@ class IosAlerts(
     /** The centre's delegate, kept here because the centre holds it weakly (O2, RECORD -317). */
     val presenter = ForegroundAlertPresenter()
 
+    private val installLock = NSLock()
+    private var installed = false
+
     /**
-     * Once, at the app's start, before it finishes launching: the delegate that shows the off-track alert with Forager on
-     * screen, and the clear of an alert a closed recording left (report section 3.2). Called from `MainViewController()`.
+     * Once per process, at the app's start: the delegate that shows the off-track alert with Forager on screen, and the
+     * clear of an alert a closed recording left (report sections 3.2 and 4). Called from `MainViewController()`, which
+     * SwiftUI may call again when it rebuilds the view controller; a later call does nothing, so it can neither set the
+     * delegate twice nor take down a live off-track alert in the middle of a recording (the review's S1), and says so.
      */
     fun installAtLaunch() {
+        installLock.lock()
+        val first = try {
+            !installed.also { installed = true }
+        } finally {
+            installLock.unlock()
+        }
+        if (!first) {
+            log("installAtLaunch called again; the delegate and the launch clear were done at the first call, nothing done.")
+            return
+        }
         center.setDelegate(presenter)
         clearLeftAlerts()
     }

@@ -21,10 +21,11 @@ const val OFF_TRACK_NOTIFICATION_BODY = "You're far from the trail and your trac
  * active, "Ordinary" (the owner, RECORD -305 answer 6), and no trigger, so it is delivered at once, with the screen off
  * too, while the recording keeps the app running.
  *
- * Not built, each logged when it arrives and posting nothing (report 1.5): an alert overriding silence (on Android the
- * sundown and Back-by alerts; on an iPhone only a Critical alert passes the silent switch, O1), and the sundown and
- * Back-by kinds, which have no iOS watch. No haptic and nothing with Forager in front (O2, O3). Delivery is
- * fire-and-forget, as `AlertDelivery.deliver`; a refusal from the centre is logged.
+ * Refused, each in its own logged words and posting nothing (report 1.5 and 4): the sundown and Back-by kinds, not built
+ * on iOS until step 2 (RECORD -317, O1); and an off-track alert asking to override silence, since on an iPhone only a
+ * Critical alert passes the silent switch and the off-track alert is ruled ordinary. No app haptic (O3). With Forager on
+ * screen the banner and sound are [ForegroundAlertPresenter]'s (O2). Delivery is fire-and-forget, as
+ * `AlertDelivery.deliver`; a refusal from the centre is logged.
  */
 class IosAlertDelivery(
     private val center: NotificationCenterPort,
@@ -32,8 +33,15 @@ class IosAlertDelivery(
 ) : AlertDelivery {
 
     override fun deliver(alert: Alert) {
-        if (alert.kind != AlertKind.OFF_TRACK || alert.overridesSilence) {
-            log("WARN the ${alert.kind} alert (overridesSilence=${alert.overridesSilence}) is not built on iOS; nothing posted.")
+        if (alert.kind != AlertKind.OFF_TRACK) {
+            // Sundown's three and Back by come with step 2 (the owner, RECORD -317, O1).
+            log("WARN the ${alert.kind} alert is not built on iOS (overridesSilence=${alert.overridesSilence}); nothing posted.")
+            return
+        }
+        if (alert.overridesSilence) {
+            // The off-track alert is built, as ordinary only (RECORD -305, -317); overriding silence would need a Critical
+            // alert, which nobody ruled for. The review's S2: refused in its own words, not called "not built".
+            log("WARN an off-track alert asked to override silence; iOS posts it as ordinary only, so nothing posted.")
             return
         }
         center.add(offTrackNotificationRequest()) { error ->
