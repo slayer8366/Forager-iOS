@@ -9747,3 +9747,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - **N3 (Back by set with notifications off; button W1 "Settings"):** "Notifications are off for Forager, so your Back by alert won't reach you. Turn them on in Settings."
 **Consequence:** J's W6 and W7 (built from -306) take these words; still open: the polar-night line.
 **Notes:** Written by the planner session by hand. Next free ID -324.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-324
+**Timestamp:** 2026-12-06T04:54:19Z
+**Continues:** 2026-10-28-317, 2026-10-28-319
+**Title:** K reviewed, nothing blocking; the owner: fix S1 and S2, then merge
+**Built (since -317):** the O2 banner (a219e17 T, 7103550 C, plant 8afbda6); the barometer merge 7e76cb0 (green on all three: 47505771845, 47505771846, 47505771855); -319's feed `IosRecording.fixes` (T b126996 app 47598000191 red; C a4492f2 app 47598437370 green, 71 tests; shared 47598000165 green; plant f8e5978 app 47598439661 red on attempt 2); 452b240 report. Verified by the planner from CI.
+**The review:** `docs/audits/2026-12-05-off-track-alert-ios-review.md` on `review-off-track-alert`, ca7f4f1, a different model. Blocking none; every ruling met (Active level, banner/sound/list for off-track only, no haptics, no Focus, Android's clearing, title and body equal Android's). S1: `installAtLaunch()` clears the off-track alert on every call; a rebuilt view controller could delete a live alert mid-recording. S2: an unbuilt kind and an `overridesSilence` alert share one drop. Notes N1 to N7 (N2: step 2's tap handler needs the delegate set in the App's `init()`); M1: nothing calls `installAtLaunch()` yet.
+**The owner's words, 2026-12-05, verbatim choice:** **"Fix S1, S2, then merge (Recommended)"** (rejected: "Fix S1 only, merge", "Merge now"). The planner's guard for S1: once per process.
+**Notes:** Written by the planner session by hand. Next free ID -325.
