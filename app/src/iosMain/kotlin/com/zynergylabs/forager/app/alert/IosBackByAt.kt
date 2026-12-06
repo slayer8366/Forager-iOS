@@ -2,28 +2,23 @@ package com.zynergylabs.forager.app.alert
 
 import com.zynergylabs.forager.app.domain.BackByChoice
 import platform.Foundation.NSCalendar
-import platform.Foundation.NSCalendarIdentifierGregorian
-import platform.Foundation.NSCalendarUnitDay
-import platform.Foundation.NSCalendarUnitMonth
-import platform.Foundation.NSCalendarUnitYear
 import platform.Foundation.NSDate
-import platform.Foundation.NSDateComponents
+import platform.Foundation.NSTimeZone
 import platform.Foundation.dateWithTimeIntervalSince1970
-import platform.Foundation.timeIntervalSince1970
 
 /**
- * The moment a Back by choice names on iPhone (Forager RECORD -2302: "Pick a time" stays in Android; the iPhone has its
- * own rule; report 1.3). Android's algorithm (`BackByAt.kt:13`, `backByAtFor`) on Foundation's calendar: "+1 h" to "+3 h"
- * count from now; a picked clock time is today's date at that hour and minute in [calendar]'s time zone, or the next day's
- * if that is not later than now, the way an alarm clock sets the next occurrence. The date is built from the calendar's
- * own components, so a picked 9:00 is 9:00 on the clock across a daylight-saving change. What Foundation does with a time
- * that does not exist (the spring-forward gap) or exists twice (the fall-back hour) is checked against Java's on the
- * simulator (`IosPickATimeTest`), not assumed.
+ * The moment a Back by choice names on iPhone, exactly as Android's `backByAtFor` names it (Forager 5ab4ed49f,
+ * `app/src/main/java/.../domain/BackByAt.kt:13`; Forager RECORD -2302; the owner, RECORD -332: "Fix iPhone to Android's").
+ * "+1 h" to "+3 h" count from now. A picked clock time:
  *
- * The K review's S2 (RECORD -329, "Fix S2, then merge (Recommended)"): the dates are built on [backByCalendarFor], a
- * Gregorian calendar in the phone's time zone, never on the person's own calendar, which may be Japanese, Buddhist,
- * Hebrew or another. [phoneCalendar] is read for its time zone only; its default follows a zone change while Forager
- * runs.
+ * 1. today's date (in the phone's time zone) at that hour and minute, resolved as Java's `ZonedDateTime.of` resolves a local
+ *    date-time: a time in a gap moves later by the length of the gap, a time that exists twice takes the earlier offset;
+ * 2. if that is not later than now, the same local date-time one day later (`plusDays(1)`: a 2:30 moved to 3:30 by a gap
+ *    stays 3:30), resolved preferring the offset it had.
+ *
+ * Done on the time zone's own offsets ([NSTimeZone.secondsFromGMTForDate]) and day arithmetic on local milliseconds, so no
+ * calendar of the person's is involved (the K review's S2). [phoneCalendar] is read for its time zone only; its default
+ * follows a zone change while Forager runs. Report `docs/audits/2026-12-05-step2-alerts-ios.md`, sections 3 and 4.
  */
 fun iosBackByAtFor(
     choice: BackByChoice,
@@ -32,35 +27,41 @@ fun iosBackByAtFor(
 ): Long = when (choice) {
     is BackByChoice.HoursFromNow -> nowEpochMillis + choice.hours * HOUR_MILLIS
     is BackByChoice.AtTime -> {
-        val calendar = backByCalendarFor(phoneCalendar)
-        val now = NSDate.dateWithTimeIntervalSince1970(nowEpochMillis / 1_000.0)
-        val today = calendar.components(NSCalendarUnitYear or NSCalendarUnitMonth or NSCalendarUnitDay, fromDate = now)
-        val todayAt = clockTimeOn(calendar, today, choice)
-        if (todayAt > nowEpochMillis) {
-            todayAt
+        val zone = phoneCalendar.timeZone
+        val todayLocal = (nowEpochMillis + offsetAt(zone, nowEpochMillis)).floorDiv(DAY_MILLIS) * DAY_MILLIS
+        val today = resolveLocal(zone, todayLocal + choice.hour * HOUR_MILLIS + choice.minute * MINUTE_MILLIS, preferredOffset = null)
+        if (today > nowEpochMillis) {
+            today
         } else {
-            // The next calendar day, found from today's date at noon so no daylight-saving midnight can move it.
-            val noon = NSDateComponents().apply {
-                year = today.year; month = today.month; day = today.day; hour = 12L
-            }
-            val tomorrowNoon = calendar.dateByAddingUnit(NSCalendarUnitDay, value = 1, toDate = checkNotNull(calendar.dateFromComponents(noon)), options = 0uL)
-            val tomorrow = calendar.components(NSCalendarUnitYear or NSCalendarUnitMonth or NSCalendarUnitDay, fromDate = checkNotNull(tomorrowNoon))
-            clockTimeOn(calendar, tomorrow, choice)
+            val todayOffset = offsetAt(zone, today)
+            resolveLocal(zone, today + todayOffset + DAY_MILLIS, preferredOffset = todayOffset)
         }
     }
 }
 
-/** The calendar "Pick a time" computes on: Gregorian, in [phoneCalendar]'s time zone. */
-fun backByCalendarFor(phoneCalendar: NSCalendar): NSCalendar =
-    checkNotNull(NSCalendar(calendarIdentifier = checkNotNull(NSCalendarIdentifierGregorian))).apply { timeZone = phoneCalendar.timeZone }
-
-private fun clockTimeOn(calendar: NSCalendar, date: NSDateComponents, choice: BackByChoice.AtTime): Long {
-    val at = NSDateComponents().apply {
-        year = date.year; month = date.month; day = date.day
-        hour = choice.hour.toLong(); minute = choice.minute.toLong(); second = 0L
+/**
+ * The instant of [localMillis] (a local date-time written as milliseconds, as if UTC) in [zone], as Java's
+ * `ZonedDateTime.ofLocal` resolves it: one valid offset, that one; two (a repeated time), [preferredOffset] if it is one of
+ * them, else the earlier (the offset before the change); none (a gap), the offset before the gap, which moves the time
+ * later by the gap's length.
+ */
+private fun resolveLocal(zone: NSTimeZone, localMillis: Long, preferredOffset: Long?): Long {
+    // Offset changes are hours apart at most; one well before and one well after this local time cover any change near it.
+    val before = offsetAt(zone, localMillis - SPAN_MILLIS)
+    val after = offsetAt(zone, localMillis + SPAN_MILLIS)
+    val valid = listOf(before, after).distinct().filter { offsetAt(zone, localMillis - it) == it }
+    val offset = when {
+        valid.size == 1 -> valid.single()
+        valid.size > 1 -> preferredOffset?.takeIf { it in valid } ?: before
+        else -> before
     }
-    val resolved = checkNotNull(calendar.dateFromComponents(at)) { "the calendar could not build $choice" }
-    return kotlin.math.round(resolved.timeIntervalSince1970 * 1_000.0).toLong()
+    return localMillis - offset
 }
 
-private const val HOUR_MILLIS = 60L * 60L * 1_000L
+private fun offsetAt(zone: NSTimeZone, epochMillis: Long): Long =
+    zone.secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(epochMillis / 1_000.0)) * 1_000L
+
+private const val MINUTE_MILLIS = 60L * 1_000L
+private const val HOUR_MILLIS = 60L * MINUTE_MILLIS
+private const val DAY_MILLIS = 24L * HOUR_MILLIS
+private const val SPAN_MILLIS = 26L * HOUR_MILLIS

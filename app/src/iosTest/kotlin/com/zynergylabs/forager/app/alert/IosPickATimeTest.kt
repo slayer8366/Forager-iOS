@@ -81,17 +81,10 @@ class IosPickATimeTest {
 
     private val notGregorian = listOf(NSCalendarIdentifierJapanese, NSCalendarIdentifierBuddhist, NSCalendarIdentifierHebrew, NSCalendarIdentifierIslamic)
 
-    /** The K review's S2 (RECORD -329): the rule computes on Gregorian in the phone's zone, whatever the phone's calendar. */
-    @Test
-    fun theRuleComputesOnAGregorianCalendarInThePhonesZoneWhateverThePhonesCalendar() {
-        for (identifier in notGregorian.map { checkNotNull(it) }) {
-            val used = backByCalendarFor(phoneCalendar(identifier))
-            println("STEP2 S2: a ${identifier} phone calendar computes on ${used.calendarIdentifier} in ${used.timeZone.name}")
-            assertEquals(NSCalendarIdentifierGregorian, used.calendarIdentifier, "for a $identifier phone")
-            assertEquals("America/Los_Angeles", used.timeZone.name, "the phone's zone, for a $identifier phone")
-        }
-    }
-
+    /**
+     * The K review's S2 (RECORD -329): since N6's fix (RECORD -332) the rule uses no calendar at all, only the phone
+     * calendar's time zone, so a non-Gregorian phone cannot change its answer; held here by behaviour.
+     */
     @Test
     fun aNonGregorianPhoneGetsAndroidsAnswers() {
         for (identifier in notGregorian.map { checkNotNull(it) }) {
