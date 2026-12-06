@@ -590,6 +590,15 @@ jobs:
           if [ "$rc" = 0 ]; then echo "OK: the colour check passed on after.png (E0218A, tolerance 8, threshold 0.98)"; exit 0; fi
           echo "FAIL: the colour check on after.png exited $rc (E0218A, tolerance 8, threshold 0.98)"
           exit 1
+      # RECORD -327: IosAlerts.installAtLaunch() runs from the Swift App's init() and again first in MainViewController(); the
+      # second call prints that it did nothing. Seeing that line in the launch's stdout shows both calls ran in this process.
+      - name: Both launch calls of IosAlerts.installAtLaunch ran, the second doing nothing (RECORD -327, gating)
+        run: |
+          OUT=build/a1-3/app-stdout.txt
+          n=$(grep -c '^IosAlerts: installAtLaunch called again' "$OUT" || true)
+          if [ "${n:-0}" -ge 1 ]; then echo "OK: $n 'installAtLaunch called again' line(s) in the launch's stdout"; exit 0; fi
+          echo "FAIL: no 'IosAlerts: installAtLaunch called again' line in $OUT: one of the two launch calls did not run"
+          exit 1
       # A2-1 (RECORD -225; docs/audits/2026-11-19-app-phase-a2/a2-1.md), after A1's gates so those run first and unchanged.
       # The app's own code must define _mln_c_version: the framework is static, so it reaches the app only through the
       # call in MapEngineLink.kt. In a Debug build Xcode may put the code in ForagerApp.debug.dylib; both files are read.
