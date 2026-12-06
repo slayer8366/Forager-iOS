@@ -65,7 +65,7 @@ class IosRecordingWatches(
 
     /** Published first, so a return watch that throws (the session logs and drops it) does not cost the dot its fix. */
     override fun returnOnFix(point: TrackPoint, provider: FixProvider) {
-        if (publishing) publishedFixes.tryEmit(point.toUpdate(provider))
+        publishedFixes.tryEmit(point.toUpdate(provider)) // PLANT: never merged, published outside begin and end
         returnWatch.onFix(point, provider)
     }
 
