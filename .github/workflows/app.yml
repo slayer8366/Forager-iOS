@@ -1010,6 +1010,7 @@ jobs:
   # 6): the XCUITest target ForagerAppUITests on a fresh iPhone 17 (iOS 26.2), every tap at screen coordinates. Location is
   # granted to the app before the run so the tests can inject fixes (XCUIDevice.location); the screenshots, light and dark,
   # are exported from the result bundle. Its own job, so the gates above are untouched. Simulator-checked only.
+  # Light and dark are two passes (RECORD -319's head): see their steps.
   app-ui:
     runs-on: macos-26 # arm64; not macos-latest, which moves
     timeout-minutes: 60
