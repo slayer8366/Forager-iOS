@@ -312,3 +312,18 @@ stay for sundown and Back by, as built); O2 / S1 **"As Android (Recommended)"**;
 - **N6 on the simulator** (printed): "now=1772989200000 pick 2:30: iPhone=1773048600000 Java=1773052200000 differ by 60
   min"; the other two inputs "same". Java gives 9 March 3:30 PDT; the iPhone rule gives 9 March 2:30 PDT. Not chosen;
   for the planner (section 3).
+
+## 4. N6 ruled: the iPhone gives Android's answer (written before the change)
+
+The owner (RECORD -332, as the planner sent it): **"Fix iPhone to Android's"**: the iPhone's "Pick a time" must give exactly
+what Android's `backByAtFor` gives, including 9 March 3:30 PDT for a picked 2:30 at 8 March 10:00 PDT. Java's rule, read and
+run (Temurin 21.0.13, tzdb 2026e; the edges below are Java's own output): today's date at the picked time, resolved as
+`ZonedDateTime.of` resolves it (a time in a gap moves later by the gap; a repeated time takes the earlier offset); if that
+is not after now, the same local date-time one day later (`plusDays(1)`, so a 2:30 moved to 3:30 stays 3:30), resolved
+preferring the offset it had. Fourteen cases, each with Java's result as the expected value, go into `IosPickATimeTest`:
+the three N6 inputs; a 2:30 picked before the gap on the gap day; a passed 3:30 on the gap day; the current minute the day
+before the gap; the fall-back day from the evening before, and from inside each of the two repeated hours before and after
+1:30; and London's gap from the evening before, London's gap day after the gap (a picked 1:30 gives 30 March 2:30 BST), and
+London's repeated hour. Predicted red against the code as it is in exactly two: N6's first input and London's gap day
+after the gap (both carry a gap-moved time into the next day). Then `iosBackByAtFor` resolves on the time zone's own
+offsets, as Java does; the plant puts back today's rule, predicted red in those two again.
