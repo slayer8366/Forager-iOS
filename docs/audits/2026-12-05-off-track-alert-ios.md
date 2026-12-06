@@ -388,3 +388,6 @@ reports a gap.
   (`IosNotificationFactsTest.kt:64-76`) is replaced by two: every unbuilt kind is logged as not built and posts nothing;
   the off-track alert with `overridesSilence = true` is logged as refused for overriding silence, not as "not built", and
   posts nothing. Predicted red against the code as it is in the second test (its line says "not built on iOS").
+- **A correction to the prediction, written after pushing 8d8e6cf and before its run finished.** The new unbuilt-kinds
+  test checks for "the SUNSET alert is not built on iOS"; the current line reads "the SUNSET alert (overridesSilence=true)
+  is not built on iOS", so that test will be red too. Predicted red in all three new tests, then, not two.
