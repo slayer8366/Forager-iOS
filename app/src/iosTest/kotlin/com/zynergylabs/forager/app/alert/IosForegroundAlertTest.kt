@@ -48,7 +48,7 @@ class IosForegroundAlertTest {
     fun aSecondLaunchCallSetsNothingAgainAndLeavesALiveOffTrackAlert() {
         val center = RecordingNotificationCenter()
         val logged = mutableListOf<String>()
-        val alerts = IosAlerts(center) { logged += it }
+        val alerts = IosAlerts(center, log = { logged += it })
         alerts.installAtLaunch()
         // A recording's live alert, posted after the launch (the walker strayed).
         alerts.delivery.deliver(Alert(kind = AlertKind.OFF_TRACK, overridesSilence = false))

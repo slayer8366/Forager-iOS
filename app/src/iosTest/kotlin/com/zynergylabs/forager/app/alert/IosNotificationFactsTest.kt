@@ -64,7 +64,7 @@ class IosNotificationFactsTest {
     fun anOffTrackAlertAskingToOverrideSilenceIsRefusedAsSuchAndNotCalledNotBuilt() {
         val center = RecordingNotificationCenter()
         val logged = mutableListOf<String>()
-        val delivery = IosAlertDelivery(center) { logged += it }
+        val delivery = IosAlertDelivery(center, log = { logged += it })
         delivery.deliver(Alert(kind = AlertKind.OFF_TRACK, overridesSilence = true))
         println("ALERT off-track overriding silence: $logged")
         assertEquals(0, center.added.size, "nothing posted")
