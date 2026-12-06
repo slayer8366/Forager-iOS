@@ -382,3 +382,42 @@ app's use beside MapLibre's; `origin/app` was still 9be619d at this section, so 
 
 **Not shown here:** the Release device archive App Store Connect scans; Xcode's privacy report; App Store Connect's
 acceptance. Simulator-checked.
+
+## 10. The review's S1 and S2 (RECORD -330): plan
+
+The review (`docs/audits/2026-12-06-privacy-manifest-ios-review.md` on `review-privacy-manifest`, 31ff8f1) found nothing
+blocking. The owner, verbatim (RECORD -330): **"Fix S1, S2, then merge (Recommended)"**.
+
+**Is MapLibre's HTTP stack already in the binary? Yes** (observed, the `privacy-manifest` artifact of app run 47626448284):
+`mln::HTTPFileSource` is defined in the app's code; it imports `NSURLSession`, `NSURLSessionConfiguration`, `NSURL`,
+`NSURLComponents`, `NSURLQueryItem` and Network.framework's `nw_path_monitor_*` (reachability). The URL-shaped strings in the
+app's code are 12 library constants: `https://demotiles.maplibre.org` (MapLibre Native's `tile_server_options` and MapLibre
+Compose's default), `pmtiles://` (MapLibre's pmtiles source), `http://www.unicode.org/copyright.html`, the W3C, IEC, Adobe XMP
+and SIL OFL namespaces, and two `youtrack.jetbrains.com` issue links in Kotlin's runtime. None is a request the app makes: the
+style is inline JSON with no sources. So a tripwire on "any HTTP in the binary" would always fire; it is made precise instead.
+
+**S1, the tripwire** (`tools/network-tripwire.py`, run in the manifest step), fails if:
+1. **The app's own sources** (`app/src/commonMain`, `app/src/iosMain`, `app/src/iosDatabase`, `iosApp/`, and the fetched
+   Forager `shared/src/commonMain` at the pin), outside comment lines, contain a URL scheme (`[a-z][a-z0-9+.-]*://`), an IPv4
+   literal, or a networking API name: `NSURLSession`, `URLSession`, `NSURLConnection`, `NSURLRequest`, `CFNetwork`, `CFStream`,
+   `platform.Network`, `nw_connection`, `nw_endpoint`, `NSStream`, `ktor`, `HttpClient`, `java.net`, `okhttp`, `WebSocket`,
+   `BaseStyle.Uri`, `getaddrinfo`, `socket(`.
+2. **The app's binary** carries a URL-shaped string (`scheme://…`) outside the recorded list above, or imports a networking
+   symbol (`_OBJC_CLASS_$_NS(URL|Stream|Net|Host)…`, `_nw_…`, `_CF(Network|HTTP|Stream|Socket|Host)…`, `getaddrinfo`,
+   `socket`, `connect`, `gethostbyname`, `send`/`recv`/`sendto`/`recvfrom`/`bind`/`listen`/`accept`) outside the recorded list.
+Controls: a source copy with a tile URL added, a strings copy with a new URL, an nm copy with `_nw_connection_create`, each
+refused. When A2-3 sets a tile server, this fails by design, and the collected-data judgement comes back to the owner then.
+
+**S2, the Release device build:** a new `app-release-device` job builds the app with `-configuration Release -sdk iphoneos
+-destination generic/platform=iOS`, unsigned (`CODE_SIGNING_ALLOWED=NO`), so the Kotlin framework is linked in release mode
+for `iosArm64` and stripped by the same script; the checker, the disk-space count, the tripwire and the SQLite binding check
+(every undefined `_sqlite3_` name bound `(from libsqlite3)`, none defined) run on its executable; the tbd gate is run against
+the device SDK's `libsqlite3.tbd` (`xcrun --sdk iphoneos`). Not an archive and not signed: App Store Connect's own scan is
+still unseen.
+
+**Also:** the "reason changed" control now replaces the whole reasons array (`plutil -replace … -json '["8FFB.1"]'`), so it
+tests a swapped reason, not an extra one (the review's N10); the manifest comment's "stat, fstat and lstat" becomes "stat and
+fstat" (N7; `lstat` was SQLite's).
+
+**Fallback (the owner, RECORD -330):** if App Store Connect ever rejects the manifest for a missing disk-space entry, the
+fallback is E174.1 plus Apple's new-reason request form (section 4, option 1).
