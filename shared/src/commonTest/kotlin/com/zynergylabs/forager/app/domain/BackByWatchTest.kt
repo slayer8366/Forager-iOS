@@ -304,7 +304,7 @@ class BackByWatchTest {
         partial.begin("t1")
         partial.set("t1", start)
         runBlocking { partial.tick() }
-        assertTrue(logged.toString(), logged.any { it.contains("only partly delivered") && it.contains("POST_NOTIFICATIONS denied") })
+        assertTrue(logged.any { it.contains("only partly delivered") && it.contains("POST_NOTIFICATIONS denied") }, logged.toString())
     }
 
     /**

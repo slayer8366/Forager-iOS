@@ -36,7 +36,7 @@ class ComputeSundownCountdownUseCaseTest {
         assertEquals(londonSunset.toDouble(), known.sunsetAtEpochMillis.toDouble(), 60_000.0, "sunset")
         assertEquals(
             known.sunsetAtEpochMillis - oneHour, known.turnaroundAtEpochMillis,
-        , "turnaround is sunset minus the margin")
+        "turnaround is sunset minus the margin")
         // Relative to the sunset this class computed, not to the Open-Meteo fixture: the two
         // agree to within seconds, and asserting against the fixture would be asserting that the
         // bisection reproduces another implementation exactly, which is not the claim.
@@ -67,7 +67,7 @@ class ComputeSundownCountdownUseCaseTest {
         val known = computeSundownCountdown(now, london, now, oneHour) as SundownCountdown.Known
         assertTrue(
             known.millisUntilSunset > 0,
-        , "the reported sunset must be ahead of now, not the one just missed")
+        "the reported sunset must be ahead of now, not the one just missed")
     }
 
     @Test
@@ -82,12 +82,12 @@ class ComputeSundownCountdownUseCaseTest {
         assertEquals(
             SundownCountdown.SunDoesNotSet,
             computeSundownCountdown(midsummerNoon, tromso, midsummerNoon, oneHour),
-        , "Tromso at midsummer: the sun does not set")
+        "Tromso at midsummer: the sun does not set")
         val midwinterNoon = utcMillis(2026, 12, 21, 12)
         assertEquals(
             SundownCountdown.SunStaysDown,
             computeSundownCountdown(midwinterNoon, tromso, midwinterNoon, oneHour),
-        , "Tromso in polar night: the sun stays down")
+        "Tromso in polar night: the sun stays down")
     }
 
     @Test
