@@ -311,3 +311,83 @@ it). Never merged.
 - **Not testable on the simulator:** the presenter's `willPresent` method itself. It needs a `UNUserNotificationCenter`,
   which a test executable without an app bundle cannot get, and a `UNNotification`, which has no public constructor. The
   method is one line that hands the tested function's result to the completion handler.
+
+### 3.3 O2 built, the barometer merged, and the recording's one position source (written after the build)
+
+**O2, the banner with Forager on screen.**
+- a219e17, T: the presenter, the options and the launch call as stubs; `IosForegroundAlertTest` gated. App 47501593411
+  red, 54 simulator tests, 2 failed: `banner, sound and list, and nothing else. Expected <26>, actual <0>` and `the
+  delegate set once. Expected <1>, actual <0>`. **A prediction error:** 3.2 and the commit said all three would fail. The
+  third, "any other notification gets nothing", expects nothing, and the stub gives nothing, so it passed. A stub cannot
+  make it red; it is held by the plant only in the sense that the plant leaves it green. Shared 47501593415 success.
+- 7103550, C: banner, sound and list (26) for `forager.off-track`, none for anything else; `installAtLaunch()` sets the
+  delegate and clears a left alert. Its own app run 47504865736 was cancelled when the merge below superseded it; C is
+  green as part of 7e76cb0.
+- Plant 8afbda6 (the options without sound; the earlier level plant taken back out): app 47504867812 red as predicted,
+  54 tests, 1 failed, `Expected <26>, actual <24>`, in
+  `theOffTrackAlertShowsAsABannerWithSoundAndStaysInTheListWithForagerOnScreen` only.
+
+**The barometer merged.** 7e76cb0 merges `app` at 3df98a6 (RECORD -318). `IosRecording.kt` took their `IosBarometer`
+without a conflict (their line and the swap's are apart). `app.yml` conflicted and was resolved as the union: both branch
+lists, both sets of gated classes, both print steps. The merge commit's message carries git's "# Conflicts" lines above
+its trailer; left, since amending needs a force push. Green on all three workflows: app 47505771845 (69 simulator tests,
+0 failed: the 54 above and the barometer's IosPressureProviderTest 12 and IosPressureProviderGuardTest 3), shared
+47505771846, brouter 47505771855 (it ran because the merge brought a `brouter.yml` change from `app`).
+
+**The recording's one position source (the planner, RECORD -319).** "While a recording runs, the recording holder
+publishes the fixes its session receives (a `SharedFlow<LocationFix.Update>` on `IosRecording`, fed from K's listener)."
+- Built: `IosRecordingWatches.fixes`, exposed as `IosRecording.fixes`. `returnOnFix` publishes each raw fix as the
+  `LocationFix.Update` it came from (the shared `toTrackPoint()` carries every field of an update, so the reverse is
+  exact) with the provider the session passed, then hands it to `ReturnWatch`. Published only between `begin` and the
+  `end` for the watch's own track.
+- Decided beyond the ruling's words: no replay, so a collector that starts late or after a recording is never handed an
+  old fix as current (the next comes within about a second); a buffer of 64 that drops the oldest, so a slow collector
+  never holds up the session; published before `ReturnWatch`, so a watch that throws does not cost the dot its fix.
+- b126996, T (publishing stubbed): app 47598000191 red as predicted, 71 tests, 2 failed, both
+  `IosRecordingFixesTest` tests timing out waiting for fixes that never came. Shared 47598000165 success.
+- a4492f2, C, and the plant f8e5978 (publishing outside `begin` and `end`; the O2 plant taken back out; predicted red
+  only in the listener test, with fixes 1 and 5 also published, the holder test green because no fix reaches the
+  listener once the session's job is cancelled): results in 3.4.
+
+### 3.4 The position source's results
+
+- a4492f2, C: app 47598437370 **success**, all four jobs. 71 simulator tests, 0 failed: the 69 of 3.3 and
+  `IosRecordingFixesTest` 2. FIXES lines: the listener `[20000:CORE_LOCATION, 30000:CORE_LOCATION_COARSE,
+  40000:CORE_LOCATION]` (fixes 2 to 4; none before `begin`, none after the `end`); the holder `[0.001,10000,CORE_LOCATION,4.0,
+  0.002,20000,CORE_LOCATION,4.0, 0.003,30000,CORE_LOCATION,4.0]` and nothing after its stop.
+- Shared on the head's code: 47598000165 on b126996, **success** (shared-linux, shared-ios). a4492f2 changes only
+  `app/src/iosMain/.../recording/IosRecordingWatches.kt`, which no shared trigger path names, so shared did not run on it.
+  brouter did not run on b126996 or a4492f2 (only `app/src/**`, `app.yml` and `docs/**` changed, all outside its
+  paths); its last run on this branch is 47505771855 on 7e76cb0, success.
+- The plant f8e5978: app 47598439661. Attempt 1's app-framework failed outside the code: `fatal: could not read Username
+  for 'https://github.com'` while `:shared:fetchForagerShared` fetched Forager at the pin (GitHub's API was unreachable
+  from here at the same time); failed jobs rerun once. Attempt 2 (job 145946999779) **red as predicted**: 71 tests, 1
+  failed, `theListenerPublishesEachRawFixBetweenBeginAndEndAndNoneOutside`, with the listener's fixes
+  `[10000, 20000, 30000, 40000, 50000]`: fixes 1 and 5, before `begin` and after the `end`, also published. The holder test
+  green, as predicted.
+- Not shown on the simulator: J's way back and the frame's dot reading this flow (J wires both, RECORD -319); a real
+  iPhone's fix rate and whether a collector keeps up with it.
+
+## 4. The review's S1 and S2 (written before the change)
+
+The review: `docs/audits/2026-12-05-off-track-alert-ios-review.md` on `review-off-track-alert` (ca7f4f1), nothing
+blocking. The owner (RECORD -324, verbatim): "Fix S1, S2, then merge (Recommended)". `app` has not moved since 3df98a6,
+which this branch already holds, so there is nothing to merge first. N3 (no replay on `fixes`) stays as built unless J
+reports a gap.
+
+- **S1.** `installAtLaunch()` would clear a live off-track alert, and set the delegate again, every time SwiftUI rebuilds
+  the view controller that calls it. Fix, the planner's guard: a once-per-process flag in `IosAlerts`. The first call sets
+  the delegate and clears; any later call does neither and logs that it did nothing. `IosAlerts.shared` is the process's
+  one instance, so once per instance is once per process; a test's own `IosAlerts` starts fresh.
+  Test (`IosForegroundAlertTest`): install, post a live off-track alert, install again; the delegate is set once, the
+  clear ran once, the live alert's request is not removed, and the second call's log line is there. Predicted red against
+  the code as it is (a second delegate, a second clear). Plant: the flag removed, predicted red in that test only.
+- **S2.** The drop in `IosAlertDelivery.deliver` becomes two cases with their own words: a kind not built on iOS
+  (sundown's three and Back by, which come with step 2, -317 O1), and an off-track alert asking to override silence, which
+  is built but posted only as ordinary (-305, -317), so it is refused, not called "not built". The mixed test
+  (`IosNotificationFactsTest.kt:64-76`) is replaced by two: every unbuilt kind is logged as not built and posts nothing;
+  the off-track alert with `overridesSilence = true` is logged as refused for overriding silence, not as "not built", and
+  posts nothing. Predicted red against the code as it is in the second test (its line says "not built on iOS").
+- **A correction to the prediction, written after pushing 8d8e6cf and before its run finished.** The new unbuilt-kinds
+  test checks for "the SUNSET alert is not built on iOS"; the current line reads "the SUNSET alert (overridesSilence=true)
+  is not built on iOS", so that test will be red too. Predicted red in all three new tests, then, not two.
