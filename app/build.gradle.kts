@@ -39,7 +39,7 @@ kotlin {
             dependencies {
                 // Room's native driver over iOS's own libsqlite3 (the owner: "Switch to iOS's SQLite", RECORD -322, superseding
                 // -272's bundled SQLite). The app links -lsqlite3 (iosApp/project.yml); no SQLite is compiled into the app.
-                implementation(libs.sqlite.framework)
+                implementation(libs.sqlite.bundled) // PLANT
                 // The Core Location wrapper's flow (dispatch 2026-12-03-location-adapter-ios): named, as :shared names it,
                 // rather than reached through Compose.
                 implementation(libs.coroutines.core)

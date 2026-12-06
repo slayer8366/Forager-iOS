@@ -2,7 +2,7 @@ package com.zynergylabs.forager.app.data.local
 
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
-import androidx.sqlite.driver.NativeSQLiteDriver
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
@@ -18,6 +18,6 @@ import kotlinx.coroutines.IO
  */
 fun foragerDatabaseBuilder(path: String): RoomDatabase.Builder<ForagerDatabase> =
     Room.databaseBuilder<ForagerDatabase>(name = path, factory = { ForagerDatabaseConstructor.initialize() })
-        .setDriver(NativeSQLiteDriver())
+        .setDriver(BundledSQLiteDriver()) // PLANT (RECORD -322): the bundled driver put back
         .setQueryCoroutineContext(Dispatchers.IO)
         .addMigrations(*ForagerDatabase.ALL_MIGRATIONS)

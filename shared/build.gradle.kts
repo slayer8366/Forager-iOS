@@ -249,6 +249,7 @@ kotlin {
             kotlin.srcDir(jvmAndIosTest)
             dependencies {
                 implementation(libs.sqlite.framework)
+                implementation(libs.sqlite.bundled) // PLANT
             }
         }
         jvmTest {
