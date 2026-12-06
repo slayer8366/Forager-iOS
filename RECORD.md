@@ -9731,3 +9731,19 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-05, verbatim choice:** **"Switch to iOS's SQLite"** (asked with the note that it reverses -272 and its checks; rejected: "Declare E174.1 + ask Apple", "Only ask Apple").
 **What it means (the planner's reading):** Room on iOS uses the system SQLite (`-lsqlite3`, androidx's native driver) instead of the bundled one; MapLibre's copy stays stripped (-273's gated step) so the app still holds one SQLite, now the system's; every gate and test that names the bundled engine or its version is revisited, none loosened; the Android-made fixture still reads back on the simulator; the protection-class and iCloud-exclusion gates (-289, -291) still hold. Then the manifest without a disk-space entry.
 **Notes:** Written by the planner session by hand. Next free ID -323.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-323
+**Timestamp:** 2026-12-06T02:37:50Z
+**Continues:** 2026-10-28-321, 2026-10-28-306
+**Supersedes:** W6 and W7's words in 2026-10-28-306 (widened to every alert, -321 Q10)
+**Title:** Step 2's new wordings, drafted by the planner, approved by the owner as written
+**The owner's words, 2026-12-05, verbatim:** "Approved as written".
+**The wordings, exactly as approved:**
+- **W6 (widened):** "If your iPhone is silenced or in a Focus, Forager's alerts may not be heard or felt."
+- **W7 (widened):** "Notifications are off for Forager, so its alerts won't reach you while Forager isn't on screen."
+- **N3 (Back by set with notifications off; button W1 "Settings"):** "Notifications are off for Forager, so your Back by alert won't reach you. Turn them on in Settings."
+**Consequence:** J's W6 and W7 (built from -306) take these words; still open: the polar-night line.
+**Notes:** Written by the planner session by hand. Next free ID -324.
