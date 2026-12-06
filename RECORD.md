@@ -9854,3 +9854,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-06, verbatim:** first chose **"iPhone's, fix Android (Recommended)"**, then wrote **"Fix iPhone"**; asked again, chose **"Fix iPhone to Android's"** (the iPhone gives 3:30 next day as Android does; Android unchanged; rejected: "Keep iPhone, fix Android"). This entry records the final answer; the first choice is superseded.
 **Also, 2026-12-06:** the privacy-manifest coder was stopped; the owner: **"Planner does the merge"** (rejected: "Restart the coder", "Leave it paused").
 **Notes:** Written by the planner session by hand. Next free ID -333.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-333
+**Timestamp:** 2026-12-06T13:29:50Z
+**Continues:** 2026-10-28-329, 2026-10-28-332
+**Title:** Step 2 on iOS, part 1 (the alerts) merged into `app`
+**Done after the review:** S1 and S2 (51f2579; T 67b1708 app 47632098181 red, 2 of 109; plant 516e40b app 47633920369 red); N6 to Android's rule per -332 (`iosBackByAtFor` resolves as `ZonedDateTime.of` and `plusDays(1)` from the zone's offsets, no calendar; 14 daylight-saving cases with Java's own results from the pinned Temurin 21.0.13, tzdb 2026e; T 564a72a app 47648117459 red on exactly the two predicted cases; C c145e1b app 47648845997 green, 108 simulator tests; plant 8f2be65 app 47648847912 red, the same two cases). `backByCalendarFor` removed (no calendar read). 7c4436e report.
+**Verified by the planner from CI;** nothing shared or brouter watch changed since 316ab1e (shared 47625845815, brouter 47625845821 green).
+**The merge:** 08173f9 on `app`, per -329 and -332. Noted: on 564a72a `IosRecordingTest`'s barometer-line check read an empty line once (green before and after): a second timing race beside G's location gate; for the owner with the flaky-gates item.
+**Notes:** Written by the planner session by hand. Next free ID -334.
