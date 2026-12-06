@@ -11,7 +11,9 @@
 # nothing changed, unless: the archive has exactly one member named sqlite3.c.o and it carries MapLibre's SQLite source id,
 # and the archive carries no other SQLite: no member named sqlite3.o (androidx's bundled SQLite, the app's until RECORD
 # -322) and no androidx source id. After the removal it checks that the member list is the old one less that one entry,
-# that neither source id is left, and that no member defines any _sqlite3_ symbol (nm: code or data, T D S B C), and
+# that neither source id is left, and that no member defines any _sqlite3_ symbol (nm: code or data, T D S B C) other than
+# the Kotlin cinterop bridges of androidx.sqlite's sqlite-framework (named _sqlite3_..._wrapperN, which call SQLite, not
+# implement it; 285 of them, app.yml run 47599712960), and
 # prints the archive's SHA-256 before and after and the removed member's. No GNU-only flags (macOS).
 set -euo pipefail
 
@@ -42,6 +44,6 @@ grep -v '^__\.SYMDEF' "$work/after.txt" > "$work/got.txt" || true
 cmp -s "$work/want.txt" "$work/got.txt" || refuse "after the removal the member list is not the old one less sqlite3.c.o ($(wc -l < "$work/want.txt" | tr -d ' ') wanted, $(wc -l < "$work/got.txt" | tr -d ' ') present)"
 if grep -qF "$maplibre_id" <(strings -a "$bin"); then refuse "MapLibre Native's SQLite source id is still in $bin"; fi
 if grep -qF "$androidx_id" <(strings -a "$bin"); then refuse "androidx's SQLite source id is in $bin"; fi
-nm "$bin" 2>/dev/null | grep -E ' [TDSBC] _sqlite3_' > "$work/defined.txt" || true
+nm "$bin" 2>/dev/null | grep -E ' [TDSBC] _sqlite3_' | grep -vE ' _sqlite3_[A-Za-z0-9_]*_wrapper[0-9]+$' > "$work/defined.txt" || true
 [ -s "$work/defined.txt" ] && refuse "after the removal $(wc -l < "$work/defined.txt" | tr -d ' ') _sqlite3_ symbols are still defined in $bin (first: $(head -1 "$work/defined.txt"))"
 echo "OK: strip-maplibre-sqlite: removed MapLibre Native's SQLite 3.45.3 (member sqlite3.c.o, sha256 $removed) from $bin; members $(grep -cv '^__\.SYMDEF' "$work/before.txt") to $(grep -cv '^__\.SYMDEF' "$work/after.txt"), every other member kept; archive sha256 $before before, $(sum "$bin") after; no member defines a _sqlite3_ symbol, so every sqlite3 name is left for iOS's libsqlite3 (RECORD -322)"

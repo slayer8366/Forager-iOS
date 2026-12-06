@@ -286,3 +286,50 @@ defaults CA92.1; **no disk-space entry**. The binary-scan step of section 5 gate
 Simulator-checked. What a simulator cannot show here: that a device's iOS ships the same SQLite as the simulator runtime's
 (it does not need to: the tests compare against whatever iOS's library reports); file protection on a locked device (as
 -292 already lists).
+
+## 8. Report: the switch in CI, and the app's test binary (RECORD -322, -328)
+
+**Commits:** 0b31e90 (T), 24feb23 (C), 2427c0b (C fix), plant `app-privacy-manifest-plant` 9450ade (never to merge).
+
+**Observed, by run:**
+- T, app 47599598265: red as predicted: the framework defined `_sqlite3_` symbols and carried androidx's source id; the
+  app's code defined 272 and loaded no libsqlite3; `SystemSqliteTest` red. Not predicted: the framework also named two
+  symbols iOS's libsqlite3 does not export (below). T, shared 47599598357: red as predicted in
+  `ForagerDatabaseTest.freshDatabase…` on iOS ("sqlite_version=3.50.1 … expected_version=3.51.0"). brouter 47599598322 green.
+- C, shared 47599713033: green; on the simulator Room reports `sqlite_version=3.51.0`, source id
+  `2025-06-12 13:14:41 f0ca7bba…aapl` (Apple's build), equal to iOS's library; the Android-made fixture read back on it
+  ("walk points=7 excluded=1 stored=8 kept=7"). C, app 47599712960: red, the strip refused 285 `_sqlite3_…_wrapperN`
+  symbols as "still defined": sqlite-framework's Kotlin cinterop bridges, which call SQLite and are not SQLite. A wrong
+  premise of section 7 (it counted every defined `_sqlite3_` name as SQLite). brouter 47599712995 green.
+- C fix 2427c0b: the bridges counted apart (285 printed), every other definition still fails. The framework's undefined
+  names not exported by the SDK's `libsqlite3.tbd` are exactly `_sqlite3_enable_load_extension` and
+  `_sqlite3_load_extension` (iOS has no extension loading); only the bridges name them, Room never calls them, and the
+  bundle gate fails if either reaches the app's code. This is a named exception where section 7.3 said "no name excused";
+  disclosed to the planner and accepted (RECORD -328). shared 47610345264 green. app 47610345280: the framework gate green
+  (0 SQLite definitions, 289 undefined, all exported but the two); the app's code defines 0 `_sqlite3_` symbols and binds
+  all 41 undefined ones "(from libsqlite3)"; neither source id; no duplicate symbol; the holder's FILES lines all
+  `excluded=true protection-set=true`. Two reds: (1) my gate: MapLibre's `sqlite3_mprintf` and `sqlite3_temp_directory` are
+  absent from the app's code (dead-stripped), not bound elsewhere; the gate must check only the names present. (2)
+  `SystemSqliteTest`: "SQLITE app-builder version=3.45.3 source_id=2024-04-15 13:34:05 8653b758…" in the app's **test
+  binary**. brouter 47610345289: jvm-production failed on an HTTP 503 fetching its oracle (outside); failed job rerun.
+- Plant 9450ade: app 47599726986 red: "REFUSED: strip-maplibre-sqlite: … has 1 members named sqlite3.o (androidx's
+  bundled SQLite)", `SystemSqliteTest` red; shared 47599726969 red in `ForagerDatabaseTest.freshDatabase…` on 3.50.1;
+  brouter 47599727018 green. As predicted. The plant predates the C fix; its refusal comes before the fix's change.
+
+**Finding: the app's simulator tests never ran on the app's SQLite.** The strip (RECORD -273) acts only on the
+framework. The app's test executable is linked by Kotlin from the klibs, MapLibre's unstripped `libmaplibre-native-c.a`
+among them, ahead of `-lsqlite3`, so its `sqlite3.c.o` (3.45.3) is the SQLite there. T's run, with the bundled driver
+still in place, shows the same 3.45.3, so since -273 every app simulator test, the holder's -289/-291 gates included, ran
+on MapLibre's copy, not on the SQLite the app shipped. My section 7 assumed the test binary links what the app links.
+
+**The owner's answer (RECORD -328, verbatim):** "Strip it from tests too (Recommended)".
+
+**The plan:** the test compilations' dependency files get, in place of MapLibre's runtime cinterop klib
+(`maplibre-native-ffi-runtime-metal`, file `…Cinterop-maplibreNativeRuntimeMain.klib`), a copy whose
+`libmaplibre-native-c.a` has been through `tools/strip-maplibre-sqlite.sh`, made by a Gradle task per iOS target.
+Why this way: Kotlin's native link task takes its libraries from the compilation's `compileDependencyFiles` (read from
+KGP 2.4.21's `KotlinNativeLink`: `libraries` is that collection less excluded dependencies), so replacing one file there
+changes the test link and nothing else (not the app's framework, which keeps its own strip); the same script and its
+refusals act on the copy; no artifact-transform registration across every configuration. Then a gate on the test
+executable (`nm`: no `_sqlite3_` defined but the bridges, every undefined one bound from libsqlite3), the dead-stripping
+gate fixed, and a plant that takes the substitution out (predicted: `SystemSqliteTest` red on 3.45.3).

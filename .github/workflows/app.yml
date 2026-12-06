@@ -32,9 +32,10 @@ on:
     # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
     # app-recording-session added for step 1's I, the recording session and its iOS holder (RECORD -310).
     # app-barometer and its planted control app-barometer-plant added for the barometer on iOS (RECORD -311, -312).
+    # app-off-track-alert and its plant added for step 1's K, the off-track alert (RECORD -312, dispatch 2026-12-05-off-track-alert-ios).
     # app-privacy-manifest and its planted control app-privacy-manifest-plant added for iOS's SQLite and the privacy manifest
     # (RECORD -320, -322).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-privacy-manifest, app-privacy-manifest-plant]
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-privacy-manifest, app-privacy-manifest-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -278,7 +279,12 @@ jobs:
           # undefined one is exported by the simulator SDK's libsqlite3.tbd (no name excused), MapLibre's wrapper member
           # (sqlite3.cpp.o) leaves _sqlite3_ names undefined, and the framework names NativeSQLiteDriver, not BundledSQLiteDriver.
           grep -E ' [TDSBCU] _sqlite3_' build/db-framework-nm.txt | awk '{print $(NF-1), $NF}' | sort -u > build/db-sqlite-syms.txt || true
-          awk '$1 ~ /^[TDSBC]$/ {print $2}' build/db-sqlite-syms.txt | sort -u > build/db-sqlite-defined.txt
+          # sqlite-framework's Kotlin cinterop bridges are defined under _sqlite3_..._wrapperN names; they call SQLite, they
+          # are not SQLite (285 in run 47599712960), so they are counted apart and every other definition fails.
+          awk '$1 ~ /^[TDSBC]$/ {print $2}' build/db-sqlite-syms.txt | sort -u > build/db-sqlite-defined-all.txt
+          grep -E '^_sqlite3_[A-Za-z0-9_]*_wrapper[0-9]+$' build/db-sqlite-defined-all.txt > build/db-sqlite-bridges.txt || true
+          grep -vE '^_sqlite3_[A-Za-z0-9_]*_wrapper[0-9]+$' build/db-sqlite-defined-all.txt > build/db-sqlite-defined.txt || true
+          echo "sqlite-framework cinterop bridges defined (_sqlite3_..._wrapperN; not SQLite): $(wc -l < build/db-sqlite-bridges.txt | tr -d ' ')"
           awk '$1=="U"{print $2}' build/db-sqlite-syms.txt | sort -u > build/db-sqlite-undefined.txt
           TBD="$(xcrun --sdk iphonesimulator --show-sdk-path)/usr/lib/libsqlite3.tbd"
           ls -la "$TBD" || echo "FAIL-PENDING: no $TBD"
@@ -290,7 +296,12 @@ jobs:
           [ -s build/db-sqlite-defined.txt ] && { echo "FAIL: the framework defines _sqlite3_ symbols: it carries a SQLite of its own"; fail=1; }
           [ -s build/db-sqlite-undefined.txt ] || { echo "FAIL: the framework names no undefined _sqlite3_ symbol"; fail=1; }
           [ -s build/db-sqlite-tbd.txt ] || { echo "FAIL: no _sqlite3_ export read from $TBD"; fail=1; }
-          [ -s build/db-sqlite-unresolved.txt ] && { echo "FAIL: the framework leaves _sqlite3_ symbols that iOS's libsqlite3 does not export"; fail=1; }
+          # Two names iOS's libsqlite3 does not export (no extension loading on iOS), named only by sqlite-framework's bridges
+          # (run 47599598265: exactly these two); Room never calls them, and the app's link drops them (the app-bundle gate
+          # fails if either is in the app's code). Any other unexported name fails here.
+          printf '%s\n' _sqlite3_enable_load_extension _sqlite3_load_extension > build/db-sqlite-not-on-ios.txt
+          comm -23 build/db-sqlite-unresolved.txt build/db-sqlite-not-on-ios.txt > build/db-sqlite-unresolved-other.txt
+          [ -s build/db-sqlite-unresolved-other.txt ] && { echo "FAIL: the framework leaves _sqlite3_ symbols that iOS's libsqlite3 does not export, beyond the two extension-loading names"; fail=1; }
           # MapLibre Native's wrapper: its member's undefined _sqlite3_ names, which the app's link must bind from libsqlite3.
           nm -A "$BIN" 2>/dev/null | grep -E '[(]sqlite3\.cpp\.o[)]:? .* U _sqlite3_|sqlite3\.cpp\.o.* U _sqlite3_' | awk '{print $NF}' | sort -u > build/db-maplibre-sqlite-undefined.txt || true
           echo "MapLibre Native's sqlite3.cpp.o leaves undefined: $(wc -l < build/db-maplibre-sqlite-undefined.txt | tr -d ' ')"
@@ -345,7 +356,46 @@ jobs:
             com.zynergylabs.forager.app.data.local.SystemSqliteTest \
             com.zynergylabs.forager.app.recording.IosRecordingTest \
             com.zynergylabs.forager.app.sensor.IosPressureProviderTest \
-            com.zynergylabs.forager.app.sensor.IosPressureProviderGuardTest
+            com.zynergylabs.forager.app.sensor.IosPressureProviderGuardTest \
+            com.zynergylabs.forager.app.alert.IosOffTrackAlertTest \
+            com.zynergylabs.forager.app.alert.IosNotificationFactsTest \
+            com.zynergylabs.forager.app.alert.IosForegroundAlertTest \
+            com.zynergylabs.forager.app.recording.IosRecordingAlertTest \
+            com.zynergylabs.forager.app.recording.IosRecordingFixesTest
+      # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
+      # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
+      # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
+      # defined in the test executable but sqlite-framework's cinterop bridges (_sqlite3_..._wrapperN), at least one
+      # undefined, every undefined one "(from libsqlite3)" by nm -m, neither SQLite source id in it, and otool -L names
+      # /usr/lib/libsqlite3.dylib.
+      - name: One SQLite in the app's test executable, iOS's (RECORD -328, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          K=app/build/bin/iosSimulatorArm64/debugTest/test.kexe
+          fail=0
+          grep -E '^OK: (stripMapLibreSqliteKlib|strip-maplibre-sqlite)' build/app-ios-tests.log | sed -E 's#/Users/[^ ]*/##g' | cut -c1-300 || true
+          grep -qE '^OK: stripMapLibreSqliteKlib' build/app-ios-tests.log || { echo "FAIL: the test run's log has no OK line of the stripped klib"; fail=1; }
+          grep -qE '^OK: strip-maplibre-sqlite: removed' build/app-ios-tests.log || { echo "FAIL: the test run's log has no OK line of tools/strip-maplibre-sqlite.sh"; fail=1; }
+          if [ ! -f "$K" ]; then echo "FAIL: no $K"; exit 1; fi
+          mkdir -p build/kexe
+          nm "$K" > build/kexe/nm.txt 2>/dev/null || echo "(nm exit $?)"
+          nm -m "$K" > build/kexe/nm-m.txt 2>/dev/null || echo "(nm -m exit $?)"
+          def=$(grep -E ' [TDSBC] _sqlite3_' build/kexe/nm.txt | grep -cvE ' _sqlite3_[A-Za-z0-9_]*_wrapper[0-9]+$' || true)
+          bridges=$(grep -cE ' [TDSBC] _sqlite3_[A-Za-z0-9_]*_wrapper[0-9]+$' build/kexe/nm.txt || true)
+          und=$(grep -cE '[(]undefined[)] .*external _sqlite3_' build/kexe/nm-m.txt || true)
+          fromlib=$(grep -cE '[(]undefined[)] .*external _sqlite3_[A-Za-z0-9_]+ [(]from libsqlite3[)]$' build/kexe/nm-m.txt || true)
+          echo "test.kexe: _sqlite3_ defined $def (cinterop bridges apart: $bridges); undefined $und, of which bound from libsqlite3 $fromlib"
+          grep -E ' [TDSBC] _sqlite3_' build/kexe/nm.txt | grep -vE '_wrapper[0-9]+$' | head -5 || true
+          grep -E '[(]undefined[)] .*external _sqlite3_' build/kexe/nm-m.txt | head -3 || true
+          [ "$def" = 0 ] || { echo "FAIL: the test executable defines $def _sqlite3_ symbols: a SQLite of its own"; fail=1; }
+          [ "$und" -gt 0 ] || { echo "FAIL: the test executable names no undefined _sqlite3_ symbol"; fail=1; }
+          [ "$und" = "$fromlib" ] || { echo "FAIL: $((und - fromlib)) of the test executable's _sqlite3_ symbols are not bound from libsqlite3"; fail=1; }
+          strings -a "$K" > build/kexe/strings.txt
+          for id in "$ANDROIDX_SQLITE_ID" "$MAPLIBRE_SQLITE_ID"; do if grep -qF "$id" build/kexe/strings.txt; then echo "FAIL: the test executable carries the SQLite with source id '$id'"; fail=1; fi; done
+          otool -L "$K" | tee build/kexe/otool.txt
+          grep -q '/usr/lib/libsqlite3.dylib' build/kexe/otool.txt || { echo "FAIL: the test executable does not load /usr/lib/libsqlite3.dylib"; fail=1; }
+          [ "$fail" = 0 ] && echo "OK: the app's test executable carries no SQLite of its own and binds all $und _sqlite3_ names from libsqlite3"
+          exit "$fail"
       # H (RECORD -291, -295): the holder's gate lines from the XML: the database folder and every file in it, by name; the
       # backup exclusion as read back (each file's own key and the folder's); the protection class only as a record that the
       # class-C call succeeded, since the simulator cannot read the class back (the URL value printed is constant there, not
@@ -362,6 +412,11 @@ jobs:
       - name: Recorded, not gating - the barometer provider's BAROMETER lines
         if: ${{ !cancelled() }}
         run: grep -h -o 'BAROMETER [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.sensor.IosPressureProviderTest.xml || echo "no BAROMETER line"
+      # K (RECORD -312; docs/audits/2026-12-05-off-track-alert-ios.md): the off-track alert's ALERT lines: the requests made
+      # to the notification centre, as read back on the simulator. The gate is the tests' assertions; this step only prints.
+      - name: Recorded, not gating - the off-track alert's ALERT lines (K)
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'ALERT [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.alert.*.xml app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.recording.IosRecordingAlertTest.xml || echo "no ALERT line"
       # RECORD -322: which SQLite the app's builder ran on the simulator, and iOS's own library's.
       - name: Recorded, not gating - the app's SQLITE line
         if: ${{ !cancelled() }}
@@ -622,7 +677,9 @@ jobs:
             b=$(basename "$f")
             nm "$f" > "build/a1-3/sqlite-nm-$b.txt" 2>&1 || echo "(nm exit $?)"
             nm -m "$f" > "build/a1-3/sqlite-nm-m-$b.txt" 2>&1 || echo "(nm -m exit $?)"
-            def=$(grep -cE ' [TDSBC] _sqlite3_' "build/a1-3/sqlite-nm-$b.txt" || true)
+            def=$(grep -E ' [TDSBC] _sqlite3_' "build/a1-3/sqlite-nm-$b.txt" | grep -cvE ' _sqlite3_[A-Za-z0-9_]*_wrapper[0-9]+$' || true)
+            ext=$(grep -cE ' _sqlite3_(enable_)?load_extension$' "build/a1-3/sqlite-nm-$b.txt" || true)
+            [ "$ext" = 0 ] || { echo "FAIL: $b names sqlite3 extension loading, which iOS's libsqlite3 does not export"; fail=1; }
             und=$(grep -cE '[(]undefined[)] .*external _sqlite3_' "build/a1-3/sqlite-nm-m-$b.txt" || true)
             fromlib=$(grep -cE '[(]undefined[)] .*external _sqlite3_[A-Za-z0-9_]+ [(]from libsqlite3[)]$' "build/a1-3/sqlite-nm-m-$b.txt" || true)
             echo "$b: _sqlite3_ defined $def; undefined $und, of which bound from libsqlite3 $fromlib"
@@ -644,11 +701,19 @@ jobs:
           FWBIN=$(ls app/build/xcode-frameworks/Debug/iphonesimulator*/ForagerApp.framework/ForagerApp 2>/dev/null | head -1)
           echo "the framework the app linked: ${FWBIN:-not found}"
           nm -A "$FWBIN" 2>/dev/null | grep -E 'sqlite3\.cpp\.o.* U _sqlite3_' | awk '{print $NF}' | sort -u > build/a1-3/maplibre-sqlite-undefined.txt || true
-          comm -23 build/a1-3/maplibre-sqlite-undefined.txt build/a1-3/sqlite-bound.txt > build/a1-3/maplibre-sqlite-unbound.txt
-          echo "MapLibre Native's sqlite3.cpp.o names: $(wc -l < build/a1-3/maplibre-sqlite-undefined.txt | tr -d ' '); of them not bound from libsqlite3 in the app: $(wc -l < build/a1-3/maplibre-sqlite-unbound.txt | tr -d ' ')"
+          # A name of MapLibre's can be absent from the app's code altogether (its caller dead-stripped: run 47610345280,
+          # sqlite3_mprintf and sqlite3_temp_directory); only the names present are checked, and each must be bound from
+          # libsqlite3. A name defined in the app's code fails above (no _sqlite3_ definition at all).
+          cat build/a1-3/sqlite-nm-*.txt 2>/dev/null | awk '{print $NF}' | sort -u > build/a1-3/app-symbol-names.txt
+          comm -12 build/a1-3/maplibre-sqlite-undefined.txt build/a1-3/app-symbol-names.txt > build/a1-3/maplibre-sqlite-present.txt
+          comm -23 build/a1-3/maplibre-sqlite-undefined.txt build/a1-3/app-symbol-names.txt > build/a1-3/maplibre-sqlite-absent.txt
+          comm -23 build/a1-3/maplibre-sqlite-present.txt build/a1-3/sqlite-bound.txt > build/a1-3/maplibre-sqlite-unbound.txt
+          echo "MapLibre Native's sqlite3.cpp.o names: $(wc -l < build/a1-3/maplibre-sqlite-undefined.txt | tr -d ' '); in the app's code: $(wc -l < build/a1-3/maplibre-sqlite-present.txt | tr -d ' '); absent (dead-stripped): $(wc -l < build/a1-3/maplibre-sqlite-absent.txt | tr -d ' '); present and not bound from libsqlite3: $(wc -l < build/a1-3/maplibre-sqlite-unbound.txt | tr -d ' ')"
+          echo "absent: $(tr '\n' ' ' < build/a1-3/maplibre-sqlite-absent.txt)"
           cat build/a1-3/maplibre-sqlite-unbound.txt
           [ -s build/a1-3/maplibre-sqlite-undefined.txt ] || { echo "FAIL: no MapLibre Native sqlite3.cpp.o names read from the framework"; fail=1; }
-          [ -s build/a1-3/maplibre-sqlite-unbound.txt ] && { echo "FAIL: MapLibre Native's SQLite names not all bound from libsqlite3"; fail=1; }
+          [ -s build/a1-3/maplibre-sqlite-present.txt ] || { echo "FAIL: none of MapLibre Native's SQLite names is in the app's code"; fail=1; }
+          [ -s build/a1-3/maplibre-sqlite-unbound.txt ] && { echo "FAIL: MapLibre Native's SQLite names in the app's code not all bound from libsqlite3"; fail=1; }
           a=0; m=0
           for f in "$APP/ForagerApp" "$APP/ForagerApp.debug.dylib"; do
             [ -f "$f" ] || continue
