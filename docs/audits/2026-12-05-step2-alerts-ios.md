@@ -191,3 +191,65 @@ scheduling and delivery; delivery hours later. The tests show the requests made 
 - The delegate's install moves to `ForagerApp.swift`'s `init()` through the frame coder; I edit neither file.
 - Tests for A and B, red first, each with a plant: A, a launch clear that also removes the pending Back by (red in the
   launch test); B, "+30 min" with no watch doing nothing (red in the no-recording test).
+
+## 2. Built, and the evidence (written after the build; section 1 left as written)
+
+### 2.1 Commits on `app-step2-alerts`
+
+| Commit | What |
+|---|---|
+| f4fc42b, dc87203 | Section 1, before code; dc87203 left A and B unbuilt rather than given a default |
+| 526462e | 1.10, the rulings on A and B (-327), before code |
+| 235cb69 | T: the 126 copies and their map rows; the iOS alerts and their tests; pins unmoved |
+| 69fe2c1 | C: the four pins at Forager 5ab4ed49f |
+| b461d5a | The copies' four trailing-comma asserts and one non-literal message; a wrong `currentCalendar` import |
+| 2499922 | Two of K's tests name `log =` (a trailing lambda now reached a later parameter) |
+| c8d9222, 316ab1e | `SundownWatchWayHomeTest`'s `Math.toRadians` (not on Kotlin/Native) as Java computes it, `x * (PI / 180)` |
+
+Plant: `app-step2-alerts-plant` at 87a3886 (7ecd608, the three plants, and 2499922's test fix picked onto it). Never merged.
+
+### 2.2 Runs
+
+- **T, 235cb69:** red as predicted, at compile: app 47618362134 app-klibs, `Unresolved reference 'SundownWatch'`,
+  `'BackByWatch'` and their calls in `IosRecordingWatches.kt` and `IosAlerts.kt`; shared 47618362060 shared-linux,
+  `Unresolved reference 'WakeUpAlarms'` in the `BackByWatchTest` copy. Its macOS jobs cancelled once that was read.
+  Unlike K's T, the iOS-only tests were not each seen red against a stub: nothing in the app compiles until the pin
+  moves, as at I's pin move (RECORD -311). The plants (below) are their red controls.
+- **69fe2c1 and b461d5a:** did not compile, my errors (listed in 2.1), fixed; runs cancelled.
+- **2499922:** app 47623297118 **success** on all four jobs: 98 simulator tests, 0 failed (IosStep2AlertTest 8,
+  IosBackByScheduleTest 6, IosBackByResponseTest 8, IosStep2LaunchTest 2, IosPickATimeTest 7, IosSundownPreferencesTest 2,
+  IosRecordingStep2Test 1, and the 64 before them, K's updated). shared 47619997832 (on b461d5a): shared-linux success,
+  shared-ios failed on `SundownWatchWayHomeTest` (`Unresolved reference 'Math'`), fixed in c8d9222 and 316ab1e.
+- **316ab1e, the head:** shared 47625845815 **success** (shared-linux, shared-ios): "the 365 mapped tests ran and passed
+  on the JVM and on the iOS simulator" (239 before, 126 new). app 47625845877: app-klibs, app-framework success (the same
+  98), app-bundle, png-region success: **success**. brouter 47625845821 **success** (jvm, jvm-production,
+  ios-smoke, ios-memory). Green on all three workflows.
+- **Plant 87a3886:** app 47623298855 **red as predicted**, 106 completed, 8 failed, each its own plant and nothing else:
+  A, the three launch tests (`Expected <[[forager.off-track, forager.sundown]]>, actual <[[…], [forager.back-by]]>`); B,
+  `plusThirtyWithNoRecordingRunningSchedulesAnotherBackByInThirtyMinutes` (`List is empty`); the interval, the four
+  interval assertions (`Expected <3600.0>, actual <3660.0>`, `<1800.0>` against `<1860.0>`).
+
+### 2.3 What the STEP2 lines show (simulator-checked)
+
+- The sundown kinds: `id=forager.sundown`, `level=UNNotificationInterruptionLevelActive`, Android's titles and texts
+  for measured, at least, both "now" forms, unknown, sunset and no detail.
+- Back by: `id=forager.back-by, title=You planned to be back by t+60m, in=3600.0s, category=forager.back-by,
+  info={trackId=track-1, backByAtEpochMillis=…}`; at the time with iOS holding it, `adds=1`; with the schedule refused,
+  `adds=2, trigger=null`.
+- B: `+30 min with no recording: in=1800.0s, title=You planned to be back by t+91m, info={trackId=track-1, …}`.
+- A: the launch's `removed pending=[[forager.off-track, forager.sundown]]`; the holder's stop
+  `removed pending=[[forager.back-by], [forager.off-track, forager.sundown]]`.
+- **Foundation equals Java at both daylight-saving edges:** the gap, "2:30 on 8 March 2026 resolves to 1772965800000
+  (Java: 1772965800000, 3:30 AM PDT)"; the repeated hour, "1:30 on 1 November 2026 resolves to 1793521800000 (Java:
+  1793521800000, the first 1:30, PDT)". Nothing to stop on.
+- The simulator's own short time style: "2:13 PM" (a UTC simulator; the person's setting on a phone).
+
+### 2.4 Still open
+
+- **The install move:** `IosAlerts.companion.shared.installAtLaunch()` in `ForagerApp.swift`'s `init()`, the frame
+  coder's (-327). Until then a tap or an action that launches Forager from closed is not handed to the delegate.
+- **The screen's part:** the Back by sheet reads `IosAlerts.backByTaps` (replayed once; `backByResponses.tapHandled()`
+  when shown) and answers with `backByResponses.imBack` / `later`; setting Back by uses `IosAlerts.backBy.set` with
+  `iosBackByAtFor`; N3's line reads `NotificationAuthorization`; the quick settings write `IosSundownPreferences`.
+- **Not shown on a simulator** (1.8): a scheduled Back by arriving with Forager closed; the actions from the Lock
+  Screen; a cold-launch tap; sound, vibration, silent mode, Focus.
