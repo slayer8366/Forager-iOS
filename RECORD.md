@@ -9759,3 +9759,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The review:** `docs/audits/2026-12-05-off-track-alert-ios-review.md` on `review-off-track-alert`, ca7f4f1, a different model. Blocking none; every ruling met (Active level, banner/sound/list for off-track only, no haptics, no Focus, Android's clearing, title and body equal Android's). S1: `installAtLaunch()` clears the off-track alert on every call; a rebuilt view controller could delete a live alert mid-recording. S2: an unbuilt kind and an `overridesSilence` alert share one drop. Notes N1 to N7 (N2: step 2's tap handler needs the delegate set in the App's `init()`); M1: nothing calls `installAtLaunch()` yet.
 **The owner's words, 2026-12-05, verbatim choice:** **"Fix S1, S2, then merge (Recommended)"** (rejected: "Fix S1 only, merge", "Merge now"). The planner's guard for S1: once per process.
 **Notes:** Written by the planner session by hand. Next free ID -325.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-325
+**Timestamp:** 2026-12-06T06:18:10Z
+**Continues:** 2026-10-28-324
+**Title:** K merged into `app` after S1 and S2
+**Done:** ded36d6 plan; 8d8e6cf T (app 47610519741, 3 of 73 red); 6443042 C (`installAtLaunch()` once per process behind a lock; the drop split into an unbuilt kind and an off-track alert asking to override silence, each logged and tested); c022c30 report 4.1. Plant `app-off-track-alert-plant` 119b475 (the once-flag's effect removed): app 47615029061, 1 of 73 red, the second-call test.
+**Verified by the planner:** C app 47615027785 green, 73 simulator tests; nothing outside `app/src` and `docs` changed since b126996, where shared (47598000165) was green, and brouter's last (47505771855) green.
+**The merge:** 9be619d on `app`, per -324. Still owed elsewhere: `IosAlerts.shared.installAtLaunch()` as the first call of `MainViewController()` (the frame's file; now safe to call more than once); J's wiring of `IosRecording.fixes`.
+**Notes:** Written by the planner session by hand. Next free ID -326.
