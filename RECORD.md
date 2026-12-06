@@ -9794,3 +9794,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-05, verbatim choices:** A (Forager reopened after being closed mid-recording, a Back by pending): **"Keep it (Recommended)"** (rejected: "Remove it at launch"); B (answered with no recording running): **"Reschedule 30 min (Recommended)"** ('+30 min' schedules another Back by in 30 minutes without a recording; 'I'm back' ends it; rejected: "Just dismiss").
 **The planner's readings:** when Back by's time is reached while recording, the scheduled notification is the one alert; the live watch's delivery posts nothing more for that time, and posts it only if scheduling was refused. The delegate's install moves into the App's `init()` (the review's N2), done by the frame coder in `ForagerApp.swift`; `installAtLaunch()` is once per process, so the call may stay in both places.
 **Notes:** Written by the planner session by hand. Next free ID -328.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-328
+**Timestamp:** 2026-12-06T06:30:06Z
+**Continues:** 2026-10-28-322, 2026-10-28-289, 2026-10-28-291
+**Title:** The system-SQLite switch works in the app; a gap found: the app's simulator tests have always run on MapLibre's SQLite; the owner: strip it from the test links too
+**Built on `app-privacy-manifest`:** dab7f3b pre-build; 0b31e90 T (app 47599598265 and shared 47599598357 red as predicted; Room reported androidx's 3.50.1 where iOS's is 3.51.0); 24feb23 C (`NativeSQLiteDriver`, `-lsqlite3`, the bundled SQLite for the JVM tests only; shared 47599713033 green, Room on iOS's 3.51.0, the Android-made fixture read back: walk points 7, excluded 1, stored 8, kept 7); 2427c0b (the driver's cinterop bridges counted apart; `sqlite3_load_extension`/`sqlite3_enable_load_extension` named as not exported by iOS, refused if they reach the app); plant `-plant` 9450ade red as predicted (app 47599726986, shared 47599726969).
+**The gap (app 47610345280):** the app's code defines no SQLite and binds its 41 names to iOS's libsqlite3; but in the app's simulator test binary Room reports MapLibre's 3.45.3, because the strip acts only on the framework and the test link takes MapLibre's unstripped `sqlite3.c.o` ahead of `-lsqlite3`. T's run shows the same before the switch: every earlier app-level simulator test, -289's and -291's exclusion and protection gates included, ran on MapLibre's engine, not the shipped one. `:shared`'s simulator tests run on the shipped one. A second red was the coder's own gate (two MapLibre names dead-stripped, not bound).
+**The owner's words, 2026-12-05, verbatim choice:** **"Strip it from tests too (Recommended)"** (the test links get the stripped MapLibre, so app-level tests run on iOS's SQLite; rejected: "Record the gap", "Try link-order fix").
+**Notes:** Written by the planner session by hand. Next free ID -329.
