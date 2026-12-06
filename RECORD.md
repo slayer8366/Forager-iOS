@@ -9771,3 +9771,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Verified by the planner:** C app 47615027785 green, 73 simulator tests; nothing outside `app/src` and `docs` changed since b126996, where shared (47598000165) was green, and brouter's last (47505771855) green.
 **The merge:** 9be619d on `app`, per -324. Still owed elsewhere: `IosAlerts.shared.installAtLaunch()` as the first call of `MainViewController()` (the frame's file; now safe to call more than once); J's wiring of `IosRecording.fixes`.
 **Notes:** Written by the planner session by hand. Next free ID -326.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-326
+**Timestamp:** 2026-12-06T06:18:39Z
+**Continues:** 2026-10-28-325, 2026-10-28-321
+**Title:** Step 2 on iOS, part 1 starts: the sundown and Back-by alerts, scheduled Back by, taps and actions
+**Why now:** K is merged (-325) and Forager's step-2 watches are in `pre-main` 5ab4ed49f (Forager -2304); the owner's standing "Use as many coders as you need and don't worry about session limits" (2026-12-05).
+**Dispatch:** `docs/dispatches/2026-12-05-step2-alerts-ios.md` (K's coder). The step-2 screen (the evening lines, the quick-settings panel, Back by's sheet) follows the frame's merge.
+**Notes:** Written by the planner session by hand. Next free ID -327.
