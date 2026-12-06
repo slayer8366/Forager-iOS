@@ -103,16 +103,19 @@ final class MapFrameLayoutUITests: XCTestCase {
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.tabbar").exists })
         let handle = element(app, "frame.cluster.minimise").frame
         let window = app.windows.firstMatch.frame
-        point(app, handle.midX, handle.midY).press(forDuration: 0.8, thenDragTo: point(app, handle.midX, window.maxY - 2))
+        point(app, handle.midX, handle.midY).press(forDuration: 0.8, thenDragTo: point(app, handle.midX, window.maxY - 6))
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        let cluster = element(app, "frame.cluster").frame
-        XCTAssertLessThanOrEqual(cluster.maxY, window.maxY - safeArea(app).bottom + 0.5, "the cluster went into the home indicator")
-        XCTAssertGreaterThan(cluster.maxY, tabTop, "in fullscreen the cluster could not go lower than the tab bar's top")
+        // Compose's own layout from the probe; see MapFrameClusterUITests.testADragStopsAtTheStripAndAtTheTabBar.
+        let bottom = probeDouble(app, "clusterBottom") ?? 9999
+        XCTAssertLessThanOrEqual(bottom, Double(window.maxY - safeArea(app).bottom) + 0.5, "the cluster went into the home indicator")
+        XCTAssertGreaterThan(bottom, Double(tabTop), "in fullscreen the cluster could not go lower than the tab bar's top")
         keepScreenshot("frame-fullscreen-light")
         tapCentre(app, "frame.cluster.fullscreen")
         XCTAssertTrue(element(app, "frame.tabbar").waitForExistence(timeout: 5))
-        XCTAssertTrue(waitUntil(5) { element(app, "frame.cluster").frame.maxY <= element(app, "frame.tabbar").frame.minY + 0.5 },
-                      "out of fullscreen the cluster was not brought back above the tab bar")
+        XCTAssertTrue(waitUntil(5) {
+            let t = probeDouble(app, "tabTop") ?? -1
+            return t > 0 && (probeDouble(app, "clusterBottom") ?? 9999) <= t + 0.5
+        }, "out of fullscreen the cluster was not brought back above the tab bar (probe: \(probe(app)))")
     }
 
     func testAStickyMessageShowsAboveTheTabBarAndGoesOnDismiss() {
@@ -142,7 +145,10 @@ final class MapFrameLayoutUITests: XCTestCase {
         assertInside(element(app, "frame.sheet.content").frame, safeRect(app), "the sheet's content")
         keepScreenshot("frame-sheet-light")
         let s = sheet.frame
-        point(app, s.midX, s.minY + 12).press(forDuration: 0.05, thenDragTo: point(app, s.midX, s.minY + 300))
+        // Ends on the screen: the first runs dragged to 300 pt below the sheet's top, past the screen's bottom, where the
+        // touch is cancelled, not ended.
+        let window = app.windows.firstMatch.frame
+        point(app, s.midX, s.minY + 12).press(forDuration: 0.05, thenDragTo: point(app, s.midX, window.maxY - 6))
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a swipe down did not close the sheet")
         XCTAssertEqual(probe(app)["sheetDismissed"], "1", "the caller was not told once")
         app.terminate()

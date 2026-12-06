@@ -85,6 +85,8 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         val landscape = maxWidth > maxHeight
         var stripBottomPx by remember { mutableFloatStateOf(0f) }
         var tabBarTopPx by remember { mutableFloatStateOf(0f) }
+        var clusterTopPx by remember { mutableFloatStateOf(-1f) }
+        var clusterBottomPx by remember { mutableFloatStateOf(-1f) }
         val onMaps = state.tab == FrameTab.MAPS
         val tabBarShown = !(onMaps && state.isFullscreen)
 
@@ -106,6 +108,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                     onToggleFullscreen = { state.isFullscreen = !state.isFullscreen },
                     onNorth = { scope.launch { mapState.animateCamera(CameraUpdate(bearing = 0.0)) } },
                     onLocate = { locate() },
+                    onBoundsMeasured = if (probe != null) { top, bottom -> clusterTopPx = top; clusterBottomPx = bottom } else { _, _ -> },
                 ),
             )
         } else {
@@ -115,6 +118,14 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         FrameMessageBar(state, colors, messageBottom, safeLeft, safeRight)
         if (tabBarShown) FrameTabBar(state, colors, safeBottom, safeLeft, safeRight) { tabBarTopPx = it }
         FrameSheetView(state, colors, safeBottom, safeLeft, safeRight)
-        if (probe != null) FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight", probe)
+        if (probe != null) {
+            // The layout as Compose placed it, in points: the bounds tests read these. In the planted control's run
+            // (47598030443, app-ui) the cluster's handle sat at y 756, its cluster under the tab bar, while the accessibility
+            // frames still put the cluster above the tab bar's top.
+            val d = density.density
+            val tabTop = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx / d else -1f
+            val layout = "clusterTop=${clusterTopPx / d};clusterBottom=${clusterBottomPx / d};stripBottom=${stripBottomPx / d};tabTop=$tabTop"
+            FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
+        }
     }
 }
