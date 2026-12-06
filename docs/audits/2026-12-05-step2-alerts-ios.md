@@ -253,3 +253,40 @@ Plant: `app-step2-alerts-plant` at 87a3886 (7ecd608, the three plants, and 24999
   `iosBackByAtFor`; N3's line reads `NotificationAuthorization`; the quick settings write `IosSundownPreferences`.
 - **Not shown on a simulator** (1.8): a scheduled Back by arriving with Forager closed; the actions from the Lock
   Screen; a cold-launch tap; sound, vibration, silent mode, Focus.
+
+## 3. The review's S1 and S2, N1 and N6 (written before the change)
+
+The review: `docs/audits/2026-12-06-step2-alerts-ios-review.md` on `review-step2-alerts` (1976ac4), nothing blocking. The
+owner (RECORD -329, verbatim as the planner sent them): O1 **"Yes, all alerts (Recommended)"** (the banner and sound in front
+stay for sundown and Back by, as built); O2 / S1 **"As Android (Recommended)"**; the merge **"Fix S2, then merge
+(Recommended)"**. `app` has not moved from 9be619d, so nothing to merge first.
+
+- **S1.** "+30 min" (or the sheet's) while the same recording runs and no reminder is set takes the notification down and
+  changes nothing, as Android's `later` (no time set: returns) and the service's take-down. `BackByResponses.later`'s
+  branch for the running track calls `later` only when a time is set for it; otherwise nothing but the take-down. The
+  test that pinned the `set` (`plusThirtyWhileRecordingAfterTheReminderEndedSetsItAgainSoTheWatchKnows`) is replaced by
+  one that the reminder stays ended, nothing is scheduled, and the notification comes down. Predicted red against the
+  code as it is. Plant: the `set` put back, red in that test only.
+- **S2.** "Pick a time" computes on an explicit Gregorian calendar, never the person's own: `iosBackByAtFor(choice, now,
+  phoneCalendar)` takes the phone's calendar (default `NSCalendar.autoupdatingCurrentCalendar`, which follows a zone change
+  while Forager runs) only for its time zone, and builds the dates on `backByCalendarFor(phoneCalendar)`, a Gregorian
+  calendar in that zone. Tests: `backByCalendarFor` of a Japanese, Buddhist, Hebrew and Islamic phone calendar in Los
+  Angeles is Gregorian in Los Angeles; and with each of those as the phone's calendar, the four Android cases give
+  Android's answers. Predicted red against the code as it is in the first (it returns no such function: a compile error
+  in T, as the pin move's T was) — so T here is the tests with `backByCalendarFor` as a stub returning the phone's
+  calendar unchanged, predicted red in the calendar test and, if Foundation's round trip of a non-Gregorian date without
+  its era is wrong, in the non-Gregorian cases too (unknown; the review did not run it, and neither have I). Plant: the
+  stub's behaviour, red in the calendar test at least.
+- **N1.** 2.2's count is wrong: the head ran **106** simulator tests, 34 new (8 + 6 + 8 + 2 + 7 + 2 + 1) and 72 before
+  them (K's 73, less the one "not built" test this branch replaced). Corrected here; 2.2 stays as written.
+- **N6, run on the JVM.** Android's `backByAtFor` (its `AtTime` branch, the same `java.time` calls in the same order, in a
+  Java file) on Temurin 21.0.13 (this repository's pinned JDK, `tools/fetch-temurin.sh`; tzdb 2026e), Los Angeles, a
+  picked 2:30:
+  - now 8 March 2026, 10:00 PDT (after the gap): **9 March 3:30 PDT** (1773052200000). Today's 2:30 does not exist and
+    Java moves it to 3:30; that is not after now, and `plusDays(1)` keeps 3:30.
+  - now 8 March, 3:15 PDT: 8 March 3:30 PDT (1772965800000). now 7 March, 20:00 PST: 8 March 3:30 PDT, the case 2.3 ran.
+
+  The iPhone rule rebuilds 2:30 on the next day, so on the first input it gives **9 March 2:30 PDT** (1773048600000),
+  an hour earlier than Android, the time the person asked for. **They differ. Per the planner, I stop on this and report
+  it rather than choose;** the code is not changed for it. A simulator test records what the iPhone gives on these three
+  inputs (printed, not asserted), so the difference is seen on Foundation and not only reasoned.
