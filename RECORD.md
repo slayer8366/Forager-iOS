@@ -9830,3 +9830,27 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The review:** `docs/audits/2026-12-06-privacy-manifest-ios-review.md` on `review-privacy-manifest`, 31ff8f1, a different model. Blocking none; no gate loosened (two deliberately inverted); the excused extension-loading names cannot crash (a link error, not lazy); the substitution fails closed if KGP changes. S1: "no collected data" not tied to network use (re-judge at A2-3); S2: the scan covers only the Debug simulator build, not the Release device archive Apple scans. Notes: the "reason changed" control weak; a stale `lstat` comment; the protection class and exclusion once on a real iPhone (the engine that makes `-wal`/`-shm` changed). Merge order suggested: step 2's alerts, then this, then the frame.
 **The owner's words, 2026-12-06, verbatim choices:** **"Fix S1, S2, then merge (Recommended)"** (a tripwire failing CI if the app gains a network address; a scan of an unsigned Release device build; the control strengthened; the comment fixed; rejected: "Merge now, fix later"); if App Store Connect objects to the missing disk-space entry: **"Yes, that fallback (Recommended)"** (add E174.1 and send Apple's new-reason request; rejected: "Ask me then").
 **Notes:** Written by the planner session by hand. Next free ID -331.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-331
+**Timestamp:** 2026-12-06T12:13:00Z
+**Continues:** 2026-10-28-313, 2026-10-28-319, 2026-10-28-325, 2026-10-28-327
+**Title:** The map frame built and reviewed, nothing blocking; the owner: fix S1 to S5 then merge; MGRS and the landscape L before release; port night mode; test points to 0,0
+**Built:** `app-map-frame`: 12441fd pre-build; T fd0f61b (app 47485408026 red); T' 96f0f28 (app 47494252074, 15/15 red on no probe); C b04f38c onward; d92fd25 green on app 47627738331 (15/15 UI tests; 95 Kotlin simulator tests), shared 47627738335, brouter 47627738442; 6159310 report; plant 105e5ad app 47604767116, the 3 predicted reds. The launch seam: `installAtLaunch()` first in `MainViewController()` and in `ForagerApp`'s `init()`; `ProcessStart` once per process. The planner looked at the run's screenshots (light, dark, portrait, landscape). Verified from CI.
+**The review:** `docs/audits/2026-12-06-map-frame-ios-review.md` on `review-map-frame`, c4c9ff6, a different model. Blocking none. S1 the screen-state holder and its location manager are rebuilt on every `MainViewController()` call; S2 the 62 pt corner radius fitted to one point via a private key; S3 the sheet closes by distance only (no flick), the grabber VoiceOver-only, the scrim unlabelled, the Close action untested; S4 the "called again" gate never seen red; S5 a message posted under an open sheet is hidden. Notes N1 to N6 (N1: `usePositionFixes` collects only while composed; N6: a third test point near the public landmark). F1: the frame only behind a launch argument; no release until it is the default (A1's gates move behind an argument, a planner act).
+**The owner's words, 2026-12-06, verbatim choices:** **"Fix S1–S5, then merge (Recommended)"** (rejected: "Fix S1, S3; merge", "Merge now"); the frame's scope: **"MGRS + landscape L before release"** (map type and add come with offline maps and Records; rejected: "Release without them", "MGRS only before release"); night mode: **"Port night mode"** (Android's in-app night mode before the first release; rejected: "System only for now"); the test point: **"Move it to 0,0"** (the frame's Swift UI test points replaced by synthetic ones at 0,0; rejected: "Not mine, fine").
+**Notes:** Written by the planner session by hand. Next free ID -332.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-332
+**Timestamp:** 2026-12-06T12:13:00Z
+**Continues:** 2026-10-28-329
+**Title:** Back by's daylight-saving case: the owner: the iPhone follows Android's rule
+**The case (step 2's alerts, N6, settled on the JVM by K's coder):** Los Angeles, now 8 March 2026 10:00 PDT (the morning the clocks sprang forward), "Pick a time" 2:30: Android's `backByAtFor` (Temurin 21.0.13, tzdb 2026e) gives 9 March 3:30 PDT; the iPhone rule gave 9 March 2:30 PDT. At 3:15 PDT and the evening before, both give 8 March 3:30.
+**The owner's words, 2026-12-06, verbatim:** first chose **"iPhone's, fix Android (Recommended)"**, then wrote **"Fix iPhone"**; asked again, chose **"Fix iPhone to Android's"** (the iPhone gives 3:30 next day as Android does; Android unchanged; rejected: "Keep iPhone, fix Android"). This entry records the final answer; the first choice is superseded.
+**Also, 2026-12-06:** the privacy-manifest coder was stopped; the owner: **"Planner does the merge"** (rejected: "Restart the coder", "Leave it paused").
+**Notes:** Written by the planner session by hand. Next free ID -333.
