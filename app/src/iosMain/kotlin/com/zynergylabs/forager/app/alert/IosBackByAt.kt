@@ -18,10 +18,20 @@ import platform.Foundation.timeIntervalSince1970
  * own components, so a picked 9:00 is 9:00 on the clock across a daylight-saving change. What Foundation does with a time
  * that does not exist (the spring-forward gap) or exists twice (the fall-back hour) is checked against Java's on the
  * simulator (`IosPickATimeTest`), not assumed.
+ *
+ * The K review's S2 (RECORD -329, "Fix S2, then merge (Recommended)"): the dates are built on [backByCalendarFor], a
+ * Gregorian calendar in the phone's time zone, never on the person's own calendar, which may be Japanese, Buddhist,
+ * Hebrew or another. [phoneCalendar] is read for its time zone only; its default follows a zone change while Forager
+ * runs.
  */
-fun iosBackByAtFor(choice: BackByChoice, nowEpochMillis: Long, calendar: NSCalendar = NSCalendar.currentCalendar): Long = when (choice) {
+fun iosBackByAtFor(
+    choice: BackByChoice,
+    nowEpochMillis: Long,
+    phoneCalendar: NSCalendar = NSCalendar.autoupdatingCurrentCalendar,
+): Long = when (choice) {
     is BackByChoice.HoursFromNow -> nowEpochMillis + choice.hours * HOUR_MILLIS
     is BackByChoice.AtTime -> {
+        val calendar = backByCalendarFor(phoneCalendar)
         val now = NSDate.dateWithTimeIntervalSince1970(nowEpochMillis / 1_000.0)
         val today = calendar.components(NSCalendarUnitYear or NSCalendarUnitMonth or NSCalendarUnitDay, fromDate = now)
         val todayAt = clockTimeOn(calendar, today, choice)
@@ -38,6 +48,9 @@ fun iosBackByAtFor(choice: BackByChoice, nowEpochMillis: Long, calendar: NSCalen
         }
     }
 }
+
+/** The calendar "Pick a time" computes on: Gregorian, in [phoneCalendar]'s time zone. */
+fun backByCalendarFor(phoneCalendar: NSCalendar): NSCalendar = phoneCalendar // T stub: S2 not yet fixed
 
 private fun clockTimeOn(calendar: NSCalendar, date: NSDateComponents, choice: BackByChoice.AtTime): Long {
     val at = NSDateComponents().apply {
