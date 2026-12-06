@@ -32,7 +32,8 @@ on:
     # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
     # app-recording-session added for step 1's I, the recording session and its iOS holder (RECORD -310).
     # app-barometer and its planted control app-barometer-plant added for the barometer on iOS (RECORD -311, -312).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant]
+    # app-off-track-alert and its plant added for step 1's K, the off-track alert (RECORD -312, dispatch 2026-12-05-off-track-alert-ios).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -337,7 +338,12 @@ jobs:
             com.zynergylabs.forager.app.data.ForagerRepositoriesTest \
             com.zynergylabs.forager.app.recording.IosRecordingTest \
             com.zynergylabs.forager.app.sensor.IosPressureProviderTest \
-            com.zynergylabs.forager.app.sensor.IosPressureProviderGuardTest
+            com.zynergylabs.forager.app.sensor.IosPressureProviderGuardTest \
+            com.zynergylabs.forager.app.alert.IosOffTrackAlertTest \
+            com.zynergylabs.forager.app.alert.IosNotificationFactsTest \
+            com.zynergylabs.forager.app.alert.IosForegroundAlertTest \
+            com.zynergylabs.forager.app.recording.IosRecordingAlertTest \
+            com.zynergylabs.forager.app.recording.IosRecordingFixesTest
       # H (RECORD -291, -295): the holder's gate lines from the XML: the database folder and every file in it, by name; the
       # backup exclusion as read back (each file's own key and the folder's); the protection class only as a record that the
       # class-C call succeeded, since the simulator cannot read the class back (the URL value printed is constant there, not
@@ -354,6 +360,11 @@ jobs:
       - name: Recorded, not gating - the barometer provider's BAROMETER lines
         if: ${{ !cancelled() }}
         run: grep -h -o 'BAROMETER [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.sensor.IosPressureProviderTest.xml || echo "no BAROMETER line"
+      # K (RECORD -312; docs/audits/2026-12-05-off-track-alert-ios.md): the off-track alert's ALERT lines: the requests made
+      # to the notification centre, as read back on the simulator. The gate is the tests' assertions; this step only prints.
+      - name: Recorded, not gating - the off-track alert's ALERT lines (K)
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'ALERT [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.alert.*.xml app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.recording.IosRecordingAlertTest.xml || echo "no ALERT line"
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |
