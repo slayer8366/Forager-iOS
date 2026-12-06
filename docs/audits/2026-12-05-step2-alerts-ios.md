@@ -83,7 +83,7 @@ the track id in `userInfo`. Scheduling again under the same identifier replaces 
 - **Changed:** replaced. **Cleared, "I'm back", arrival after Return, Stop:** removed (and the delivered one with it at the
   stop, as Android's stop takes it down). **Forager closed during the recording:** nothing runs, the request stays, and
   it arrives at its time: Q2's point.
-- **Reached while recording:** the system posts the scheduled notification at the time, and the live watch decides to
+- **Reached while recording** (my reading of Q2, flagged for the planner): the system posts the scheduled notification at the time, and the live watch decides to
   alert within 15 s. On iOS the live delivery of `BACK_BY` posts nothing when the request for that same time was
   accepted by the centre, so the walker gets one alert, not two (a second request under the same identifier would
   present again). If scheduling failed, the live delivery posts it, so a refused schedule still alerts while Forager runs.
@@ -172,9 +172,9 @@ scheduling and delivery; delivery hours later. The tests show the requests made 
 
 - **A. A pending Back by when Forager is opened again after it was closed mid-recording.** The recording has ended (W5);
   the scheduled Back by is still due. Removing it at launch makes reopening Forager silently cancel the reminder; keeping
-  it alerts later about a recording that has ended. Android has no pending alert to compare. Until ruled: the launch
-  clear removes delivered alerts only and leaves a pending Back by (Q2's "arrives even if Forager was closed").
+  it alerts later about a recording that has ended. Android has no pending alert to compare. Not built until ruled:
+  the launch clear is extended to delivered alerts only, and nothing at launch touches a pending Back by.
 - **B. "+30 min" or the sheet's buttons with no recording running** (Forager closed, the scheduled Back by arrived, the
   person answers it). Android changes nothing then and takes the notification down. On iOS "+30 min" could schedule
-  another alert in 30 minutes without a recording, or do nothing. Until ruled: as Android (taken down, nothing more),
-  logged; which leaves "+30 min" doing nothing visible in that case.
+  another alert in 30 minutes without a recording, or do nothing. Not built until ruled: an answer with no
+  watch for its track is not given a behaviour.
