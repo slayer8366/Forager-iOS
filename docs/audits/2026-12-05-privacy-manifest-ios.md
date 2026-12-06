@@ -189,3 +189,100 @@ The manifest is not built until the owner answers; sections 5 and 6 are the plan
 - Not determined: whether metal-cpp's `systemUptime` selector is ever sent; Skia's and ICU's `stat` call sites were not
   read line by line.
 - Nothing was built or run locally beyond reading files and `strings` on static libraries (Linux, not evidence for iOS).
+
+## 7. The owner's answer, and the switch to iOS's SQLite: pre-build (RECORD -322)
+
+The owner, 2026-12-05, verbatim choice: **"Switch to iOS's SQLite"** (RECORD -322, superseding the SQLite choice of -272 and
+the one-SQLite choice of -273). Sections 4 and 5 stand as written; where this section differs, this section holds. Read for
+it: RECORD -272, -273, -289, -291, -322 on `records-after-236`; `app/build.gradle.kts`, `shared/build.gradle.kts`,
+`iosApp/project.yml`, `tools/strip-maplibre-sqlite.sh`, `app/src/iosDatabase/.../ForagerDatabaseIos.kt`, the database tests
+and their platform files, `app.yml`'s framework and bundle gates, all at `origin/app` 3df98a6 (merged, unchanged). `app` has
+not moved since this branch was cut.
+
+### 7.1 The change
+
+- **Room's driver.** `foragerDatabaseBuilder` (the one file the app and `:shared`'s iOS tests compile) sets
+  `NativeSQLiteDriver()` (`androidx.sqlite.driver`, artifact `androidx.sqlite:sqlite-framework` 2.7.1) instead of
+  `BundledSQLiteDriver()`. Its signature, and `ForagerRepositories` (the holder J uses), do not change. `sqlite-framework` is
+  already in the app's graph (read: `room3-runtime-iossimulatorarm64` 3.0.3's module names `sqlite-framework` 2.7.0, which
+  resolves to 2.7.1); it is named in the catalog and in `:app`'s `iosMain` as the bundled one was. `sqlite-bundled` leaves
+  `:app` entirely.
+- **The link.** `sqlite-framework`'s cinterop klib carries linker options for `linux` and `osx` only, none for `ios` (read:
+  its manifest), so an iOS consumer names the system library itself: `-lsqlite3` in `iosApp/project.yml`'s
+  `OTHER_LDFLAGS` (the app), and as a linker option on `:app`'s and `:shared`'s iOS test executables (Gradle), so the
+  simulator tests run the library the app links. The framework is static and links nothing itself.
+- **The tests' own SQLite.** `:shared`'s `commonTest` names `sqlite-bundled` today, so the iOS test binary carries a SQLite
+  of its own, and with it statically linked every `sqlite3_*` call, the native driver's too, would bind to it, not to iOS's.
+  So `sqlite-bundled` moves to `jvmTest` (the JVM has no system driver; the JVM is not the app), and the iOS
+  `MigrationTestHelper` takes `NativeSQLiteDriver()`. Then every iOS database test, the 21-migration validation and the
+  Android-made fixture's read among them, runs on iOS's SQLite.
+- **MapLibre's SQLite stays stripped** (-273's step, `tools/strip-maplibre-sqlite.sh`, run after every framework link). Its
+  refusals change only where they named androidx's copy: it now refuses unless the framework has **no** `sqlite3.o`
+  member and no androidx source id (no bundled SQLite at all), as well as exactly one `sqlite3.c.o` carrying MapLibre's id;
+  after the removal it also refuses unless `nm` shows no member defining any `_sqlite3_` symbol (new). So the app holds one
+  SQLite: the system's.
+
+### 7.2 How MapLibre resolves its `sqlite3_*` names then
+
+MapLibre Native's wrapper (member `sqlite3.cpp.o` of `libmaplibre-native-c.a`, read with `strings` per member) names 31
+SQLite symbols: `sqlite3_open_v2`, `_close`, `_exec`, `_prepare_v2`, `_step`, `_reset`, `_finalize`, `_clear_bindings`,
+`_bind_{blob,double,int,int64,null,text}`, `_column_{blob,bytes,double,int,int64,type}`, `_changes`, `_last_insert_rowid`,
+`_errmsg`, `_extended_result_codes`, `_busy_timeout`, `_db_handle`, `_db_filename`, `_libversion_number`, `_mprintf`,
+`_free`, and the variable `sqlite3_temp_directory`. Today androidx's `sqlite3.o` defines them inside the framework. After the
+switch nothing in the framework defines them, so they stay undefined in the static framework, and the app's link resolves
+them, with Room's driver's, from `-lsqlite3`: the iOS SDK's `libsqlite3.tbd`, which names `/usr/lib/libsqlite3.dylib`. The
+linker records each as a two-level-namespace import from that library, and dyld binds them to iOS's SQLite at launch
+(inferred from how ld64 and dyld work; the gates below show it). The proof, gated in CI:
+
+- on the framework: `nm -A` lists `sqlite3.cpp.o`'s undefined `_sqlite3_` names (one or more, and none defined anywhere in
+  the archive);
+- on the SDK: every undefined `_sqlite3_` name in the framework is exported by the simulator SDK's `libsqlite3.tbd` (else
+  the link would fail, but the gate names any missing one);
+- on the built app's code: `nm -m` prints each undefined `_sqlite3_` name as `(undefined) external _sqlite3_… (from
+  libsqlite3)`; every one of MapLibre's names is among them; `otool -L` lists `/usr/lib/libsqlite3.dylib`; and the app's code
+  defines no `_sqlite3_` symbol.
+
+### 7.3 Every gate, test and comment that names the bundled engine or 3.50.1, revisited
+
+None is removed without a check at least as strict in its place.
+
+| Where | Checks today | Checks after |
+| --- | --- | --- |
+| `app.yml` env `ANDROIDX_SQLITE_ID`, `MAPLIBRE_SQLITE_ID` | androidx's id present, MapLibre's absent | both kept; **both must be absent** from the framework and the app |
+| `app.yml` env `SQLITE_OMITTED_BY_ANDROIDX` (18 names) | those names may stay unresolved in the framework | **removed with its exemption**: no name is excused; every undefined `_sqlite3_` name must be exported by the SDK's `libsqlite3.tbd` |
+| `app.yml` "The shared database and Room in the framework (RECORD -269)" | header, `ForagerDatabase_Impl`, Room symbols (unchanged); defines `_sqlite3_open_v2`; androidx id present; MapLibre id absent; strip's OK line; nothing unresolved outside the 18 | the first three unchanged; **defines no `_sqlite3_` symbol** (T, D, S, B or C); both ids absent; strip's OK line; every undefined `_sqlite3_` name in `libsqlite3.tbd`; `sqlite3.cpp.o` names undefined `_sqlite3_` symbols; the framework names `NativeSQLiteDriver` and not `BundledSQLiteDriver` |
+| `app.yml` "The bundled SQLite in the app's code, no system SQLite (RECORD -272)" | defines `_sqlite3_open_v2`; none undefined; no `libsqlite3` load; androidx id present, MapLibre's absent; strip's OK line in the xcodebuild log; no duplicate symbol | renamed "One SQLite in the app's code, iOS's (RECORD -322)": **defines no `_sqlite3_` symbol**; at least one undefined, and every one bound `(from libsqlite3)` by `nm -m`; MapLibre's names among them; `otool -L` loads `/usr/lib/libsqlite3.dylib`; both ids absent; strip's OK line; no duplicate symbol |
+| `tools/strip-maplibre-sqlite.sh` | removes `sqlite3.c.o`; refuses unless androidx's `sqlite3.o` is there | removes `sqlite3.c.o`; refuses if any `sqlite3.o` or androidx id is there; after removal refuses unless no member defines a `_sqlite3_` symbol and neither id is left |
+| `ForagerDatabaseTest.freshDatabase…`, `BUNDLED_SQLITE_VERSION` "3.50.1" | Room's `sqlite_version()` is 3.50.1 everywhere | **JVM**: unchanged, 3.50.1 and androidx's source id (`sqlite_source_id()`, new). **iOS**: `sqlite_version()` and `sqlite_source_id()` through the app's builder equal `sqlite3_libversion()` and `sqlite3_sourceid()` read from `/usr/lib/libsqlite3.dylib` itself (`dlopen`, its own symbols), and the id is neither androidx's nor MapLibre's |
+| new `app` simulator test `SystemSqliteTest` | none | the same comparison inside the app's own test binary (the app's dependencies, `-lsqlite3`), through `foragerDatabaseBuilder`; added to app.yml's ran-on-the-simulator list |
+| `AndroidMadeDatabaseReadTest` (the Android-made fixture) | read back on the simulator through the app's builder on 3.50.1 | unchanged; now reads through the same builder on iOS's SQLite; it prints `sqlite_version` |
+| `ForagerRepositoriesTest` (the -289 exclusion and the -291/-292 protection call, on the database and its `-wal`/`-shm`) | unchanged | unchanged and must still pass; the files are now written by iOS's SQLite |
+| `iosApp/project.yml` comment "No -lsqlite3 (RECORD -272)" | – | `-lsqlite3` added, comment rewritten (RECORD -322) |
+| `app/build.gradle.kts`, `shared/build.gradle.kts`, `ForagerDatabaseIos.kt`, `DatabasePlatform.*.kt` comments | name the bundled SQLite as the app's | rewritten to the system SQLite; the JVM's bundled driver stays and says why |
+| Earlier audit reports and the record | describe the bundled SQLite | left as written: they are history; -322 supersedes them |
+
+### 7.4 The required-reason scan, redone
+
+On this branch's C build: the same search as section 2, on the built app's code. Prediction: `_statfs` and `_fstatfs` no
+longer appear (their only callers in the app were the two SQLite copies, androidx's and MapLibre's stripped one; Skia, ICU
+and the rest name neither, observed in section 2's member search). They then live in iOS's own `libsqlite3.dylib`, a system
+library, which Apple's DTS reply says the article does not cover. `stat`, `fstat` and `lstat` remain (Skia, ICU, MapLibre's
+mbtiles check), so C617.1 stays. The manifest then has three entries: file timestamp C617.1, system boot time 35F9.1, user
+defaults CA92.1; **no disk-space entry**. The binary-scan step of section 5 gates this on every build.
+
+### 7.5 Order, test-first, and the planted control
+
+1. This section, committed alone.
+2. **T**: the tests of 7.3 (`ForagerDatabaseTest`'s iOS comparison, `SystemSqliteTest`) and the revised app.yml gates and
+   strip script, with the driver still bundled. Predicted red, each for its reason: `shared-ios` red in
+   `ForagerDatabaseTest.freshDatabase…` on iOS (Room reports androidx's 3.50.1 source id, not the system's); app.yml red in
+   `app-framework` (the framework defines `_sqlite3_` symbols; the new test fails on the simulator) and `app-bundle` (the
+   link's strip refuses: `sqlite3.o` is still there, so xcodebuild fails). The JVM tests green.
+3. **C**: the driver, dependencies and `-lsqlite3`. Predicted green on all three workflows.
+4. **Plant** `app-privacy-manifest-plant` from C: only the driver put back to `BundledSQLiteDriver` with its dependency.
+   Predicted red: the iOS comparison tests and the framework and bundle gates, not merely a compile error.
+5. The manifest per section 5, without a disk-space entry, with the binary scan and its controls.
+
+Simulator-checked. What a simulator cannot show here: that a device's iOS ships the same SQLite as the simulator runtime's
+(it does not need to: the tests compare against whatever iOS's library reports); file protection on a locked device (as
+-292 already lists).
