@@ -126,8 +126,8 @@ class IosOffTrackAlertTest {
         assertEquals(TRACK, rig.alerts.returnWatch.state.value.trackId, "and does not end the watch")
         rig.watches.end(TRACK)
         println("ALERT ${platform()} end: removed delivered=${rig.center.removedDelivered}, pending=${rig.center.removedPending}")
-        assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), rig.center.removedDelivered)
-        assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), rig.center.removedPending)
+        assertEquals(listOf(RECORDING_ALERTS_DELIVERED), rig.center.removedDelivered)
+        assertEquals(listOf(RECORDING_ALERTS_PENDING), rig.center.removedPending)
         assertNull(rig.alerts.returnWatch.state.value.trackId, "the watch is ended")
         assertTrue(!rig.alerts.returnWatch.state.value.isBegun)
     }
@@ -154,17 +154,20 @@ class IosOffTrackAlertTest {
     fun theClearAtLaunchRemovesALeftAlert() {
         val rig = Rig()
         rig.alerts.clearLeftAlerts()
-        assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), rig.center.removedDelivered)
-        assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), rig.center.removedPending)
+        assertEquals(listOf(RECORDING_ALERTS_DELIVERED), rig.center.removedDelivered)
+        assertEquals(listOf(RECORDING_ALERTS_PENDING), rig.center.removedPending)
     }
 
     @Test
-    fun theListenerAsksForNoSundownOrBackByEvaluation() {
+    fun theListenerForwardsFixesToTheSundownAndBackByWatches() {
+        // Step 2 (RECORD -326): the shared watches answer. The sundown watch asks for an evaluation on a recording's first
+        // fix (SundownWatch.onFix), the Back by watch only once a time set has come.
         val rig = Rig()
         rig.watches.begin(TRACK, TrackRecordingMode.HIGH_ACCURACY)
         val p = point(1, lat = 0.0, lng = 0.0)
-        assertEquals(false, rig.watches.sundownOnFix(p, FixProvider.CORE_LOCATION))
-        assertEquals(false, rig.watches.backByOnFix(p, FixProvider.CORE_LOCATION))
+        assertEquals(true, rig.watches.sundownOnFix(p, FixProvider.CORE_LOCATION), "the first fix evaluates at once")
+        assertEquals(false, rig.watches.sundownOnFix(point(2, lat = 0.0, lng = 0.0), FixProvider.CORE_LOCATION))
+        assertEquals(false, rig.watches.backByOnFix(p, FixProvider.CORE_LOCATION), "no Back by set")
     }
 
     /**
@@ -225,7 +228,7 @@ class IosOffTrackAlertTest {
             job.join()
             session.flush()
             alerts.watches.end(track.id)
-            assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), center.removedDelivered)
+            assertEquals(listOf(RECORDING_ALERTS_DELIVERED), center.removedDelivered)
         } finally {
             scope.cancel()
             repositories.close()
