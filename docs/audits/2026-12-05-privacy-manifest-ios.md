@@ -333,3 +333,52 @@ changes the test link and nothing else (not the app's framework, which keeps its
 refusals act on the copy; no artifact-transform registration across every configuration. Then a gate on the test
 executable (`nm`: no `_sqlite3_` defined but the bridges, every undefined one bound from libsqlite3), the dead-stripping
 gate fixed, and a plant that takes the substitution out (predicted: `SystemSqliteTest` red on 3.45.3).
+
+## 9. Report: the tests on iOS's SQLite, and the manifest (RECORD -328, -329)
+
+**Commits:** ce85925 (section 8, alone); 9430883 (merge of `origin/app` 9be619d, K; app.yml's branch list and recorded
+steps kept from both sides); 0229673 (the test links' stripped klib, the test-executable gate, the MapLibre-names gate
+fixed); 7953434 (the manifest, its project.yml entry, `tools/privacy-manifest-check.py`, the app.yml step). Plant
+`app-privacy-manifest-plant` 93c0128 (on 0229673, the substitution taken out; never to merge).
+
+**How the test links are stripped, and why:** a Gradle task per iOS target (`stripMapLibreSqliteKlib<Target>Test`,
+`app/build.gradle.kts`) copies MapLibre Native's runtime cinterop klib (`…Cinterop-maplibreNativeRuntimeMain.klib`),
+runs `tools/strip-maplibre-sqlite.sh` on its `libmaplibre-native-c.a` (the same refusals as for the framework) and
+re-zips it; the test compilation's `compileDependencyFiles` takes the copy in place of the original. KGP 2.4.21's
+`KotlinNativeLink.libraries` is that collection less excluded dependencies (read from the plugin's classes), so only the
+test compile and link change; the framework keeps its own strip. Chosen over an artifact transform because it touches one
+file in one compilation per target and leaves every other configuration as it was.
+
+**Observed:**
+- 0229673: app 47618452330 green, shared 47618452224 green, brouter 47618452266 green after one failed-job rerun
+  (ios-memory's artifact upload failed; outside). In the app's test run: "OK: stripMapLibreSqliteKlib:
+  metal-iosSimulatorArm64Cinterop-maplibreNativeRuntimeMain.klib copied … with MapLibre Native's SQLite stripped" and the
+  script's own OK line (member `sqlite3.c.o`, sha256 508507d9…); "SQLITE app-builder version=3.51.0 source_id=2025-06-12
+  13:14:41 f0ca7bba…aapl; iOS libsqlite3 version=3.51.0" (equal); on the test executable "test.kexe: _sqlite3_ defined 0
+  (cinterop bridges apart: 0); undefined 29, of which bound from libsqlite3 29", neither source id, `otool -L` names
+  `/usr/lib/libsqlite3.dylib`. The holder's gates now on iOS's SQLite: every FILES line for `forager.db`, `-wal`, `-shm`
+  and `.lck` "excluded own=true via-folder=true protection-set own=true" (-289, -291). The app: "ForagerApp.debug.dylib:
+  _sqlite3_ defined 0; undefined 41, of which bound from libsqlite3 41"; "MapLibre Native's sqlite3.cpp.o names: 31; in the
+  app's code: 29; absent (dead-stripped): 2; present and not bound from libsqlite3: 0" (absent: `sqlite3_mprintf`,
+  `sqlite3_temp_directory`).
+- Plant 93c0128: app 47618469768 red as predicted: "SQLITE app-builder version=3.45.3 source_id=2024-04-15 13:34:05 …"
+  (`SystemSqliteTest` failed, 1 of 74), "test.kexe: _sqlite3_ defined 66 …; undefined 0", no stripped-klib line; app-bundle
+  green (the app itself unchanged). shared 47618469789 and brouter 47618469790 green.
+- 7953434: app 47626448284, shared 47626448257, brouter 47626448182 all green. The manifest step: the built app carries
+  `PrivacyInfo.xcprivacy` at its root, `plutil -lint` OK; the scan: "binary references FileTimestamp: _fstat, _stat;
+  SystemBootTime: systemUptime; UserDefaults: _OBJC_CLASS_$_NSUserDefaults, standardUserDefaults"; "undefined statfs,
+  fstatfs, statvfs, fstatvfs in the app's code: 0" (and `lstat` is gone too: it was SQLite's); all six controls failed the
+  check (key removed, tracking true, category removed, reason changed, disk space added, an undefined `_statfs` added to
+  the binary's list).
+- Recorded, not gating, and not what was meant: the step's search for the simulator runtime's `libsqlite3.dylib` found a
+  **tvOS** 26.2 runtime's copy (2 undefined `statfs`/`fstatfs`), not iOS's; iOS's runtime keeps its libraries in its shared
+  cache. It shows Apple's SQLite calls them in a system library; it is not iOS evidence.
+
+**RECORD -329 (review N8):** step 2's `IosSundownPreferences` (on `app-step2-alerts`, 833bc45, read) reads and writes its
+own keys in `NSUserDefaults.standardUserDefaults`, no suite and no App Group (its test's suite is test code): CA92.1
+("information that is only accessible to the app itself") covers it. The scan already maps `_OBJC_CLASS_$_NSUserDefaults`
+and `standardUserDefaults` to user defaults, so after `origin/app` takes step 2 and is merged here the step reports the
+app's use beside MapLibre's; `origin/app` was still 9be619d at this section, so that merge is not done here.
+
+**Not shown here:** the Release device archive App Store Connect scans; Xcode's privacy report; App Store Connect's
+acceptance. Simulator-checked.
