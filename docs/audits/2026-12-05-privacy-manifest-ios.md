@@ -421,3 +421,38 @@ fstat" (N7; `lstat` was SQLite's).
 
 **Fallback (the owner, RECORD -330):** if App Store Connect ever rejects the manifest for a missing disk-space entry, the
 fallback is E174.1 plus Apple's new-reason request form (section 4, option 1).
+
+## 11. Report: S1 and S2 in CI (RECORD -330)
+
+**Commits:** d775f7a (section 10, alone); 5369c3b (the tripwire `tools/network-tripwire.py` and its three controls in the
+manifest step; the `app-release-device` job; the reason control replacing the array; the manifest's `lstat` comment; and
+section 10's count of library URLs corrected from 12 to 13, `maplibre://maps/style` being found on the first local run of
+the tripwire against run 47626448284's artifact); aff8e57 (the Release job's framework list: macOS awk stopped on
+`$(NF-1)` of nm's blank lines, run 47634930885, the only red there).
+
+**Runs:** 5369c3b: app 47634930885 red only in `app-release-device`'s scan step (the awk error above; every other line of
+that step passed), shared 47634930904 green, brouter 47634930879 green. aff8e57 (app.yml only, which brouter ignores): app
+47640560058 green, shared 47640560011 green.
+
+**Observed:**
+- The tripwire on the Debug simulator app (47634930885, app-bundle): "sources: 104 files under app/src/commonMain,
+  app/src/iosMain, app/src/iosDatabase, iosApp, shared/build/fetched/shared/src/commonMain; findings: 0"; the binary's 11
+  networking imports and its URL strings only the recorded ones; the three controls refused ("MainViewController.kt:31: URL
+  scheme 'https://'", a new URL in the strings, `_nw_connection_create` in nm).
+- The reason control now shows `0 => "8FFB.1"` alone and is refused with "SystemBootTime has reasons ['8FFB.1'], expected
+  ['35F9.1']": a swapped reason, not an extra one.
+- The Release device app (47640560058, `app-release-device`): `:app:linkReleaseFrameworkIosArm64` ran inside xcodebuild and
+  the strip removed MapLibre's `sqlite3.c.o` from the release framework; `PrivacyInfo.xcprivacy` at the root, lint OK; the
+  checker: file timestamp (`_fstat`, `_stat`), boot time (`systemUptime`), user defaults (the class and
+  `standardUserDefaults`), all declared, nothing else; 0 disk-space imports; the tripwire green with 11 imports and 9 URL
+  strings (a subset of the Debug build's); "_sqlite3_ defined 0; undefined 41, of which bound from libsqlite3 41", `otool -L`
+  names `/usr/lib/libsqlite3.dylib`, neither bundled source id; the release framework's 43 undefined `_sqlite3_` names all
+  exported by the **device** SDK's `libsqlite3.tbd` (none outside it: the two extension-loading names are gone in the release
+  link); the device and simulator tbds export the same `_sqlite3_` names. Executable 53,607,880 bytes.
+- So section 2's inference, "the Release link only drops code", holds for this build (observed, not inferred): the Release
+  device executable references no required-reason category the Debug one does not.
+
+**Still not shown:** an archive, a signed build, App Store Connect's own scan. Fallback if App Store Connect objects to the
+missing disk-space entry: E174.1 plus Apple's request form (the owner, RECORD -330).
+
+**Next:** merge `origin/app` once step 2's alerts are in it, rerun all three workflows on the merged head.
