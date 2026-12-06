@@ -86,11 +86,19 @@ internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors,
                     val tracker = VelocityTracker()
                     // When the finger last moved: a finger that stops before it lifts has no flick, whatever the moves before.
                     var lastMove = TimeSource.Monotonic.markNow()
+                    var dragStart = TimeSource.Monotonic.markNow()
                     detectVerticalDragGestures(
-                        onDragStart = { tracker.resetTracking() },
+                        onDragStart = {
+                            tracker.resetTracking()
+                            dragStart = TimeSource.Monotonic.markNow()
+                            lastMove = dragStart
+                        },
                         onDragEnd = {
                             val stillFor = lastMove.elapsedNow().inWholeMilliseconds
-                            val downPerSecond = if (stillFor > FLICK_STILL_MILLIS) 0f else tracker.calculateVelocity().y
+                            // The tracker's last speed, or the drag's own average for a flick too short for the tracker's samples
+                            // (run 47656489657: a fast 20 pt flick read as none).
+                            val seconds = (dragStart.elapsedNow().inWholeMilliseconds - stillFor).coerceAtLeast(1L) / 1000f
+                            val downPerSecond = if (stillFor > FLICK_STILL_MILLIS) 0f else maxOf(tracker.calculateVelocity().y, dragPx / seconds)
                             if (dragPx > 0f && (dragPx > currentClosePx || downPerSecond >= flickPx)) state.sheet.dismiss() else dragPx = 0f
                         },
                         onDragCancel = { dragPx = 0f },
