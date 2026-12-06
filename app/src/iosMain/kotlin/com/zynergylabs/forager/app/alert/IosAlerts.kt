@@ -122,7 +122,6 @@ class IosAlerts(
         center.setDelegate(presenter)
         center.setCategories(setOf(backByCategory()))
         clearLeftAlerts()
-        center.removePending(listOf(BACK_BY_NOTIFICATION_IDENTIFIER)) // PLANT A: never merged
     }
 
     /** The prompt and the facts for W7, for the screen (RECORD -313, U6). */

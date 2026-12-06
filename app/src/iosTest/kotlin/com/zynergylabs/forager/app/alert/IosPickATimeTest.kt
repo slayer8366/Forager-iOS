@@ -5,7 +5,11 @@ import com.zynergylabs.forager.app.domain.BackByChoice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import platform.Foundation.NSCalendar
+import platform.Foundation.NSCalendarIdentifierBuddhist
 import platform.Foundation.NSCalendarIdentifierGregorian
+import platform.Foundation.NSCalendarIdentifierHebrew
+import platform.Foundation.NSCalendarIdentifierIslamic
+import platform.Foundation.NSCalendarIdentifierJapanese
 import platform.Foundation.NSTimeZone
 import platform.Foundation.timeZoneWithName
 
@@ -69,6 +73,58 @@ class IosPickATimeTest {
         val picked = iosBackByAtFor(BackByChoice.AtTime(1, 30), saturdayEvening, calendar)
         println("STEP2 overlap: 1:30 on 1 November 2026 resolves to ${picked} (Java: ${utc(2026, 11, 1, 8, 30)}, the first 1:30, PDT)")
         assertEquals(utc(2026, 11, 1, 8, 30), picked, "Java: the earlier offset, 1:30 AM PDT")
+    }
+
+    private fun phoneCalendar(identifier: String) = checkNotNull(NSCalendar(calendarIdentifier = identifier)).apply {
+        timeZone = checkNotNull(NSTimeZone.timeZoneWithName("America/Los_Angeles"))
+    }
+
+    private val notGregorian = listOf(NSCalendarIdentifierJapanese, NSCalendarIdentifierBuddhist, NSCalendarIdentifierHebrew, NSCalendarIdentifierIslamic)
+
+    /** The K review's S2 (RECORD -329): the rule computes on Gregorian in the phone's zone, whatever the phone's calendar. */
+    @Test
+    fun theRuleComputesOnAGregorianCalendarInThePhonesZoneWhateverThePhonesCalendar() {
+        for (identifier in notGregorian.map { checkNotNull(it) }) {
+            val used = backByCalendarFor(phoneCalendar(identifier))
+            println("STEP2 S2: a ${identifier} phone calendar computes on ${used.calendarIdentifier} in ${used.timeZone.name}")
+            assertEquals(NSCalendarIdentifierGregorian, used.calendarIdentifier, "for a $identifier phone")
+            assertEquals("America/Los_Angeles", used.timeZone.name, "the phone's zone, for a $identifier phone")
+        }
+    }
+
+    @Test
+    fun aNonGregorianPhoneGetsAndroidsAnswers() {
+        for (identifier in notGregorian.map { checkNotNull(it) }) {
+            val phone = phoneCalendar(identifier)
+            val answers = listOf(
+                iosBackByAtFor(BackByChoice.AtTime(15, 30), now, phone),
+                iosBackByAtFor(BackByChoice.AtTime(9, 0), now, phone),
+                iosBackByAtFor(BackByChoice.AtTime(14, 10), now, phone),
+                iosBackByAtFor(BackByChoice.AtTime(9, 0), utc(2026, 11, 1, 6, 0), phone),
+            )
+            println("STEP2 S2: a $identifier phone: $answers")
+            assertEquals(
+                listOf(utc(2026, 10, 7, 22, 30), utc(2026, 10, 8, 16, 0), utc(2026, 10, 8, 21, 10), utc(2026, 11, 1, 17, 0)),
+                answers,
+                "a $identifier phone gets the Gregorian answers",
+            )
+        }
+    }
+
+    /**
+     * The K review's N6, recorded and not asserted (report section 3): Android's `backByAtFor`, run on the JVM, gives 9
+     * March 3:30 PDT for a picked 2:30 at 10:00 PDT on the spring-forward day, 8 March 3:30 for 3:15 PDT, and 8 March
+     * 3:30 for 8:00 PM PST the evening before. What the iPhone rule gives is printed here, for the planner; nothing is
+     * chosen.
+     */
+    @Test
+    fun n6TheSpringForwardDayAfterTheGapIsRecordedNotChosen() {
+        val inputs = listOf(utc(2026, 3, 8, 17, 0), utc(2026, 3, 8, 10, 15), utc(2026, 3, 8, 4, 0))
+        val java = listOf(1_773_052_200_000L, 1_772_965_800_000L, 1_772_965_800_000L)
+        for ((i, input) in inputs.withIndex()) {
+            val iphone = iosBackByAtFor(BackByChoice.AtTime(2, 30), input, calendar)
+            println("STEP2 N6: now=$input pick 2:30: iPhone=$iphone Java=${java[i]} ${if (iphone == java[i]) "same" else "differ by ${(java[i] - iphone) / 60_000L} min"}")
+        }
     }
 
     private companion object {

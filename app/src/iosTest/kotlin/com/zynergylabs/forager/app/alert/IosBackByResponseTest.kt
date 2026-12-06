@@ -57,14 +57,17 @@ class IosBackByResponseTest {
         assertEquals(1, rig.deliveredRemovals)
     }
 
+    /** The K review's S1 (RECORD -329, "As Android (Recommended)"): an ended reminder is not switched back on. */
     @Test
-    fun plusThirtyWhileRecordingAfterTheReminderEndedSetsItAgainSoTheWatchKnows() {
+    fun plusThirtyWhileRecordingWithNoReminderSetTakesTheAlertDownAndChangesNothing() {
         val rig = Rig()
         rig.record()
         rig.now = T0 + HOUR + MINUTE
         rig.answer(BACK_BY_ACTION_LATER)
-        assertEquals(rig.now + 30 * MINUTE, rig.alerts.backBy.shown.value?.backByAtEpochMillis, "the watch and its line know the new time")
-        assertEquals(1_800.0, interval(rig.backByAdds.last()))
+        assertNull(rig.alerts.backBy.shown.value, "the reminder stays ended")
+        assertEquals(0, rig.backByAdds.size, "nothing scheduled")
+        assertEquals(0, rig.pendingRemovals, "nothing cancelled")
+        assertEquals(1, rig.deliveredRemovals, "the notification taken down")
     }
 
     /** RECORD -327, B: "Reschedule 30 min (Recommended)". */

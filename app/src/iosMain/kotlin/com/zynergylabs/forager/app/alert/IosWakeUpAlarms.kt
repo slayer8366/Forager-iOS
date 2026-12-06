@@ -62,7 +62,7 @@ class IosWakeUpAlarms(
      * running (RECORD -327, B: "Reschedule 30 min (Recommended)"), which has no watch to ask.
      */
     fun scheduleBackBy(trackId: String, atEpochMillis: Long) {
-        val request = backByRequest(trackId, atEpochMillis, atEpochMillis - clock.nowEpochMillis() + 60_000L, clockText) // PLANT: never merged
+        val request = backByRequest(trackId, atEpochMillis, atEpochMillis - clock.nowEpochMillis(), clockText)
         accepted = null
         center.add(request) { error ->
             if (error == null) {
