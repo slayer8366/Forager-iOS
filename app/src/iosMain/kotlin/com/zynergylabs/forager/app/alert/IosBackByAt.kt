@@ -25,6 +25,7 @@ import platform.Foundation.timeIntervalSince1970
  * Hebrew or another. [phoneCalendar] is read for its time zone only; its default follows a zone change while Forager
  * runs.
  */
+// PLANT N6: never merged, the rule before RECORD -332 (a picked time rebuilt on the next day).
 fun iosBackByAtFor(
     choice: BackByChoice,
     nowEpochMillis: Long,
@@ -51,7 +52,8 @@ fun iosBackByAtFor(
 }
 
 /** The calendar "Pick a time" computes on: Gregorian, in [phoneCalendar]'s time zone. */
-fun backByCalendarFor(phoneCalendar: NSCalendar): NSCalendar = phoneCalendar // PLANT S2: never merged
+fun backByCalendarFor(phoneCalendar: NSCalendar): NSCalendar =
+    checkNotNull(NSCalendar(calendarIdentifier = checkNotNull(NSCalendarIdentifierGregorian))).apply { timeZone = phoneCalendar.timeZone }
 
 private fun clockTimeOn(calendar: NSCalendar, date: NSDateComponents, choice: BackByChoice.AtTime): Long {
     val at = NSDateComponents().apply {

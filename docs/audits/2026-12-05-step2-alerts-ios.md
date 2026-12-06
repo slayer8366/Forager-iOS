@@ -290,3 +290,40 @@ stay for sundown and Back by, as built); O2 / S1 **"As Android (Recommended)"**;
   an hour earlier than Android, the time the person asked for. **They differ. Per the planner, I stop on this and report
   it rather than choose;** the code is not changed for it. A simulator test records what the iPhone gives on these three
   inputs (printed, not asserted), so the difference is seen on Foundation and not only reasoned.
+
+### 3.1 Built, and the runs
+
+- **T 67b1708** (the tests; `backByCalendarFor` a stub returning the phone's calendar): app 47632098181, 109 tests, **2
+  failed as predicted**: the S1 test (`the reminder stays ended. Expected value to be null, but was: <BackByShown(…)>`)
+  and the S2 calendar test (`for a japanese phone. Expected <gregorian>, actual <japanese>`). The non-Gregorian answers
+  test passed with the stub: Foundation's round trip gave the Gregorian answers on a Japanese, Buddhist, Hebrew and
+  Islamic phone calendar alike, so the hazard the review named is not seen for these four; the fix stands on the ruling.
+- **C 51f2579:** `backByCalendarFor` is a new Gregorian calendar in the phone calendar's zone; `iosBackByAtFor`'s default
+  phone calendar is `NSCalendar.autoupdatingCurrentCalendar`. `BackByResponses`: for the running track, "+30 min" calls
+  `BackByWatch.later` and "I'm back" `imBack`, each of which changes nothing when no time is set; the take-down follows
+  either way. "I'm back" there also stopped cancelling a pending Back by when no time is set: Android's `endBy` does
+  not, and with the recording running none can be pending (the watch cancels its own). App 47633901482 **success** on
+  all four jobs, 109 simulator tests, 0 failed (IosPickATimeTest now 10).
+- **Plant 516e40b** (the `set` put back; the phone's own calendar): app 47633920369 **red as predicted**, 109 tests, 2
+  failed, the same two, each for its own plant. The plant branch now carries only these two plants (its app/ taken
+  whole from the branch before them).
+- **shared and brouter:** since 316ab1e (shared 47625845815, brouter 47625845821, both green) this branch changed only
+  `app/src/` and `docs/`, which neither workflow watches, so neither ran on 51f2579.
+- **N6 on the simulator** (printed): "now=1772989200000 pick 2:30: iPhone=1773048600000 Java=1773052200000 differ by 60
+  min"; the other two inputs "same". Java gives 9 March 3:30 PDT; the iPhone rule gives 9 March 2:30 PDT. Not chosen;
+  for the planner (section 3).
+
+## 4. N6 ruled: the iPhone gives Android's answer (written before the change)
+
+The owner (RECORD -332, as the planner sent it): **"Fix iPhone to Android's"**: the iPhone's "Pick a time" must give exactly
+what Android's `backByAtFor` gives, including 9 March 3:30 PDT for a picked 2:30 at 8 March 10:00 PDT. Java's rule, read and
+run (Temurin 21.0.13, tzdb 2026e; the edges below are Java's own output): today's date at the picked time, resolved as
+`ZonedDateTime.of` resolves it (a time in a gap moves later by the gap; a repeated time takes the earlier offset); if that
+is not after now, the same local date-time one day later (`plusDays(1)`, so a 2:30 moved to 3:30 stays 3:30), resolved
+preferring the offset it had. Fourteen cases, each with Java's result as the expected value, go into `IosPickATimeTest`:
+the three N6 inputs; a 2:30 picked before the gap on the gap day; a passed 3:30 on the gap day; the current minute the day
+before the gap; the fall-back day from the evening before, and from inside each of the two repeated hours before and after
+1:30; and London's gap from the evening before, London's gap day after the gap (a picked 1:30 gives 30 March 2:30 BST), and
+London's repeated hour. Predicted red against the code as it is in exactly two: N6's first input and London's gap day
+after the gap (both carry a gap-moved time into the next day). Then `iosBackByAtFor` resolves on the time zone's own
+offsets, as Java does; the plant puts back today's rule, predicted red in those two again.
