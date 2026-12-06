@@ -303,3 +303,48 @@ collection costs what it should behind the lock screen (reasoned from the code, 
 The landscape L (F2); Noto Sans (F5); map type and add (F6); MGRS, elevation and the compass readouts (F3); a control
 for the launch gate (section 14). The one-position-source wiring of RECORD -319 (the recording's fixes into
 `usePositionFixes`) is J's.
+
+---
+
+# The review's fixes (RECORD -331): plan, before code
+
+The review: `docs/audits/2026-12-06-map-frame-ios-review.md` on `review-map-frame` (c4c9ff6), nothing blocking. The owner
+(RECORD -331, verbatim): "Fix S1–S5, then merge (Recommended)"; the test points: "Move it to 0,0". Not in this piece (the
+owner, -331): MGRS, the landscape L, night mode.
+
+## 19. What changes, and how each is shown
+
+- **S1, one holder per process.** The screen-state holder, its cluster store and its platform (with its one
+  `CLLocationManager`) move into a process-level object made on the first `mapFrameViewController()` call and handed
+  back on every later call; the launch's test arguments (a clean placement, a message, a sheet) act only at that first
+  call. A SwiftUI rebuild then keeps the tab, the sheet, the messages and the minimised cluster, and makes no second
+  manager. Shown by a Kotlin simulator test that builds the view controller twice and reads the same holder and the same
+  platform both times, the second build's arguments ignored.
+- **S2, the tab corner rule stated, no fitted radius, no private key.** A tab's touch samples are its centre and four
+  points 4 pt in from its corners, except that a sample within 16 pt of the screen's left or right edge and within 64 pt
+  of its top or bottom (the display's corner region on any current iPhone) is taken 16 pt in from that side instead. Stated
+  once in the support file; the radius read and its print go. A finger at a tab's outer bottom corner stays on the device
+  list.
+- **S3, the sheet.**
+  - It closes on a downward flick (lifted at 700 dp per second or more downward) as well as past the distance (80 dp,
+    or a third of a shorter sheet).
+  - The grabber takes the touch drag (it has no touch of its own, so the drag is the sheet's) and keeps its VoiceOver
+    action, "Close".
+  - The scrim gets the VoiceOver label and action "Close", and while a sheet is up everything under it is hidden from
+    VoiceOver, so the sheet is the only thing VoiceOver reaches (the probe stays, for the tests). Compose
+    Multiplatform's iOS escape gesture (two-finger Z) is not checked here [unverified].
+  - Tests: a Compose test on the simulator (`ui-test`, added to `:app`'s iOS tests) drives the grabber's and the
+    scrim's Close actions by semantics, the one place a semantic action is the thing under test, and shows the nodes
+    under the sheet hidden; a UI test flicks 20 pt fast (closes) and drags 20 pt slowly (stays).
+- **S4, the launch gate's control.** A throwaway plant on `app-map-frame-plant` deletes the Swift `init()` call;
+  predicted red only in app-bundle's launch gate step ("Both launch calls of IosAlerts.installAtLaunch ran").
+- **S5, a message under a sheet.** It waits: the bar is not shown while a sheet is up, and its timer starts when it shows
+  after the sheet closes. Why waiting, not above the sheet: the bar sits at the bottom, where a sheet's buttons are (J's
+  stop sheet), so drawing it above would cover them; and a message that is never on screen should not use up its time.
+  Shown by a UI test: a sheet and a short message at launch; no bar while the sheet is up; after the sheet is closed the
+  bar shows and then goes by itself.
+- **The test points to 0,0.** The three places in `MapFramePositionUITests.swift` become synthetic points at and near
+  0,0 (0,0; 0.0025,0.0020; 0.0030,0.0008), so the dot still moves on screen; G's steps in `app.yml` are not changed.
+- **For J (the review's N1, N2):** `usePositionFixes(flow)` collects only while the frame is composed (a no-replay
+  `SharedFlow` loses what it emits outside that; the held fix keeps the dot); `FrameMessages` and `FrameSheetHost` are
+  main-thread only; `processStartEpochMillis` is the first `MainViewController()` call's wall-clock time.
