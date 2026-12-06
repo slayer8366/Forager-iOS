@@ -9806,3 +9806,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The gap (app 47610345280):** the app's code defines no SQLite and binds its 41 names to iOS's libsqlite3; but in the app's simulator test binary Room reports MapLibre's 3.45.3, because the strip acts only on the framework and the test link takes MapLibre's unstripped `sqlite3.c.o` ahead of `-lsqlite3`. T's run shows the same before the switch: every earlier app-level simulator test, -289's and -291's exclusion and protection gates included, ran on MapLibre's engine, not the shipped one. `:shared`'s simulator tests run on the shipped one. A second red was the coder's own gate (two MapLibre names dead-stripped, not bound).
 **The owner's words, 2026-12-05, verbatim choice:** **"Strip it from tests too (Recommended)"** (the test links get the stripped MapLibre, so app-level tests run on iOS's SQLite; rejected: "Record the gap", "Try link-order fix").
 **Notes:** Written by the planner session by hand. Next free ID -329.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-329
+**Timestamp:** 2026-12-06T09:12:36Z
+**Continues:** 2026-10-28-327, 2026-10-28-317
+**Title:** Step 2's alerts (part 1) built and reviewed, nothing blocking; the owner: banners for all alerts, +30 min on a cleared reminder as Android, fix S2 then merge
+**Built:** `app-step2-alerts`: pins at Forager 5ab4ed49f (`forager.pin` tree 8b347835 → e0cb1086); T 235cb69 red at compile; 316ab1e green on app 47625845877, shared 47625845815, brouter 47625845821 (365 mapped tests on the JVM and simulator; 106 app simulator tests); 833bc45 report; plant 87a3886 app 47623298855, 8 of 106 red, each its plant. Verified by the planner from CI.
+**The review:** `docs/audits/2026-12-06-step2-alerts-ios-review.md` on `review-step2-alerts`, 1976ac4, a different model. Blocking none; every ruling met; words equal Android's; the pin right; the `Math.toRadians` change is in a copied test, not `shared/` main. S1: "+30 min" while the same recording runs with no reminder set turns a cleared reminder back on (`BackByResponses.kt:79`); Android does nothing. S2: `iosBackByAtFor` uses the person's calendar; Android uses ISO. Notes N1 to N9: N6, by the reviewer's reading of Java, a one-hour difference on the spring-forward day after the gap (iOS gives the time asked for), unverified; N8, the app's own `NSUserDefaults` use needs CA92.1 in the privacy manifest.
+**The owner's words, 2026-12-06, verbatim choices:** O1 **"Yes, all alerts (Recommended)"** (the banner and sound in front for sundown and Back by too, extending -317 O2; rejected: "Off-track only"); O2/S1 **"As Android (Recommended)"** (a cleared reminder stays cleared; the notification is taken down; rejected: "Turn it back on"); the merge: **"Fix S2, then merge (Recommended)"** (the Gregorian calendar with the phone's time zone, a non-Gregorian test, the report's count corrected; rejected: "Merge now").
+**Notes:** Written by the planner session by hand. Next free ID -330.
