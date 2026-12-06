@@ -9704,3 +9704,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The planner's reading:** start what is already ruled or required: the privacy manifest (a release item, -315, -318); the designer's step-2 proposal (-244's order; -313, -317); on Forager, the sundown and Back-by watches into `:shared` (Forager RECORD -2301, from -317). Still waiting on the owner: A2-3's tile-server variable.
 **Dispatches:** `docs/dispatches/2026-12-05-privacy-manifest-ios.md`, `docs/dispatches/2026-12-05-design-step2-ios.md`.
 **Notes:** Written by the planner session by hand. Next free ID -321.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-321
+**Timestamp:** 2026-12-06T02:36:56Z
+**Continues:** 2026-10-28-320, 2026-10-28-317, 2026-10-28-2
+**Title:** Step 2's proposal (the end-of-day line, Back by, the quick settings); the owner's answers
+**The proposal:** `docs/design/2026-12-05-ios-step2-sundown-backby.md` on `design-s2`, cb93622 (Yarrow Legend), Android cited at Forager pre-main 5afcc07f8.
+**Settled without asking:** Q1 (which sundown alerts ship): -317's "With step 2, ordinary (Recommended)" governs over -2's "not promised"; all three. Q13: the planner drafts the new words, as in -305.
+**The owner's words, 2026-12-05, verbatim choices:** Q2 **"Schedule Back by ahead (Recommended)"** (Back by handed to iOS when set; sundown alerts live while recording; rejected: "Live only, as Android", "Schedule both ahead"); Q3 **"Ordinary (your ruling)"** (AlarmKit put to the owner as new information and declined; rejected: "AlarmKit alarm"); Q4 **"A panel, as Android"** (rejected: "A bottom sheet"); Q5 **"36 pt, as Android"** (rejected: "44 pt", "44 wide, 36 tall"); Q6 to Q8 **"iPhone controls (Recommended)"** (switches, a segmented control, time wheels; rejected: "Keep Android's controls"); Q9 **"Actions + tap opens sheet (Recommended)"** (rejected: "Actions only"); Q10 **"Widen both (Recommended)"** (W6 and W7 to every alert, W6's standing line at the foot of the quick settings; rejected: "Keep as approved"); Q11 **"Say so (Recommended)"** (rejected: "Say nothing extra"); Q12 **"Leave it out (Recommended)"** (no battery saver on iPhone; rejected: "Keep a row").
+**For the build (the planner's, from the proposal):** Android's sundown and Back-by alerts carry `overridesSilence = true` (`SundownWatch.kt:343`, `BackByWatch.kt:227`), and K's `IosAlertDelivery` posts nothing for such an alert; on iOS the flag maps to an ordinary notification (-317), never a drop. The frame needs two more strip slots (the evening lines, the three-dot button). The notification delegate needs a response handler for taps and Back by's actions. Open: the polar-night words (unruled on Android too).
+**Wordings owed:** widened W6 and W7; the Back-by-with-notifications-off line (the planner drafts; the owner approves).
+**Notes:** Written by the planner session by hand. Next free ID -322.
