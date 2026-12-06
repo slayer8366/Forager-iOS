@@ -9679,3 +9679,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The merge:** 3df98a6 on `app`. iPhones with an altimeter now start pressure updates, with the Motion & Fitness prompt, at a recording's start.
 **Open for release:** a first iPhone walk (rate, screen off, "Don't Allow", the clock-age line); `PrivacyInfo.xcprivacy` with a reason for `systemUptime`.
 **Notes:** Written by the planner session by hand. Next free ID -319.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-319
+**Timestamp:** 2026-12-06T02:22:06Z
+**Continues:** 2026-10-28-313, 2026-10-28-317, 2026-10-28-318
+**Title:** Resumed after the OS upgrade; the planner's two wiring rulings for J, the frame and K
+**State at resume (verified from CI):** K `app-off-track-alert` 7e76cb0 green on app 47505771845, shared 47505771846, brouter 47505771855; its plant 8afbda6 app 47504867812 red only in the banner-with-sound test, as predicted. The frame `app-map-frame` f079bcd: shared 47504935390 and brouter 47504935385 green, app 47504935363 red in the two known UI tests (the Tools tab's corner touch at (398, 836); the sheet's swipe down). J `app-record-screen` a700c77: shared 47504948569 and brouter 47504948557 green, app 47504948461 red in app-bundle on G's gate "update 1's timestamp … is no raw fix's timestamp rounded down", not yet diagnosed.
+**The planner's rulings (technical seams, not product choices):**
+- **One position source during a recording.** While a recording runs, the recording holder publishes the fixes its session receives (a `SharedFlow<LocationFix.Update>` on `IosRecording`, fed from K's listener, K's file); the frame's dot (`usePositionFixes`) and J's way back both read that one flow, so the dot, the line and the distance come from the same fixes. With no recording, the frame's own foreground fixes feed the dot. J wires the two consumers.
+- **Launch.** `MainViewController()` (the frame coder's file) captures the process start time once at launch and calls `IosAlerts.shared.installAtLaunch()` first; J's abandoned-track sweep reads that start time from the frame's screen-state holder.
+**Notes:** Written by the planner session by hand. Next free ID -320.
