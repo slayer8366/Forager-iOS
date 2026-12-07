@@ -384,7 +384,8 @@ jobs:
             com.zynergylabs.forager.app.frame.FrameProcessTest \
             com.zynergylabs.forager.app.frame.FrameSheetSemanticsTest \
             com.zynergylabs.forager.app.frame.FrameSheetRestTest \
-            com.zynergylabs.forager.app.frame.FrameShareTest
+            com.zynergylabs.forager.app.frame.FrameShareTest \
+            com.zynergylabs.forager.app.frame.ClusterSideTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
@@ -1456,7 +1457,11 @@ jobs:
             MapFrameSeamsUITests/testAnEveningLineSitsUnderThePositionInTheStrip \
             MapFrameSeamsUITests/testTheJournalsContentSitsUnderItsTitleAndAboveTheTabBar \
             MapFrameSeamsUITests/testTheTwoHeightSheetOpensAtHalfGoesToFullAndBackAndCloses \
-            MapFrameSeamsUITests/testTheShareSheetIsShownForAFileAndItsCancelIsReported
+            MapFrameSeamsUITests/testTheShareSheetIsShownForAFileAndItsCancelIsReported \
+            MapFrameLandscapeUITests/testTheLShapeBarAboveThePillItsOuterEndFlush \
+            MapFrameLandscapeUITests/testTheLStartsOnTheIslandSideInBothLandscapes \
+            MapFrameLandscapeUITests/testALandscapeDragIsKeptAcrossARelaunchAndApartFromPortrait \
+            MapFrameLandscapeUITests/testTheMapTakesADragBesideTheBarAboveReturn
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}
         run: |
