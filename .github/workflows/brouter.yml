@@ -23,7 +23,8 @@ on:
     # And for IosAlerts installed at launch (RECORD -319, -325) and from the Swift App's init() (RECORD -327), so they run on
     # that head too; and its final head, which touches app.yml as well, so all three run on one commit.
     # And the review's fixes (RECORD -331), so all three run on that head too.
-    # app-night-mode (RECORD -336): this line is its touch, so the engine and shared run on its final head too.
+    # app-night-mode (RECORD -336): this line is its touch, so the engine and shared run on its final head too (changed again
+    # for the head after 6662b92).
     # And this one Part B's change's, whose other files are all ignored below, so the engine's counts are compared on it too.
     paths-ignore:
       - 'docs/**'
