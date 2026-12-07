@@ -1,0 +1,27 @@
+package com.zynergylabs.forager.app.frame
+
+import com.zynergylabs.forager.app.domain.LocationFix
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Location authorization as the frame needs it. */
+enum class FrameLocationStatus { NOT_DETERMINED, ALLOWED, DENIED, RESTRICTED }
+
+/** What the frame needs from the platform; the iOS side is `IosFramePlatform`. */
+interface FramePlatform {
+    val locationStatus: StateFlow<FrameLocationStatus>
+
+    /** Shows the system's While Using prompt when the status is not determined; nothing otherwise. */
+    fun requestLocation()
+
+    /** The frame's own fixes: only while the app is in front and location is allowed. */
+    fun foregroundFixes(): Flow<LocationFix>
+}
+
+/** Android's words for a locate that cannot centre (`MapControlToasts.kt`). */
+const val LOCATE_DENIED_TEXT = "Location permission denied. Can't center on your position."
+const val LOCATE_UNAVAILABLE_TEXT = "Couldn't determine your location."
+
+/** Android's words for no sensor in the strip (`AvailabilityMapControlsUi.kt:556`) and for no fix (`NavigationHudText.kt:38`). */
+const val STRIP_NO_COMPASS_TEXT = "Compass unavailable"
+const val STRIP_NO_FIX_TEXT = "Location services unavailable"

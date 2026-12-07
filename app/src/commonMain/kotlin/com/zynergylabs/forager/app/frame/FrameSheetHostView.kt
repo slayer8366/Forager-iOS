@@ -1,0 +1,144 @@
+package com.zynergylabs.forager.app.frame
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import kotlin.time.TimeSource
+
+/** How far a swipe down must go to close the sheet: 80 dp, or a third of a sheet shorter than that allows. */
+private val SHEET_CLOSE_DRAG = 80.dp
+
+/** A flick that closes the sheet whatever its distance (the review's S3): lifted moving down at this speed, per second. */
+private val SHEET_CLOSE_FLICK_PER_SECOND = 700.dp
+
+/** A finger still this long before it lifts made no flick. */
+private const val FLICK_STILL_MILLIS = 100L
+
+/**
+ * The sheet host (-245 "Android's, iPhone rules"): a scrim, then the sheet from the bottom with a grabber; a swipe down past
+ * 80 dp (or a third of a shorter sheet), a downward flick, or a tap on the scrim closes it, and its caller is told once.
+ * Content above the home indicator. The grabber takes no touch of its own (a touch on it starts the sheet's swipe, as on
+ * iPhone's own sheets); VoiceOver closes the sheet through the grabber's or the scrim's "Close" action. Everything under
+ * the sheet is hidden from VoiceOver while it is up (`MapFrame`).
+ */
+@Composable
+internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors, safeBottom: Dp, safeLeft: Dp, safeRight: Dp) {
+    val sheet = state.sheet.shown ?: return
+    key(sheet) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.32f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") {
+                    state.sheet.dismiss()
+                }
+                .semantics { contentDescription = "Close" }
+                .testTag("frame.sheet.scrim"),
+        )
+        val closeMaxPx = with(LocalDensity.current) { SHEET_CLOSE_DRAG.toPx() }
+        val flickPx = with(LocalDensity.current) { SHEET_CLOSE_FLICK_PER_SECOND.toPx() }
+        var sheetHeightPx by remember { mutableFloatStateOf(0f) }
+        val closePx = if (sheetHeightPx > 0f) minOf(closeMaxPx, sheetHeightPx / 3f) else closeMaxPx
+        val currentClosePx by rememberUpdatedState(closePx)
+        var dragPx by remember { mutableFloatStateOf(0f) }
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                // The drag is read before the offset, in the host's coordinates, which the sheet's own move does not change.
+                .pointerInput(Unit) {
+                    val tracker = VelocityTracker()
+                    // When the finger last moved: a finger that stops before it lifts has no flick, whatever the moves before.
+                    var lastMove = TimeSource.Monotonic.markNow()
+                    var dragStart = TimeSource.Monotonic.markNow()
+                    detectVerticalDragGestures(
+                        onDragStart = {
+                            tracker.resetTracking()
+                            dragStart = TimeSource.Monotonic.markNow()
+                            lastMove = dragStart
+                        },
+                        onDragEnd = {
+                            val stillFor = lastMove.elapsedNow().inWholeMilliseconds
+                            // The tracker's last speed, or the drag's own average for a flick too short for the tracker's samples
+                            // (run 47656489657: a fast 20 pt flick read as none).
+                            val seconds = (dragStart.elapsedNow().inWholeMilliseconds - stillFor).coerceAtLeast(1L) / 1000f
+                            val downPerSecond = if (stillFor > FLICK_STILL_MILLIS) 0f else maxOf(tracker.calculateVelocity().y, dragPx / seconds)
+                            if (dragPx > 0f && (dragPx > currentClosePx || downPerSecond >= flickPx)) state.sheet.dismiss() else dragPx = 0f
+                        },
+                        onDragCancel = { dragPx = 0f },
+                    ) { change, amount ->
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        lastMove = TimeSource.Monotonic.markNow()
+                        change.consume()
+                        dragPx = (dragPx + amount).coerceAtLeast(0f)
+                    }
+                }
+                .offset { IntOffset(0, dragPx.roundToInt()) }
+                .onSizeChanged { sheetHeightPx = it.height.toFloat() }
+                .semantics { isTraversalGroup = true }
+                .testTag("frame.sheet")
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(colors.page),
+        ) {
+            Column(Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .size(width = 48.dp, height = 24.dp)
+                        .semantics {
+                            contentDescription = "Close"
+                            role = Role.Button
+                            onClick { state.sheet.dismiss(); true }
+                        }
+                        .testTag("frame.sheet.grabber"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(width = 36.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(colors.onPage.copy(alpha = 0.4f)))
+                }
+                Column(
+                    Modifier
+                        .padding(bottom = safeBottom + 16.dp, start = safeLeft + 16.dp, end = safeRight + 16.dp)
+                        .semantics { isTraversalGroup = true }
+                        .testTag("frame.sheet.content")
+                        .fillMaxWidth(),
+                ) { sheet.content(state.sheet) }
+            }
+        }
+    }
+}
