@@ -81,6 +81,28 @@ final class RecordScreenUITests: XCTestCase {
         return count
     }
 
+    /// The diagnosis line's magenta (FF00FF) over the whole screen.
+    private func magentaPixels(in shot: XCUIScreenshot) -> Int {
+        guard let cg = shot.image.cgImage else { return -1 }
+        let w = cg.width, h = cg.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = data.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return -1 }
+        var count = 0
+        var o = 0
+        while o < data.count {
+            if data[o] >= 200 && data[o + 1] <= 80 && data[o + 2] >= 200 { count += 1 }
+            o += 4
+        }
+        return count
+    }
+
     /// Record, then Stop: the sheet; Keep recording keeps it; Stop recording stops it. Return is dimmed and does nothing before.
     func testRecordStartsAndTheStopSheetStopsOrKeeps() {
         inject(place(0))
@@ -133,7 +155,8 @@ final class RecordScreenUITests: XCTestCase {
     /// A short walk out and Return: the way back's line drawn in its colour, the dot, and the distance by trail.
     func testTheWayBackLineAndTheDistanceAreDrawn() {
         inject(place(0))
-        let app = launchFrame()
+        // The diagnosis line (the planner, after four runs with no line): a fixed magenta line from launch.
+        let app = launchFrame(["record-diag-line"])
         XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
         startRecording(app)
         // Five more points, 6 s apart (the recording keeps a point at most every 5 s), then past the 30 s write.
@@ -144,8 +167,11 @@ final class RecordScreenUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(32))
         let window = app.windows.firstMatch.frame
         let centre = CGPoint(x: window.midX, y: window.midY)
-        let before = lineLikePixels(in: XCUIScreen.main.screenshot(), around: centre, halfSide: 120)
+        let walkOut = XCUIScreen.main.screenshot()
+        let before = lineLikePixels(in: walkOut, around: centre, halfSide: 120)
+        let magentaBefore = magentaPixels(in: walkOut)
         keepScreenshot("record-walk-out-light")
+        print("RECORD-DIAG walk-out: magenta \(magentaBefore), line-like \(before)")
         tapCentre(app, "record.return")
         XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
         inject(place(5, east: 0.00002))
@@ -156,8 +182,12 @@ final class RecordScreenUITests: XCTestCase {
         let shot = XCUIScreen.main.screenshot()
         let line = lineLikePixels(in: shot, around: centre, halfSide: 120)
         let passed = lineLikePixels(in: shot, around: centre, halfSide: 120, grey: true)
+        let magentaAfter = magentaPixels(in: shot)
+        RunLoop.current.run(until: Date().addingTimeInterval(2.5))
+        let probeText = label(app, "record.probe")
+        print("RECORD-DIAG returning: blue \(line), grey \(passed), magenta \(magentaAfter) (before Return \(magentaBefore)); probe \(probeText)")
         XCTAssertLessThan(before, 20, "line-like pixels before Return: the check cannot tell the line apart (\(before))")
-        XCTAssertGreaterThan(line, 100, "the way back's line is not drawn (\(line) line-like pixels; \(before) before Return; grey \(passed); layers given \(label(app, "record.probe")))")
+        XCTAssertGreaterThan(line, 100, "the way back's line is not drawn (\(line) line-like pixels; \(before) before Return; grey \(passed); magenta \(magentaBefore) then \(magentaAfter); probe \(probeText))")
         tapCentre(app, "record.nav.exit")
         XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
         tapCentre(app, "record.exit.confirm")

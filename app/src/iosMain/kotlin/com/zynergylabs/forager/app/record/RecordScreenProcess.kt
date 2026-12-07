@@ -156,7 +156,9 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
 @Composable
 fun recordFrameSlots(frame: MapScreenState): MapFrameSlots {
     val process = RecordScreenProcess.of(frame)
-    return rememberRecordFrameSlots(process.controller, process.actions, process.probe)
+    val diagnosisLine = process.probe != null &&
+        NSProcessInfo.processInfo.arguments.any { it == com.zynergylabs.forager.app.record.ui.RecordMapDiagnostics.DIAG_LINE_ARGUMENT }
+    return rememberRecordFrameSlots(process.controller, process.actions, process.probe, diagnosisLine)
 }
 
 /** The frame's UI-test argument (`MapFrameLaunch.kt`'s probe argument), read here for J's own readout. */

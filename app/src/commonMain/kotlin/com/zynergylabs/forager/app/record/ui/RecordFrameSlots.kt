@@ -42,6 +42,7 @@ fun rememberRecordFrameSlots(
     controller: StateFlow<RecordScreenController?>,
     scope: CoroutineScope,
     probe: MutableStateFlow<String>?,
+    diagnosisLine: Boolean = false,
 ): MapFrameSlots {
     val pill: @Composable (Boolean) -> Unit = remember(controller) {
         { _ ->
@@ -63,7 +64,8 @@ fun rememberRecordFrameSlots(
                     NavigationCard(state.value, frameColors()) { c.tapNavigationExit() }
                     if (probe != null) {
                         val text by probe.collectAsState()
-                        BasicText(text, Modifier.testTag(PROBE_TAG), style = TextStyle(color = frameColors().onChromeVariant, fontSize = 10.sp))
+                        val rendered = renderedFeaturesText()
+                        BasicText("$text;$rendered", Modifier.testTag(PROBE_TAG), style = TextStyle(color = frameColors().onChromeVariant, fontSize = 10.sp))
                     }
                 }
             }
@@ -71,6 +73,7 @@ fun rememberRecordFrameSlots(
     }
     val layers: @Composable () -> Unit = remember(controller) {
         {
+            if (diagnosisLine) DiagnosisLine()
             val (_, state) = screenState(controller)
             WayBackLayers(state.value.wayBack, frameColors().dark) { atReturn, ahead ->
                 probe?.value = "atReturn=$atReturn;ahead=$ahead"
