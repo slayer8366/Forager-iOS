@@ -405,3 +405,33 @@ letter. Its run is the one this push starts (see the hand-back).
   an older fix. No gap beyond that one fix was seen on the simulator. K's flow unchanged.
 - **The dot** is not wired: it waits for the frame's `usePositionFixes`.
 - The two commits were not split into red and green: 4bebcc3 rewires existing tests and adds two.
+
+## 13. Drawn on the frame (RECORD -340), before the code
+
+The frame is in `app` (b347bb1), merged here (84f885e; `shared/` taken from `app`, whose pin at Forager 5ab4ed49f already
+carries the sweep's copied tests). The planner's instruction (-340): the pill in `clusterPill`, the navigation card in
+`topCard`, the way back in `mapLayers`, the dot through `usePositionFixes(IosRecording.fixes)` during a recording, J's
+messages through `FrameMessages`, the Stop sheet and "Exit navigation?" through the sheet host, W5's sweep from
+`processStartEpochMillis`; the frame behind its `map-frame` argument.
+
+**What is drawn, in Android's forms** (`TrailheadControls.kt`, `RouteHomeLayers.kt`, `MapIconBarAccent`, at Forager
+`pre-main`): Record a round badge (red dot; filled red with a stop square while recording), Return a directions mark,
+dimmed and taking no tap before a recording, an X in a circle while returning (primary colour, red off track); each a full
+48 by 48 square; the vertical pill only (the landscape L comes with the frame's, -331). The card: the distance home as the
+one figure with the shared `DistanceKind.BY_TRAIL` words ("0.4 mi by trail"), a status line (Android's waiting words, "Unable
+to calculate route", or "Arrived"), and the X; no compass words (the strip says "Compass unavailable"). The way back: the
+line at Return in the passed grey (5 dp), the line ahead in Android's blue (6 dp), faded to grey while withheld. The sheet
+and the prompt: Android's words and buttons in the frame's host; a swipe or the scrim counts as Keep. The top card is only in
+the slot while the display is up, so the strip shows no empty card otherwise. The binding (`RecordScreenProcess`) is made
+once per process over the frame's holder; `MapFrameLaunch.kt` (the frame's file) passes J's slots, a one-line change.
+
+**Not drawn, decided here:** the walked line while recording (proposal 4.1) is not among -340's items; not built.
+
+**Tests, red first.** T: the five UI tests in `ForagerAppUITests/RecordScreenUITests.swift` (coordinate taps; the system's
+notification prompt answered at its Allow button's place) and the frame not yet passing J's slots, so each is predicted red
+at "no Record in the cluster"; the Kotlin tests green (`WayBackLayersTest` new). The rig's and the sweep test's points move
+to synthetic ones near 0,0 (RECORD -331; the dispatch's "no coordinates"). C: the slots passed; predicted green on all
+three workflows. Plant (`app-record-screen-plant`, reset): Stop stops at once with no sheet; predicted red in
+`stopRaisesTheSheetAndOnlyStopRecordingStops` (Kotlin) and in the four UI tests that stop through the sheet
+(`testRecordStartsAndTheStopSheetStopsOrKeeps`, `testDuringAReturnTheLitReturnAndTheXAskBeforeExiting`,
+`testTheWayBackLineAndTheDistanceAreDrawn`, `testRecordScreenshotsInDark`), not in `testW5AfterForagerIsClosedDuringARecording`.
