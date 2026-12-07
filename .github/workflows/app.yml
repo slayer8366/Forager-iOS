@@ -53,10 +53,11 @@ permissions:
 # RECORD -343, -344 (docs/audits/2026-12-07-ci-trim-ios.md): a newer push to the same feature branch cancels this workflow's
 # older run there. A run that must finish gets a group of its own (its run ID), so nothing can cancel it: any run not
 # started by a push (a manual dispatch, full.yml's merge-time run, a pull request), a push to app, a branch whose name holds
-# -plant, -revert, -control or probe, and a head commit whose message holds "predicted red", "plant", "test-first",
-# "red-first" or "[keep-run]" (contains() ignores case).
+# -plant, -revert, -control or probe, and a push any of whose commits has a message holding "predicted red",
+# "predicted-red", "plant", "test-first", "test first", "red-first", "red first" or "[keep-run]" (contains() ignores case;
+# RECORD -349, the review's N2: every commit of the push is read, not only its last).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name != 'push' || github.ref == 'refs/heads/app' || contains(github.ref, '-plant') || contains(github.ref, '-revert') || contains(github.ref, '-control') || contains(github.ref, 'probe') || contains(github.event.head_commit.message, 'predicted red') || contains(github.event.head_commit.message, 'plant') || contains(github.event.head_commit.message, 'test-first') || contains(github.event.head_commit.message, 'red-first') || contains(github.event.head_commit.message, '[keep-run]')) && github.run_id || 'push' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name != 'push' || github.ref == 'refs/heads/app' || contains(github.ref, '-plant') || contains(github.ref, '-revert') || contains(github.ref, '-control') || contains(github.ref, 'probe') || contains(join(github.event.commits.*.message, ' | '), 'predicted red') || contains(join(github.event.commits.*.message, ' | '), 'predicted-red') || contains(join(github.event.commits.*.message, ' | '), 'plant') || contains(join(github.event.commits.*.message, ' | '), 'test-first') || contains(join(github.event.commits.*.message, ' | '), 'test first') || contains(join(github.event.commits.*.message, ' | '), 'red-first') || contains(join(github.event.commits.*.message, ' | '), 'red first') || contains(join(github.event.commits.*.message, ' | '), '[keep-run]') || contains(github.event.head_commit.message, 'predicted red') || contains(github.event.head_commit.message, 'predicted-red') || contains(github.event.head_commit.message, 'plant') || contains(github.event.head_commit.message, 'test-first') || contains(github.event.head_commit.message, 'test first') || contains(github.event.head_commit.message, 'red-first') || contains(github.event.head_commit.message, 'red first') || contains(github.event.head_commit.message, '[keep-run]')) && github.run_id || 'push' }}
   cancel-in-progress: true
 
 env:
