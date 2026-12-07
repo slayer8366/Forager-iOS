@@ -32,6 +32,7 @@ import platform.UserNotifications.UNNotificationDefaultActionIdentifier
 
 /** The UI tests' arguments for step 2's screen, read only under the frame's `frame-ui-test` probe. Test words only. */
 private const val FRAME_PROBE_ARGUMENT = "frame-ui-test"
+private const val FRAME_TEST_SLOTS_ARGUMENT = "frame-test-slots"
 private const val TEST_RECORDING_ARGUMENT = "step2-test-recording"
 private const val TEST_BACK_BY_TAP_ARGUMENT = "step2-test-backby-tap"
 private const val TEST_NOTIFICATIONS_OFF_ARGUMENT = "step2-test-notifications-off"
@@ -43,6 +44,8 @@ internal const val TEST_TRACK_ID = "step2-ui-test-track"
  * main thread, with the frame's state and slots (report 1.6, C: from the frame's `FrameProcess`).
  */
 fun installStep2Screen(state: MapScreenState, slots: MapFrameSlots, alerts: IosAlerts, arguments: List<String> = emptyList()) {
+    // The frame's own seam tests fill these slots with test content; they keep them.
+    if (FRAME_TEST_SLOTS_ARGUMENT in arguments) return
     val testing = FRAME_PROBE_ARGUMENT in arguments
     val clock = CurrentTimeProvider { (NSDate().timeIntervalSince1970 * 1_000.0).toLong() }
     val authorization = if (testing && TEST_NOTIFICATIONS_OFF_ARGUMENT in arguments) NotificationsOffForTests else alerts.authorization

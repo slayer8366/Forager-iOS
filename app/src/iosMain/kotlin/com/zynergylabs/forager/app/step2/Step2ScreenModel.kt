@@ -12,7 +12,10 @@ import com.zynergylabs.forager.app.domain.SundownShown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -40,6 +43,14 @@ class Step2ScreenModel(
     val recording: StateFlow<String?> = alerts.watches.recordingTrack
     val backBy: StateFlow<BackByShown?> = alerts.backBy.shown
     val sundown: StateFlow<SundownShown?> = alerts.sundown.shown
+
+    /**
+     * Whether the strip shows the evening lines: while recording, and not while that recording's return runs, when they go
+     * to the navigation card instead ([NavigationCardEvening]; RECORD -346, B), read from the shared return watch.
+     */
+    val stripLinesShown: StateFlow<Boolean> = combine(recording, alerts.returnWatch.state) { track, watch ->
+        track != null // T stub: the return not read
+    }.stateIn(scope, SharingStarted.Eagerly, recording.value != null)
 
     private val alertsEnabledFlow = MutableStateFlow(true)
     private val marginFlow = MutableStateFlow(DEFAULT_DARKNESS_MARGIN_MINUTES)

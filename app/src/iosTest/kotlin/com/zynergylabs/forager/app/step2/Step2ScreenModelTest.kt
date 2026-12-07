@@ -120,6 +120,23 @@ class Step2ScreenModelTest {
         assertEquals(90, rig.model.darknessMarginMinutes.value)
     }
 
+    /** RECORD -346, B: the strip's lines while recording, and not while the recording's return runs. */
+    @Test
+    fun theStripHidesTheLinesWhileTheReturnRuns() = runTest {
+        val rig = Rig(this)
+        runCurrent()
+        assertEquals(false, rig.model.stripLinesShown.value, "not recording")
+        rig.record()
+        runCurrent()
+        assertEquals(true, rig.model.stripLinesShown.value, "recording")
+        rig.alerts.returnWatch.startReturn(TRACK)
+        runCurrent()
+        assertEquals(false, rig.model.stripLinesShown.value, "returning: the card has them")
+        rig.alerts.returnWatch.stopReturn(TRACK)
+        runCurrent()
+        assertEquals(true, rig.model.stripLinesShown.value, "back in the strip")
+    }
+
     /** Off, the return watch delivers no off-track alert (Android's "Off-track reminder"); on, it does. */
     @Test
     fun theOffTrackReminderReachesTheReturnWatch() = runTest {

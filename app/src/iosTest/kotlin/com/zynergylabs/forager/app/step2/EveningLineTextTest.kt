@@ -16,8 +16,7 @@ import platform.Foundation.timeZoneWithName
 
 /**
  * The evening lines' words (report `docs/audits/2026-12-07-step2-screen-ios.md`, 1.2, 1.5): Android's `SundownLineTextTest`
- * cases and literals (Forager pre-main 959cb67b3), on the same fixed 12-hour UTC clock, and Back by's line. Polar night is
- * the one difference, held until ruled (1.6, A). On the simulator.
+ * cases and literals (Forager pre-main 959cb67b3), on the same fixed 12-hour UTC clock, and Back by's line. On the simulator.
  */
 class EveningLineTextTest {
 
@@ -75,10 +74,10 @@ class EveningLineTextTest {
         assertEquals("Sunset 6:42 PM · in 1 h", text(SundownLine.BeforeSunset(sunset - 60 * minute, sunset, null, null)))
     }
 
-    /** Android words it "Sun stays down today"; -323 lists the polar-night line as open, so the iPhone shows nothing yet. */
+    /** The owner approved Android's words for polar night, both phones (RECORD -346, A). */
     @Test
-    fun polarNightShowsNothingUntilItsWordsAreRuled() {
-        assertNull(text(SundownLine.SunStaysDown))
+    fun polarNightIsWorded() {
+        assertEquals("Sun stays down today", text(SundownLine.SunStaysDown))
     }
 
     @Test

@@ -51,17 +51,18 @@ private val TEXT_BUTTON_MIN = 44.dp
 
 /**
  * The evening lines under the strip's position line (Android's `AvailabilityMapControlsUi.kt:491` to `:541`): the sundown
- * line, then Back by's, each only while recording and inside its window, fading in as the strip grows to hold it (the fade
+ * line, then Back by's, each only while recording, not while its return runs (the card has them then), and inside its window, fading in as the strip grows to hold it (the fade
  * alone under Reduce Motion).
  */
 @Composable
 fun EveningLines(model: Step2ScreenModel, clock: EveningClock) {
     val colors = frameColors()
     val recording by model.recording.collectAsState()
+    val shown by model.stripLinesShown.collectAsState()
     val sundown by model.sundown.collectAsState()
     val backBy by model.backBy.collectAsState()
-    val sundownLine = sundown?.takeIf { it.trackId == recording }?.let { sundownLineText(it.line, clock) }
-    val backByLine = backBy?.takeIf { it.trackId == recording }?.let { backByLineText(it, clock) }
+    val sundownLine = sundown?.takeIf { shown && it.trackId == recording }?.let { sundownLineText(it.line, clock) }
+    val backByLine = backBy?.takeIf { shown && it.trackId == recording }?.let { backByLineText(it, clock) }
     val style = TextStyle(color = colors.onChrome, fontSize = 14.sp)
     Column {
         EveningLine(sundownLine, style, "step2.line.sundown")
