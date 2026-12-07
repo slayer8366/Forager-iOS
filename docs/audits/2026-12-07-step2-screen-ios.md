@@ -102,3 +102,18 @@ small changes in my own files (the flow on `IosRecordingWatches`; the reminder p
   coder's `MapFrameLaunch.kt`). The call `installStep2Screen(state, slots, IosAlerts.shared)` belongs in `FrameProcess`'s
   `init`, one line, in the frame coder's file. I will not edit it; until it is there, nothing of this piece shows in the
   app, and my UI tests need it to run. If the planner prefers, the frame could expose its sheet host instead.
+
+### 1.7 The answers to A, B and C (RECORD -346, as the planner sent them), before the code that follows them
+
+- **A:** the owner approved "Sun stays down today" for polar night, on both phones. The iPhone line shows it, as Android's.
+- **B:** follow Android. While navigating the evening lines leave the strip and appear in the navigation card in Android's
+  shortened stacked form (`NavigationCardEvening.kt`: before sunset with no start-back time "Sunset: 4:52 PM ▪︎ Dark: 5:23
+  PM", the other forms in the strip's words; the lines split into stacked pieces at " · ", and at the "▪︎" where the one
+  line does not fit). This piece supplies that composable and its width helpers (`cardEveningWidths`, `eveningBreaks`),
+  exported for J, who places it in `topCard` and decides the break from its card's widths. The strip hides the lines while
+  the recording's return runs, read from the shared `ReturnWatch`'s state (`isReturning` for the recording's track).
+- **C:** I add the one line `installStep2Screen(state, slots, IosAlerts.shared, arguments)` to `FrameProcess`'s `init` on
+  this branch (the frame coder's `MapFrameLaunch.kt`); the planner tells the frame coder, and whoever merges second keeps
+  both. With it the UI tests run against the real install, under the frame's `frame-ui-test` probe.
+- Tests added for each, red first: the polar-night words; Android's `NavigationCardEveningTextTest` cases on the iPhone's
+  copies; the strip's lines hidden while returning (the model's `stripLinesShown`).
