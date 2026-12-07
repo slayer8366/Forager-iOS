@@ -111,7 +111,8 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
         ) { change, amount ->
             change.consume()
             horizontalDragPx += amount.x
-            draggedPx = clampClusterOffset(draggedPx + amount.y, currentBounds)
+            // PLANT (RECORD -352): the drag's vertical movement ignored.
+            draggedPx = clampClusterOffset(draggedPx, currentBounds)
             cluster.setPlacement(landscape, currentPlacement.copy(offsetDp = draggedPx / density.density), keep = false)
         }
     }

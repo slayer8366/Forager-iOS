@@ -54,7 +54,8 @@ class IosLocationTracker internal constructor(
                 lng = lng,
                 altitude = altitudeMeters,
                 accuracyMeters = accuracy,
-                timestampEpochMillis = treatment.timestampEpochMillis,
+                // PLANT (RECORD -352): rounded to the nearest second, not down.
+                timestampEpochMillis = (timestampEpochMillis + 500) / 1000 * 1000,
                 provider = treatment.provider,
                 speedMetersPerSecond = speedMetersPerSecond?.toFloat(),
                 speedAccuracyMetersPerSecond = speedAccuracyMetersPerSecond?.toFloat(),
