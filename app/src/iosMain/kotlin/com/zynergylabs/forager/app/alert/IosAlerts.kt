@@ -24,7 +24,7 @@ import platform.Foundation.timeIntervalSince1970
  * notification centre's responses ([backByResponses]). Reports `docs/audits/2026-12-05-off-track-alert-ios.md` and
  * `docs/audits/2026-12-05-step2-alerts-ios.md`.
  *
- * The return watch keeps its defaults (off-track reminder on, no way-home trail). The sundown watch keeps its
+ * The return watch reads [offTrackReminder] at each decision (step 2's screen sets it) and keeps its no-way-home-trail default. The sundown watch keeps its
  * `lastKnownLocation` and `wayHomeFor` defaults (none on iOS yet; a recording has live fixes) and reads [preferences].
  * The watches read tracks and waypoints from the database the recording holder [attach]es; before that a read fails and
  * the watch logs it (no arrival is judged), which only a watch begun with no database could meet.
@@ -35,6 +35,8 @@ class IosAlerts(
     private val clock: CurrentTimeProvider = CurrentTimeProvider { (NSDate().timeIntervalSince1970 * 1_000.0).toLong() },
     clockText: ClockText = SystemClockText,
     preferences: SundownPreferencesRepository = IosSundownPreferences(),
+    /** Settings' "Off-track reminder" (step 2's screen), read at each off-track decision. */
+    val offTrackReminder: IosOffTrackReminder = IosOffTrackReminder(),
 ) {
     @Volatile private var repositories: ForagerRepositories? = null
 
@@ -58,7 +60,7 @@ class IosAlerts(
 
     val delivery = IosAlertDelivery(center, clockText = clockText, backByScheduled = wakeUps::isScheduled)
 
-    val returnWatch = ReturnWatch(ComputeReturnToStartUseCase(), delivery)
+    val returnWatch = ReturnWatch(ComputeReturnToStartUseCase(), delivery) // T stub: the reminder not wired
 
     val sundown = SundownWatch(
         alertDelivery = delivery,

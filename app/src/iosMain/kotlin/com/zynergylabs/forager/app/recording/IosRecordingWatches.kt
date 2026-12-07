@@ -13,6 +13,9 @@ import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
@@ -44,6 +47,11 @@ class IosRecordingWatches(
     /** The track being recorded, or null: what an answer to Back by is routed by ([com.zynergylabs.forager.app.alert.BackByResponses]). */
     val recordingTrackId: String? get() = running
 
+    private val recordingTrackFlow = MutableStateFlow<String?>(null)
+
+    /** The same, as state a screen collects (step 2's screen: the evening lines and Back by's section show while recording). */
+    val recordingTrack: StateFlow<String?> = recordingTrackFlow.asStateFlow()
+
     private val publishedFixes = MutableSharedFlow<LocationFix.Update>(
         extraBufferCapacity = FIX_BUFFER,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -64,6 +72,7 @@ class IosRecordingWatches(
         sundown.begin(trackId)
         backBy.begin(trackId)
         running = trackId
+        recordingTrackFlow.value = trackId
         publishing = true
     }
 
@@ -81,6 +90,7 @@ class IosRecordingWatches(
         backBy.end(trackId)
         if (wasFor) {
             running = null
+            recordingTrackFlow.value = null
             delivery.removeRecordingAlerts()
         }
     }
