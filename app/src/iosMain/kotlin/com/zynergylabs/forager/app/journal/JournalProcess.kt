@@ -41,7 +41,8 @@ private var installed: JournalState? = null
  * Q-J9, Q-J10, Forager -2314), so this build offers none of them outside test mode; their seams are [JournalActions].
  */
 fun installJournal(arguments: List<String>, frame: MapScreenState, slots: MapFrameSlots) {
-    if (installed != null) return
+    // Only into an empty slot: the frame's own seam tests fill it with test content (frame-test-slots) and keep it.
+    if (installed != null || slots.journal != null) return
     // Test mode only under the frame's UI-test probe too, as the frame's own test arguments are.
     val testing = JOURNAL_TEST_ARGUMENT in arguments && PROBE_ARGUMENT in arguments
     val scope = MainScope()

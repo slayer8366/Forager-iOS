@@ -53,6 +53,12 @@ final class JournalUITests: XCTestCase {
         point(app, f.minX + 80, f.midY).press(forDuration: 1.0)
     }
 
+    /// A tap on the page's title area, outside every row and the menu.
+    private func tapAbovePage(_ app: XCUIApplication) {
+        let safe = safeRect(app)
+        tap(app, at: CGPoint(x: safe.minX + 40, y: safe.minY + 24))
+    }
+
     private func closeShareSheet(_ app: XCUIApplication) {
         let close = app.buttons["Close"]
         if close.waitForExistence(timeout: 5) {
@@ -69,7 +75,9 @@ final class JournalUITests: XCTestCase {
         XCTAssertEqual(j["order"], [JournalLaunch.recording, JournalLaunch.leftOpen, JournalLaunch.coarse, JournalLaunch.shortWalk,
                                     JournalLaunch.longWalk].joined(separator: ","), "not newest first (journal: \(j))")
         XCTAssertEqual(j["line.\(JournalLaunch.recording)"], "recording")
-        XCTAssertEqual(j["line.\(JournalLaunch.longWalk)"], "5.3 km · 2 h 10 min")
+        // The units follow the simulator's region (RECORD -348, "Follow the iPhone's region"): about 5.34 km either way.
+        XCTAssertEqual(j["line.\(JournalLaunch.longWalk)"], j["unit"] == "KILOMETERS" ? "5.3 km · 2 h 10 min" : "3.3 mi · 2 h 10 min",
+                       "long walk (journal: \(j))")
         XCTAssertTrue(j["line.\(JournalLaunch.shortWalk)"]?.hasSuffix(" · 48 min") == true, "short walk: \(j)")
         XCTAssertTrue(j["line.\(JournalLaunch.coarse)"]?.hasSuffix(" · 10 more not shown (coarse fixes)") == true, "coarse: \(j)")
         XCTAssertNotEqual(j["line.\(JournalLaunch.leftOpen)"], "recording", "the sweep did not end the track left open (journal: \(j))")
@@ -144,14 +152,14 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(element(app, "journal.menu").waitForExistence(timeout: 5), "no menu")
         for item in ["share", "rename", "delete"] { XCTAssertTrue(element(app, "journal.menu.\(item)").exists, "no \(item)") }
         keepScreenshot("journal-menu-light")
-        tapCentre(app, "frame.page.journal.title")
+        tapAbovePage(app)
         XCTAssertTrue(waitUntil(5) { !element(app, "journal.menu").exists }, "a tap outside did not close the menu")
         longPress(app, JournalLaunch.recording)
         XCTAssertTrue(element(app, "journal.menu").waitForExistence(timeout: 5), "no menu on the recording row")
         XCTAssertTrue(element(app, "journal.menu.share").exists)
         XCTAssertTrue(element(app, "journal.menu.rename").exists)
         XCTAssertFalse(element(app, "journal.menu.delete").exists, "Delete offered on a track still recording")
-        tapCentre(app, "frame.page.journal.title")
+        tapAbovePage(app)
         XCTAssertTrue(waitUntil(5) { !element(app, "journal.menu").exists })
         swipeLeft(app, JournalLaunch.recording, by: 300)
         RunLoop.current.run(until: Date().addingTimeInterval(1))
@@ -236,7 +244,7 @@ final class JournalUITests: XCTestCase {
         longPress(app, JournalLaunch.longWalk)
         XCTAssertTrue(element(app, "journal.menu").waitForExistence(timeout: 5))
         keepScreenshot("journal-menu-dark")
-        tapCentre(app, "frame.page.journal.title")
+        tapAbovePage(app)
         XCTAssertTrue(waitUntil(5) { !element(app, "journal.menu").exists })
         let f = row(app, JournalLaunch.shortWalk).frame
         tap(app, at: CGPoint(x: f.minX + 80, y: f.midY))
