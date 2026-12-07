@@ -9926,3 +9926,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-06, verbatim choices:** Q1 **"Tracks + offline maps"** (the Journal tab holds recorded tracks and the offline map areas of step 3; rejected: "Tracks only", "Android's layout, greyed"); Q2 **"Distance + time, both"** (a track row's second line shows distance and duration on both apps; an Android change; rejected: "'N points' as Android", "Distance + time, iPhone"); Q3 **"Both"** (a share button on each row and the long-press menu; rejected: "Button on each row", "Long-press menu"); Q5 **"Two heights, iPhone rule"** (rejected: "One full height"); Q6 **"Small map in the sheet"** (a live mini-map of the track in the details sheet; rejected: "None, as Android", "'Show on map' button"); Q7 **"Rename on both"** (rename added to both apps; an Android change; rejected: "No rename, as Android", "Rename on iPhone only"); Q9 **"Bar before (as Android)"** (the partial-file note in the message bar before the share sheet, as Android, asked with the note that the share sheet covers it; rejected: "Alert first", "Bar after sharing"); Q8, Q10, Q11, Q12 **"Accept all four (Recommended)"** (the share sheet only, with Save to Files in it; Android's exact GPX file; GPX import after the first release; the planner drafts the words).
 **Consequences:** Q2 and Q7 change Forager's Android app (Forager RECORD -2307). The frame needs a Journal content slot, two sheet rest heights and a share seam. Wordings owed: rename's action, prompt title and placeholder (N1); the file-not-written line (N4); the set-aside note if it can occur (N5); VoiceOver for the long-press items (N7).
 **Notes:** Written by the planner session by hand. Next free ID -339.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-339
+**Timestamp:** 2026-12-07T02:25:01Z
+**Continues:** 2026-10-28-338
+**Title:** Step 4's new wordings, drafted by the planner from Android's, approved by the owner as written
+**The owner's words, 2026-12-06, verbatim:** "Approved as written".
+**The wordings, exactly as approved:** rename (both apps, -338 Q7): the action **"Rename"**, the prompt's title **"Rename track"**, the field showing the track's start time until typed in, buttons **"Cancel"** and **"Save"**; the file could not be written (iPhone): **"Couldn't create the GPX file to share. Check that your iPhone has free space, then try again."**; the long-press menu's items: **"Share"**, **"Rename"**, **"Delete"**. Still open: N5 (the set-aside note), only if it can occur on iPhone.
+**Notes:** Written by the planner session by hand. Next free ID -340.
