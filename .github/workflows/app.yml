@@ -775,7 +775,7 @@ jobs:
           echo "launch at $(date -u +%H:%M:%S)"
           start=$(date +%s)
           # RECORD -340, -341: the frame is the default launch; A1's screen is launched with the argument a1.
-          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" a1 | tee build/a1-3/launch.txt
+          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" | tee build/a1-3/launch.txt # PLANTED CONTROL 3 (plant branch only): a1 removed
           PID=$(sed -nE "s/^$ID: ([0-9]+)$/\1/p" build/a1-3/launch.txt)
           echo "pid=$PID"
           echo "APP_PID=$PID" >> "$GITHUB_ENV"

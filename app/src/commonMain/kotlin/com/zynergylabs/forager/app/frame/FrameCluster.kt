@@ -257,11 +257,11 @@ private fun LandscapeL(
 
 /** Which screen side the cluster is on, from its stored side: in landscape the stored side is "on the island side". */
 internal fun clusterScreenLeft(landscape: Boolean, storedOnLeft: Boolean, islandOnLeft: Boolean?): Boolean =
-    if (landscape && islandOnLeft == false) !storedOnLeft else storedOnLeft
+    storedOnLeft // PLANTED CONTROL 2 (app-frame-part2-plant only): the side kept as screen-left, the island ignored.
 
 /** The side to store for a cluster on the screen's left ([screenLeft]): the inverse of [clusterScreenLeft]. */
 internal fun clusterStoredSide(landscape: Boolean, screenLeft: Boolean, islandOnLeft: Boolean?): Boolean =
-    if (landscape && islandOnLeft == false) !screenLeft else screenLeft
+    screenLeft // PLANTED CONTROL 2 (app-frame-part2-plant only).
 
 @Composable
 private fun ClusterButton(tag: String, label: String, icon: FrameIcon, colors: FrameColors, onClick: () -> Unit) {
