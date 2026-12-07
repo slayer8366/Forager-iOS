@@ -9878,3 +9878,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The planner's merge (-332, "Planner does the merge"):** `app` 08173f9 merged into the branch as ea25e67, `app.yml`'s three conflicts resolved as the union of both sides; ea25e67 green on shared 47655347894, app 47655347975, brouter 47655348022.
 **The merge:** 52e3d2a on `app`. Open for release: App Store Connect's own scan; the database files' protection class and backup exclusion once on a real iPhone; collected data re-judged at A2-3 (the tripwire will force it).
 **Notes:** Written by the planner session by hand. Next free ID -335.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-335
+**Timestamp:** 2026-12-07T02:05:58Z
+**Continues:** 2026-10-28-331, 2026-10-28-334
+**Title:** Full speed: the MGRS move (Forager), night mode's pre-build, and step 4's design start now
+**The owner's words, 2026-12-06, verbatim:** "It's reset and ready to go. Full speed ahead! Don't worry about the weekly limit again, I have a free reset".
+**Started:** on Forager, the MGRS converter into `:shared` (Forager RECORD -2305), for -331's "MGRS + landscape L before release"; night mode's pre-build (-331 "Port night mode"), building after the frame merges; Yarrow Legend's step-4 proposal (Records with GPX sharing, the Journal tab). The landscape L waits for the frame.
+**Dispatches:** `docs/dispatches/2026-12-06-night-mode-ios.md`, `docs/dispatches/2026-12-06-design-records-ios.md`.
+**Notes:** Written by the planner session by hand. Next free ID -336.
