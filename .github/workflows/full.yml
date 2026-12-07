@@ -1,4 +1,5 @@
 # Every gate, in full (RECORD -343, -344; docs/audits/2026-12-07-ci-trim-ios.md). The owner: "Would it be easier to test only
+# Plant (RECORD -347): a comment outside docs/, so full.yml runs on this stand-in for app.
 # what needs to be tested, like what was changed, and then have the merge be the final full check?" and "Yes if we can keep
 # it safe while trimming it, would be the best of both worlds."
 #
