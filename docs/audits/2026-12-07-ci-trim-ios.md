@@ -298,3 +298,55 @@ Cancelled by hand, my own runs only: the push runs of `6e2138c` (47819991298, 47
 47820207297, 47820209320, 47820214094, 47820218448), the S2 plant's (above), the N2 runs 47820408867 and 47820470387, the
 superseded full-run brouter 47798836582 on `e266aec`, and the full run dispatched on `6e2138c` (`full` 47820061655, app
 47820082899, shared 47820086818, brouter 47820090475), replaced by the run on the head that carries this part.
+
+## Part 5. macOS 15 runners (RECORD -355): the pre-build section
+
+The second full check on `19f508f` (`full` 47859609021) timed out red with nothing failed: GitHub's macOS 26 arm64 pool
+could not place its jobs ("not acquired by Runner… capacity constraints"). The owner, verbatim (RECORD -355): **"Try macOS 15
+runners (Recommended)"**.
+
+### 5.1 What the macOS jobs depend on (read)
+
+Seven jobs run on `macos-26` (arm64): app-framework, app-release-device, app-bundle, app-ui (app.yml), shared-ios
+(shared.yml), ios-smoke and ios-memory (brouter.yml); `app-diagnose.yml` (manual, diagnostic only) is an eighth. Their last
+green runs were on image `macos-26-arm64` 20261130.0538.1 (app 47798826443, shared 47798830797 on `e266aec`; brouter
+47760916409 on `b31b44b`). What each one selects and needs:
+- **The four app jobs** select Xcode 26.2 (`sudo xcode-select -s /Applications/Xcode_26.2.app`) and fail unless
+  `xcodebuild -version` says "Xcode 26.2". app-bundle gates on a device type "iPhone 17" and the runtime
+  `com.apple.CoreSimulator.SimRuntime.iOS-26-2`, and creates `a1-sim` from them; app-ui creates `ui-sim` from the same pair.
+  app-framework's simulator tests (`:app:iosSimulatorArm64Test`) run on the device Gradle picks. app-release-device builds
+  for devices with the iOS 26.2 SDK and its `libsqlite3.tbd`.
+- **shared-ios, ios-smoke, ios-memory** select Xcode 26.0.1 (the path only; the step prints `xcodebuild -version` and the
+  runtimes but does not compare them) and run `iosSimulatorArm64Test` on the device Gradle picks.
+
+GitHub's image READMEs (read 2026-12-07 from `actions/runner-images`, `images/macos/`):
+
+| | macos-26-arm64 20261130.0538 | macos-15-arm64 20261130.0572 (macOS 15.8.2) |
+|---|---|---|
+| Xcode 26.2 at `/Applications/Xcode_26.2.app` | yes (17C52) | yes (17C52) |
+| Xcode 26.0.1 at `/Applications/Xcode_26.0.1.app` | yes (17A400) | yes (17A400) |
+| iOS simulator runtimes | 26.2, 26.4, 26.5 | 18.5, 18.6, 26.0, 26.1, 26.2 |
+| iPhone 17 on iOS 26.2 | yes | yes |
+| iOS 26.2 SDK (device and simulator) | yes | yes |
+
+So every Xcode path, SDK and named simulator the gates use exists on macos-15, and the default Xcode is not used. What can
+differ: the runtime Gradle's own simulator tests land on (on macos-26 the newest runtime is 26.5; on macos-15 it is 26.2),
+so values the iOS runtime supplies may differ in recorded lines, for example the database tests' `sqlite_version`
+(3.51.0 on macos-26), which is iOS's own libsqlite3; and the host macOS (15.8.2 against 26.x) under the simulator.
+
+### 5.2 The proposal
+
+1. The seven jobs, and `app-diagnose.yml`, take their label from one place:
+   `runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}`. The default in the files is `macos-15`; setting the repository
+   variable `IOS_MACOS_RUNNER` (for example back to `macos-26`) switches every job without a commit. Nothing else in any job
+   changes.
+2. Loud checks before the build, one per job, added after each Xcode selection: fail unless `xcodebuild -version`'s first line
+   is the Xcode the job pins (26.2 or 26.0.1; the app jobs already do this), and unless `xcrun simctl list runtimes` lists an
+   available iOS 26.2 runtime (the one runtime both images share, and the one app-bundle and app-ui create their simulators
+   from); each prints the runner image and the runtimes. These add checks; they change no existing one.
+3. A recorded, not gating, line after each Gradle simulator test task: the booted simulator devices and their runtime, so the
+   runtime the tests ran on is in the log.
+4. The comparison, after a full run on macos-15: for every macOS job, its gating OK/FAIL lines and test counts (JUnit totals,
+   classes run, mapped tests, the comparisons) against the macos-26 runs above, line by line where the text should be equal,
+   and each difference named. If a difference changes what a gate asserts (rather than a recorded value such as a version),
+   I stop and ask before going further.
