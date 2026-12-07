@@ -26,7 +26,8 @@ import platform.Foundation.NSUserDefaults
 /**
  * Step 2's screen apart from its drawing (report `docs/audits/2026-12-07-step2-screen-ios.md`, 1.4, 1.5): Back by's
  * section by recording state, N3 by the notification facts, and the three settings reaching what reads them, through the
- * real `IosAlerts` and shared watches. On the simulator.
+ * real `IosAlerts` and shared watches. The model's collectors run in the test's `backgroundScope`, ended with the test.
+ * On the simulator.
  */
 class Step2ScreenModelTest {
 
@@ -50,7 +51,7 @@ class Step2ScreenModelTest {
         val reminder = IosOffTrackReminder(checkNotNull(NSUserDefaults(suiteName = "forager.test.${NSUUID().UUIDString}")))
         val alerts = IosAlerts(center, clock = CurrentTimeProvider { NOW }, preferences = preferences, offTrackReminder = reminder)
         val facts = Facts(permission)
-        val model = Step2ScreenModel(alerts, preferences, facts, CurrentTimeProvider { NOW }, scope, backByAt = { choice, now ->
+        val model = Step2ScreenModel(alerts, preferences, facts, CurrentTimeProvider { NOW }, scope.backgroundScope, backByAt = { choice, now ->
             when (choice) {
                 is BackByChoice.HoursFromNow -> now + choice.hours * HOUR
                 is BackByChoice.AtTime -> PICKED
