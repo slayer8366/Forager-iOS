@@ -176,7 +176,7 @@ internal val FLICK_SPEED = 500.dp
 
 /** A back swipe that ended [dx] to the right at [speed] goes back if it passed a third of the page or was flicked right. */
 internal fun backSwipeGoesBack(dx: Float, speed: Float, widthPx: Float, flickPx: Float): Boolean =
-    false // T: not built
+    dx > widthPx / 3f || (speed > flickPx && dx > 0f)
 
 /** iPhone's grouped list: rows on one rounded card. */
 @Composable

@@ -57,5 +57,47 @@ fun NightModeBlend(
     log: (String) -> Unit = { println("NIGHT: $it") },
     content: @Composable (shownDark: Boolean) -> Unit,
 ) {
-    content(darkTheme) // T: no fade
+    var shownDark by remember { mutableStateOf(darkTheme) }
+    val recording = rememberGraphicsLayer()
+    var outgoing by remember { mutableStateOf<ImageBitmap?>(null) }
+    val outgoingAlpha = remember { Animatable(0f) }
+    val drawDark = if (reduceMotion) darkTheme else shownDark
+    if (reduceMotion) SideEffect { shownDark = darkTheme }
+    LaunchedEffect(darkTheme, reduceMotion) {
+        if (darkTheme == shownDark || reduceMotion) return@LaunchedEffect
+        val picture = try {
+            withTimeoutOrNull(SNAPSHOT_TIMEOUT_MS) { recording.toImageBitmap() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("Could not keep the screen as a picture for the night-mode fade; changing at once. ($e)")
+            null
+        }
+        if (picture == null) {
+            log("No picture of the screen for the night-mode fade (failed or timed out); changed at once.")
+            shownDark = darkTheme
+            return@LaunchedEffect
+        }
+        outgoing = picture
+        outgoingAlpha.snapTo(1f)
+        shownDark = darkTheme
+        try {
+            // The switch's frame (the one recomposition) and the one after it, under the full picture.
+            withFrameNanos { }
+            withFrameNanos { }
+            outgoingAlpha.animateTo(0f, nightFadeSpec())
+        } finally {
+            outgoing = null
+        }
+    }
+    Box(
+        Modifier.drawWithContent {
+            recording.record { this@drawWithContent.drawContent() }
+            drawLayer(recording)
+            val picture = outgoing
+            if (picture != null) drawImage(picture, alpha = outgoingAlpha.value.coerceIn(0f, 1f))
+        },
+    ) {
+        content(drawDark)
+    }
 }

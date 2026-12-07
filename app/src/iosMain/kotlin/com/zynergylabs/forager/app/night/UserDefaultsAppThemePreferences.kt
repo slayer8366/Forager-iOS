@@ -13,9 +13,14 @@ class UserDefaultsAppThemePreferences(
     private val log: (String) -> Unit = { println("NIGHT: $it") },
 ) : AppThemePreferences {
 
-    override fun read(): AppThemeMode = AppThemeMode.SYSTEM_DEFAULT // T: not built
+    override fun read(): AppThemeMode {
+        val stored = defaults.objectForKey(KEY) ?: return AppThemeMode.SYSTEM_DEFAULT
+        val mode = AppThemeMode.entries.firstOrNull { it.name == (stored as? String) }
+        if (mode == null) log("Couldn't read the stored night mode ($stored); System Default used.")
+        return mode ?: AppThemeMode.SYSTEM_DEFAULT
+    }
 
-    override fun write(mode: AppThemeMode) {} // T: not built
+    override fun write(mode: AppThemeMode) = defaults.setObject(mode.name, KEY)
 
     /** Forgets the choice: the UI tests' clean start (`night-mode-reset`). */
     fun clear() = defaults.removeObjectForKey(KEY)

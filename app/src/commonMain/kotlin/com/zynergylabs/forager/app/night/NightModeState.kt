@@ -14,7 +14,8 @@ class NightModeState(private val preferences: AppThemePreferences) {
 
     fun choose(chosen: AppThemeMode) {
         if (chosen == mode) return
-        mode = chosen // T: not stored
+        mode = chosen
+        preferences.write(chosen)
     }
 }
 

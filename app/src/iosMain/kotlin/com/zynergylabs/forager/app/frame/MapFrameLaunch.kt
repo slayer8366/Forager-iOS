@@ -11,6 +11,12 @@ import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
+import androidx.compose.foundation.layout.Box
+import com.zynergylabs.forager.app.night.NightModeRoot
+import com.zynergylabs.forager.app.night.NightProbe
+import com.zynergylabs.forager.app.night.ToolsPage
+import com.zynergylabs.forager.app.night.applyNightModeToWindows
+import com.zynergylabs.forager.app.night.nightProcess
 
 /** The launch argument that shows the frame (pre-build F1); the default launch keeps A1's screen. */
 const val MAP_FRAME_ARGUMENT = "map-frame"
@@ -71,7 +77,17 @@ internal fun frameProcess(arguments: List<String>, processStartEpochMillis: Long
  */
 fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Long): UIViewController {
     val p = frameProcess(arguments, processStartEpochMillis)
-    return ComposeUIViewController { MapFrame(p.state, MapFrameSlots(), p.platform, p.probe) } // T: no Night Mode
+    // Night Mode (RECORD -331, -336): its root around the frame, and Tools' page with Settings in the frame's slot.
+    val n = nightProcess(arguments)
+    val slots = MapFrameSlots(toolsPage = { ToolsPage(n.tools, n.state, n.reduceMotion.value) })
+    return ComposeUIViewController {
+        NightModeRoot(n.state, n.reduceMotion.value, ::applyNightModeToWindows) {
+            Box {
+                MapFrame(p.state, slots, p.platform, p.probe)
+                if (p.probe != null) NightProbe(n.state.mode)
+            }
+        }
+    }
 }
 
 /** Wall-clock milliseconds now. */

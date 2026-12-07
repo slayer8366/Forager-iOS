@@ -13,7 +13,11 @@ enum class AppThemeMode(val label: String) {
 }
 
 /** Whether the app draws dark: Light and Dark are the person's direct choice; only System Default follows the phone. */
-fun resolveDark(mode: AppThemeMode, systemDark: Boolean): Boolean = systemDark // T: not built
+fun resolveDark(mode: AppThemeMode, systemDark: Boolean): Boolean = when (mode) {
+    AppThemeMode.LIGHT -> false
+    AppThemeMode.DARK -> true
+    AppThemeMode.SYSTEM_DEFAULT -> systemDark
+}
 
 /**
  * Where the choice is kept across restarts (Android's `AppThemePreferenceRepository`, synchronous here: iOS reads it before
