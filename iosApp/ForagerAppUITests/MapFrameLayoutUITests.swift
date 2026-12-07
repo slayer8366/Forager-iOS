@@ -191,6 +191,15 @@ final class MapFrameLayoutUITests: XCTestCase {
         XCTAssertTrue(waitUntil(8) { !element(app, "frame.message").exists }, "the short message did not go by itself")
     }
 
+    /// Part 2's pre-build section 3: the frame is the default launch; only the probe's argument here, no map-frame.
+    func testALaunchWithNoFrameArgumentShowsTheFrame() {
+        let app = XCUIApplication()
+        app.launchArguments = [FrameLaunch.probe, FrameLaunch.resetPlacement]
+        app.launch()
+        XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "a launch without map-frame did not show the frame")
+        XCTAssertTrue(element(app, "frame.cluster").waitForExistence(timeout: 10), "no cluster on the default launch")
+    }
+
     /// Run alone, after app.yml sets the simulator dark with simctl (the first run set it with XCUIDevice.appearance and the
     /// app stayed light); skipped in the light run.
     func testScreenshotsInDark() {
