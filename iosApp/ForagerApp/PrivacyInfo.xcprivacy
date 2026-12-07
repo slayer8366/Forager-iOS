@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The app's privacy manifest (RECORD -315, -318, -320, -322; docs/audits/2026-12-05-privacy-manifest-ios.md, sections 3
+  and 7). No tracking, no tracking domains, no collected data (the tracks stay on the phone, kept out of iCloud backup,
+  RECORD -289). One entry per category of required-reason API the built app's code references; app.yml checks this file
+  in the built app against the expected keys and against a scan of the app's binary.
+  - File timestamp, C617.1: stat and fstat on files in the app's container (Skia, ICU, MapLibre Native's mbtiles check;
+    lstat was the bundled SQLite's, gone with RECORD -322).
+  - System boot time, 35F9.1: systemUptime for elapsed time between in-app events (the recording's clock ages a barometer
+    reading; MapLibre Compose's frame clock).
+  - User defaults, CA92.1: MapLibre Native reads one key of the app's own defaults.
+  No disk-space entry: its only callers were the bundled SQLite's statfs and fstatfs, gone with the switch to iOS's own
+  SQLite (the owner: "Switch to iOS's SQLite", RECORD -322).
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

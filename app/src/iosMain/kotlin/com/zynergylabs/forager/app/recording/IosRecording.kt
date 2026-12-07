@@ -21,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,7 +69,7 @@ class IosRecording internal constructor(
         idGenerator = { NSUUID().UUIDString },
         log = PrintedRecordingLog,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-        watches = IosAlerts.shared.watches,
+        watches = IosAlerts.shared.also { it.attach(repositories) }.watches,
     )
 
     private class Running(val trackId: String, val session: RecordingSession, val job: Job)
@@ -112,8 +113,10 @@ class IosRecording internal constructor(
             recordTrackPoints = RecordTrackPointsUseCase(repositories.tracks),
             listener = watches,
             log = sessionLog,
-            evaluateSundownNow = {},
-            evaluateBackByNow = {},
+            // Step 2 (RECORD -326): a fix that says the time has come evaluates at once, as the service's tickSundown and
+            // tickBackBy; each logs and drops anything but a cancellation.
+            evaluateSundownNow = { watches.tickSundown() },
+            evaluateBackByNow = { watches.tickBackBy() },
             onPermissionDenied = {
                 // Called inside the fix collector; the stop runs outside it, as the service's stopRecording does, and
                 // stops this recording only (S2).
@@ -127,6 +130,10 @@ class IosRecording internal constructor(
             session.launchBarometer(this)
             session.launchFixes(this)
             session.launchFlushTimer(this)
+            // The two 15 s loops, once at the start too, as the service's (TrackRecordingService.kt:228 to :247): a recording
+            // keeps Forager running, so these and the fixes evaluate the sundown alerts and Back by (report 1.3).
+            launch { tickEvery(SUNDOWN_TICK_MILLIS) { watches.tickSundown() } }
+            launch { tickEvery(BACK_BY_TICK_MILLIS) { watches.tickBackBy() } }
         }
         running = Running(track.id, session, job)
         recordingTrack.value = track.id
@@ -167,3 +174,15 @@ class IosRecording internal constructor(
     /** Cancels the holder's scope; a running recording is not flushed or ended (call [stop] first). */
     fun close() = scope.cancel()
 }
+
+private suspend fun tickEvery(periodMillis: Long, tick: suspend () -> Unit) {
+    while (true) {
+        tick()
+        delay(periodMillis)
+    }
+}
+
+/** The service's two periods (TrackRecordingService.kt:511, :514). */
+private const val SUNDOWN_TICK_MILLIS = 15_000L
+private const val BACK_BY_TICK_MILLIS = 15_000L
+

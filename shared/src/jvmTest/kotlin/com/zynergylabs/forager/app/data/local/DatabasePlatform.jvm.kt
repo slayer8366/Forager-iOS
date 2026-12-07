@@ -33,3 +33,8 @@ actual fun roomBuilder(path: String): RoomDatabase.Builder<ForagerDatabase> =
         .addMigrations(*ForagerDatabase.ALL_MIGRATIONS)
 
 actual fun platformName(): String = "jvm"
+
+/** The JVM tests run androidx's bundled SQLite (there is no system driver on the JVM; the JVM is not the app). */
+actual fun expectedSqlite(): Pair<String, String?> = BUNDLED_SQLITE_VERSION to null
+
+actual fun forbiddenSqliteSourceIdPrefixes(): List<String> = emptyList()

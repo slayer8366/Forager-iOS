@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""A tripwire for the privacy manifest's "no collected data" (the review's S1; RECORD -330; report section 10).
+
+    network-tripwire.py [--source DIR ...] [--nm NM.txt ...] [--strings S.txt ...]
+
+Fails (exit 1) if:
+  1. a file under a --source folder (code and configuration: .kt .kts .swift .yml .yaml .plist .xcprivacy .json .strings;
+     generated Xcode projects skipped), outside comment lines, holds a URL scheme, an IPv4 literal, or a networking API name
+     (SOURCE_PATTERNS), other than Apple's property-list DTD line;
+  2. an `nm` file of the app's code imports a networking symbol (NETWORK_IMPORT) outside EXPECTED_IMPORTS;
+  3. a `strings` file of the app's code holds a URL-shaped string outside EXPECTED_URLS.
+The expected lists are what the app's code carried at 7953434 (app run 47626448284, artifact privacy-manifest): MapLibre
+Native's HTTP file source and reachability monitor, and library constants, none a request the app makes (its map style is
+inline with no sources). A new entry is a decision for the owner (collected data), not an update to this list.
+Standard library only. Exit 2 on a usage or read error.
+"""
+import argparse
+import os
+import re
+import sys
+
+EXPECTED_URLS = {
+    "https://demotiles.maplibre.org",  # MapLibre Native's tile_server_options and MapLibre Compose's default; unused
+    "pmtiles://",  # MapLibre Native's pmtiles source's scheme
+    "maplibre://maps/style",  # MapLibre Native's tile_server_options: its own style-URL template, resolved, not fetched as is
+    "http://www.unicode.org/copyright.html",  # ICU
+    "http://www.w3.org/1999/xlink", "http://www.w3.org/2000/svg", "http://www.w3.org/2000/xmlns/",
+    "http://www.w3.org/XML/1998/namespace",  # XML namespaces (Skia's SVG, expat)
+    "http://www.iec.ch", "http://ns.adobe.com/xap/1.0/", "http://scripts.sil.org/OFL",  # colour profiles, XMP, font licence
+    "https://youtrack.jetbrains.com/issue/KT-42254", "https://youtrack.jetbrains.com/issue/KT-85559",  # Kotlin runtime messages
+}
+EXPECTED_IMPORTS = {
+    "_OBJC_CLASS_$_NSURL", "_OBJC_CLASS_$_NSURLComponents", "_OBJC_CLASS_$_NSURLQueryItem",
+    "_OBJC_CLASS_$_NSURLSession", "_OBJC_CLASS_$_NSURLSessionConfiguration",  # MapLibre Native's HTTPFileSource
+    "_nw_path_get_status", "_nw_path_monitor_cancel", "_nw_path_monitor_create", "_nw_path_monitor_set_queue",
+    "_nw_path_monitor_set_update_handler", "_nw_path_monitor_start",  # MapLibre Native's reachability
+}
+NETWORK_IMPORT = re.compile(
+    r"^(_OBJC_CLASS_\$_NS(URL|Stream|Net|Host|InputStream|OutputStream)[A-Za-z]*|_nw_[a-z_]+|"
+    r"_CF(Network|HTTP|Stream|Socket|Host|URLRequest)[A-Za-z]*|"
+    r"_(getaddrinfo|socket|connect|gethostbyname|gethostbyname2|send|recv|sendto|recvfrom|sendmsg|recvmsg|bind|listen|accept))$"
+)
+URL_IN_STRINGS = re.compile(r"[a-z][a-z0-9+.-]*://[A-Za-z0-9./_{}%?=&:@~#-]*")
+SOURCE_PATTERNS = [
+    ("URL scheme", re.compile(r"\b[a-z][a-z0-9+.-]*://")),
+    ("IPv4 literal", re.compile(r"(?<![\d.])(\d{1,3}\.){3}\d{1,3}(?![\d.])")),
+    ("networking API", re.compile(
+        r"NSURLSession|URLSession|NSURLConnection|NSURLRequest|CFNetwork|CFStream|platform\.Network|nw_connection|"
+        r"nw_endpoint|NSStream|\bktor\b|HttpClient|java\.net|okhttp|WebSocket|BaseStyle\.Uri|getaddrinfo|\bsocket\(")),
+]
+SOURCE_SUFFIXES = (".kt", ".kts", ".swift", ".yml", ".yaml", ".plist", ".xcprivacy", ".json", ".strings")
+ALLOWED_SOURCE_LINE = re.compile(r'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1\.0//EN" "http://www\.apple\.com/DTDs/PropertyList-1\.0\.dtd">')
+COMMENT = re.compile(r"^\s*(//|/\*|\*|#|<!--)")
+
+
+def scan_sources(roots):
+    findings, files = [], 0
+    for root in roots:
+        if not os.path.isdir(root):
+            raise OSError(f"no folder {root}")
+        for d, dirs, names in os.walk(root):
+            dirs[:] = [x for x in dirs if not x.endswith(".xcodeproj") and x != "build"]
+            for n in sorted(names):
+                if not n.endswith(SOURCE_SUFFIXES):
+                    continue
+                p = os.path.join(d, n)
+                files += 1
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    in_xml_comment = False
+                    for i, line in enumerate(f, 1):
+                        if "<!--" in line:
+                            in_xml_comment = "-->" not in line.split("<!--", 1)[1]
+                            continue
+                        if in_xml_comment:
+                            in_xml_comment = "-->" not in line
+                            continue
+                        if COMMENT.match(line) or ALLOWED_SOURCE_LINE.search(line):
+                            continue
+                        for what, rx in SOURCE_PATTERNS:
+                            m = rx.search(line)
+                            if m:
+                                findings.append(f"{p}:{i}: {what} '{m.group(0)}'")
+    return findings, files
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--source", action="append", default=[])
+    ap.add_argument("--nm", action="append", default=[])
+    ap.add_argument("--strings", action="append", default=[])
+    a = ap.parse_args()
+    if not (a.source or a.nm or a.strings):
+        print("REFUSED: nothing to scan")
+        return 2
+    fail = []
+    try:
+        if a.source:
+            found, files = scan_sources(a.source)
+            print(f"sources: {files} files under {', '.join(a.source)}; findings: {len(found)}")
+            if files == 0:
+                print("REFUSED: no source file read")
+                return 2
+            fail += [f"the app's sources: {x}" for x in found]
+        imports = set()
+        for p in a.nm:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[-2] == "U" and NETWORK_IMPORT.match(parts[-1]):
+                        imports.add(parts[-1])
+        urls = set()
+        for p in a.strings:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    urls.update(URL_IN_STRINGS.findall(line))
+    except OSError as e:
+        print(f"REFUSED: cannot read the inputs: {e}")
+        return 2
+    if a.nm:
+        print(f"networking imports in the binary: {len(imports)}: {' '.join(sorted(imports))}")
+        fail += [f"the binary imports {x}, not on the recorded list" for x in sorted(imports - EXPECTED_IMPORTS)]
+    if a.strings:
+        print(f"URL-shaped strings in the binary: {len(urls)}: {' '.join(sorted(urls))}")
+        fail += [f"the binary carries the URL '{x}', not on the recorded list" for x in sorted(urls - EXPECTED_URLS)]
+    if fail:
+        for x in fail:
+            print(f"FAIL: {x}")
+        print("FAIL: the network tripwire: the app may now send data off the phone; the manifest's collected data is the owner's call")
+        return 1
+    print("OK: the network tripwire: no URL or networking API in the app's own sources, and the binary's networking imports and URL strings are only the recorded library ones")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
