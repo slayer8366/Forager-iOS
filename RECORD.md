@@ -9949,3 +9949,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Verified by the planner:** 440bec2 (with `app` 52e3d2a merged in) green on app 47733303110, shared 47733303128, brouter 47733303047; 17/17 UI tests. Disclosed: S1, S2, S3 and S5 not run red first; `IosRecordingTest`'s barometer line read empty once more (app 47661022118), the second time; with G's gate, for the owner's flaky-tests item.
 **The merge:** b347bb1 on `app`. Unblocked: J's drawn screen, step 2's screen, the Journal (step 4), night mode, the landscape L and MGRS's display. Still: the frame appears only behind the `map-frame` launch argument (F1); making it the default is owed before any release.
 **Notes:** Written by the planner session by hand. Next free ID -341.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-341
+**Timestamp:** 2026-12-07T03:37:56Z
+**Continues:** 2026-10-28-340
+**Title:** After the frame's merge: J draws its screen, night mode builds, and the frame's part 2 (seams, the landscape L, the default launch) starts
+**Why now:** the frame is in `app` (-340); the owner's "Full speed ahead!" (2026-12-06).
+**Started:** J's drawn record screen on the frame's slots (-313, -319); night mode's build (-336); the frame's part 2: the seams step 2 and step 4 need first, then the landscape L (-331), then the frame as the default launch with A1's gates moved behind an argument (F1, -340). Step 2's screen and step 4's Journal follow the seams.
+**Dispatch:** `docs/dispatches/2026-12-06-frame-part2-ios.md`.
+**Notes:** Written by the planner session by hand. Next free ID -342.
