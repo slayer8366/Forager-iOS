@@ -126,6 +126,46 @@ reproduce).
 **Planted fault.** The drag ignores vertical movement (`onDrag` adds only `amount.x`): the same symptom as the race, from
 a real fault. Predicted red on the fixed UI test, "the cluster did not follow the drag down", and on the Compose test.
 
+## 3a. A fourth, from the planner (same word, RECORD -352): `IosRecordingAlertTest`'s sundown heads-up on the wall clock
+
+**What fails.** `theHolderBeginsFeedsAndEndsTheWatchSoAWalkOffThePathAlertsAndTheStopTakesItDown`, "Expected
+<forager.off-track>, actual <forager.sundown>" (run 47848937554, `app-record-screen` e72d8bb, app-framework job 146732135762;
+the test ran at 17:15 UTC).
+
+**Read.**
+- The test's stdout in that job: `ALERT holder: id=forager.sundown, ... title=Sunset at 5:55 PM`. The same line and message
+  in job 146625286989 (run 47818088448).
+- Every app-framework job of the last 100 app runs that ran this test (50 jobs, test start times from the XML): it failed in
+  exactly four, at 16:33, 16:44, 17:15 and 17:42 UTC on 2026-12-07 (runs 47812009914, 47818088448, 47834624029,
+  47848937554), and passed at every other time, including 16:10 and 18:43 the same day. The two failures with another
+  message ("List has more than one element", and the 20 s wait for one request timing out) are what a second request beside
+  the off-track one produces: inferred, their stdout does not name the requests.
+- The test builds `IosAlerts(center)` (IosRecordingAlertTest.kt:53), whose clock defaults to the wall clock
+  (IosAlerts.kt:35); the sundown watch reads it (IosAlerts.kt:63-73). The walk is at 0, 0 with fix times from T0
+  (2026-09-21 14:13:20 UTC). Sunset at 0, 0 on 2026-12-07 is about 17:55 UTC (computed here; the alert's own title says
+  5:55 PM). The shared rule (DecideSundownAlertUseCase at the pin) posts the heads-up from 30 minutes before the leave-by
+  time, which with the walk back unknown (the test attaches no database: "Couldn't read track ... for the walk back") is
+  sunset minus the 60-minute default margin (IosSundownPreferences.kt). So the heads-up is due from about 16:25 to 17:55
+  UTC every day, which is the failures' window.
+
+**Cause.** A time-of-day dependence, J's reading confirmed: the watches judge the sunset on the wall clock while the walk
+is fixed in place and in time, so during 90 minutes each day the sundown watch's heads-up comes first.
+
+**Fix.** The test gives `IosAlerts` the walk's own clock, `CurrentTimeProvider { T0 }`: at 14:13 UTC on T0's day the
+heads-up's window at 0, 0 (about 16:26 to 17:56 UTC) is over two hours off, at any wall-clock time. Every assertion is
+unchanged. Nothing in the app changes.
+
+**Test-first.** d317f8d sets the clock to 17:00 UTC on T0's day, inside the window: predicted red with the run's message.
+It runs on a throwaway branch `ci-flaky-t4` (bec1a8d) where only app-framework runs, to spare three macOS jobs.
+
+**Planted fault.** `IosSundownPreferences` reads the default margin as 60 hours (`* 60`): the turnaround falls days before
+the next sunset, so the sundown watch alerts at any time, the race's symptom from a real fault. Predicted red in this test
+on the fixed clock (the sundown request where the off-track one is expected, or a second request), and in
+IosSundownPreferencesTest.
+
+**Repeated runs.** Added to the app-framework loop (20 fresh runs). They show no new flake; they cannot show the window,
+since a run lands in it only if it starts between about 16:25 and 17:55 UTC. The fixed clock is what removes it.
+
 ## 4. Runs, and what repeated runs can show
 
 T (test-first, "predicted red"), C (the fixes), one plant commit on `ci-flaky-plant` with the three planted faults (their reds
