@@ -1,8 +1,6 @@
 package com.zynergylabs.forager.app.record
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.data.ForagerRepositories
 import com.zynergylabs.forager.app.frame.FrameMessage
@@ -24,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import platform.Foundation.NSProcessInfo
 
 /**
  * J's process-level parts on the frame (RECORD -340): made once, at the frame's first build, and kept for the process, as
@@ -43,6 +42,10 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val ready = MutableStateFlow<RecordScreenController?>(null)
     val controller: StateFlow<RecordScreenController?> get() = ready
+
+    /** The UI tests' readout of the way back's layers: only under the frame's UI-test argument. */
+    val probe: MutableStateFlow<String>? =
+        if (NSProcessInfo.processInfo.arguments.any { it == UI_TEST_ARGUMENT }) MutableStateFlow("atReturn=0;ahead=0") else null
 
     /** Where the slots' taps run: the main thread, where the controller's prompts are raised. */
     val actions: CoroutineScope get() = main
@@ -153,6 +156,8 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
 @Composable
 fun recordFrameSlots(frame: MapScreenState): MapFrameSlots {
     val process = RecordScreenProcess.of(frame)
-    val controller by process.controller.collectAsState()
-    return rememberRecordFrameSlots(controller, process.actions)
+    return rememberRecordFrameSlots(process.controller, process.actions, process.probe)
 }
+
+/** The frame's UI-test argument (`MapFrameLaunch.kt`'s probe argument), read here for J's own readout. */
+private const val UI_TEST_ARGUMENT = "frame-ui-test"

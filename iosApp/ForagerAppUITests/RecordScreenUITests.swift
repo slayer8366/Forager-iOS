@@ -48,9 +48,9 @@ final class RecordScreenUITests: XCTestCase {
                       file: file, line: line)
     }
 
-    /// Pixels of the way back's line around [centre] (the dot, followed at the screen's centre): cyan-blue, so neither the
-    /// map's pure blue nor the dot's white ring nor the passed grey. Read by channel, not to one colour, since the
-    /// screenshot's colour space may move the exact value (the first run's exact match found none).
+    /// Pixels of the way back's line ahead around [centre] (the dot, followed at the screen's centre): Android's 0288D1
+    /// with room either side, so neither the map's pure blue (no green), the dot's 4A90E2 (red 74), its white ring, nor the
+    /// passed grey. The second run counted 1800 of the dot's pixels with a looser rule, before Return.
     private func lineLikePixels(in shot: XCUIScreenshot, around centre: CGPoint, halfSide: CGFloat) -> Int {
         guard let cg = shot.image.cgImage else { return -1 }
         let scale = CGFloat(cg.width) / shot.image.size.width
@@ -72,7 +72,7 @@ final class RecordScreenUITests: XCTestCase {
             for x in x0..<x1 {
                 let o = (y * w + x) * 4
                 let r = Int(data[o]), g = Int(data[o + 1]), b = Int(data[o + 2])
-                if g >= 90 && g <= 200 && r <= 130 && b >= 150 && !(r >= 200 && g >= 200) { count += 1 }
+                if r <= 40 && g >= 100 && g <= 175 && b >= 175 && b <= 240 { count += 1 }
             }
         }
         return count
@@ -152,7 +152,7 @@ final class RecordScreenUITests: XCTestCase {
         keepScreenshot("record-way-back-light")
         let line = lineLikePixels(in: XCUIScreen.main.screenshot(), around: centre, halfSide: 120)
         XCTAssertLessThan(before, 20, "line-like pixels before Return: the check cannot tell the line apart (\(before))")
-        XCTAssertGreaterThan(line, 100, "the way back's line is not drawn (\(line) line-like pixels; \(before) before Return)")
+        XCTAssertGreaterThan(line, 100, "the way back's line is not drawn (\(line) line-like pixels; \(before) before Return; layers given \(label(app, "record.probe")))")
         tapCentre(app, "record.nav.exit")
         XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
         tapCentre(app, "record.exit.confirm")
