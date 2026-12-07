@@ -5,6 +5,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
@@ -26,6 +28,13 @@ import platform.darwin.NSObject
  * a `UISwitch`, a `UISegmentedControl` and the `UIDatePicker`'s time wheels, through Compose's UIKit interop. VoiceOver
  * reads them as iOS does its own (a switch with its value, the selected segment, the wheels' values).
  */
+/**
+ * The native controls take part in VoiceOver (and the UI tests' accessibility tree) as iOS's own: Compose leaves an interop
+ * view out of it unless asked (run 47800324262: no `Sundown alerts` switch found).
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+private val NATIVE_ACCESSIBILITY = UIKitInteropProperties(isNativeAccessibilityEnabled = true)
+
 private class ValueChanged(private val onChange: () -> Unit) : NSObject() {
     @ObjCAction
     fun changed() = onChange()
@@ -47,6 +56,7 @@ fun IosSwitch(checked: Boolean, label: String, onChange: (Boolean) -> Unit, modi
         },
         modifier = modifier.size(51.dp, 31.dp),
         update = { if (it.isOn() != checked) it.setOn(checked, animated = false) },
+        properties = NATIVE_ACCESSIBILITY,
     )
 }
 
@@ -66,6 +76,7 @@ fun IosSegmented(labels: List<String>, selected: Int, label: String, onSelect: (
         },
         modifier = modifier,
         update = { if (it.selectedSegmentIndex.toInt() != selected) it.selectedSegmentIndex = selected.toLong() },
+        properties = NATIVE_ACCESSIBILITY,
     )
 }
 
@@ -86,5 +97,6 @@ fun IosTimeWheels(initialEpochMillis: Long, onChange: (epochMillis: Long) -> Uni
             }
         },
         modifier = modifier.size(320.dp, 216.dp),
+        properties = NATIVE_ACCESSIBILITY,
     )
 }
