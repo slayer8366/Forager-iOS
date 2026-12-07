@@ -6,6 +6,7 @@ import com.zynergylabs.forager.app.alert.RECORDING_ALERTS_DELIVERED
 import com.zynergylabs.forager.app.alert.RECORDING_ALERTS_PENDING
 import com.zynergylabs.forager.app.alert.RecordingNotificationCenter
 import com.zynergylabs.forager.app.data.ForagerRepositories
+import com.zynergylabs.forager.app.domain.CurrentTimeProvider
 import com.zynergylabs.forager.app.domain.PressureProvider
 import com.zynergylabs.forager.app.domain.PressureReading
 import com.zynergylabs.forager.app.domain.RecordingLog
@@ -50,7 +51,9 @@ class IosRecordingAlertTest {
         val repositories = ForagerRepositories.open("$folder/forager.db")
         val events = Channel<CoreLocationEvent>(Channel.UNLIMITED)
         val center = RecordingNotificationCenter()
-        val alerts = IosAlerts(center)
+        // T (RECORD -352), predicted red: the watches' clock at 17:00 UTC on T0's day, inside the sundown heads-up's daily
+        // window at 0, 0, where runs 47818088448 and 47848937554 (16:44 and 17:15 UTC) failed on the wall clock.
+        val alerts = IosAlerts(center, clock = CurrentTimeProvider { IN_SUNDOWN_WINDOW })
         val holder = IosRecording(
             repositories = repositories,
             locationTracker = IosLocationTracker(events.receiveAsFlow()),
@@ -108,6 +111,7 @@ class IosRecordingAlertTest {
     private companion object {
         const val OUT = 10
         const val T0 = 1_790_000_000_000L
+        const val IN_SUNDOWN_WINDOW = 1_790_010_000_000L
 
         fun reading(i: Int, lat: Double, lng: Double) = CoreLocationReading(
             lat = lat,
