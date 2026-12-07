@@ -152,3 +152,61 @@ The test-first plan (part 2 reports each):
 
 Coordination: after this merges, a new piece needs no edit to app.yml to be built, and no touch line in brouter.yml; a
 branch's runs follow the new rules once it has merged `app`.
+
+## Part 2. What was built, and what the runs showed
+
+Commits on `ci-trim`: `6ab3192` (part 1), `85267c3` (the workflows and `full.yml`), `b31b44b` (brouter.yml ignores
+`full.yml`, which builds nothing: added after part 1, the one change to its proposal; without it a change to `full.yml`
+alone would start the engine), and this part.
+
+What changed, file by file:
+- `app.yml`: `branches: [app, 'app-*', 'ci-*']` in place of the list and its 23 comment lines; `workflow_dispatch:`; the
+  `concurrency` key. Its `paths` list is as it was.
+- `shared.yml`: `workflow_dispatch:`; the `concurrency` key. Its `paths` list is as it was.
+- `brouter.yml`: seven ignore entries (the six app-only tools, `full.yml`), each after the existing five; `workflow_dispatch:`
+  after `pull_request:` (so `pull_request:` still follows the push block, as `tools/shared-gate-controls.sh`'s SF-3 copies
+  expect); the `concurrency` key; a header line saying a head needs no touch line.
+- `full.yml`: new, as part 1, 1.2 (3) and (4).
+No step, check, control or condition inside any job changed. `tools/shared-reach.py` passes on the new files, and its
+S1, SF2 and SF-3 controls in `tools/shared-gate-controls.sh` were each refused as before, run locally on this tree (the
+later S5 to S7 controls need the build's outputs and run in shared-linux).
+
+### 2.1 The controls (each run ID read from `gh run list`)
+
+| Control | Push or dispatch | Predicted | Seen |
+|---|---|---|---|
+| Plant 1, a run and two skips (`ci-trim-plant` at `aed58ec`): a comment in `tools/xcresult-tests.py`, and `full.yml`'s push trigger set to this branch so it stands in for `app` | push | app.yml starts; shared.yml and brouter.yml do not (today's brouter.yml would have started: the file was not ignored); `full.yml` dispatches the two the push did not start | app push run 47760657952 started; no push run of shared or brouter on `aed58ec`; `full` run 47760658350 printed "app.yml: the push started it", dispatched shared 47760798079 and brouter 47760801413, each checked on `aed58ec`. As predicted |
+| Plant 2, a docs-only push (`ci-trim-plant` at `14fc1a4`), `full.yml` back to `app` alone | push | no run of any workflow | `gh run list --commit 14fc1a4…` lists none. As predicted |
+| Concurrency (`ci-trim-conc`): three pushes, each a comment in `tools/png-region-test.py` (app.yml only); the first's message holds "predicted red", the others none of the markers | push x3 | the first run is not cancelled by either later push; the second is cancelled by the third | run 47760918891 (`6b82e73`, marked) still queued after both later pushes; run 47760942833 (`5e40304`) cancelled when run 47760958416 (`0a773f2`) started. As predicted |
+| Refusal (`ci-trim-stale-control` at `ca8bd57`: `app`'s first parent before `b347bb1`, plus `full.yml`) | `gh workflow run full.yml --ref ci-trim-stale-control` | `full.yml` refuses before any dispatch | run 47761125513 failed: "FAIL: ci-trim-stale-control at ca8bd57… does not contain app's head b347bb1…"; nothing dispatched. As predicted |
+| The full run on this branch (`ci-trim` at `b31b44b`) | `gh workflow run full.yml --ref ci-trim` | `full.yml` dispatches all three on `b31b44b`; every job runs; green | `full` run 47760890247: "OK: ci-trim at b31b44b… contains app's head b347bb1…", app 47760909478, shared 47760912565, brouter 47760916409, each on `b31b44b`. At 09:58Z: shared and brouter green (all six jobs); app's app-klibs, png-region, app-framework and app-ui green, app-release-device and app-bundle still queued for a macOS runner since 06:04Z |
+
+The superseded-run rule also showed itself unasked: `85267c3`'s message names "test-first" and "plant" (it describes the
+rule), so its runs took a group of their own and `b31b44b`'s did not cancel them. The marker words are broad on purpose
+(when unsure, a run finishes); the cost is that a commit describing a plant is kept too.
+
+Cancelled by hand, this branch's and its throwaway branches' own runs only, once each had shown what it was for: the
+push runs of `85267c3` (47760445252, 47760445306, 47760445309) and `b31b44b` (47760607052, 47760607070), which the full run
+on `b31b44b` replaces; plant 1's three runs (its trigger was the evidence; the full run covers the same gates on a tree
+that differs by one comment); the two surviving concurrency runs; and the refusal branch's brouter push run 47761098172
+(that base's brouter.yml does not ignore `full.yml`). No other coder's run was touched.
+
+### 2.2 Minutes, before and after
+
+Per typical feature push, macOS job-minutes at each job's median (part 1): before, mean 103.4 (median 70.8) over the 91
+feature heads read; after, by the same heads re-read under the new rules, mean 78.3 (median 59.4), less up to about 9.7
+more from cancelled superseded runs: about 69 to 78. Plant 1 is one such push: 59.4 now against 139.4 under today's files
+(app and brouter). Per merged branch, one full run is added: 150.8. Per push to `app`, every workflow its diff did not start
+now runs, up to 150.8 (a docs-only merge included).
+
+### 2.3 For the planner
+
+The merge-time full run: on the branch's final head, with `origin/app` merged in and pushed,
+`gh workflow run full.yml --ref <branch>`; its log lists the three run IDs (`gh run list --branch <branch> --event
+workflow_dispatch` lists them too). Merge when all three are green on that head. The dispatch runs the branch's own copy of the
+four files, which it carries once it has merged `app`. (GitHub found `full.yml` by name only after it had run once, which
+plant 1's run did; until then `gh workflow run full.yml` answered 404.)
+
+Decisions left to the planner: whether a docs-only push to `app` should start the full run (it does now, as "every push to
+`app`" reads); and whether app-release-device and app-ui, the two app jobs no file can be shown to feed alone, should run on
+feature pushes at all or only in the full run (35.1 of app's 59.4 minutes; not done, since it is not path-based).
