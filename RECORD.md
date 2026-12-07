@@ -10104,3 +10104,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Seen by the planner:** `ci-trim` 19f508f's first full check (`full` 47821663963) red only because app-bundle was cancelled (not acquired by a runner; GitHub cited macOS arm64 capacity); re-dispatched as `full` 47859609021 at 15:53Z: brouter 47859656506 green, app 47859643073 and shared 47859649664 still queued at 18:55Z; 31 iOS runs queued. `app-ellipsoid-height`'s app-framework cancelled again for no runner; rerun.
 **The owner's words, 2026-12-07, verbatim choice:** **"Wait for one clean check"** (merge only when a single final check is all green; rejected: "Merge on combined evidence").
 **Notes:** Written by the planner session by hand. Next free ID -354.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-354
+**Timestamp:** 2026-12-07T19:47:11Z
+**Continues:** 2026-10-28-351
+**Title:** The tripwire's UTF-16 scan finds seven library addresses already in the binary; the owner allows exactly those seven
+**Seen (Journal, `app-journal-plant` f9969f4, run 47884461001; head 9b8564a):** the UTF-16 binary scan (-351) sees, in `ForagerApp.debug.dylib`, the two GPX namespaces (allowed under -351) and seven unrecorded addresses, all from libraries and present before the Journal: `http://schemas.android.com/aapt`, `http://schemas.android.com/apk/res/android` (XML namespace names), `https://demotiles.maplibre.org/style.json` (MapLibre's default style; the app always passes its own inline style), `https://maplibre.org/` (attribution text), `https://goo.gle/compose-feedback`, `https://issuetracker.google.com/issues/new?component=413107&template=1096568.`, `https://youtrack.jetbrains.com/issue/CMP-720` (Compose messages). Sources inferred by the coder from the text.
+**The owner's words, 2026-12-07, verbatim choice:** **"Allow exactly these 7 (Recommended)"** (each recorded with its source; the scan gates every new address after; rejected: "Allow 6, block the demo style", "Keep blocking").
+**Also:** the UTF-16 control is made to require its FAIL line to name the planted address itself.
+**Notes:** Written by the planner session by hand. Next free ID -355.
