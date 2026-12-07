@@ -16,7 +16,7 @@ name: full
 on:
   workflow_dispatch:
   push:
-    branches: [app]
+    branches: [app, ci-trim-plant] # plant: this branch stands in for app (RECORD -343)
 
 permissions:
   contents: read

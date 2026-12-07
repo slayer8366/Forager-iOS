@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Plant (RECORD -343): a comment only, so app.yml runs on this push and brouter.yml and shared.yml do not.
 """Gates an XCUITest run by name (dispatch 2026-12-05-map-frame-ios; RECORD -313).
 
     xcresult-tests.py <tests.json>[,<tests.json>...] <Suite/testName>...
