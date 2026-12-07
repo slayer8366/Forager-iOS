@@ -212,8 +212,11 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_17)
         }
     }
-    iosArm64()
-    iosSimulatorArm64()
+    // RECORD -322: the iOS tests run Room on iOS's own SQLite, as the app does; sqlite-framework's cinterop names no iOS
+    // linker option, so the test executables link libsqlite3 here.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.withType<org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable>().configureEach { linkerOpts("-lsqlite3") }
+    }
 
     compilerOptions {
         // As Forager's shared/build.gradle.kts at 7f5e50e50: ForagerDatabaseConstructor is an `expect object` whose
@@ -239,21 +242,28 @@ kotlin {
         }
         // RECORD -272: the iOS tests open the database through the app's own builder file, compiled here too, so the
         // simulator runs the driver and configuration the app ships (app/src/iosDatabase/kotlin; outside shared/src, so
-        // checkOwnSources does not see it, and it is test code here).
+        // checkOwnSources does not see it, and it is test code here). RECORD -322: that driver is Room's native one over
+        // iOS's libsqlite3, and the iOS test binary carries no SQLite of its own (the bundled one is the JVM's only).
         iosTest {
             kotlin.srcDir(rootProject.layout.projectDirectory.dir("app/src/iosDatabase/kotlin"))
             kotlin.srcDir(jvmAndIosTest)
+            dependencies {
+                implementation(libs.sqlite.framework)
+            }
         }
         jvmTest {
             kotlin.srcDir(jvmAndIosTest)
+            dependencies {
+                // The JVM tests' driver: androidx's bundled SQLite (the JVM has no system driver; the JVM is not the app).
+                // Moved here from commonTest by RECORD -322, so the iOS test binary links iOS's SQLite only.
+                implementation(libs.sqlite.bundled)
+            }
         }
         commonTest {
             kotlin.srcDir(files(generatedTestPaths).builtBy(generateSchemaPaths))
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.room.testing)
-                // The bundled SQLite driver: the same SQLite, compiled in, on the JVM and on iOS (probe B2's driver).
-                implementation(libs.sqlite.bundled)
                 implementation(libs.coroutines.test)
             }
         }

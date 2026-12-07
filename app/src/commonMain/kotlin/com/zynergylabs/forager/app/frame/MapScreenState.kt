@@ -1,0 +1,95 @@
+package com.zynergylabs.forager.app.frame
+
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.zynergylabs.forager.app.domain.LocationFix
+import kotlinx.coroutines.flow.Flow
+
+/** The tab bar's destinations (-245: the first release's bar shows Maps, Journal and Tools). */
+enum class FrameTab(val label: String, val icon: FrameIcon, val tag: String) {
+    MAPS("Maps", FrameIcon.MAP, "frame.tab.maps"),
+    JOURNAL("Journal", FrameIcon.JOURNAL, "frame.tab.journal"),
+    TOOLS("Tools", FrameIcon.TOOLS, "frame.tab.tools"),
+}
+
+/**
+ * The cluster's user-set state (Android's `MapIconClusterPositionState`): side and height per orientation, kept in [store]
+ * across restarts; minimised only while the process runs.
+ */
+class ClusterState(private val store: ClusterPlacementStore) {
+    private var portrait by mutableStateOf(store.read(landscape = false) ?: ClusterPlacement())
+    private var landscape by mutableStateOf(store.read(landscape = true) ?: ClusterPlacement())
+    var isMinimised by mutableStateOf(false)
+
+    fun placement(landscape: Boolean): ClusterPlacement = if (landscape) this.landscape else portrait
+
+    /** Sets the placement; [keep] writes it to the store (at the end of a drag, as Android stores on `settledCount`). */
+    fun setPlacement(landscape: Boolean, placement: ClusterPlacement, keep: Boolean) {
+        if (landscape) this.landscape = placement else portrait = placement
+        if (keep) store.write(landscape, placement)
+    }
+}
+
+/**
+ * The map screen's state holder (pre-build section 5): one per process (on iOS `FrameProcess` makes it once and hands
+ * it to every build of the view controller), kept above the tabs, so nothing the person set is lost by a tab change or a
+ * rebuild (field rule 5). Main thread only, like [FrameMessages] and [FrameSheetHost]. It does not hold the recording; J's state does, and plugs into this.
+ */
+class MapScreenState(
+    placementStore: ClusterPlacementStore,
+    /** Wall-clock milliseconds, for the dot's freshness. */
+    private val nowEpochMillis: () -> Long,
+    /**
+     * When this process started, captured once at launch by `MainViewController()` (RECORD -319, the planner's launch
+     * ruling): J's abandoned-track sweep reads it, so a track left open by an earlier process is told from this one's.
+     */
+    val processStartEpochMillis: Long,
+) {
+    val messages = FrameMessages()
+    val sheet = FrameSheetHost()
+    var tab by mutableStateOf(FrameTab.MAPS)
+    var isFullscreen by mutableStateOf(false)
+    val cluster = ClusterState(placementStore)
+
+    internal var fixes by mutableStateOf(FrameFixes())
+        private set
+    internal var clockMillis by mutableLongStateOf(nowEpochMillis())
+        private set
+
+    /** Whether the camera follows the dot (Android's TRACKING): from the first fix until the person moves the map. */
+    var isFollowing by mutableStateOf(true)
+        internal set
+
+    /** Android zooms in once, at the first position (`LiveLocationPuck.kt`); kept for the process. */
+    internal var zoomedToPosition = false
+
+    /** The dot's fix and look, by Android's rule ([shownFramePosition]). */
+    val position: State<FramePosition?> = derivedStateOf { shownFramePosition(fixes.precise, fixes.approximate, clockMillis) }
+
+    internal var positionFixes: Flow<LocationFix.Update>? by mutableStateOf(null)
+        private set
+
+    /**
+     * Feeds the dot from [fixes] (J's newest kept fix), so the dot and the way back's line come from the same fixes; null
+     * returns to the frame's own foreground fixes. The fixes held so far are kept.
+     */
+    fun usePositionFixes(fixes: Flow<LocationFix.Update>?) {
+        positionFixes = fixes
+    }
+
+    internal fun accept(update: LocationFix.Update) {
+        fixes = fixes.with(update)
+        tick()
+    }
+
+    internal fun tick() {
+        clockMillis = nowEpochMillis()
+    }
+
+    internal fun millisUntilPositionChanges(): Long? =
+        millisUntilFramePositionChanges(fixes.precise, fixes.approximate, nowEpochMillis())
+}

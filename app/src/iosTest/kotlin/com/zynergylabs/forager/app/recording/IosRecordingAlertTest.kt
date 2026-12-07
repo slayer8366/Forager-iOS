@@ -2,6 +2,8 @@ package com.zynergylabs.forager.app.recording
 
 import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.alert.OFF_TRACK_NOTIFICATION_IDENTIFIER
+import com.zynergylabs.forager.app.alert.RECORDING_ALERTS_DELIVERED
+import com.zynergylabs.forager.app.alert.RECORDING_ALERTS_PENDING
 import com.zynergylabs.forager.app.alert.RecordingNotificationCenter
 import com.zynergylabs.forager.app.data.ForagerRepositories
 import com.zynergylabs.forager.app.domain.PressureProvider
@@ -86,8 +88,8 @@ class IosRecordingAlertTest {
             assertEquals(UNNotificationInterruptionLevel.UNNotificationInterruptionLevelActive, request.content.interruptionLevel)
             holder.stop().getOrThrow()
             println("ALERT holder stop: removed delivered=${center.removedDelivered}, pending=${center.removedPending}")
-            assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), center.removedDelivered, "the stop takes the alert down")
-            assertEquals(listOf(listOf(OFF_TRACK_NOTIFICATION_IDENTIFIER)), center.removedPending)
+            assertEquals(listOf(RECORDING_ALERTS_DELIVERED), center.removedDelivered, "the stop takes the alert down")
+            assertEquals(listOf(RECORDING_ALERTS_PENDING), center.removedPending)
             assertNull(alerts.returnWatch.state.value.trackId, "the stop ends the watch")
             assertEquals(1, center.added.size)
         } finally {

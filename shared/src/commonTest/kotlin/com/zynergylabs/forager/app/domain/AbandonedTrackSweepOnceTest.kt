@@ -9,6 +9,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
+// Forager's app/src/test/.../domain/AbandonedTrackSweepOnceTest.kt at 5ab4ed49f, copied to commonTest (dispatch 2026-12-05-step2-alerts-ios;
+// RECORD -326): kotlin.test in place of JUnit 4's Assert (the message moved last), and names without commas, which
+// Kotlin/Native refuses (shared/test-map.tsv pairs them). Nothing else changed unless a note below says so.
+
 /**
  * [AbandonedTrackSweepOnce] on a plain JVM: the sweep runs once in a process, with the process's
  * own start time as its cut-off (dispatch 2026-09-28-400, Amendment 3, Part 3b, second ruling).

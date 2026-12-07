@@ -11,11 +11,11 @@
 # I (RECORD -310): Forager pre-main 2e4199692, the merge of shared-recording-session (PR #528, Forager RECORD -2291):
 # RecordingSession, RecordingLog, RecordingFixListener and ElapsedRealtimeClock added to shared/, tree 8b347835; the
 # schemas, fixture and replay folders unchanged (c16a3d47, a12bf027, 412378c1).
-# J (RECORD -313; Forager RECORD -2299): Forager pre-main 0e04af825, the merge of shared-abandoned-tracks (PR #530):
-# EndAbandonedTracksUseCase, AbandonedTrackSweepOnce and ErrorLog added to shared/, tree 5dd0cda4; the schemas, fixture and
+# Step 2 (RECORD -326): Forager pre-main 5ab4ed49f, the merge of shared-sundown-backby (PR #532, Forager RECORD -2304): the
+# sundown and Back-by watches and the eleven files beside them added to shared/, tree e0cb1086; the schemas, fixture and
 # replay folders unchanged (c16a3d47, a12bf027, 412378c1).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=0e04af825f12bb620526b8e61ceb66964811c5f9
+commit=5ab4ed49f298ddb684fe87cf3bd7214410aa3bf9
 path=shared
-tree=5dd0cda460098eac4e3c1aff568037141d86bf0a
+tree=e0cb10862d02c7c4a400659ebe3360df8557671e
