@@ -9890,3 +9890,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Started:** on Forager, the MGRS converter into `:shared` (Forager RECORD -2305), for -331's "MGRS + landscape L before release"; night mode's pre-build (-331 "Port night mode"), building after the frame merges; Yarrow Legend's step-4 proposal (Records with GPX sharing, the Journal tab). The landscape L waits for the frame.
 **Dispatches:** `docs/dispatches/2026-12-06-night-mode-ios.md`, `docs/dispatches/2026-12-06-design-records-ios.md`.
 **Notes:** Written by the planner session by hand. Next free ID -336.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-336
+**Timestamp:** 2026-12-07T02:11:55Z
+**Continues:** 2026-10-28-335, 2026-10-28-331
+**Title:** Night mode's pre-build; the owner's three answers
+**The pre-build:** `docs/audits/2026-12-06-night-mode-ios.md` on `app-night-mode`, d39536e. Android has two settings in Tools > Settings: "Night Mode" (Light, Dark, System Default; DataStore; a fade over a captured frame) and "Night Maps" (the basemap only). The iOS plan: `NSUserDefaults` read before the first frame; the window's `overrideUserInterfaceStyle`; `frameColors()` from the resolved value; the fade ported; `AppThemeMode` and its resolve rule into `:shared` first. Recorded, not asked: Apple's guidelines advise against an app-only appearance setting; -331 rules the port; the default stays System Default.
+**The owner's words, 2026-12-06, verbatim choices:** where: **"Tools > Settings (Recommended)"** (rejected: "iOS Settings app", "Both"); form and words: **"Android's words, checkmarks (Recommended)"** ("Night Mode" with Light, Dark, System Default as an iPhone checkmark list; rejected: "iPhone's words", "Android's radio buttons"); Night Maps: **"With the real tiles (Recommended)"** (rejected: "Show it now", "Fold into Night Mode").
+**Notes:** Written by the planner session by hand. Next free ID -337.
