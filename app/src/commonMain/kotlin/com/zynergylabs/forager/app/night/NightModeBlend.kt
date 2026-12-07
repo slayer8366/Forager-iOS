@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -98,6 +99,8 @@ fun NightModeBlend(
             if (picture != null) drawImage(picture, alpha = outgoingAlpha.value.coerceIn(0f, 1f))
         },
     ) {
-        content(drawDark)
+        // PLANT (app-night-mode-plant, never merged): the content composed again on every frame of the fade, as the blend
+        // before Forager RECORD -752 recomposed the app each frame. Predicted red: NightModeBlendTest's composition count.
+        key(outgoingAlpha.value) { content(drawDark) }
     }
 }
