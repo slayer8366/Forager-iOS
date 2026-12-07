@@ -7,6 +7,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
 /** A fresh database path in the platform's temporary folder, any old file and its journals removed. */
@@ -28,10 +29,25 @@ expect fun platformName(): String
 const val ANDROID_IDENTITY_HASH_24 = "e8c001f1a8a70ffbc9b34c7818d045c5"
 
 /**
- * The SQLite of androidx.sqlite:sqlite-bundled 2.7.1 (its libandroidXBundledSqlite.a's source id, 2025-06-06), the one the
- * app ships (RECORD -272). MapLibre Native's own SQLite is 3.45.3, and iOS's system one varies with the iOS version.
+ * The SQLite of androidx.sqlite:sqlite-bundled 2.7.1 (its libandroidXBundledSqlite.a's source id, 2025-06-06): the JVM tests'
+ * driver. Until RECORD -322 the iOS app shipped it too; from -322 (the owner: "Switch to iOS's SQLite") the app runs iOS's
+ * own, whose version varies with the iOS version, so on iOS the expected values are read from iOS's library itself.
  */
 const val BUNDLED_SQLITE_VERSION = "3.50.1"
+
+/** The date and time that open the source ids of androidx's bundled SQLite (3.50.1) and MapLibre Native's own (3.45.3). */
+const val BUNDLED_SQLITE_SOURCE_ID_PREFIX = "2025-06-06 14:52:32 "
+const val MAPLIBRE_SQLITE_SOURCE_ID_PREFIX = "2024-04-15 13:34:05 "
+
+/**
+ * The SQLite Room must be running through [roomBuilder], as (version, source id or null when not compared), read
+ * independently of Room's connection: on the JVM the bundled driver's version; on iOS `sqlite3_libversion()` and
+ * `sqlite3_sourceid()` of `/usr/lib/libsqlite3.dylib`, opened by path (RECORD -322).
+ */
+expect fun expectedSqlite(): Pair<String, String?>
+
+/** Source-id prefixes Room's SQLite must not have here: on iOS the bundled and MapLibre's copies; none on the JVM. */
+expect fun forbiddenSqliteSourceIdPrefixes(): List<String>
 
 /** Android's identity hash for version 4: Forager's 4.json at 7f5e50e50. */
 const val ANDROID_IDENTITY_HASH_4 = "b72e6fa12fdcbd79e9526e3ca760683d"
@@ -61,11 +77,17 @@ class ForagerDatabaseTest {
         val db = roomBuilder(freshDatabasePath("shared-db-fresh.db")).build()
         val (version, hash) = db.versionAndHash()
         val sqlite = db.useReaderConnection { c -> c.usePrepared("SELECT sqlite_version()") { it.step(); it.getText(0) } }
+        val sourceId = db.useReaderConnection { c -> c.usePrepared("SELECT sqlite_source_id()") { it.step(); it.getText(0) } }
         db.close()
-        println("DB ${platformName()} fresh: user_version=$version identity_hash=$hash sqlite_version=$sqlite")
+        val (wantVersion, wantSourceId) = expectedSqlite()
+        println("DB ${platformName()} fresh: user_version=$version identity_hash=$hash sqlite_version=$sqlite sqlite_source_id=$sourceId expected_version=$wantVersion expected_source_id=$wantSourceId")
         assertEquals(24L, version)
         assertEquals(ANDROID_IDENTITY_HASH_24, hash)
-        assertEquals(BUNDLED_SQLITE_VERSION, sqlite)
+        assertEquals(wantVersion, sqlite, "Room's SQLite version")
+        if (wantSourceId != null) assertEquals(wantSourceId, sourceId, "Room's SQLite source id")
+        forbiddenSqliteSourceIdPrefixes().forEach {
+            assertTrue(!sourceId.startsWith(it), "Room's SQLite is a bundled copy (source id $sourceId), not iOS's")
+        }
     }
 
     /**
