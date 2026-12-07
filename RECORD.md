@@ -10068,3 +10068,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The review:** `docs/audits/2026-12-07-night-mode-ios-review.md` on `review-night-mode`, f0b127f, a different model. Blocking none; every ruling met; the fade a line-for-line port of Android's `NightModeBlend`. S1 conflicts with `app-frame-part2` (`MapFrameSlots.kt`, `MapFrameLaunch.kt`, workflows); S2 the window override stops at the first window and gives up silently after 60 frames; S3 the launch screen follows the phone, so a Dark user on a light phone sees a light launch screen; S4 the probe, not the push, was wrong (`ToolsPage.kt:89-90` short-circuits the offset read), so "settles" and "springs back" are unproven. Notes N1–N6.
 **The owner's words, 2026-12-07, verbatim choices:** **"Fix them, then merge (Recommended)"** (S1, S2, S4; rejected: "Merge now"); the launch screen: **"Follow the phone"** (a Dark-in-Forager user on a light phone sees a brief light launch screen; rejected: "Always dark", "Neutral mid-tone").
 **Notes:** Written by the planner session by hand. Next free ID -351.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-351
+**Timestamp:** 2026-12-07T17:46:10Z
+**Continues:** 2026-10-28-348, 2026-10-28-334
+**Title:** The Journal's GPX byte-equal on the simulator; the network tripwire meets the writer's namespaces; the owner allows exactly those two lines
+**Seen (Journal, `app-journal`):** pins at Forager 8790d51 (`forager.pin` shared tree e0cb1086 → 925c866b; a new `forager-gpx.pin` for the golden folder, tree 20199cd3); shared run 47851178695 green: `GpxGoldenComparisonTest` on the JVM and iosSimulatorArm64, numbers 29,800/29,800, times 1,516/1,516, names 1,256/1,256, documents 7/7. The tripwire's source scan refuses `GpxEncoder.kt:57` (Forager's namespace, `https://`) and `:62` (the GPX 1.1 namespace, `http://`) in the fetched `shared/`.
+**Found:** the tripwire's binary half did not see the writer's strings; the coder infers Kotlin/Native stores string literals as UTF-16, which `strings` without `-el` misses (unverified) — a hole whatever the ruling.
+**The owner's words, 2026-12-07, verbatim choice:** **"Allow exactly those two lines (Recommended)"** (the two lines of `GpxEncoder.kt`, matched by full text, with a control that a third URL there still fails; rejected: "Allow the two strings anywhere", "Keep blocking").
+**The planner's ruling:** close the binary hole: the tripwire also scans UTF-16 strings, with a control that a planted UTF-16 URL is refused.
+**Notes:** Written by the planner session by hand. Next free ID -352.
