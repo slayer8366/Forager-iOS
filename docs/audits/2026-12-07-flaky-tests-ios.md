@@ -1,0 +1,140 @@
+# Three flaky iOS tests: pre-build (dispatch `2026-12-07-flaky-tests-ios.md`, RECORD -352)
+
+Branch `ci-flaky` from `origin/app` b347bb1. The owner's word (RECORD -352): "Fix each race, keep strictness (Recommended)".
+Every iOS result here is simulator-checked. Each claim carries its file and line, or run and job, or is marked inferred or
+unverified. "Read" means seen in a log, artifact or file; "inferred" means reasoned from what was read.
+
+## 1. G's location gate: each manager's first fix is its own
+
+**What fails.** `tools/g-location-check.py route` in app-bundle: "update 1's timestamp 1796468100000 is no raw fix's
+timestamp rounded down" (run 47504948461 attempt 1, job 145627009765) and "update 1's timestamp 1796534017000 ..." (run
+47604759714 attempt 1, job 145940748226). Both reruns passed (jobs 145919256641, 145974197371).
+
+**Read, from the `g-location` artifacts of those runs** (route-stdout.txt; replayed here with the check as it is on `app`):
+
+| run, attempt | wrapper fix 1 | tracker update 1 | wrapper fix 2 | check |
+|---|---|---|---|---|
+| 47504948461, 1 | 1796468099916 | 1796468100000 | 1796468109612 | red |
+| 47604759714, 1 | 1796534016840 | 1796534017000 | 1796534024368 | red |
+| 47504948461, 2 | 1796524451011 | 1796524450000 | 1796524457486 | green ("printed, not matched") |
+
+In all three the two collections have the same count (228/228, 224/224, 220/220), and from the second on, update k is
+exactly wrapper fix k rounded down to the second: replaying with fix k paired to update k, the only mismatch in each run is
+k = 1. A survey of every app-bundle job among the last 60 app runs that reached the G check (13 jobs) shows the same:
+update 1 unmatched in 9 of them, always "from before the wrapper's first fix", never an update after the first.
+
+**Cause.** `LocationRun.start` (app/src/iosMain/.../location/LocationRun.kt:39-63) runs two collections, each with its own
+`CLLocationManager`: the tracker's (`IosLocationTracker()`, which makes its own `CoreLocationWrapper`) and the wrapper's.
+Each manager is handed its own first location when it starts; after that the simulator feeds both the same route. So the
+tracker's update 1 comes from a fix the wrapper's manager was never handed, and whether that fix is older or newer than the
+wrapper's first is chance. The check (tools/g-location-check.py:86-100) matches every update against the *wrapper's* fixes
+and excuses only the older direction (run a150b42's case); the newer direction fails. This is J's diagnosis
+(`docs/audits/2026-12-05-record-screen-ios.md` §12.8), confirmed here on three runs.
+
+**Fix (removes the race; nothing excused).** Match each update against the fix its *own* manager was handed. The harness
+prints, for each reading the tracker's manager delivers, a `G: traw <k> <timestamp ms>` line just before the tracker turns
+it into an update (the tracker built as `IosLocationTracker(CoreLocationWrapper().events.onEach { ... })`, which is what
+its public constructor does, with the print added). The check then requires the same number of `traw` lines as updates,
+and update k's timestamp equal to `traw` k's rounded down. The "from before the wrapper's first fix" excuse is removed: it
+is no longer needed, so the check is stricter than before, not looser. The comparison with the wrapper's fixes stays as a
+printed line, not gating.
+
+**Planted fault.** The tracker rounds the timestamp to the nearest second instead of down (a one-character kind of slip in
+`IosLocationTracker.toUpdate`). Predicted red on the route check: "update k's timestamp ... is not traw k's rounded down"
+for every fix whose millisecond part is 500 or more. Note: the check as it was on `app` would very likely pass this fault,
+since a fix's nearest second is usually the next fix's floor (fixes arrive about once a second), and "some raw fix's
+floor" is enough there; the pairing is what catches it.
+
+**Test-first.** The self-test gets the three runs' shapes (update 1 from a fix the wrapper never saw, both directions) as
+cases that must pass, and a control in each where update 1 is not its own `traw` rounded down, which must fail. With the
+check as on `app`, the "after the wrapper's first" case fails the self-test: predicted red, locally and in app-bundle's
+self-test step.
+
+## 2. `IosRecordingTest`: the barometer's line read before the barometer's job had run
+
+**What fails.** `aRecordingDrivenByFakeFixesIsWrittenToTheDatabaseInBatchesAndEndedOnStop`, IosRecordingTest.kt:120: "the
+barometer line, worded for iOS, once (RECORD -311). Expected <[No barometer readings on iOS ...]>, actual <[]>" (app-framework
+jobs 146077696277, 146118345415, 146423558589 of runs 47648117459, 47661022118, 47757326214).
+
+**Read, from the test's stdout in those jobs' XML:** in all three failing runs the order is
+
+    RECORDING iosSimulatorArm64 waited for: all 25 fixes taken in and the batch of twenty stored
+    IosPressureProvider: no pressure: no altimeter on this device
+    RECORDING iosSimulatorArm64 batches: stored before the stop=20, after=25, ... infos=[]
+
+and in the passing run 47757326214 attempt 4 (job 146760120168) the provider's line comes before "waited for". So the
+provider did give its `null`, but after the test had finished waiting, and the line never reached the log.
+
+**Cause.** The holder launches the session's three jobs as children of one job on `Dispatchers.Default`
+(IosRecording.kt:129-137): the barometer's collector, then the fixes. Launch order is not run order on a multi-threaded
+dispatcher. The test waits only for the fixes (IosRecordingTest.kt:109), then stops (line 111); the stop cancels the job
+(IosRecording.kt:163). If the barometer's collector has not yet received the provider's `null` and logged
+(RecordingSession.launchBarometer at the pin, line 84) when the stop cancels it, the line is never written. Nothing in the
+test orders "barometer logged" before "stop"; on a slow runner the fixes win.
+
+**Fix.** The test waits for the barometer's line before it sends the fixes (bounded, as every other wait, at 20 s), then
+runs as before. Every assertion is unchanged, including the exact list (the line once, worded for iOS, nothing else) after
+the stop. A barometer that never logs still fails, by the wait's timeout; one that logs twice or in Android's words still
+fails the equality.
+
+**Test-first.** The rig's pressure provider becomes `IosBarometer`'s readings started 3 s late, which makes the order every
+failing run showed happen every run: predicted red with the test as on `app` (the stop comes well within 3 s; the slowest
+failing run took 1.5 s for the whole test). Kept with the fix, so the test never again depends on which job starts first.
+
+**Planted fault.** The holder no longer launches the barometer (`session.launchBarometer(this)` removed): a recording with
+no barometer job, the very symptom of the race. Predicted red: the wait for the line times out.
+
+## 3. `MapFrameClusterUITests.testALongPressDragMovesTheClusterDown...`: a long press the app saw as shorter than 0.5 s
+
+**What fails.** MapFrameClusterUITests.swift:25, "the cluster did not follow the drag down" (0.0 against 60 ± 3), app-ui
+job 146423558631 of run 47757326214 attempt 1. The other four cluster tests passed in that job, including two other
+long-press drags.
+
+**Read.**
+- The synthesized event (attachment in the `frame-ui` artifact): down at the handle, held 0.80 s, moved 60 pt down by 0.92 s,
+  up at 0.92 s. The gesture was sent as written.
+- The screen recording of the failing test (frames sampled at 10 per second): the handle shows its pressed state for about
+  1.9 s, the cluster never moves, then the pressed state ends. The app showed the press for about twice as long as the
+  gesture lasted.
+- The runner was slow: that test's launch took 17 s before "Wait for idle", against 4 to 5 s in the passing runs
+  (jobs 145940748158, 146118345132, 145974198764), and the job's first test took 22 s to set up its automation session.
+- Compose Multiplatform 1.12.2 (gradle/libs.versions.toml:17), foundation `DragGestureDetector.kt`:
+  `detectDragGesturesAfterLongPress` starts a drag only if `awaitLongPressOrCancellation` returns a change; that function
+  waits `longPressTimeoutMillis` and ends with no long press as soon as it handles a move that leaves the handle's bounds
+  (`isOutOfBounds`). On iOS that timeout is 500 ms (ui, `PlatformContext.skiko.kt:276`; no iOS override). The handle is
+  `HANDLE_TAP_WIDTH` by `HANDLE_TAP_HEIGHT` (FrameCluster.kt), so a 60 pt move leaves it.
+
+**Cause (inferred from the above; the main thread's stall itself is not in any log).** The test holds 0.8 s, which leaves
+0.3 s over Compose's 500 ms. When the app handles the touch late (the main thread busy, as the 17 s launch and the doubled
+pressed state suggest), the move out of the handle is handled before the 500 ms timeout fires, so the long press ends
+without a drag and the cluster stays where it was. Unverified: what kept the main thread busy.
+
+**Fix.** The cluster tests' long press holds 3 s instead of 0.8 s (one constant for every long-press drag in
+MapFrameClusterUITests: `dragHandle` and the two presses in `testADragStopsAtTheStripAndAtTheTabBar`, which have the same
+race). Every assertion is unchanged.
+
+**What the longer hold alone would accept, and how it is kept.** The 0.8 s hold also caught, incidentally, a long press
+that needs more than 0.8 s (a real fault: a slower long press than iOS's 500 ms). A 3 s hold would no longer catch that. So
+the 0.8 s strictness moves to a new Compose test on the simulator (`FrameClusterLongPressTest`, iosTest, `runComposeUiTest`
+on the test's own clock, no app launch, no race): a press held 0.8 s on `frame.cluster.minimise`, then a 60 dp move down,
+must move the cluster's placement 60 dp down. That test fails for a long press over 0.8 s, deterministically.
+
+**Test-first.** Not possible for the race itself: no way to make the simulator's main thread lag on demand without
+changing the app. The new Compose test is written first and is expected green on `app` as it is (it guards, it does not
+reproduce).
+
+**Planted fault.** The drag ignores vertical movement (`onDrag` adds only `amount.x`): the same symptom as the race, from
+a real fault. Predicted red on the fixed UI test, "the cluster did not follow the drag down", and on the Compose test.
+
+## 4. Runs, and what repeated runs can show
+
+T (test-first, "predicted red"), C (the fixes), one plant commit on `ci-flaky-plant` with the three planted faults (their reds
+are told apart by test name and message: the route check in app-bundle, IosRecordingTest in app-framework, the cluster UI
+test in app-ui). The repeated runs go on a throwaway branch whose `app.yml` loops only the three: the route launch and check
+several times in one app-bundle job, IosRecordingTest repeatedly in app-framework, and the cluster tests with
+`-test-iterations` in app-ui; the counts are in section 5. A repeated green on a calm runner shows less than it seems for
+races that need a slow runner (2 and 3): the 3 s barometer delay (2) makes the losing order happen every run, so that one is
+shown under the failing condition; the cluster test (3) is not, and its repeated greens are evidence of no new flake, not
+proof against a slower runner.
+
+`app.yml` gets `ci-flaky` and `ci-flaky-plant` in its branch list, so pushes run it.
