@@ -80,4 +80,13 @@ fun DiagnosisLine() {
         color = const(androidx.compose.ui.graphics.Color(0xFFFF00FF)),
         width = const(12.dp),
     )
+    // The researcher's third check: the same kind of line, yellow, its source tiled synchronously.
+    val syncJson = lineGeoJson(listOf(LatLng(0.0000, 0.0013), LatLng(0.0050, 0.0013)))
+    TrackLayerId(RecordMapDiagnostics.DIAG_LINE_SYNC_ID)
+    LineLayer(
+        id = RecordMapDiagnostics.DIAG_LINE_SYNC_ID,
+        source = rememberGeoJsonSource(GeoJsonData.JsonString(syncJson)) { synchronousTiling = true },
+        color = const(androidx.compose.ui.graphics.Color(0xFFFFFF00)),
+        width = const(12.dp),
+    )
 }

@@ -10,6 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import org.maplibre.compose.map.MapEvent
 import org.maplibre.compose.map.MapState
 
 /**
@@ -20,11 +23,32 @@ import org.maplibre.compose.map.MapState
  */
 object RecordMapDiagnostics {
     var mapState: MapState? = null
+        private set
+
+    /** The last `SourceDataFailed` or `StyleLoadFailed` the map reported, collected from the frame's first build. */
+    var lastFailure: String = "none"
+        private set
+
+    /** Called by `MapFrame` under its probe: keeps the map state and collects its failure events (once per map state). */
+    fun attach(map: MapState) {
+        if (mapState === map) return
+        mapState = map
+        MainScope().launch {
+            map.events.collect { event ->
+                when (event) {
+                    is MapEvent.SourceDataFailed -> lastFailure = "SourceDataFailed(${event.sourceId}: ${event.cause.message})"
+                    is MapEvent.StyleLoadFailed -> lastFailure = "StyleLoadFailed(${event.reason})"
+                    else -> Unit
+                }
+            }
+        }
+    }
     internal val layerIds = mutableSetOf<String>()
 
     /** The fixed diagnosis line's launch argument (only the way-back UI test passes it). */
     const val DIAG_LINE_ARGUMENT = "record-diag-line"
     const val DIAG_LINE_ID = "record-diag-line"
+    const val DIAG_LINE_SYNC_ID = "record-diag-line-sync"
 }
 
 /** Keeps [id] in the diagnosis's set while the layer is composed. */
@@ -54,7 +78,7 @@ internal fun renderedFeaturesText(): String {
                 }
                 val per = parts.joinToString(",")
                 val all = runCatching { map.queryRenderedFeatures(rect).size }.getOrElse { -1 }
-                "q=[$per];qAll=$all"
+                "q=[$per];qAll=$all;load=${map.style.loadState};failure=${RecordMapDiagnostics.lastFailure}"
             }
             delay(1_000)
         }

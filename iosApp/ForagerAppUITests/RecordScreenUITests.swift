@@ -81,8 +81,8 @@ final class RecordScreenUITests: XCTestCase {
         return count
     }
 
-    /// The diagnosis line's magenta (FF00FF) over the whole screen.
-    private func magentaPixels(in shot: XCUIScreenshot) -> Int {
+    /// The diagnosis lines' magenta (FF00FF) or, with [yellow], the synchronously tiled one's yellow (FFFF00), over the screen.
+    private func magentaPixels(in shot: XCUIScreenshot, yellow: Bool = false) -> Int {
         guard let cg = shot.image.cgImage else { return -1 }
         let w = cg.width, h = cg.height
         var data = [UInt8](repeating: 0, count: w * h * 4)
@@ -97,7 +97,9 @@ final class RecordScreenUITests: XCTestCase {
         var count = 0
         var o = 0
         while o < data.count {
-            if data[o] >= 200 && data[o + 1] <= 80 && data[o + 2] >= 200 { count += 1 }
+            if yellow {
+                if data[o] >= 200 && data[o + 1] >= 200 && data[o + 2] <= 80 { count += 1 }
+            } else if data[o] >= 200 && data[o + 1] <= 80 && data[o + 2] >= 200 { count += 1 }
             o += 4
         }
         return count
@@ -170,8 +172,9 @@ final class RecordScreenUITests: XCTestCase {
         let walkOut = XCUIScreen.main.screenshot()
         let before = lineLikePixels(in: walkOut, around: centre, halfSide: 120)
         let magentaBefore = magentaPixels(in: walkOut)
+        let yellowBefore = magentaPixels(in: walkOut, yellow: true)
         keepScreenshot("record-walk-out-light")
-        print("RECORD-DIAG walk-out: magenta \(magentaBefore), line-like \(before)")
+        print("RECORD-DIAG walk-out: magenta \(magentaBefore), yellow (synchronous tiling) \(yellowBefore), line-like \(before)")
         tapCentre(app, "record.return")
         XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
         inject(place(5, east: 0.00002))
@@ -187,7 +190,7 @@ final class RecordScreenUITests: XCTestCase {
         let probeText = label(app, "record.probe")
         print("RECORD-DIAG returning: blue \(line), grey \(passed), magenta \(magentaAfter) (before Return \(magentaBefore)); probe \(probeText)")
         XCTAssertLessThan(before, 20, "line-like pixels before Return: the check cannot tell the line apart (\(before))")
-        XCTAssertGreaterThan(line, 100, "the way back's line is not drawn (\(line) line-like pixels; \(before) before Return; grey \(passed); magenta \(magentaBefore) then \(magentaAfter); probe \(probeText))")
+        XCTAssertGreaterThan(line, 100, "the way back's line is not drawn (\(line) line-like pixels; \(before) before Return; grey \(passed); magenta \(magentaBefore) then \(magentaAfter); yellow \(yellowBefore); probe \(probeText))")
         tapCentre(app, "record.nav.exit")
         XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
         tapCentre(app, "record.exit.confirm")
