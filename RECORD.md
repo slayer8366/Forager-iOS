@@ -9961,3 +9961,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Started:** J's drawn record screen on the frame's slots (-313, -319); night mode's build (-336); the frame's part 2: the seams step 2 and step 4 need first, then the landscape L (-331), then the frame as the default launch with A1's gates moved behind an argument (F1, -340). Step 2's screen and step 4's Journal follow the seams.
 **Dispatch:** `docs/dispatches/2026-12-06-frame-part2-ios.md`.
 **Notes:** Written by the planner session by hand. Next free ID -342.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-342
+**Timestamp:** 2026-12-07T05:23:53Z
+**Continues:** 2026-10-28-331, 2026-10-28-341
+**Title:** MGRS on iOS starts: the pin at Forager 959cb67b3, the golden vectors on the simulator, NGA's credits, the strip
+**Why now:** Forager merged MGRS into `pre-main` as PR #533, 959cb67b3, `shared` tree 236cfc2a (Forager RECORD -2312); the owner's "Keep NGA's code, test on iPhone (Recommended)" (Forager -2311).
+**Dispatch:** `docs/dispatches/2026-12-07-mgrs-ios.md`.
+**Notes:** Written by the planner session by hand. Next free ID -343.
