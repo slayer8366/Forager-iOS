@@ -131,10 +131,33 @@ in both landscapes, after a turn from one to the other; a drag to the other side
 portrait; a drag on the map in the L's gap moves the camera; inside the safe area. Screenshots in both landscapes. A plant:
 the side stored as screen-left, so the turn moves the cluster off the island side.
 
-## 3. The frame as the default launch (outline; its own section before code)
+## 3. The frame as the default launch (before its code)
 
-The app opens on the frame; A1's single-colour screen moves behind a launch argument (`a1`), and each A1 gate in `app.yml`
-launches with it. Every gate is listed with its before and after; none is loosened.
+**Now** [read, `MainViewController.kt` and `app.yml` at this branch]: a launch with no argument shows A1's single colour;
+`map-frame` shows the frame; `a2-local` A2-2's map; `g-location` and `g-cancel` A1's screen with the Core Location harness.
+
+**After:**
+- A launch with no argument shows the frame. A1's screen is shown for `a1`, and for `g-location` and `g-cancel` as now: the
+  G harness keeps A1's screen, so the frame's own location collection never runs beside the harness and its
+  `CoreLocationWrapper` lines never mix into G's parsed stdout. `a2-local` is unchanged. `map-frame` stays accepted (the frame,
+  as with no argument), so the UI tests' launches do not change.
+- `IosAlerts`' install and the start time stay first in `MainViewController()` for every launch.
+
+**Each gate, before and after** (all in `app.yml`'s app-bundle; nothing loosened, each still reads the same evidence):
+
+| Gate | Before | After |
+|---|---|---|
+| A1's launch: "A1: first frame drawn" within 120 s | launched with no argument | launched with `a1` |
+| A1's colour check on `after.png` (E0218A, tolerance 8, 0.98) | the no-argument launch's screenshot | the `a1` launch's screenshot (same step, same thresholds) |
+| The control: the colour check fails on `before.png` | unchanged | unchanged |
+| The launch calls of `IosAlerts.installAtLaunch` (one "called again" line) | the A1 launch's stdout | the `a1` launch's stdout (both calls run on every launch) |
+| A2-2's gates (`a2-local`) | unchanged | unchanged |
+| G's route, cancel and denied gates (`g-location`, `g-cancel`) | A1's screen | A1's screen (unchanged) |
+| **New:** a launch with no argument shows the frame | none | a no-argument launch prints "FRAME: launched" within 120 s, and its screenshot fails the E0218A check (A1's colour is not the screen) |
+
+**Tests, red first:** the new app-bundle gate; a UI test that launches with no frame argument (only the probe's) and finds the
+frame. Predicted red at T: the no-argument launch still shows A1's screen. A plant: the A1 launch step's `a1` removed, so A1's
+gates see the frame: predicted red at "A1: first frame drawn".
 
 ## 4. What a simulator cannot show
 
