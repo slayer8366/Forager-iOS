@@ -109,6 +109,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                         safeLeft = safeLeft,
                         safeRight = safeRight,
                         landscape = landscape,
+                        islandOnLeft = if (landscape) platform.islandOnLeft() else null,
                         onToggleFullscreen = { state.isFullscreen = !state.isFullscreen },
                         onNorth = { scope.launch { mapState.animateCamera(CameraUpdate(bearing = 0.0)) } },
                         onLocate = { locate() },
@@ -139,7 +140,8 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
             val layout = "clusterTop=${clusterTopPx / d};clusterBottom=${clusterBottomPx / d};stripBottom=${stripBottomPx / d};tabTop=$tabTop" +
                 ";sheetTop=${if (state.sheet.shown != null) r.sheetTopPx / d else -1f}" +
                 ";quickSettingsWidth=${r.quickSettingsWidthPx / d};quickSettingsHeight=${r.quickSettingsHeightPx / d}" +
-                ";journalContentBottom=${r.journalContentBottomPx / d}"
+                ";journalContentBottom=${r.journalContentBottomPx / d}" +
+                ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }
     }

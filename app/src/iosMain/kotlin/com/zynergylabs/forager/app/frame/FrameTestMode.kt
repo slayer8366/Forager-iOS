@@ -1,6 +1,14 @@
 package com.zynergylabs.forager.app.frame
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -57,6 +65,14 @@ internal fun frameTestMode(arguments: List<String>, state: MapScreenState, slots
                     "UI test: close",
                     Modifier.padding(top = 8.dp).clickable(role = Role.Button) { close() }.padding(12.dp).testTag("frame.test.panelClose"),
                 )
+            }
+        }
+        // The landscape pill's test content: two 48 squares, Record outer (under the bar's column), Return inboard.
+        slots.landscapeClusterPill = { onLeft ->
+            Row {
+                val record = @Composable { Box(Modifier.size(48.dp).background(Color(0xFFB33B3B)).semantics { contentDescription = "UI test: record" }.testTag("frame.test.lpill.record")) }
+                val back = @Composable { Box(Modifier.size(48.dp).background(Color(0xFF3B6EA5)).semantics { contentDescription = "UI test: return" }.testTag("frame.test.lpill.return")) }
+                if (onLeft) { record(); back() } else { back(); record() }
             }
         }
         slots.journal = { padding -> BasicText("UI test: Journal content", Modifier.padding(padding).testTag("frame.test.journal")) }

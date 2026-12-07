@@ -22,7 +22,8 @@ enum class FrameTab(val label: String, val icon: FrameIcon, val tag: String) {
  */
 class ClusterState(private val store: ClusterPlacementStore) {
     private var portrait by mutableStateOf(store.read(landscape = false) ?: ClusterPlacement())
-    private var landscape by mutableStateOf(store.read(landscape = true) ?: ClusterPlacement())
+    // In landscape the side is "on the island side" (see `clusterScreenLeft`); it starts there, as Android's on the punch-hole side.
+    private var landscape by mutableStateOf(store.read(landscape = true) ?: ClusterPlacement(onLeft = true))
     var isMinimised by mutableStateOf(false)
 
     fun placement(landscape: Boolean): ClusterPlacement = if (landscape) this.landscape else portrait

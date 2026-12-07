@@ -17,12 +17,19 @@ class MapFrameSlots(
     eveningLines: (@Composable () -> Unit)? = null,
     quickSettings: FrameQuickSettings? = null,
     journal: (@Composable (contentPadding: PaddingValues) -> Unit)? = null,
+    landscapeClusterPill: (@Composable (onLeftSide: Boolean) -> Unit)? = null,
 ) {
     /** Under the cluster's buttons, inside its container (-305 Q1, "In the cluster"): Record above Return. */
     var clusterPill by mutableStateOf(clusterPill)
 
     /** Inside the strip's card, under a 1 dp line (Android's portrait navigation info). */
     var topCard by mutableStateOf(topCard)
+
+    /**
+     * The pill turned sideways for the landscape L (part 2's pre-build 2; Android's `landscapePill`), under the bar, its
+     * outer end flush with the bar's outer edge: Record under the bar's column, Return inboard.
+     */
+    var landscapeClusterPill by mutableStateOf(landscapeClusterPill)
 
     /** Map layers above the base style and below the position dot (the way back's line): MapLibre Compose layer content. */
     var mapLayers by mutableStateOf(mapLayers)
