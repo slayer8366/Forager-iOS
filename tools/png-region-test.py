@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# S2 control (RECORD -349): app.yml starts on this push; its run is cancelled by hand, so full.yml must dispatch it.
 """Self-test for tools/png-region.py on synthetic PNGs made here, standard library only. Runs on Linux (app.yml's
 png-region job). Usage: python3 tools/png-region-test.py. Prints one line per case and exits 1 if any case fails.
 
