@@ -38,7 +38,7 @@ on:
     # app-step2-alerts and its plant added for step 2's alerts (RECORD -326, dispatch 2026-12-05-step2-alerts-ios).
     # app-map-frame and its planted control app-map-frame-plant added for the map screen's frame (RECORD -313).
     # ci-flaky and its planted control ci-flaky-plant added for the three flaky tests (RECORD -352).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant, app-map-frame, app-map-frame-plant, ci-flaky, ci-flaky-plant]
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant, app-map-frame, app-map-frame-plant, ci-flaky, ci-flaky-plant, ci-flaky-t4]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -481,6 +481,8 @@ jobs:
   # every undefined _sqlite3_ name exported by the device SDK's libsqlite3.tbd. Not an archive, not signed: "built for
   # devices on a macOS runner", never run.
   app-release-device:
+    # THROWAWAY BRANCH ONLY (RECORD -352): only app-framework runs here, for T's red on IosRecordingAlertTest.
+    if: ${{ github.ref_name != 'ci-flaky-t4' }}
     runs-on: macos-26 # arm64; not macos-latest, which moves
     timeout-minutes: 75
     steps:
@@ -608,6 +610,8 @@ jobs:
             build/release-scan/
             build/xcodebuild-release.log
   app-bundle:
+    # THROWAWAY BRANCH ONLY (RECORD -352): only app-framework runs here, for T's red on IosRecordingAlertTest.
+    if: ${{ github.ref_name != 'ci-flaky-t4' }}
     runs-on: macos-26 # arm64; not macos-latest, which moves
     timeout-minutes: 45
     steps:
@@ -1340,6 +1344,8 @@ jobs:
   # are exported from the result bundle. Its own job, so the gates above are untouched. Simulator-checked only.
   # Light and dark are two passes (RECORD -319's head): see their steps.
   app-ui:
+    # THROWAWAY BRANCH ONLY (RECORD -352): only app-framework runs here, for T's red on IosRecordingAlertTest.
+    if: ${{ github.ref_name != 'ci-flaky-t4' }}
     runs-on: macos-26 # arm64; not macos-latest, which moves
     timeout-minutes: 60
     steps:
