@@ -2,6 +2,7 @@ package com.zynergylabs.forager.app.record.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import com.zynergylabs.forager.app.domain.model.LatLng
 import com.zynergylabs.forager.app.record.WayBackView
 import org.maplibre.compose.expressions.dsl.const
@@ -20,20 +21,30 @@ import org.maplibre.compose.sources.rememberGeoJsonSource
 fun WayBackLayers(view: WayBackView?, dark: Boolean, onGiven: (atReturn: Int, ahead: Int) -> Unit = { _, _ -> }) {
     val line = view?.line
     SideEffect { onGiven(line?.atReturn?.size ?: 0, line?.ahead?.size ?: 0) }
-    val atReturn = rememberGeoJsonSource(GeoJsonData.JsonString(lineGeoJson(line?.atReturn.orEmpty())))
-    val ahead = rememberGeoJsonSource(GeoJsonData.JsonString(lineGeoJson(line?.ahead.orEmpty())))
-    LineLayer(
-        id = "record-way-back-at-return",
-        source = atReturn,
-        color = const(wayBackPassed(dark)),
-        width = const(WAY_BACK_PASSED_WIDTH),
-    )
-    LineLayer(
-        id = "record-way-back-ahead",
-        source = ahead,
-        color = const(if (line?.aheadIsCurrent == false) wayBackPassed(dark) else wayBackAhead(dark)),
-        width = const(WAY_BACK_AHEAD_WIDTH),
-    )
+    // A line's source and layer are made together, and made again when its points change: in run 47807919464 the layers
+    // were given 6 and 5 points and drew nothing, the sources having changed under layers made with the first, empty ones.
+    // The ids carry the points' hash so the new layer never meets the one it replaces.
+    val atReturnJson = lineGeoJson(line?.atReturn.orEmpty())
+    val aheadJson = lineGeoJson(line?.ahead.orEmpty())
+    key(atReturnJson) {
+        val source = rememberGeoJsonSource(GeoJsonData.JsonString(atReturnJson))
+        LineLayer(
+            id = "record-way-back-at-return-${atReturnJson.hashCode()}",
+            source = source,
+            color = const(wayBackPassed(dark)),
+            width = const(WAY_BACK_PASSED_WIDTH),
+        )
+    }
+    val aheadColour = if (line?.aheadIsCurrent == false) wayBackPassed(dark) else wayBackAhead(dark)
+    key(aheadJson, aheadColour) {
+        val source = rememberGeoJsonSource(GeoJsonData.JsonString(aheadJson))
+        LineLayer(
+            id = "record-way-back-ahead-${aheadJson.hashCode()}-${aheadColour.hashCode()}",
+            source = source,
+            color = const(aheadColour),
+            width = const(WAY_BACK_AHEAD_WIDTH),
+        )
+    }
 }
 
 /** One LineString as GeoJSON text, or an empty collection when there are fewer than two points to join. */
