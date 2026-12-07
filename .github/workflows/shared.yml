@@ -29,6 +29,8 @@ on:
       - 'tools/shared-schemas-pin-control.sh'
       # RECORD -291: the fixture pin's controls.
       - 'tools/shared-fixture-pin-control.sh'
+      # RECORD -355: the Xcode and simulator check before shared-ios's build.
+      - 'tools/ios-sim-check.sh'
       # RECORD -272: the app's database builder, compiled into :shared's iOS tests (shared/build.gradle.kts, iosTest).
       - 'app/src/iosDatabase/**'
       - '.github/workflows/app.yml'
@@ -359,7 +361,9 @@ jobs:
   # macOS: the same, then commonTest on the iOS simulator, and the JVM and simulator results compared through the
   # mapping file. In one job, so the comparison needs no artifact from another job.
   shared-ios:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -403,6 +407,10 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_26.0.1.app
           xcodebuild -version
           xcrun simctl list runtimes
+      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build, and the device
+      # Gradle's simulator tests will take.
+      - name: The selected Xcode 26.0.1 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-default
       - name: Gating - the fetch's six controls (wrong hash, stale folder x2, stamp only, commit only, a .git path)
         run: bash tools/fetch-shared-controls.sh shared/forager.pin "$RUNNER_TEMP/fetch-shared-controls"
       - name: The fetch, the module's three compiles, its JVM tests and commonTest on the iOS simulator

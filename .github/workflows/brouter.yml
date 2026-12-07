@@ -149,7 +149,9 @@ jobs:
   # It grew from Amendment 2's smoke job and keeps that job's id, so earlier runs read the same: all of commonTest on the
   # iOS simulator, H step 4's platform-invariants test among it. Tiles are fetched from the step that first reads one.
   ios-smoke:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     env:
       # The arm64 JVM step's classes, read by the step and by the check after it, so the two cannot drift (RECORD -36).
@@ -234,6 +236,10 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
           xcrun simctl list devices available
+      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build, and the device
+      # Gradle's simulator tests will take.
+      - name: The selected Xcode 26.0.1 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-default
       # Step 10 (RECORD -137, decision 4): the pinned tiles for the simulator's tests, fetched by the build's own fetchTiles
       # (tools/fetch-tiles.sh, the same pins and release as the JVM; each file refused unless its size and SHA-256 match),
       # and the oracle's profiles2/ (with lookups.dat) by fetchOracle (tools/fetch-oracle.sh, pinned), for F0's routes.
@@ -324,7 +330,9 @@ jobs:
   # brouter/build/step10/, outside test-results/ (the only folder uploaded; E1). The tests print ids, counts, digests,
   # depths and the test thread's stack size only. Every result here is "simulator-checked".
   ios-memory:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 95 # 75 until session 51, which adds R's fallback (about 10 minutes) and the ladder
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -368,6 +376,10 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
           xcrun simctl list devices available
+      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build, and the device
+      # Gradle's simulator tests will take.
+      - name: The selected Xcode 26.0.1 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-default
       - name: Step 10 - the pinned tiles and profiles for the simulator (fetchTiles, fetchOracle; fetchCosTiles, session 75)
         run: ./gradlew --no-daemon :brouter:fetchTiles :brouter:fetchOracle :brouter:fetchCosTiles
       - name: Step 10 - the generated groups' cases for the simulator, drawn on this runner's JVM

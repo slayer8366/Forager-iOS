@@ -42,6 +42,8 @@ on:
       - 'tools/network-tripwire.py'
       # RECORD -313: the map frame's UI test result reader.
       - 'tools/xcresult-tests.py'
+      # RECORD -355: the Xcode and simulator check before each macOS job's build.
+      - 'tools/ios-sim-check.sh'
 
   # RECORD -343, -344: a manual dispatch, and full.yml's merge-time run and its runs on app, run every job, with no path
   # filter.
@@ -155,7 +157,9 @@ jobs:
 
   # The framework link, which runs only on macOS. The listing step after it is the check.
   app-framework:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -204,6 +208,10 @@ jobs:
           got=$(head -n 1 build/xcodebuild-version.txt)
           if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
           echo "OK: the selected Xcode is $WANT"
+      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build, and the device
+      # Gradle's simulator tests will take.
+      - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.2 --gradle-default
       # --info was added (A1-1, brief item 6) expecting the Kotlin Gradle plugin to print the native link's arguments. It
       # does not (a1-1-app-module.md section 6; review 6 N8), so the recorded step after the next one finds nothing on
       # the stdlib; --info is kept for the dependency fetches it lists. The timing lines bracket the Gradle run only.
@@ -475,7 +483,9 @@ jobs:
     # RECORD -347 (the owner: "Yes, final check only"): not on a feature-branch push; on a manual dispatch, full.yml's
     # merge-time run and every push to app. Its steps are unchanged.
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -515,6 +525,9 @@ jobs:
           got=$(head -n 1 build/xcodebuild-version.txt)
           if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
           echo "OK: the selected Xcode is $WANT"
+      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build.
+      - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.2
       - name: XcodeGen 2.46.0, pinned
         run: |
           bash tools/fetch-pinned.sh build/xcodegen/xcodegen-2.46.0.zip \
@@ -602,7 +615,9 @@ jobs:
             build/release-scan/
             build/xcodebuild-release.log
   app-bundle:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -651,6 +666,9 @@ jobs:
           got=$(head -n 1 build/xcodebuild-version.txt)
           if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
           echo "OK: the selected Xcode is $WANT"
+      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build.
+      - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.2
       # Refused unless the size and SHA-256 match (tools/fetch-pinned.sh). Not brew: brew cannot pin a version.
       - name: XcodeGen 2.46.0, pinned
         run: |
@@ -1337,7 +1355,9 @@ jobs:
     # RECORD -347 (the owner: "Yes, final check only"): not on a feature-branch push; on a manual dispatch, full.yml's
     # merge-time run and every push to app. Its steps are unchanged.
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1377,6 +1397,9 @@ jobs:
           got=$(head -n 1 build/xcodebuild-version.txt)
           if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
           echo "OK: the selected Xcode is $WANT"
+      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build.
+      - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.2
       - name: XcodeGen 2.46.0, pinned
         run: |
           bash tools/fetch-pinned.sh build/xcodegen/xcodegen-2.46.0.zip \
