@@ -8,7 +8,7 @@ import platform.Foundation.timeIntervalSince1970
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
 
-/** The launch argument that shows the frame (pre-build F1); the default launch keeps A1's screen. */
+/** The frame's launch argument (the map frame's F1); since part 2 the frame is also the default launch, and this does the same. */
 const val MAP_FRAME_ARGUMENT = "map-frame"
 
 /** The UI tests' arguments: the probe, and a clean cluster placement (the rest in `FrameTestMode.kt`). */
