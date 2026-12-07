@@ -1,0 +1,101 @@
+// The seams step 2 and step 4 build on (dispatch 2026-12-06-frame-part2-ios; pre-build 1.6): the strip's three-dot button
+// and its panel, the evening lines, the Journal's content, the two-height sheet and the share sheet. The slots are filled
+// in test mode only (launch argument frame-test-slots). Every touch at screen coordinates. Simulator-checked only.
+import XCTest
+
+final class MapFrameSeamsUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// The button's own 36 pt square, centred where Compose reports it (Compose widens a small control's frame to 48).
+    private func quickSettingsSquare(_ app: XCUIApplication) -> CGRect {
+        let f = element(app, "frame.strip.quickSettings").frame
+        return CGRect(x: f.midX - 18, y: f.midY - 18, width: 36, height: 36)
+    }
+
+    func testTheThreeDotButtonIs36PointsInTheStripAndOpensItsPanelAtEveryPoint() {
+        let app = launchFrame([FrameLaunch.testSlots])
+        XCTAssertTrue(element(app, "frame.strip.quickSettings").waitForExistence(timeout: 10), "no three-dot button")
+        XCTAssertEqual(probeDouble(app, "quickSettingsWidth") ?? -1, 36, accuracy: 0.5, "the button is not 36 pt wide")
+        XCTAssertEqual(probeDouble(app, "quickSettingsHeight") ?? -1, 36, accuracy: 0.5, "the button is not 36 pt tall")
+        let square = quickSettingsSquare(app)
+        assertInside(square, element(app, "frame.strip").frame, "the button's square in the strip")
+        assertInside(square, safeRect(app), "the button's square")
+        let window = app.windows.firstMatch.frame
+        for p in samplePoints(square, window: window) {
+            tap(app, at: p)
+            XCTAssertTrue(element(app, "frame.quickSettings.panel").waitForExistence(timeout: 5), "no panel after a touch at \(p)")
+            tap(app, at: CGPoint(x: window.midX - 60, y: window.midY + 40))
+            XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "a tap on the map did not close the panel")
+        }
+        tap(app, at: CGPoint(x: square.midX, y: square.midY))
+        let panel = element(app, "frame.quickSettings.panel")
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(panel.frame.minY, square.maxY - 0.5, "the panel does not hang below the button")
+        assertInside(panel.frame, safeRect(app), "the panel")
+        XCTAssertLessThanOrEqual(panel.frame.width, 320.5, "the panel is wider than 320 pt")
+        keepScreenshot("frame-quick-settings-light")
+        tapCentre(app, "frame.test.panelClose")
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "the panel's own close did not close it")
+    }
+
+    func testAnEveningLineSitsUnderThePositionInTheStrip() {
+        let app = launchFrame([FrameLaunch.testSlots])
+        let line = element(app, "frame.test.evening")
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "no evening line")
+        XCTAssertGreaterThanOrEqual(line.frame.minY, element(app, "frame.strip.position").frame.maxY - 0.5, "the evening line is not under the position")
+        assertInside(line.frame, element(app, "frame.strip.content").frame, "the evening line")
+    }
+
+    func testTheJournalsContentSitsUnderItsTitleAndAboveTheTabBar() {
+        let app = launchFrame([FrameLaunch.testSlots])
+        tapCentre(app, "frame.tab.journal")
+        let content = element(app, "frame.test.journal")
+        XCTAssertTrue(content.waitForExistence(timeout: 5), "no Journal content")
+        XCTAssertGreaterThanOrEqual(content.frame.minY, element(app, "frame.page.journal.title").frame.maxY - 0.5, "the content is over the title")
+        XCTAssertLessThanOrEqual(probeDouble(app, "journalContentBottom") ?? 9999, probeDouble(app, "tabTop") ?? -1,
+                                 "the content's room reaches under the tab bar (probe: \(probe(app)))")
+        keepScreenshot("frame-journal-content-light")
+    }
+
+    func testTheTwoHeightSheetOpensAtHalfGoesToFullAndBackAndCloses() {
+        let app = launchFrame([FrameLaunch.showTallSheet])
+        XCTAssertTrue(element(app, "frame.sheet").waitForExistence(timeout: 10), "no sheet")
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - Double(window.height / 2)) < 2 },
+                      "the sheet did not open at half (probe: \(probe(app)))")
+        keepScreenshot("frame-sheet-half-light")
+        let full = Double(safeArea(app).top) + 16
+        var top = CGFloat(probeDouble(app, "sheetTop") ?? 0)
+        point(app, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(app, window.midX, top - 300),
+                                                withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - full) < 2 }, "the sheet did not rest at full (probe: \(probe(app)))")
+        keepScreenshot("frame-sheet-full-light")
+        top = CGFloat(probeDouble(app, "sheetTop") ?? 0)
+        point(app, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(app, window.midX, top + 300),
+                                                withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - Double(window.height / 2)) < 2 },
+                      "the sheet did not come back to half (probe: \(probe(app)))")
+        top = CGFloat(probeDouble(app, "sheetTop") ?? 0)
+        point(app, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(app, window.midX, window.maxY - 6),
+                                                withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a drag down from half did not close the sheet")
+    }
+
+    func testTheShareSheetIsShownForAFileAndItsCancelIsReported() {
+        let app = launchFrame([FrameLaunch.shareFile])
+        XCTAssertTrue(waitUntil(20) { probe(app)["shareShown"] == "1" }, "the share sheet was not presented (probe: \(probe(app)))")
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        keepScreenshot("frame-share-sheet-light")
+        let close = app.buttons["Close"]
+        if close.waitForExistence(timeout: 5) {
+            close.tap() // the system's own sheet: its Close button, found by its label
+        } else {
+            let w = app.windows.firstMatch.frame
+            point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
+        }
+        XCTAssertTrue(waitUntil(10) { probe(app)["shareResult"] == "CANCELLED" }, "the cancel was not reported (probe: \(probe(app)))")
+    }
+}
