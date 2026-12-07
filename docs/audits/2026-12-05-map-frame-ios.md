@@ -348,3 +348,41 @@ owner, -331): MGRS, the landscape L, night mode.
 - **For J (the review's N1, N2):** `usePositionFixes(flow)` collects only while the frame is composed (a no-replay
   `SharedFlow` loses what it emits outside that; the held fix keeps the dot); `FrameMessages` and `FrameSheetHost` are
   main-thread only; `processStartEpochMillis` is the first `MainViewController()` call's wall-clock time.
+
+## 20. The review's fixes: what landed and the evidence (RECORD -331)
+
+Simulator-checked. Tests and code landed together for S1, S2, S3 and S5, not red first; S4's evidence is its plant.
+
+| Commit | What |
+|---|---|
+| e9051c7 | Section 19, the plan, before code |
+| 7736758 | S1 `FrameProcess`; S2 the stated tab rule; S3 flick, scrim "Close", VoiceOver hidden under a sheet, `FrameSheetSemanticsTest` (Compose `ui-test` added to `:app`'s iOS tests), the flick UI test; S5 a message waits under a sheet, its UI test; the Swift test points to synthetic ones |
+| 9977ae2 | `FrameProcessTest` makes no view controller (the test process crashed in a later class, IosRecordingFixesTest, at 7736758, app 47648390517; inferred: an unshown view controller freed off the main thread); the points moved just off 0,0, since a location injected at exactly 0,0 brought no fix in 30 s |
+| 8fd9ad8 | The flick's speed the larger of the velocity tracker's and the drag's own average (a fast 20 pt flick read as none in app 47656489657; it had closed the sheet in 47648390517) |
+| 440bec2 | Merge of `app` 52e3d2a (step 2's alerts, iOS's SQLite, the privacy manifest) |
+
+**The head 440bec2, all three workflows green:** app 47733303110 (app-framework, app-klibs, app-ui, app-bundle,
+app-release-device, png-region), shared 47733303128, brouter 47733303047.
+- UI tests: 17 of 17 passed (the 15 before, plus `testTheSheetClosesOnAFastFlickAndNotOnASlowShortDrag` and
+  `testAMessagePostedUnderASheetWaitsUntilItCloses`); the sheet test now also finds the tab bar and the cluster absent
+  from the accessibility tree while the sheet is up.
+- Kotlin on the simulator: 134 cases in 25 classes in the gate's list, none failed; the frame's 25: ClusterBounds 7,
+  ShownFramePosition 7, FrameMessages 5, ClusterPlacementStore 3, FrameProcess 1, FrameSheetSemantics 2.
+
+**S4's plant** (`app-map-frame-plant`, the Swift `init()` call removed, nothing else changed from 8fd9ad8): app
+47661029993 red in app-bundle at exactly "Both launch calls of IosAlerts.installAtLaunch ran" ("no 'IosAlerts:
+installAtLaunch called again' line"); every other app-bundle gate OK, and app-framework, app-ui, app-klibs and
+png-region green; shared 47661029968 and brouter 47661029953 green. The gate shows both calls ran; as the review says, it
+does not show the Swift call came first.
+
+**Outside reds, not this piece's code:** 8fd9ad8's app-framework failed one assertion of `IosRecordingTest`, the
+barometer's line (app 47661022118), which passed on the plant's identical Kotlin code minutes later (47661029993) and on
+440bec2; not rerun (the merge's head followed), not diagnosed.
+
+**What the fixes leave open:**
+- S3: Compose Multiplatform's iOS escape gesture (two-finger Z) on the sheet is not checked; VoiceOver's reach while a
+  sheet is up is shown through the accessibility tree XCUITest reads, not with VoiceOver itself.
+- S2: a finger at a tab's outer bottom corner stays on the device list.
+- N3 (the review): beyond the three plants (the cluster's bound, the launch call), no test here has been shown red for its
+  own reason; the T and T' reds show only that each test needs the frame.
+- Not in this piece (the owner, -331): MGRS, the landscape L, night mode.
