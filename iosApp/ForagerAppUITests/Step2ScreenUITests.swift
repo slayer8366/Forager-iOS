@@ -29,6 +29,8 @@ final class Step2ScreenUITests: XCTestCase {
 
     func testNotRecordingBackBySaysToStartARecordingAndW6StandsAtTheFoot() {
         let app = launchFrame()
+        // Read before the panel opens: while it is open the panel's outside closer hides the strip from accessibility.
+        XCTAssertEqual(element(app, "frame.strip.quickSettings").label, "Quick settings")
         openPanel(app)
         let notRecording = element(app, "step2.qs.backBy.notRecording")
         XCTAssertTrue(notRecording.waitForExistence(timeout: 5))
@@ -37,7 +39,6 @@ final class Step2ScreenUITests: XCTestCase {
         let w6 = element(app, "step2.qs.w6")
         XCTAssertEqual(w6.label, "If your iPhone is silenced or in a Focus, Forager's alerts may not be heard or felt.")
         XCTAssertGreaterThanOrEqual(w6.frame.minY, app.switches["Off-track reminder"].frame.maxY - 0.5, "W6 is not at the foot")
-        XCTAssertEqual(element(app, "frame.strip.quickSettings").label, "Quick settings")
         keepScreenshot("step2-panel-not-recording-light")
     }
 
@@ -46,13 +47,23 @@ final class Step2ScreenUITests: XCTestCase {
         openPanel(app)
         setOneHour(app)
         XCTAssertTrue(element(app, "step2.qs.backBy.set").label.hasPrefix("Back by "), "the set time's words")
-        XCTAssertEqual(element(app, "frame.strip.quickSettings").label, "Quick settings, Back by set")
         XCTAssertTrue(element(app, "frame.quickSettings.panel").exists, "the panel stays open after a choice, as Android's")
         XCTAssertFalse(element(app, "step2.qs.n3").exists, "no N3 with notifications on")
         keepScreenshot("step2-panel-back-by-set-light")
+        // The button's label is read with the panel closed: while open, its outside closer hides the strip from accessibility.
+        closePanel(app)
+        XCTAssertEqual(element(app, "frame.strip.quickSettings").label, "Quick settings, Back by set")
+        openPanel(app)
         tapCentre(app, "step2.qs.backBy.clear")
         XCTAssertTrue(waitUntil(5) { !element(app, "step2.qs.backBy.set").exists }, "Clear did not clear")
+        closePanel(app)
         XCTAssertEqual(element(app, "frame.strip.quickSettings").label, "Quick settings")
+    }
+
+    private func closePanel(_ app: XCUIApplication) {
+        let window = app.windows.firstMatch.frame
+        tap(app, at: CGPoint(x: window.midX - 60, y: window.midY + 40))
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "a tap on the map did not close the panel")
     }
 
     func testBackBysLineShowsInTheStripUnderThePosition() {
