@@ -9901,3 +9901,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The pre-build:** `docs/audits/2026-12-06-night-mode-ios.md` on `app-night-mode`, d39536e. Android has two settings in Tools > Settings: "Night Mode" (Light, Dark, System Default; DataStore; a fade over a captured frame) and "Night Maps" (the basemap only). The iOS plan: `NSUserDefaults` read before the first frame; the window's `overrideUserInterfaceStyle`; `frameColors()` from the resolved value; the fade ported; `AppThemeMode` and its resolve rule into `:shared` first. Recorded, not asked: Apple's guidelines advise against an app-only appearance setting; -331 rules the port; the default stays System Default.
 **The owner's words, 2026-12-06, verbatim choices:** where: **"Tools > Settings (Recommended)"** (rejected: "iOS Settings app", "Both"); form and words: **"Android's words, checkmarks (Recommended)"** ("Night Mode" with Light, Dark, System Default as an iPhone checkmark list; rejected: "iPhone's words", "Android's radio buttons"); Night Maps: **"With the real tiles (Recommended)"** (rejected: "Show it now", "Fold into Night Mode").
 **Notes:** Written by the planner session by hand. Next free ID -337.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-337
+**Timestamp:** 2026-12-07T02:13:41Z
+**Continues:** 2026-10-28-335
+**Title:** Step 4's proposal received; a defect it found: the iPhone stores heights above sea level where Forager stores them above the ellipsoid; the planner's fix dispatched
+**The proposal:** `docs/design/2026-12-06-ios-step4-records.md` on `design-s4`, b509498 (Yarrow Legend): Android at pre-main 5ab4ed49f; twelve questions; new wordings N1 to N7; surprises: Android has no rename for a recorded track, shows no past track on the map from Records, and its Records is mostly kinds the first release lacks; the frame needs a Journal content slot, two sheet rest heights (-245) and a share seam; the iPhone recording makes no origin waypoint.
+**The defect (verified by the planner):** Forager stores the raw height above the WGS 84 ellipsoid (the owner, Forager -1792: "Keep raw, show sea level (Recommended)"; `SeaLevelHeight.kt`); the iPhone adapter stores `CLLocation.altitude`, above mean sea level (`CoreLocationReading.kt:88` on `app`). The shared conversion would raise iPhone heights a second time; a restored database would mix meanings.
+**The planner's ruling:** the iPhone keeps Forager's contract (-1792): it stores `ellipsoidalAltitude`. Not a new product choice; the owner's earlier ruling applied to the port.
+**Dispatch:** `docs/dispatches/2026-12-06-ellipsoid-height-ios.md`.
+**Notes:** Written by the planner session by hand. Next free ID -338.
