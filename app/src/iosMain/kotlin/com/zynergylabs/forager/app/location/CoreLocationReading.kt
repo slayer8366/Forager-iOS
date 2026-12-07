@@ -21,6 +21,13 @@ import kotlin.math.roundToLong
  * negative speed, speed accuracy, course or course accuracy, and a vertical accuracy at or under zero (which also makes
  * the altitude meaningless). [timestampEpochMillis] keeps the platform's milliseconds: rounding to whole seconds is the
  * shared rule's, for passing fixes only.
+ *
+ * [altitudeMeters] is the height above the WGS 84 ellipsoid, `ellipsoidalAltitude`, never `altitude` (above mean sea
+ * level): the height Forager stores, converting to sea level only to show it and to write GPX (RECORD -337; Forager
+ * RECORD -1792, the owner: "Keep raw, show sea level (Recommended)"; `SeaLevelHeight.kt`). Storing `altitude` would be
+ * raised to sea level a second time by the shared conversion, and a database restored across phones (-245) would mix
+ * the two. Apple's one validity rule covers both heights: a vertical accuracy at or under zero makes it `null` (an
+ * invalid ellipsoidal altitude reads 0.0, which is no height).
  */
 data class CoreLocationReading(
     val lat: Double,
@@ -85,7 +92,7 @@ fun CLLocation.toCoreLocationReading(): CoreLocationReading? {
     return CoreLocationReading(
         lat = lat,
         lng = lng,
-        altitudeMeters = if (verticalValid) altitude else null,
+        altitudeMeters = if (verticalValid) ellipsoidalAltitude else null,
         horizontalAccuracyMeters = horizontalAccuracy,
         verticalAccuracyMeters = if (verticalValid) verticalAccuracy else null,
         speedMetersPerSecond = speed.takeIf { it >= 0.0 },
