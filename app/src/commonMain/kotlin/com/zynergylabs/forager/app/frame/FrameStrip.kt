@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -64,7 +65,11 @@ internal fun BoxScope.FrameStrip(
                 .fillMaxWidth(),
         ) {
             // Android's strip: the heading on the first line, the position on its own line below it.
-            BasicText(STRIP_NO_COMPASS_TEXT, Modifier.testTag("frame.strip.heading"), style = style)
+            // The three-dot button, when step 2 sets it, at the first line's right end (Android's, at the strip's right).
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(STRIP_NO_COMPASS_TEXT, Modifier.weight(1f).testTag("frame.strip.heading"), style = style)
+                slots.quickSettings?.let { qs -> QuickSettingsButton(state, qs, colors) }
+            }
             val shown = state.position.value
             val dim = shown?.look == FramePositionLook.STALE || shown?.look == FramePositionLook.LAST_KNOWN
             BasicText(
@@ -72,6 +77,7 @@ internal fun BoxScope.FrameStrip(
                 Modifier.padding(top = 2.dp).testTag("frame.strip.position"),
                 style = style.copy(color = if (dim) colors.onChrome.copy(alpha = 0.5f) else colors.onChrome),
             )
+            slots.eveningLines?.let { lines -> Box(Modifier.padding(top = 2.dp)) { lines() } }
             slots.topCard?.let { card ->
                 Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(colors.hairline))
                 Box(Modifier.semantics { isTraversalGroup = true }.testTag("frame.topCard")) { card() }

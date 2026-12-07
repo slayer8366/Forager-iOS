@@ -116,20 +116,30 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                     ),
                 )
             } else {
-                FramePage(state.tab, colors, safeTop, safeLeft)
+                val aboveTabBar = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
+                val content = if (state.tab == FrameTab.JOURNAL) slots.journal else null
+                FramePage(state.tab, colors, safeTop, safeLeft, safeRight, aboveTabBar, content) { bottom ->
+                    state.readout.journalContentBottomPx = bottom - with(density) { aboveTabBar.toPx() }
+                }
             }
             val messageBottom = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
             FrameMessageBar(state, colors, messageBottom, safeLeft, safeRight, paused = sheetUp)
             if (tabBarShown) FrameTabBar(state, colors, safeBottom, safeLeft, safeRight) { tabBarTopPx = it }
         }
-        FrameSheetView(state, colors, safeBottom, safeLeft, safeRight)
+        // The three-dot button's panel (part 2's pre-build 1.2), over the frame and under any sheet.
+        if (onMaps) QuickSettingsPanel(state, slots, colors, constraints.maxWidth.toFloat())
+        FrameSheetView(state, colors, safeBottom, safeLeft, safeRight, boxHeightPx, safeTopPx)
         if (probe != null) {
             // The layout as Compose placed it, in points: the bounds tests read these. In the planted control's run
             // (47598030443, app-ui) the cluster's handle sat at y 756, its cluster under the tab bar, while the accessibility
             // frames still put the cluster above the tab bar's top.
             val d = density.density
             val tabTop = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx / d else -1f
-            val layout = "clusterTop=${clusterTopPx / d};clusterBottom=${clusterBottomPx / d};stripBottom=${stripBottomPx / d};tabTop=$tabTop"
+            val r = state.readout
+            val layout = "clusterTop=${clusterTopPx / d};clusterBottom=${clusterBottomPx / d};stripBottom=${stripBottomPx / d};tabTop=$tabTop" +
+                ";sheetTop=${if (state.sheet.shown != null) r.sheetTopPx / d else -1f}" +
+                ";quickSettingsWidth=${r.quickSettingsWidthPx / d};quickSettingsHeight=${r.quickSettingsHeightPx / d}" +
+                ";journalContentBottom=${r.journalContentBottomPx / d}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }
     }

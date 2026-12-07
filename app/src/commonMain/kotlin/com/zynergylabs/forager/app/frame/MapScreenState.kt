@@ -48,6 +48,8 @@ class MapScreenState(
      * ruling): J's abandoned-track sweep reads it, so a track left open by an earlier process is told from this one's.
      */
     val processStartEpochMillis: Long,
+    /** The share seam (part 2's pre-build 1.5): step 4 shares a GPX file through it. */
+    val share: FrameShare = NoFrameShare,
 ) {
     val messages = FrameMessages()
     val sheet = FrameSheetHost()
@@ -63,6 +65,12 @@ class MapScreenState(
     /** Whether the camera follows the dot (Android's TRACKING): from the first fix until the person moves the map. */
     var isFollowing by mutableStateOf(true)
         internal set
+
+    /** Whether the three-dot button's panel is open (part 2's pre-build 1.2). */
+    var isQuickSettingsOpen by mutableStateOf(false)
+
+    /** Layout edges the UI tests' probe reads, in px; written by the frame as it lays out. */
+    internal val readout = FrameLayoutReadout()
 
     /** Android zooms in once, at the first position (`LiveLocationPuck.kt`); kept for the process. */
     internal var zoomedToPosition = false
@@ -92,4 +100,14 @@ class MapScreenState(
 
     internal fun millisUntilPositionChanges(): Long? =
         millisUntilFramePositionChanges(fixes.precise, fixes.approximate, nowEpochMillis())
+}
+
+/** Where things were laid out, in px, for the UI tests' probe only. */
+internal class FrameLayoutReadout {
+    var sheetTopPx by mutableStateOf(-1f)
+    var quickSettingsWidthPx by mutableStateOf(-1f)
+    var quickSettingsHeightPx by mutableStateOf(-1f)
+    var quickSettingsBottomPx by mutableStateOf(-1f)
+    var quickSettingsRightPx by mutableStateOf(-1f)
+    var journalContentBottomPx by mutableStateOf(-1f)
 }

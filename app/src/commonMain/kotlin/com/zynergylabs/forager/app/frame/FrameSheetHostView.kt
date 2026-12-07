@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -58,7 +61,15 @@ private const val FLICK_STILL_MILLIS = 100L
  * the sheet is hidden from VoiceOver while it is up (`MapFrame`).
  */
 @Composable
-internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors, safeBottom: Dp, safeLeft: Dp, safeRight: Dp) {
+internal fun BoxScope.FrameSheetView(
+    state: MapScreenState,
+    colors: FrameColors,
+    safeBottom: Dp,
+    safeLeft: Dp,
+    safeRight: Dp,
+    windowHeightPx: Float = 0f,
+    safeTopPx: Float = 0f,
+) {
     val sheet = state.sheet.shown ?: return
     key(sheet) {
         Box(
@@ -77,6 +88,13 @@ internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors,
         val closePx = if (sheetHeightPx > 0f) minOf(closeMaxPx, sheetHeightPx / 3f) else closeMaxPx
         val currentClosePx by rememberUpdatedState(closePx)
         var dragPx by remember { mutableFloatStateOf(0f) }
+        // Two heights (part 2's pre-build 1.4): as tall as the window under the safe top and 16 pt; resting at half or full.
+        val twoHeights = sheet.heights == FrameSheetHeights.HALF_AND_FULL
+        val tallPx = (windowHeightPx - safeTopPx - with(LocalDensity.current) { 16.dp.toPx() }).coerceAtLeast(0f)
+        val halfGapPx = (tallPx - windowHeightPx / 2f).coerceAtLeast(0f)
+        val restOffsetPx = if (twoHeights && state.sheet.rest == FrameSheetRest.HALF) halfGapPx else 0f
+        val currentRestOffsetPx by rememberUpdatedState(restOffsetPx)
+        val currentHalfGapPx by rememberUpdatedState(halfGapPx)
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -96,21 +114,37 @@ internal fun BoxScope.FrameSheetView(state: MapScreenState, colors: FrameColors,
                         onDragEnd = {
                             val stillFor = lastMove.elapsedNow().inWholeMilliseconds
                             // The tracker's last speed, or the drag's own average for a flick too short for the tracker's samples
-                            // (run 47656489657: a fast 20 pt flick read as none).
+                            // (run 47656489657: a fast 20 pt flick read as none); the larger of the two, up or down.
                             val seconds = (dragStart.elapsedNow().inWholeMilliseconds - stillFor).coerceAtLeast(1L) / 1000f
-                            val downPerSecond = if (stillFor > FLICK_STILL_MILLIS) 0f else maxOf(tracker.calculateVelocity().y, dragPx / seconds)
-                            if (dragPx > 0f && (dragPx > currentClosePx || downPerSecond >= flickPx)) state.sheet.dismiss() else dragPx = 0f
+                            val tracked = tracker.calculateVelocity().y
+                            val average = dragPx / seconds
+                            val downPerSecond = when {
+                                stillFor > FLICK_STILL_MILLIS -> 0f
+                                kotlin.math.abs(average) > kotlin.math.abs(tracked) -> average
+                                else -> tracked
+                            }
+                            if (twoHeights) {
+                                val next = sheetRestAfterDrag(state.sheet.rest, dragPx, downPerSecond, currentHalfGapPx, closeMaxPx, flickPx)
+                                if (next == null) state.sheet.dismiss() else state.sheet.restAt(next)
+                                dragPx = 0f
+                            } else if (dragPx > 0f && (dragPx > currentClosePx || downPerSecond >= flickPx)) {
+                                state.sheet.dismiss()
+                            } else {
+                                dragPx = 0f
+                            }
                         },
                         onDragCancel = { dragPx = 0f },
                     ) { change, amount ->
                         tracker.addPosition(change.uptimeMillis, change.position)
                         lastMove = TimeSource.Monotonic.markNow()
                         change.consume()
-                        dragPx = (dragPx + amount).coerceAtLeast(0f)
+                        dragPx = (dragPx + amount).coerceAtLeast(if (twoHeights) -currentRestOffsetPx else 0f)
                     }
                 }
-                .offset { IntOffset(0, dragPx.roundToInt()) }
+                .then(if (twoHeights) Modifier.height(with(LocalDensity.current) { tallPx.toDp() }) else Modifier)
+                .offset { IntOffset(0, (currentRestOffsetPx + dragPx).roundToInt()) }
                 .onSizeChanged { sheetHeightPx = it.height.toFloat() }
+                .onGloballyPositioned { state.readout.sheetTopPx = it.boundsInRoot().top }
                 .semantics { isTraversalGroup = true }
                 .testTag("frame.sheet")
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
