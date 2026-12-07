@@ -14,7 +14,7 @@ from `origin/app` 52e3d2a. Each claim is marked **read**, **run** or **inferred*
 
 | # | Where | What it does with the height |
 |---|---|---|
-| 1 | **The adapter**: `CoreLocationReading.kt:88`, `altitudeMeters = if (verticalValid) altitude else null` | **The only place a height enters the app.** `CLLocation.altitude` is above mean sea level (Apple, section 2). The only `CLLocation` read in the app (`CoreLocationWrapper.kt:119`); no other `CLLocation`, last-known source or map location reads a height (`IosAlerts.kt:28`: no `lastKnownLocation` on iOS yet). |
+| 1 | **The adapter**: `CoreLocationReading.kt:88` at 52e3d2a (`:95` after the merge 7fdf570, `:101` after the review's fixes), `altitudeMeters = if (verticalValid) altitude else null` | **The only place a height enters the app.** `CLLocation.altitude` is above mean sea level (Apple, section 2). The only `CLLocation` read in the app (`CoreLocationWrapper.kt:119`); no other `CLLocation`, last-known source or map location reads a height (`IosAlerts.kt:28`: no `lastKnownLocation` on iOS yet). |
 | 2 | `IosLocationTracker.kt:55` | `LocationFix.Update.altitude = altitudeMeters`, unchanged. |
 | 3 | **The recording session** (shared `RecordingSession.kt:98`) | `fix.toTrackPoint()` (`LocationTracker.kt:70`, field for field) with the barometer's pressure beside it, then the shared repositories (`RoomTrackRepository.kt:125`, `:137`) into `track_points.altitude`. The origin and end waypoints the same way (`RoomWaypointRepository.kt:42`, `:57`). |
 | 4 | `IosRecordingWatches.kt:126`-`:135` | The kept point back to an update for the map's dot: the height carried as stored. |
@@ -87,9 +87,9 @@ care. **No shared rule needs to change**; only the adapter does.
   4. the printed simulator check of section 3.
   The two existing assertions of row 10 get distinct heights (`altitude` 63.1, `ellipsoidalAltitude` 41.5, still asserting
   41.5): a stronger test, red in T for the same reason.
-- **C:** `CoreLocationReading.kt:88` reads `ellipsoidalAltitude`; the KDoc says which height and why. `LocationRun`'s
+- **C:** `CoreLocationReading.kt:88` (52e3d2a's numbering; see row 1) reads `ellipsoidalAltitude`; the KDoc says which height and why. `LocationRun`'s
   printed line of section 3.
-- **The planted control:** a throwaway branch `app-ellipsoid-height-plant` at C with line 88 back to `altitude`: red on the
+- **The planted control:** a throwaway branch `app-ellipsoid-height-plant` at C with the `altitudeMeters` line back to `altitude`: red on the
   tests above, for the predicted reason, and nothing else red.
 - **CI:** app.yml's branch list gains both branches and `EllipsoidHeightTest` joins the simulator's ran-classes gate;
   app, shared and brouter all run on the push (app.yml and `tools/g-location-check.py` change).
@@ -106,7 +106,7 @@ When an iOS GPX writer is built it should call the same conversion and inherit t
 | c90a3f3 | **T**, adapter unchanged | 47736028683 **failure**, as predicted | 47736028818 success | 47736028740 success |
 | da78c36 | **C**, the adapter reads `ellipsoidalAltitude` | 47744132772 success | (app code only: not triggered) | (not triggered) |
 | 7fdf570 | origin/app b347bb1 (the map frame) merged in | 47744170112 success | 47744170186 success | 47744170238 success |
-| bf4ebf1 | **planted control** on `app-ellipsoid-height-plant`: line 88 back to `altitude` | 47744183419 **failure**, as predicted | (not triggered) | (not triggered) |
+| bf4ebf1 | **planted control** on `app-ellipsoid-height-plant`: the `altitudeMeters` line (`:95` on that tree) back to `altitude` | 47744183419 **failure**, as predicted | (not triggered) | (not triggered) |
 
 - **T** (job app-framework, the G tests step): 113 tests, **4 failed, exactly the four predicted** (section 5):
   `EllipsoidHeightTest.theEllipsoidalHeightIsStoredNotTheSeaLevelOne` ("the reading. Expected 98.4, actual 120.0"),
@@ -137,3 +137,32 @@ Apple's validity rule, and that a stored value then converts as Android's does. 
 iOS piece ever builds a `CLLocation` itself (a last-known cache, a test fixture, a replay), its `ellipsoidalAltitude` will
 read 0.0 with a valid vertical accuracy, and this adapter would store 0.0 as a height. No such path exists today (section
 1, row 1).
+
+## 7. The review's fixes (RECORD -345, the owner: "Fix S1, S2, then merge (Recommended)"; review on `review-ellipsoid-height` 704e49f)
+
+Commit 59ae658 (code), on the tree of 7fdf570; `origin/app` was still b347bb1, so nothing to merge.
+
+- **S1:** test 3 of section 5 is renamed `aStoredHeightConvertedOnceIsCoreLocationsSeaLevelHeight` and described for what
+  it shows: a stored iPhone height, converted once with a known offset by a stand-in converter with Android's contract,
+  equals Core Location's own sea-level height (`altitude`), through `LiveHeight` and as the converted value. The
+  duplicate leg (a second `LiveHeight` fed the same input) is gone. Its KDoc says what it does not show (Android's own code;
+  a GPX writer's output) and keeps the follow-up: when iOS has a GPX writer, test its `<ele>` through that writer's
+  conversion.
+- **S2:** `tools/clocation-guard.py` fails if `app/src/iosMain` builds a `CLLocation` (the initializer, a subclass's
+  supertype call, or `alloc`; comments skipped). Gating in app.yml's png-region job, with its self-test (one clean case,
+  four planted shapes and an empty folder, each refused) and a control on the real tree: `app/src/iosMain` copied, one
+  `CLLocation(...)` appended to the copy's `CoreLocationReading.kt`, and the guard refused it. The rule is stated in
+  `CoreLocationReading.kt`'s KDoc beside the height paragraph.
+- **N1:** the line citations in sections 1, 5 and 6 now name the numbering they belong to; at 59ae658 the line is
+  `CoreLocationReading.kt:101`.
+- **N5:** the `ELLIPSOID` step's name and its grep are unchanged; the printing test keeps its name.
+
+Runs on 59ae658:
+- shared 47791276280: success.
+- brouter 47791276365: success.
+- app 47791276298, attempt 1: app-klibs, app-release-device, app-bundle and app-ui succeeded; png-region succeeded,
+  including the guard, its self-test and the planted control ("OK: the control (a CLLocation planted in a copy of the
+  tree) was refused"). app-framework was cancelled with "The job was not acquired by Runner of type hosted even after
+  multiple attempts" (an outside failure, macOS capacity). It was rerun once with `rerun-failed-jobs` (attempt 2). That
+  rerun had not started when this was written, so app-framework, the job that runs the simulator tests, is **unverified**
+  at 59ae658.
