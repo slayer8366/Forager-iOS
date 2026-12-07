@@ -390,6 +390,7 @@ jobs:
             com.zynergylabs.forager.app.journal.JournalTextsTest \
             com.zynergylabs.forager.app.journal.JournalStateTest \
             com.zynergylabs.forager.app.journal.TrackDrawingTest \
+            com.zynergylabs.forager.app.journal.IosTrackActionsTest \
             com.zynergylabs.forager.app.data.ForagerDatabaseHolderTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless

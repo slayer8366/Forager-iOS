@@ -14,8 +14,14 @@
 # Step 2 (RECORD -326): Forager pre-main 5ab4ed49f, the merge of shared-sundown-backby (PR #532, Forager RECORD -2304): the
 # sundown and Back-by watches and the eleven files beside them added to shared/, tree e0cb1086; the schemas, fixture and
 # replay folders unchanged (c16a3d47, a12bf027, 412378c1).
+# The Journal (RECORD -348, the planner's pin): Forager pre-main 8790d51581, the merge of shared-gpx-delete (PR #534, Forager
+# RECORD -2317), which holds MGRS's merge (959cb67b3) before it: MgrsConverter, MgrsCoordinate and MgrsGrid, and the GPX
+# writer and delete-track (GpxEncoder, JavaNumberText, IsoInstantText, ExactNatural, GpxExportFileName, GpxSeaLevel,
+# GpxDocument, DeleteTrackUseCase, KeptTrackPathRepository, RoomKeptTrackPathRepository, TrackPathCodec) added to shared/, tree
+# 925c866b; the schemas, fixture and replay folders unchanged (c16a3d47, a12bf027, 412378c1); the GPX golden files pinned
+# beside them (forager-gpx.pin, tree 20199cd3).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=5ab4ed49f298ddb684fe87cf3bd7214410aa3bf9
+commit=8790d51581b5db12fe6971d3e3e9b3b4b2d2e77a
 path=shared
-tree=e0cb10862d02c7c4a400659ebe3360df8557671e
+tree=925c866bd65b63cb6fc51fa2ca3704bce64c94d9

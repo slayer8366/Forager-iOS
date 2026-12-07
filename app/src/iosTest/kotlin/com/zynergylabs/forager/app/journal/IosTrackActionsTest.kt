@@ -1,0 +1,125 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
+package com.zynergylabs.forager.app.journal
+
+import com.zynergylabs.forager.app.data.ForagerDatabaseHolder
+import com.zynergylabs.forager.app.data.ForagerRepositories
+import com.zynergylabs.forager.app.domain.GpxEncoder
+import com.zynergylabs.forager.app.domain.NETWORK_FIX_EXCLUSION_RULES
+import com.zynergylabs.forager.app.domain.model.GpxDocument
+import com.zynergylabs.forager.app.domain.model.Track
+import com.zynergylabs.forager.app.domain.model.TrackPoint
+import com.zynergylabs.forager.app.domain.model.Waypoint
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.test.runTest
+import platform.posix.memcpy
+import platform.Foundation.NSData
+import platform.Foundation.NSFileManager
+import platform.Foundation.dataWithContentsOfFile
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSTimeZone
+import platform.Foundation.timeZoneWithName
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The Journal's delete and GPX file through Forager's shared code (RECORD -348; Forager -2317), on the simulator over a
+ * real database in a temporary folder: the file is exactly `GpxEncoder`'s text for the track as shown, its waypoints with
+ * no heights and its full record with the raw ones, under Android's name for the start in the phone's zone; a full record
+ * that cannot be read makes a partial file; delete detaches the track's waypoints and removes it. Synthetic coordinates.
+ */
+class IosTrackActionsTest {
+    private val start = 1_798_761_600_000L // 2027-01-01T00:00:00Z
+
+    private fun folder(name: String): String {
+        val path = NSTemporaryDirectory().trimEnd('/') + "/journal-actions-test/" + name
+        NSFileManager.defaultManager.removeItemAtPath(path, null)
+        return path
+    }
+
+    private suspend fun seeded(name: String): Pair<ForagerDatabaseHolder, ForagerRepositories> {
+        val path = folder(name) + "/forager.db"
+        val holder = ForagerDatabaseHolder(open = { ForagerRepositories.open(path) }, processStartedAtEpochMillis = start, watchedTrackId = { null })
+        val repositories = holder.repositories()
+        repositories.tracks.create(Track("t1", "Walk & <test>", start, null, emptyList())).getOrThrow()
+        repositories.tracks.appendPoints(
+            "t1",
+            listOf(
+                TrackPoint(0.001, 0.002, 120.5, 4.5f, start, 1.25f, 0.5f),
+                TrackPoint(0.0011, 0.0021, 121.0, 30f, start + 1_437L),
+                TrackPoint(0.0012, 0.0022, null, 3.9f, start + 4_000L),
+            ),
+        ).getOrThrow()
+        repositories.tracks.end("t1", start + 4_000L).getOrThrow()
+        repositories.waypoints.save(Waypoint(id = "w1", lat = 0.0012, lng = 0.0022, altitude = 121.5, name = "Mark", note = "", createdAtEpochMillis = start + 3_000L, trackId = "t1")).getOrThrow()
+        repositories.waypoints.save(Waypoint(id = "w2", lat = 0.003, lng = 0.003, altitude = null, name = "Other", note = "", createdAtEpochMillis = start)).getOrThrow()
+        return holder to repositories
+    }
+
+    @Test
+    fun theFileIsTheSharedWritersTextWithNoHeightsUnderAndroidsName() = runTest {
+        val (holder, repositories) = seeded("file")
+        try {
+            val out = folder("file-out")
+            val writer = IosGpxFileWriter(holder, folder = { out }, zone = { checkNotNull(NSTimeZone.timeZoneWithName("America/Los_Angeles")) })
+            val shown = checkNotNull(repositories.tracks.getById("t1").getOrThrow())
+            val file = writer.write(shown) as GpxFile.Written
+            assertEquals("$out/forager-track-2026-12-31-160000.gpx", file.path, "Android's name for the start in the phone's zone")
+            assertFalse(file.fullRecordMissing)
+            val expected = GpxEncoder.encode(
+                GpxDocument(
+                    track = shown.copy(points = shown.points.map { it.copy(altitude = null) }),
+                    waypoints = repositories.waypoints.getForTrack("t1").getOrThrow().map { it.copy(altitude = null) },
+                    fullRecord = repositories.tracks.getFullRecord("t1").getOrThrow(),
+                    exclusionRules = NETWORK_FIX_EXCLUSION_RULES,
+                ),
+            )
+            val written = readText(file.path)
+            assertEquals(expected, written)
+            assertFalse("<ele>" in written, "a <trkpt> or <wpt> carries a height (RECORD -348: no heights for now)")
+            assertTrue("ele=\"120.5\"" in written, "the full record keeps the raw height")
+            assertTrue("Other" !in written, "a waypoint not dropped on the track is in its file")
+            assertTrue("kept=\"false\" excludedByRule=\"timestampMillisNonZero\"" in written, "the set-aside point and its rule")
+        } finally {
+            repositories.close()
+        }
+    }
+
+    @Test
+    fun aFullRecordThatCannotBeReadMakesAPartialFile() = runTest {
+        val (holder, repositories) = seeded("partial")
+        try {
+            val writer = IosGpxFileWriter(holder, folder = { folder("partial-out") }, fullRecord = { Result.failure(IllegalStateException("test")) })
+            val file = writer.write(checkNotNull(repositories.tracks.getById("t1").getOrThrow())) as GpxFile.Written
+            assertTrue(file.fullRecordMissing)
+            assertFalse("forager:fullRecord" in readText(file.path))
+        } finally {
+            repositories.close()
+        }
+    }
+
+    @Test
+    fun deleteDetachesTheTracksWaypointsAndRemovesIt() = runTest {
+        val (holder, repositories) = seeded("delete")
+        try {
+            sharedTrackDelete(holder).delete("t1").getOrThrow()
+            assertNull(repositories.tracks.getById("t1").getOrThrow())
+            val all = repositories.waypoints.getAll().getOrThrow().associateBy { it.id }
+            assertEquals(setOf("w1", "w2"), all.keys, "the waypoints stay")
+            assertNull(all.getValue("w1").trackId, "the dropped waypoint is detached")
+        } finally {
+            repositories.close()
+        }
+    }
+
+    private fun readText(path: String): String {
+        val data = checkNotNull(NSData.dataWithContentsOfFile(path)) { "no file at $path" }
+        val bytes = ByteArray(data.length.toInt())
+        if (bytes.isNotEmpty()) bytes.usePinned { memcpy(it.addressOf(0), data.bytes, data.length) }
+        return bytes.decodeToString(throwOnInvalidSequence = true)
+    }
+}

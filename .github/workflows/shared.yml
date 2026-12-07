@@ -87,6 +87,7 @@ env:
     com.zynergylabs.forager.app.domain.RecordingSessionBarometerTest
     com.zynergylabs.forager.app.domain.RecordingSessionFixOrderTest
     com.zynergylabs.forager.app.domain.RecordingSessionFlushTest
+    com.zynergylabs.forager.app.domain.GpxGoldenComparisonTest
   # RECORD -275: JVM-only classes. The tie-order copy compares the moved search with java.util.PriorityQueue, which only the
   # JVM has; the stand-ins' check compares JdkRandom and jdkToRadians with java.util.Random and Math.toRadians.
   JVM_ONLY_CLASSES: >-
@@ -208,6 +209,10 @@ jobs:
         run: |
           grep -h -o 'REPLAY [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.WayBackReplayComparisonTest.xml || echo "no REPLAY line"
           grep -h -o 'ClimbAllowanceCost: [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.ClimbAllowanceCostTest.xml || echo "no ClimbAllowanceCost line"
+      # The Journal (RECORD -348): the GPX golden files' counts and any differing row (GpxGoldenComparisonTest gates).
+      - name: Recorded, not gating - the GPX golden files' GPX lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'GPX [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.GpxGoldenComparisonTest.xml || echo "no GPX line"
       # S3: a file in this repository's own shared/src outside the test sources fails the build (it is removed after).
       - name: Gating - S3's control, a main source file of this repository's own refused by the build
         if: ${{ !cancelled() }}
@@ -251,6 +256,10 @@ jobs:
       - name: Gating - the replay pin's controls, another commit and a wrong SHA-256 each refused by the build
         if: ${{ !cancelled() }}
         run: bash tools/shared-fixture-pin-control.sh build/shared-replay-pin-control shared/forager-replay.pin fetchForagerReplay
+      # The Journal (RECORD -348): the GPX golden files' pin, the same two controls.
+      - name: Gating - the GPX golden pin's controls, another commit and a wrong SHA-256 each refused by the build
+        if: ${{ !cancelled() }}
+        run: bash tools/shared-fixture-pin-control.sh build/shared-gpx-pin-control shared/forager-gpx.pin fetchForagerGpx
       # Step 1's F: Forager's replay generator and the climb tests' walks, copied byte for byte, compared with Forager's
       # app/src/test copies at the pinned commit; the control, a generator with its seed moved by one, must differ.
       # Step 1's I (RECORD -310): the recording session's test rig, copied byte for byte, held the same way.
@@ -449,6 +458,10 @@ jobs:
         run: |
           grep -h -o 'REPLAY [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.WayBackReplayComparisonTest.xml || echo "no REPLAY line"
           grep -h -o 'ClimbAllowanceCost: [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.ClimbAllowanceCostTest.xml || echo "no ClimbAllowanceCost line"
+      # The Journal (RECORD -348): the GPX golden files' counts and any differing row (GpxGoldenComparisonTest gates).
+      - name: Recorded, not gating - the GPX golden files' GPX lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'GPX [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.GpxGoldenComparisonTest.xml || echo "no GPX line"
       # S6: OK only when every mapped test ran and passed on both sides.
       - name: Gating - the mapped tests ran and passed on the JVM and on the iOS simulator
         if: ${{ !cancelled() }}

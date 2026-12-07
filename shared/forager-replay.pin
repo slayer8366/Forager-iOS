@@ -4,7 +4,7 @@
 # :shared:fetchForagerReplay refuses it unless commit is forager.pin's, and refuses the file named by file= unless its SHA-256
 # is sha256= (computed here from Forager's blob d5eeefe4fc8b46faac91e44caf9610c736629271 at that commit; 51 rows).
 repository=https://github.com/slayer8366/Forager.git
-commit=5ab4ed49f298ddb684fe87cf3bd7214410aa3bf9
+commit=8790d51581b5db12fe6971d3e3e9b3b4b2d2e77a
 path=app/src/test/resources/fixtures/way-back-replay
 tree=412378c1cbc68a25dbd660818408aec62fc16c08
 file=way-back-replay.tsv
