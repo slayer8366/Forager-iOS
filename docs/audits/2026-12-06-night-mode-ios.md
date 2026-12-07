@@ -192,3 +192,90 @@ The planner: N1 to N6 stand, with N5 changed: nothing is copied or moved to Fora
 `NSUserDefaults` implementation beside it), so a later move to `:shared` is a package change. Section 4's `:shared` column
 is therefore a later option, not this build's plan; the planner dispatches a Forager move if it is worth it. The build
 waits for the planner's word that `app-map-frame` is merged.
+
+---
+
+# Post-build (RECORD -336, -340)
+
+## 11. What landed (`app-night-mode`)
+
+- 69c788e: `origin/app` b347bb1 (the merged frame) merged in.
+- 6df51e3 **T**: the tests, with stubs so they compile and fail (nothing stored, `resolveDark` follows the phone, no fade, no
+  Settings, no root); `app.yml` names the branches, the three Kotlin classes and the five UI tests.
+- adce1d9 **C**: the build.
+  - `night/AppThemeMode.kt`: `AppThemeMode` (Android's words and order), `resolveDark`, `AppThemePreferences`; in `:app`
+    (-336, N5).
+  - `night/UserDefaultsAppThemePreferences.kt`: `NSUserDefaults`, key `forager.theme.mode`, read before the first frame;
+    never written reads System Default; a stored value that is no mode's name, or not a string, reads System Default and
+    is logged.
+  - `night/NightModeState.kt`: shown at once, then stored; `ToolsState` keeps Settings open across a tab change.
+  - `night/NightModeBlend.kt`: Android's fade ported (picture of the last frame, one switch under it, two frames held, then
+    a spring of damping 1 and stiffness 3800); instant under Reduce Motion (UIKit's, kept current by its notification);
+    a failed or slow picture changes at once and is logged.
+  - `night/NightModeRoot.kt`: resolves the mode against the phone, fades, provides `LocalFrameDark`; puts the mode on
+    every window as `overrideUserInterfaceStyle` (System Default leaves it unspecified).
+  - `night/ToolsPage.kt`, `night/SettingsPage.kt`: Tools with a Settings row; Settings pushed from the right, back by
+    the "Tools" button or a swipe from the left edge (past a third, or a flick); Night Mode as a checkmark list, each
+    row the target, at least 48 pt high.
+  - Frame seam (the planner's word on its shape): `FrameTheme.kt` `LocalFrameDark` (null follows the phone) read by
+    `frameColors()`, and `frameColorsFor`; `MapFrameSlots.toolsPage`; two lines in `MapFrame.kt`; the root, the slot and
+    the probe in `MapFrameLaunch.kt`.
+  - `night/NightProbe.kt`: under the UI test argument, the mode, each window's resolved and override style, and where
+    the Settings push stands; `night-mode-reset` forgets the stored choice.
+- The final head (this section's commit): the probe's push offset replaces two position checks (section 13), and
+  `brouter.yml`'s touch so all three workflows run on it.
+- Planted control, branch `app-night-mode-plant` 1766798, never merged: the fade's content composed again on every frame
+  (`key(outgoingAlpha.value)`), as the blend before Forager's -752.
+
+## 12. Evidence (simulator-checked)
+
+| Run | Head | Result |
+|---|---|---|
+| app 47744760474 | T 6df51e3 | Red, for the stubs only. Kotlin: 147 tests, 7 failed, all Night Mode's: the store's three (round trip, unknown name logged, other type logged), the rules' three (resolve, stored, back swipe), the fade's drawn blend. The fade's composition count and reduce-motion tests passed at T, as expected of a stub that changes at once. UI: the frame's 17 passed; all five Night Mode tests failed at "no night.probe" |
+| app 47744830377 | C adce1d9 | Green: Kotlin 147 tests in 28 files, 0 failures (the three Night Mode classes 13 of 13); UI "all 22 named tests ran and passed, and nothing else failed" (the frame's 17 and Night Mode's 5, the dark one in the dark pass) |
+| app 47744872095 | plant 1766798 | Red only where predicted: Kotlin 147 tests, 1 failed, `NightModeBlendTest.turningNightModeOnRecomposesOnceNotOnEveryFrameOfTheFade` ("at most two compositions over the fade's 30 frames, not one a frame: 9"); the drawn-blend test still passed. UI: all 22 passed (no prediction was made; the map being rebuilt on each fade frame broke none of them) |
+| shared 47744760467, brouter 47744760487 | T | shared green; brouter's `jvm` red at `:brouter:msunReference`, a download answered HTTP 503, so no engine test ran (a fetch failure, not this change's; the final head runs it again) |
+
+The fade as drawn on the simulator at C (luminance of the page per 16 ms frame after the change): 0.939 for the switch's
+frame and the two held after it, then 0.521, 0.181, 0.065, 0.029, 0.018, 0.014, and the dark end, 0.011, from the
+tenth frame: six frames part-way, never past either end, about 100 ms of fade after 50 ms held. Compositions over the 30
+frames: two, the light end and the dark end.
+
+## 13. The pre-build's four unknowns, answered
+
+1. **`selectable` reaches XCUITest as `isSelected`:** yes. Every check that exactly one row is selected passed, at five
+   points of each row's bounds.
+2. **The push's `graphicsLayer` offset in the accessibility frames:** not shown either way at C. The two checks that read
+   `settings.page`'s frame (settled, sprung back) would pass whether or not the frame moves, so they proved nothing. The
+   final head reads the push from the probe instead (`settingsOffset`, 0 in place, 1 gone), with a positive control: after
+   the back button it must read 1.
+3. **The page pixel's tolerance (6 per channel) under the screenshot's colours:** held: the light page (FAF8F3) and the
+   dark page (1B1B1B) were each read within it, in both passes.
+4. **Picture and capture in Compose's iOS test harness:** both work: `GraphicsLayer.toImageBitmap` made the fade's picture
+   and `captureToImage` read it back frame by frame (section 12's figures).
+
+## 14. Conventions checked
+
+The pre-build's checks stand (section 5): field apps offer an appearance choice with a system option (ForeFlight, Gmail);
+Apple's guidance against an app-only setting is the departure the owner ruled (-331). iPhone's one-of-several list with a
+checkmark, its push from the right with a back button named for the page behind and the left-edge swipe, and a tab that
+keeps its own stack are followed as iPhone's own [general, not checked on a device]. Android's words and order kept
+(-336).
+
+## 15. Decisions beyond the dispatch (to overrule)
+
+- The push settles in about a third of a second (spring stiffness 400); the back swipe starts within 24 pt of the left
+  edge and goes back past a third of the width or on a flick of 500 pt/s.
+- The Settings section heading is "Night Mode" as written, not upper-cased as iPhone's grouped lists often draw headers.
+- The probe polls the window's style every 200 ms, under the UI test argument only.
+
+## 16. What a simulator cannot show
+
+How dark and light chrome read outdoors, at night and in glare; whether the fade is smooth on an iPhone (a 120 Hz screen
+gives the spring twice the frames); a thumb on the left-edge swipe near a case's edge; whether system alerts and the
+keyboard follow the override on a device as the window's style does here; Reduce Motion changed on hardware while the app
+runs.
+
+## 17. Not done here
+
+Night Maps (with the real tiles, -336); the move of `AppThemeMode` to `:shared` (the planner's, if wanted); any merge.

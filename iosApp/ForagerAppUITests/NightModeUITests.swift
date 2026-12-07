@@ -55,10 +55,12 @@ final class NightModeUITests: XCTestCase {
         XCTAssertTrue(element(app, "frame.page.tools").waitForExistence(timeout: 5), "no Tools page")
         tapCentre(app, "tools.settings")
         XCTAssertTrue(element(app, "settings.page").waitForExistence(timeout: 5), "Settings did not open")
-        // The push has settled when the page's left edge is the window's.
-        XCTAssertTrue(waitUntil(3) { abs(element(app, "settings.page").frame.minX - app.windows.firstMatch.frame.minX) < 1 },
-                      "the Settings page did not settle in place: \(element(app, "settings.page").frame)")
+        // The push has settled when the probe's offset is 0 (the accessibility frame is not relied on for this).
+        XCTAssertTrue(waitUntil(3) { settingsOffset(app) < 0.002 }, "the Settings page did not settle in place: \(settingsOffset(app))")
     }
+
+    /// Where the Settings push stands, from the night probe: 0 in place, 1 off to the right; 9 when not read.
+    private func settingsOffset(_ app: XCUIApplication) -> Double { Double(night(app)["settingsOffset"] ?? "") ?? 9 }
 
     private func row(_ app: XCUIApplication, _ mode: String) -> XCUIElement { element(app, "settings.night.\(mode)") }
 
@@ -147,6 +149,8 @@ final class NightModeUITests: XCTestCase {
         openSettings(app)
         tapCentre(app, "settings.back")
         XCTAssertTrue(waitUntil(3) { !element(app, "settings.page").exists }, "the back button left Settings up")
+        // Positive control for the probe's offset: it reads 1 once Settings has gone.
+        XCTAssertTrue(waitUntil(3) { settingsOffset(app) > 0.998 && settingsOffset(app) < 1.002 }, "after back the offset reads \(settingsOffset(app)), not 1")
         XCTAssertTrue(element(app, "tools.settings").waitForExistence(timeout: 3))
 
         openSettings(app)
@@ -158,7 +162,7 @@ final class NightModeUITests: XCTestCase {
         // A short slow drag from the edge springs back.
         openSettings(app)
         point(app, window.minX + 2, y).press(forDuration: 0.05, thenDragTo: point(app, window.minX + 40, y), withVelocity: 40, thenHoldForDuration: 0.3)
-        XCTAssertTrue(waitUntil(2) { abs(element(app, "settings.page").frame.minX - window.minX) < 1 }, "a short slow drag did not spring back")
+        XCTAssertTrue(waitUntil(2) { settingsOffset(app) < 0.002 }, "a short slow drag did not spring back: \(settingsOffset(app))")
         XCTAssertTrue(element(app, "settings.page").exists, "a short slow drag closed Settings")
 
         tapCentre(app, "frame.tab.maps")

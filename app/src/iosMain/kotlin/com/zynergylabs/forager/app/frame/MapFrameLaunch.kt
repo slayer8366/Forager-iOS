@@ -84,7 +84,7 @@ fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Lon
         NightModeRoot(n.state, n.reduceMotion.value, ::applyNightModeToWindows) {
             Box {
                 MapFrame(p.state, slots, p.platform, p.probe)
-                if (p.probe != null) NightProbe(n.state.mode)
+                if (p.probe != null) NightProbe(n.state.mode, n.tools)
             }
         }
     }
