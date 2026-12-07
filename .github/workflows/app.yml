@@ -449,7 +449,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: cat app/build/test-results/iosSimulatorArm64Test/TEST-*.xml | grep -h -o 'STEP2 [^&<]*' || echo "no STEP2 line"
       # REPEAT BRANCH ONLY (RECORD -352): IosRecordingTest and FrameClusterLongPressTest 20 more times, each a fresh run.
-      - name: REPEAT - IosRecordingTest and FrameClusterLongPressTest, 20 runs (gating)
+      - name: REPEAT - IosRecordingTest, FrameClusterLongPressTest and IosRecordingAlertTest, 20 runs (gating)
         if: ${{ !cancelled() }}
         timeout-minutes: 60
         run: |
@@ -459,10 +459,12 @@ jobs:
             rc=0
             ./gradlew --console=plain :app:iosSimulatorArm64Test --rerun \
               --tests 'com.zynergylabs.forager.app.recording.IosRecordingTest' \
-              --tests 'com.zynergylabs.forager.app.frame.FrameClusterLongPressTest' > build/repeat/run-$rep.log 2>&1 || rc=$?
+              --tests 'com.zynergylabs.forager.app.frame.FrameClusterLongPressTest' \
+              --tests 'com.zynergylabs.forager.app.recording.IosRecordingAlertTest' > build/repeat/run-$rep.log 2>&1 || rc=$?
             r=$(grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*" timestamp="[^"]*"' \
               app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.recording.IosRecordingTest.xml \
-              app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.frame.FrameClusterLongPressTest.xml | tr '\n' ' ' || true)
+              app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.frame.FrameClusterLongPressTest.xml \
+              app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.recording.IosRecordingAlertTest.xml | tr '\n' ' ' || true)
             echo "REPEAT framework $rep: gradle exit $rc; $r"
             [ "$rc" = 0 ] || { fail=1; tail -n 40 build/repeat/run-$rep.log; }
           done
