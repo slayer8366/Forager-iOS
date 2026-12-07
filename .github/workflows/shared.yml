@@ -407,10 +407,10 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_26.0.1.app
           xcodebuild -version
           xcrun simctl list runtimes
-      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build, and the device
-      # Gradle's simulator tests will take.
+      # RECORD -355, -356: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build; and the
+      # device Gradle's simulator tests run on, iPhone 17 Pro on iOS 26.2, handed to the build as IOS_TEST_SIMULATOR.
       - name: The selected Xcode 26.0.1 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
-        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-default
+        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-device
       - name: Gating - the fetch's six controls (wrong hash, stale folder x2, stamp only, commit only, a .git path)
         run: bash tools/fetch-shared-controls.sh shared/forager.pin "$RUNNER_TEMP/fetch-shared-controls"
       - name: The fetch, the module's three compiles, its JVM tests and commonTest on the iOS simulator
@@ -420,6 +420,9 @@ jobs:
           mkdir -p build
           ./gradlew --no-daemon --console=plain --continue :shared:compileKotlinJvm :shared:compileKotlinIosArm64 \
             :shared:compileKotlinIosSimulatorArm64 :shared:jvmTest :shared:iosSimulatorArm64Test 2>&1 | tee build/shared-ios.log
+      - name: Recorded, not gating - the simulator device the tests ran on (RECORD -356)
+        if: always()
+        run: bash tools/ios-sim-check.sh --after
       - name: Gating - no compile-error line, and every compile task ran
         if: ${{ !cancelled() }}
         run: >-

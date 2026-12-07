@@ -236,10 +236,10 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
           xcrun simctl list devices available
-      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build, and the device
-      # Gradle's simulator tests will take.
+      # RECORD -355, -356: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build; and the
+      # device Gradle's simulator tests run on, iPhone 17 Pro on iOS 26.2, handed to the build as IOS_TEST_SIMULATOR.
       - name: The selected Xcode 26.0.1 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
-        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-default
+        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-device
       # Step 10 (RECORD -137, decision 4): the pinned tiles for the simulator's tests, fetched by the build's own fetchTiles
       # (tools/fetch-tiles.sh, the same pins and release as the JVM; each file refused unless its size and SHA-256 match),
       # and the oracle's profiles2/ (with lookups.dat) by fetchOracle (tools/fetch-oracle.sh, pinned), for F0's routes.
@@ -264,6 +264,9 @@ jobs:
           SIMCTL_CHILD_BROUTER_ORACLE_DIR: ${{ github.workspace }}/brouter/build/oracle
           SIMCTL_CHILD_BROUTER_STEP10_NT_CASES: ${{ github.workspace }}/brouter/build/step10/nt-cases.tsv
         run: ./gradlew --no-daemon :brouter:iosSimulatorArm64Test
+      - name: Recorded, not gating - the simulator device the tests ran on (RECORD -356)
+        if: always()
+        run: bash tools/ios-sim-check.sh --after
       - name: Counts from the JUnit XML, and the XML itself
         if: always()
         run: |
@@ -376,10 +379,10 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
           xcrun simctl list devices available
-      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build, and the device
-      # Gradle's simulator tests will take.
+      # RECORD -355, -356: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build; and the
+      # device Gradle's simulator tests run on, iPhone 17 Pro on iOS 26.2, handed to the build as IOS_TEST_SIMULATOR.
       - name: The selected Xcode 26.0.1 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
-        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-default
+        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-device
       - name: Step 10 - the pinned tiles and profiles for the simulator (fetchTiles, fetchOracle; fetchCosTiles, session 75)
         run: ./gradlew --no-daemon :brouter:fetchTiles :brouter:fetchOracle :brouter:fetchCosTiles
       - name: Step 10 - the generated groups' cases for the simulator, drawn on this runner's JVM
@@ -433,6 +436,9 @@ jobs:
         run: |
           cp -R brouter/build/test-results/iosSimulatorArm64Test brouter/build/test-results/ios-r-fallback
           ./gradlew --no-daemon :brouter:iosSimulatorArm64Test --tests com.zynergylabs.forager.brouter.tiles.StackLadderIosTest
+      - name: Recorded, not gating - the simulator device the tests ran on (RECORD -356)
+        if: always()
+        run: bash tools/ios-sim-check.sh --after
       - name: The ladder's lines, its counts from the JUnit XML, and the XML itself
         if: always()
         run: |

@@ -208,10 +208,10 @@ jobs:
           got=$(head -n 1 build/xcodebuild-version.txt)
           if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
           echo "OK: the selected Xcode is $WANT"
-      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build, and the device
-      # Gradle's simulator tests will take.
+      # RECORD -355, -356: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build; and the
+      # device Gradle's simulator tests run on, iPhone 17 Pro on iOS 26.2, handed to the build as IOS_TEST_SIMULATOR.
       - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
-        run: bash tools/ios-sim-check.sh 26.2 --gradle-default
+        run: bash tools/ios-sim-check.sh 26.2 --gradle-device
       # --info was added (A1-1, brief item 6) expecting the Kotlin Gradle plugin to print the native link's arguments. It
       # does not (a1-1-app-module.md section 6; review 6 N8), so the recorded step after the next one finds nothing on
       # the stdlib; --info is kept for the dependency fetches it lists. The timing lines bracket the Gradle run only.
@@ -345,12 +345,15 @@ jobs:
           [ "$fail" = 0 ] && echo "OK: the framework's header declares ReturnWatch"
           exit "$fail"
       # G (RECORD -281; docs/audits/2026-12-03-location-adapter-ios.md, section 3): the Core Location wrapper's tests on
-      # the simulator, after the framework's gates so those run first and unchanged. Gradle picks the simulator device.
+      # the simulator, after the framework's gates so those run first and unchanged. The device: IOS_TEST_SIMULATOR (RECORD -356).
       - name: The Core Location wrapper's and the shared LocationTracker adapter's tests on the iOS simulator (G, gating)
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           ./gradlew --no-daemon --console=plain :app:iosSimulatorArm64Test 2>&1 | tee build/app-ios-tests.log
+      - name: Recorded, not gating - the simulator device the tests ran on (RECORD -356)
+        if: always()
+        run: bash tools/ios-sim-check.sh --after
       - name: Gating - the wrapper's, the adapter's (G) and the holder's (H) test classes ran on the iOS simulator, and their XML
         if: ${{ !cancelled() }}
         run: |
