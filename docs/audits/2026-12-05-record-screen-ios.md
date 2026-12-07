@@ -435,3 +435,28 @@ three workflows. Plant (`app-record-screen-plant`, reset): Stop stops at once wi
 `stopRaisesTheSheetAndOnlyStopRecordingStops` (Kotlin) and in the four UI tests that stop through the sheet
 (`testRecordStartsAndTheStopSheetStopsOrKeeps`, `testDuringAReturnTheLitReturnAndTheXAskBeforeExiting`,
 `testTheWayBackLineAndTheDistanceAreDrawn`, `testRecordScreenshotsInDark`), not in `testW5AfterForagerIsClosedDuringARecording`.
+
+### 13.1 Built so far, and the one open item (simulator-checked)
+
+| Commit | What | app run | Result |
+|---|---|---|---|
+| 564e41e | T: UI tests, composables, binding; slots not passed | 47744525405 | red as predicted: the five record UI tests at "no Record in the cluster"; also the frame's `testADragStopsAtTheStripAndAtTheTabBar` (517 vs 772), with J not on the frame, passing on every later head. brouter 47744525448: `jvm-production` a 503 download, failed job rerun, success; shared 47744525419 success |
+| 4386fa4 | C: `MapFrameLaunch.kt` passes J's slots | 47758641218 | 20 of 22 UI tests: J's Record/sheet test read Record under the open sheet (hidden from accessibility by the frame), the way-back test found no line |
+| c386ab2 | those two tests fixed | 47784663821 | 21 of 22: the line test's rule counted the dot's blue (1800 before Return) |
+| 791fd70 | layers in the map from its first frame; a probe; the rule to Android's blue | 47807919464 | 21 of 22: "0 line-like pixels; layers given atReturn=6;ahead=5" |
+| e72d8bb | source and layer made together on each change | 47848937554 | the same; and K's `IosRecordingAlertTest` once "Expected forager.off-track, actual forager.sundown" (run at about 19:00 UTC) |
+| fb0f234 | lines only with two points; ahead as `GeoJsonData.Features`, at Return as `JsonString` | 47897837228 | the same: 0 blue, 0 grey, 6 and 5 points given |
+
+Passing on every head from c386ab2: Record and the Stop sheet (Keep keeps, Stop stops), "Exit navigation?" from the lit Return
+and from the X (Keep and Exit), W5 after a force-quit and relaunch, the dark screenshots, and the system's notification prompt
+at the first Record answered; the frame's own 17 UI tests; the Kotlin simulator tests.
+
+**Open: the way back's line is not drawn on iOS.** The display shows the distance ("410 ft by trail", the shared route's
+figure), the layers' composable is composed with 6 and 5 points, and nothing of either line's colour is on screen, in either
+GeoJSON form. Not explained; ruled out: the slot being composed late, a source changing under its layer, the data's form,
+the anchor (MapLibre Compose's default is `Top`). MapLibre Compose 0.20.0's iOS runtime does implement GeoJSON sources
+(`MlnFfiStyleBinding.addGeoJsonSource`). Next steps, not taken: read the rendered features back through the frame's
+`MapState` (`queryRenderedFeatures`), or draw one fixed line at launch under the test argument, to tell "not added" from
+"added and not drawn". Each try waits hours for a macOS runner.
+
+Not done yet: the planted control on a green head (its run on c386ab2 was cancelled before it ran).
