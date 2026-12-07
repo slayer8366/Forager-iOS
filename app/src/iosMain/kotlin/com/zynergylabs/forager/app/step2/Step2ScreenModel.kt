@@ -49,7 +49,7 @@ class Step2ScreenModel(
      * to the navigation card instead ([NavigationCardEvening]; RECORD -346, B), read from the shared return watch.
      */
     val stripLinesShown: StateFlow<Boolean> = combine(recording, alerts.returnWatch.state) { track, watch ->
-        track != null // T stub: the return not read
+        track != null && !(watch.trackId == track && watch.isReturning)
     }.stateIn(scope, SharingStarted.Eagerly, recording.value != null)
 
     private val alertsEnabledFlow = MutableStateFlow(true)
@@ -84,18 +84,18 @@ class Step2ScreenModel(
             log("WARN a Back by choice with no recording; nothing set.")
             return
         }
-        log("T stub: $track $choice not set")
+        if (!alerts.backBy.set(track, backByAt(choice, clock.nowEpochMillis()))) log("WARN Back by refused for '$track'.")
         scope.launch { refreshNotifications() }
     }
 
     /** "Clear". */
     fun clearBackBy() {
-        // T stub
+        recording.value?.let { alerts.backBy.clear(it) }
     }
 
     fun setAlertsEnabled(enabled: Boolean) {
         scope.launch {
-            Result.failure<Unit>(IllegalStateException("T stub"))
+            preferences.setAlertsEnabled(enabled)
                 .onSuccess { alertsEnabledFlow.value = enabled }
                 .onFailure { log("WARN the sundown alerts setting could not be written: $it") }
         }
@@ -103,7 +103,7 @@ class Step2ScreenModel(
 
     fun setDarknessMargin(minutes: Int) {
         scope.launch {
-            Result.failure<Unit>(IllegalStateException("T stub"))
+            preferences.setDarknessMarginMinutes(minutes)
                 .onSuccess {
                     marginFlow.value = minutes
                     // As Android's: the line's start-back time moves at once (SundownWatch.onMarginChanged).
@@ -114,7 +114,7 @@ class Step2ScreenModel(
     }
 
     fun setOffTrackReminder(enabled: Boolean) {
-        // T stub
+        alerts.offTrackReminder.setEnabled(enabled)
         reminderFlow.value = alerts.offTrackReminder.enabledNow()
     }
 

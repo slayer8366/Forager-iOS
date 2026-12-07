@@ -60,7 +60,7 @@ class IosAlerts(
 
     val delivery = IosAlertDelivery(center, clockText = clockText, backByScheduled = wakeUps::isScheduled)
 
-    val returnWatch = ReturnWatch(ComputeReturnToStartUseCase(), delivery) // T stub: the reminder not wired
+    val returnWatch = ReturnWatch(ComputeReturnToStartUseCase(), delivery, isReminderOn = offTrackReminder::enabledNow)
 
     val sundown = SundownWatch(
         alertDelivery = delivery,

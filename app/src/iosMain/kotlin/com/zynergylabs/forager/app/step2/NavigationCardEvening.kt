@@ -25,7 +25,7 @@ const val CARD_EVENING_SEPARATOR = " ▪︎ "
  * The card's sundown line: before sunset with no start-back time, "Sunset: 4:52 PM ▪︎ Dark: 5:23 PM" (no countdown), or
  * "Sunset: 4:52 PM" with no dusk; every other form the strip's words ([sundownLineText]).
  */
-fun cardSundownLineText(line: SundownLine, clock: EveningClock): String? = if (true) null /* T stub */ else when {
+fun cardSundownLineText(line: SundownLine, clock: EveningClock): String? = when {
     !line.isShown() -> null
     line is SundownLine.BeforeSunset && line.startBackAtEpochMillis == null -> {
         val sunset = "$CARD_SUNSET_LABEL ${clock.full(line.sunsetAtEpochMillis)}"
@@ -39,7 +39,7 @@ fun cardSundownLineText(line: SundownLine, clock: EveningClock): String? = if (t
  * [breakAtSquare] also at the "▪︎".
  */
 fun eveningPieces(sundownLine: String?, backByLine: String?, breakAtSquare: Boolean = true): List<String> =
-    emptyList<String>() /* T stub */ + listOfNotNull(sundownLine, backByLine).take(0)
+    listOfNotNull(sundownLine, backByLine)
         .flatMap { line -> line.split(" · ") }
         .flatMap { piece -> if (breakAtSquare) piece.split(CARD_EVENING_SEPARATOR.trim()) else listOf(piece) }
         .map(String::trim)
@@ -56,15 +56,15 @@ fun cardEveningWidths(clock: EveningClock, widthOf: (String) -> Int): CardEvenin
     val time = widestClockTime(clock, widthOf)
     val sunset = "$CARD_SUNSET_LABEL $time"
     val dark = "$CARD_DARK_LABEL $time"
-    return CardEveningWidths(0, 0) // T stub
+    return CardEveningWidths(oneLinePx = widthOf("$sunset$CARD_EVENING_SEPARATOR$dark"), brokenPx = maxOf(widthOf(sunset), widthOf(dark)))
 }
 
 /** Whether the one line breaks at the "▪︎": it stays whole only where it fits beside the card's left part and divider. */
 fun eveningBreaks(partsPx: Int, dividerPx: Int, leftNeedPx: Int, evening: CardEveningWidths): Boolean =
-    false // T stub
+    leftNeedPx + dividerPx + evening.oneLinePx > partsPx
 
 /** The next turn's reserve in that decision: a gap, its arrow, a gap and the widest turn distance (Android's). */
-fun nextTurnReservePx(gapPx: Int, arrowPx: Int, turnDistancePx: Int): Int = 0 // T stub
+fun nextTurnReservePx(gapPx: Int, arrowPx: Int, turnDistancePx: Int): Int = gapPx + arrowPx + gapPx + turnDistancePx
 
 /**
  * For J's `topCard`: the recording's evening lines as the card's stacked pieces, nothing when there are none.

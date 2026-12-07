@@ -45,11 +45,10 @@ object SystemEveningClock : EveningClock {
 
 /**
  * The sundown line's words, Android's exactly (`SundownLineText.kt:62` to `:86`, the owner's, RECORD -592, -593), or `null`
- * when it is hidden. One difference, held until ruled (report 1.6, A): polar night shows nothing here, since "Sun stays down
- * today" was never ruled and -323 lists the polar-night line as open.
+ * when it is hidden. Polar night's "Sun stays down today", approved by the owner for both phones (RECORD -346, A).
  */
-fun sundownLineText(line: SundownLine, clock: EveningClock): String? = if (true) null /* T stub */ else when (line) {
-    SundownLine.FindingPosition, SundownLine.SunDoesNotSet, SundownLine.SunStaysDown -> null
+fun sundownLineText(line: SundownLine, clock: EveningClock): String? = if (!line.isShown()) null else when (line) {
+    SundownLine.FindingPosition, SundownLine.SunDoesNotSet -> null
     is SundownLine.BeforeSunset -> {
         val sunset = "Sunset ${clock.full(line.sunsetAtEpochMillis)}"
         val startBack = line.startBackAtEpochMillis
@@ -69,6 +68,7 @@ fun sundownLineText(line: SundownLine, clock: EveningClock): String? = if (true)
         line.civilDuskAtEpochMillis?.let { append(" · dark in ").append(formatSundownDuration(it - line.nowEpochMillis)) }
     }
     is SundownLine.DarkSince -> "Dark since ${clock.full(line.civilDuskAtEpochMillis)}"
+    SundownLine.SunStaysDown -> "Sun stays down today"
 }
 
 /** Android's `formatSundownDuration` (`:94` to `:105`): rounded **down**, so a countdown never claims more time than there is. */
@@ -89,4 +89,4 @@ fun backBySetText(backByAtEpochMillis: Long, clock: EveningClock): String = "$BA
 
 /** The strip's Back by line, Android's `backByLineText`: from an hour before the time, and after it while set. */
 fun backByLineText(backBy: BackByShown?, clock: EveningClock): String? =
-    null // T stub
+    backBy?.takeIf { it.lineShown }?.let { backBySetText(it.backByAtEpochMillis, clock) }
