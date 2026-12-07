@@ -1,0 +1,251 @@
+// The Journal tab (dispatch 2026-12-07-journal-ios; pre-build docs/audits/2026-12-07-journal-ios.md, section 7; RECORD -338,
+// -339, -348). Launched with journal-test: a database of its own holding five synthetic tracks near 0,0 (JournalTestMode.kt),
+// and test stand-ins for the three actions that wait on Forager's pins. Every touch at screen coordinates, as the frame's
+// tests. Simulator-checked only.
+import XCTest
+
+enum JournalLaunch {
+    static let test = "journal-test"
+    static let keepDb = "journal-keep-db"
+    static let partial = "journal-partial"
+    static let unwritable = "journal-unwritable"
+    static let longWalk = "ui-long-walk"
+    static let shortWalk = "ui-short-walk"
+    static let recording = "ui-recording"
+    static let leftOpen = "ui-left-open"
+    static let coarse = "ui-coarse"
+}
+
+final class JournalUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    private func openJournal(_ extra: [String] = []) -> XCUIApplication {
+        let app = launchFrame([JournalLaunch.test] + extra)
+        tapCentre(app, "frame.tab.journal")
+        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
+        XCTAssertTrue(waitUntil(20) { (journal(app)["rows"] ?? "-1") != "-1" }, "the list was never read (journal: \(journal(app)))")
+        return app
+    }
+
+    /// The Journal's probe (test mode only) as a dictionary.
+    private func journal(_ app: XCUIApplication) -> [String: String] {
+        var out: [String: String] = [:]
+        for pair in element(app, "journal.probe").label.split(separator: ";") {
+            let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            if kv.count == 2 { out[kv[0]] = kv[1] }
+        }
+        return out
+    }
+
+    private func row(_ app: XCUIApplication, _ id: String) -> XCUIElement { element(app, "journal.track.\(id)") }
+
+    private func swipeLeft(_ app: XCUIApplication, _ id: String, by distance: CGFloat) {
+        let f = row(app, id).frame
+        point(app, f.maxX - 20, f.midY).press(forDuration: 0.05, thenDragTo: point(app, f.maxX - 20 - distance, f.midY),
+                                              withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
+    private func longPress(_ app: XCUIApplication, _ id: String) {
+        let f = row(app, id).frame
+        point(app, f.minX + 80, f.midY).press(forDuration: 1.0)
+    }
+
+    private func closeShareSheet(_ app: XCUIApplication) {
+        let close = app.buttons["Close"]
+        if close.waitForExistence(timeout: 5) {
+            close.tap()
+        } else {
+            let w = app.windows.firstMatch.frame
+            point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
+        }
+    }
+
+    func testTheListIsNewestFirstWithItsLinesAndTheTrackLeftOpenIsEnded() {
+        let app = openJournal()
+        let j = journal(app)
+        XCTAssertEqual(j["order"], [JournalLaunch.recording, JournalLaunch.leftOpen, JournalLaunch.coarse, JournalLaunch.shortWalk,
+                                    JournalLaunch.longWalk].joined(separator: ","), "not newest first (journal: \(j))")
+        XCTAssertEqual(j["line.\(JournalLaunch.recording)"], "recording")
+        XCTAssertEqual(j["line.\(JournalLaunch.longWalk)"], "5.3 km · 2 h 10 min")
+        XCTAssertTrue(j["line.\(JournalLaunch.shortWalk)"]?.hasSuffix(" · 48 min") == true, "short walk: \(j)")
+        XCTAssertTrue(j["line.\(JournalLaunch.coarse)"]?.hasSuffix(" · 10 more not shown (coarse fixes)") == true, "coarse: \(j)")
+        XCTAssertNotEqual(j["line.\(JournalLaunch.leftOpen)"], "recording", "the sweep did not end the track left open (journal: \(j))")
+        var lastY: CGFloat = -1
+        for id in (j["order"] ?? "").split(separator: ",").map(String.init) {
+            let r = row(app, id)
+            XCTAssertTrue(r.waitForExistence(timeout: 5), "no row for \(id)")
+            XCTAssertGreaterThan(r.frame.minY, lastY, "rows out of order on screen")
+            XCTAssertGreaterThanOrEqual(r.frame.height, 47.5, "a row under 48 pt")
+            assertInside(r.frame, safeRect(app), "row \(id)")
+            lastY = r.frame.minY
+        }
+        XCTAssertLessThanOrEqual(row(app, JournalLaunch.longWalk).frame.maxY, CGFloat(probeDouble(app, "tabTop") ?? 0) + 0.5,
+                                 "the last row is under the tab bar")
+        keepScreenshot("journal-list-light")
+    }
+
+    func testATapOpensTheSheetAtHalfWithItsMapAndTilesAndItRisesToFull() {
+        let app = openJournal()
+        let f = row(app, JournalLaunch.shortWalk).frame
+        tap(app, at: CGPoint(x: f.minX + 80, y: f.midY))
+        XCTAssertTrue(element(app, "frame.sheet").waitForExistence(timeout: 5), "no sheet")
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - Double(window.height / 2)) < 2 }, "not at half (probe: \(probe(app)))")
+        XCTAssertTrue(element(app, "journal.sheet.map").waitForExistence(timeout: 5), "no map in the sheet")
+        XCTAssertEqual(element(app, "journal.sheet.map").frame.height, 160, accuracy: 1)
+        for label in ["Distance", "Time", "Climb", "Descent", "Moving speed"] {
+            XCTAssertTrue(element(app, "journal.sheet.tile.\(label)").exists, "no \(label) tile")
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        keepScreenshot("journal-sheet-half-light")
+        let top = CGFloat(probeDouble(app, "sheetTop") ?? 0)
+        point(app, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(app, window.midX, top - 300),
+                                                withVelocity: .slow, thenHoldForDuration: 0.3)
+        let full = Double(safeArea(app).top) + 16
+        XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - full) < 2 }, "not at full (probe: \(probe(app)))")
+        keepScreenshot("journal-sheet-full-light")
+    }
+
+    func testASwipeRevealsDeleteAndUndoBringsTheRowBack() {
+        let app = openJournal()
+        swipeLeft(app, JournalLaunch.longWalk, by: 70)
+        let delete = element(app, "journal.track.\(JournalLaunch.longWalk).delete")
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "the short swipe did not reveal Delete")
+        keepScreenshot("journal-swipe-light")
+        tapCentre(app, "journal.track.\(JournalLaunch.longWalk).delete")
+        XCTAssertTrue(waitUntil(5) { journal(app)["rows"] == "4" }, "the row did not leave (journal: \(journal(app)))")
+        XCTAssertEqual(element(app, "frame.message.text").label, "Track deleted")
+        tapCentre(app, "frame.message.action")
+        XCTAssertTrue(waitUntil(5) { journal(app)["rows"] == "5" }, "Undo did not bring the row back (journal: \(journal(app)))")
+        app.terminate()
+        let again = openJournal([JournalLaunch.keepDb])
+        XCTAssertTrue(waitUntil(10) { journal(again)["order"]?.contains(JournalLaunch.longWalk) == true }, "Undo still deleted it")
+    }
+
+    func testAFullSwipeDeletesAndTheBarsEndWritesIt() {
+        let app = openJournal()
+        swipeLeft(app, JournalLaunch.shortWalk, by: 300)
+        XCTAssertTrue(waitUntil(5) { journal(app)["rows"] == "4" }, "the full swipe did not delete (journal: \(journal(app)))")
+        XCTAssertTrue(element(app, "frame.message").exists, "no Undo bar")
+        XCTAssertTrue(waitUntil(15) { !element(app, "frame.message").exists }, "the bar did not end by itself")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        app.terminate()
+        let again = openJournal([JournalLaunch.keepDb])
+        XCTAssertTrue(waitUntil(10) { journal(again)["rows"] == "4" }, "the delete was not written (journal: \(journal(again)))")
+        XCTAssertFalse(journal(again)["order"]?.contains(JournalLaunch.shortWalk) ?? true)
+    }
+
+    func testTheLongPressMenuHasShareRenameDeleteAndNoDeleteWhileRecording() {
+        let app = openJournal()
+        longPress(app, JournalLaunch.longWalk)
+        XCTAssertTrue(element(app, "journal.menu").waitForExistence(timeout: 5), "no menu")
+        for item in ["share", "rename", "delete"] { XCTAssertTrue(element(app, "journal.menu.\(item)").exists, "no \(item)") }
+        keepScreenshot("journal-menu-light")
+        tapCentre(app, "frame.page.journal.title")
+        XCTAssertTrue(waitUntil(5) { !element(app, "journal.menu").exists }, "a tap outside did not close the menu")
+        longPress(app, JournalLaunch.recording)
+        XCTAssertTrue(element(app, "journal.menu").waitForExistence(timeout: 5), "no menu on the recording row")
+        XCTAssertTrue(element(app, "journal.menu.share").exists)
+        XCTAssertTrue(element(app, "journal.menu.rename").exists)
+        XCTAssertFalse(element(app, "journal.menu.delete").exists, "Delete offered on a track still recording")
+        tapCentre(app, "frame.page.journal.title")
+        XCTAssertTrue(waitUntil(5) { !element(app, "journal.menu").exists })
+        swipeLeft(app, JournalLaunch.recording, by: 300)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertEqual(journal(app)["rows"], "5", "a recording track was deleted by a swipe")
+    }
+
+    func testRenameThroughThePromptAndABlankNameShowsTheStartTime() {
+        let app = openJournal()
+        let start = journal(app)["title.\(JournalLaunch.longWalk)"] ?? ""
+        longPress(app, JournalLaunch.longWalk)
+        tapCentre(app, "journal.menu.rename")
+        let alert = app.alerts["Rename track"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "no Rename track prompt")
+        let field = alert.textFields.firstMatch
+        XCTAssertEqual(field.placeholderValue, start, "the placeholder is not the start time")
+        XCTAssertTrue(alert.buttons["Cancel"].exists)
+        field.typeText("  Ridge loop ")
+        keepScreenshot("journal-rename-light")
+        alert.buttons["Save"].tap()
+        XCTAssertTrue(waitUntil(5) { journal(app)["title.\(JournalLaunch.longWalk)"] == "Ridge loop" }, "not renamed (journal: \(journal(app)))")
+        longPress(app, JournalLaunch.longWalk)
+        tapCentre(app, "journal.menu.rename")
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let again = alert.textFields.firstMatch
+        XCTAssertEqual(again.value as? String, "Ridge loop", "the field does not hold the current name")
+        again.tap()
+        let clear = again.buttons["Clear text"]
+        if clear.waitForExistence(timeout: 2) {
+            clear.tap()
+        } else {
+            again.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
+        }
+        alert.buttons["Save"].tap()
+        XCTAssertTrue(waitUntil(5) { journal(app)["title.\(JournalLaunch.longWalk)"] == start }, "a blank name did not show the start time (journal: \(journal(app)))")
+    }
+
+    func testShareFromTheRowOpensTheShareSheetAndTheFileIsRemovedAfter() {
+        let app = openJournal()
+        tapCentre(app, "journal.track.\(JournalLaunch.longWalk).share")
+        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        keepScreenshot("journal-share-sheet-light")
+        closeShareSheet(app)
+        XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" }, "the cancel was not reported (journal: \(journal(app)))")
+        XCTAssertEqual(journal(app)["shareFileLeft"], "0", "the shared file was not removed")
+    }
+
+    func testAPartialFileSaysSoInTheBarAroundTheShareSheet() {
+        let app = openJournal([JournalLaunch.partial])
+        tapCentre(app, "journal.track.\(JournalLaunch.longWalk).share")
+        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        closeShareSheet(app)
+        XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" })
+        XCTAssertEqual(element(app, "frame.message.text").label,
+                       "Couldn't add the full GPS record. This file has the track only. Share again to retry.")
+    }
+
+    func testAFileThatCannotBeWrittenSaysSoAndNoShareSheetOpens() {
+        let app = openJournal([JournalLaunch.unwritable])
+        tapCentre(app, "journal.track.\(JournalLaunch.longWalk).share")
+        XCTAssertTrue(element(app, "frame.message").waitForExistence(timeout: 5))
+        XCTAssertEqual(element(app, "frame.message.text").label,
+                       "Couldn't create the GPX file to share. Check that your iPhone has free space, then try again.")
+        XCTAssertEqual(journal(app)["shareResult"], "none")
+    }
+
+    func testOfflineMapsShowsItsEmptyLineAndThePartIsKeptAcrossATabChange() {
+        let app = openJournal()
+        tapCentre(app, "journal.part.offline_maps")
+        XCTAssertTrue(waitUntil(5) { element(app, "journal.empty").label ==
+            "No offline maps yet. Download an area from the map to use it without signal." }, "no empty line")
+        keepScreenshot("journal-offline-maps-light")
+        tapCentre(app, "frame.tab.maps")
+        tapCentre(app, "frame.tab.journal")
+        XCTAssertTrue(waitUntil(5) { journal(app)["part"] == "OFFLINE_MAPS" }, "the part was not kept (journal: \(journal(app)))")
+    }
+
+    /// Run alone in the dark pass (app.yml), as the frame's own dark test.
+    func testJournalScreenshotsInDark() {
+        let app = openJournal()
+        XCTAssertEqual(probe(app)["dark"], "1", "the frame did not take the dark appearance")
+        keepScreenshot("journal-list-dark")
+        longPress(app, JournalLaunch.longWalk)
+        XCTAssertTrue(element(app, "journal.menu").waitForExistence(timeout: 5))
+        keepScreenshot("journal-menu-dark")
+        tapCentre(app, "frame.page.journal.title")
+        XCTAssertTrue(waitUntil(5) { !element(app, "journal.menu").exists })
+        let f = row(app, JournalLaunch.shortWalk).frame
+        tap(app, at: CGPoint(x: f.minX + 80, y: f.midY))
+        XCTAssertTrue(element(app, "journal.sheet.map").waitForExistence(timeout: 5))
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        keepScreenshot("journal-sheet-half-dark")
+        tap(app, at: CGPoint(x: app.windows.firstMatch.frame.midX, y: safeRect(app).minY + 40))
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "the scrim did not close the sheet")
+        tapCentre(app, "journal.part.offline_maps")
+        keepScreenshot("journal-offline-maps-dark")
+    }
+}
