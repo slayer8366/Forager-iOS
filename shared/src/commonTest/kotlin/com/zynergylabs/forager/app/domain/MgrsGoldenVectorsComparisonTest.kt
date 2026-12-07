@@ -31,7 +31,11 @@ class MgrsGoldenVectorsComparisonTest {
         val platform = platformName()
         val lines = readTextFile(FORAGER_MGRS_GOLDEN_PATH).lines().filter { it.isNotEmpty() && !it.startsWith("#") }
         assertEquals("family\tlat_bits\tlng_bits\tlat\tlng\tconverter\tm1\tm10\tm100", lines.first(), "the column line")
-        val rows = lines.drop(1).map { it.split('\t') }
+        // PLANTED CONTROL (app-mgrs-plant, never merged): Android's first norway-edge row with the last digit of its m1 changed.
+        val read = lines.drop(1).map { it.split('\t') }
+        val planted = read.indexOfFirst { it[0] == "norway-edge" }
+        check(read[planted][6] == "31VEC0000006079") { "the plant's row is not the expected one: ${read[planted]}" }
+        val rows = read.mapIndexed { i, r -> if (i == planted) r.toMutableList().also { it[6] = "31VEC0000006078" } else r }
 
         val counts = rows.groupingBy { it[0] }.eachCount()
         assertEquals(EXPECTED_FAMILIES, counts, "rows per family, as Forager's MgrsGoldenVectorsTest requires")
