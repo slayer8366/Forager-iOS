@@ -988,6 +988,14 @@ jobs:
           python3 -I tools/png-region.py build/a1-3/after-a2-local.png --colour 0000FF --tolerance 8 --threshold 0.98 || rc=$?
           if [ "$rc" = 0 ]; then echo "OK: the colour check passed on after-a2-local.png (0000FF, tolerance 8, threshold 0.98)"; exit 0; fi
           echo "FAIL: the colour check on after-a2-local.png exited $rc (0000FF, tolerance 8, threshold 0.98)"
+          # RECORD -352: run 47834530511 photographed a white screen (all FFFFFF but the status bar) 16 s after "Rendered
+          # the first map frame" and "A2: map idle"; once in 16 runs, and the logs do not say why. Data, not a retry: a second
+          # screenshot 10 s later, its colour printed, so the next failure tells a late frame from one never shown. The
+          # verdict above stands either way.
+          sleep 10
+          xcrun simctl io "$UDID" screenshot --type=png build/a1-3/after-a2-local-later.png || true
+          python3 -I tools/png-region.py build/a1-3/after-a2-local-later.png --colour 0000FF --tolerance 8 --threshold 0.98 \
+            || echo "(printed, not gating: the later screenshot is not the map's colour either)"
           exit 1
       # So the map, not A1's screen, was photographed: A1's colour must fail on the same PNG, at A1's control tolerance (24,
       # the harder side). Exit 1 exactly, so an unreadable PNG (exit 2) cannot pass as a failed match.
