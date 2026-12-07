@@ -6,6 +6,7 @@ import com.zynergylabs.forager.app.alert.RECORDING_ALERTS_DELIVERED
 import com.zynergylabs.forager.app.alert.RECORDING_ALERTS_PENDING
 import com.zynergylabs.forager.app.alert.RecordingNotificationCenter
 import com.zynergylabs.forager.app.data.ForagerRepositories
+import com.zynergylabs.forager.app.domain.CurrentTimeProvider
 import com.zynergylabs.forager.app.domain.PressureProvider
 import com.zynergylabs.forager.app.domain.PressureReading
 import com.zynergylabs.forager.app.domain.RecordingLog
@@ -50,7 +51,11 @@ class IosRecordingAlertTest {
         val repositories = ForagerRepositories.open("$folder/forager.db")
         val events = Channel<CoreLocationEvent>(Channel.UNLIMITED)
         val center = RecordingNotificationCenter()
-        val alerts = IosAlerts(center)
+        // The watches' clock is the walk's own time, not the wall clock (RECORD -352): on the wall clock the sundown watch
+        // posted its heads-up whenever the run fell in the 90 minutes before sunset at 0, 0 (runs 47812009914, 47818088448,
+        // 47834624029 and 47848937554, 16:33 to 17:42 UTC). At T0 (14:13 UTC) sunset there is at about 17:56 UTC, so the
+        // heads-up's window opens over two hours after the walk; an off-track alert is the only one due.
+        val alerts = IosAlerts(center, clock = CurrentTimeProvider { T0 })
         val holder = IosRecording(
             repositories = repositories,
             locationTracker = IosLocationTracker(events.receiveAsFlow()),
