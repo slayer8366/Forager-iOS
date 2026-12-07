@@ -78,7 +78,7 @@ internal fun BoxScope.QuickSettingsPanel(state: MapScreenState, slots: MapFrameS
         Modifier
             .fillMaxSize()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") {
-                state.isQuickSettingsOpen = false
+                // PLANTED CONTROL (app-frame-part2-plant only, never merged): a tap outside no longer closes the panel.
             }
             .semantics { contentDescription = "Close" }
             .testTag("frame.quickSettings.outside"),
