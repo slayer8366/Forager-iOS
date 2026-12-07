@@ -9866,3 +9866,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Verified by the planner from CI;** nothing shared or brouter watch changed since 316ab1e (shared 47625845815, brouter 47625845821 green).
 **The merge:** 08173f9 on `app`, per -329 and -332. Noted: on 564a72a `IosRecordingTest`'s barometer-line check read an empty line once (green before and after): a second timing race beside G's location gate; for the owner with the flaky-gates item.
 **Notes:** Written by the planner session by hand. Next free ID -334.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-334
+**Timestamp:** 2026-12-07T02:04:35Z
+**Continues:** 2026-10-28-330, 2026-10-28-332, 2026-10-28-333
+**Title:** iOS's system SQLite and the privacy manifest merged into `app`
+**Done after the review:** d775f7a plan; 5369c3b and aff8e57 S1 (`tools/network-tripwire.py`: fails on any URL, IPv4 literal or networking API in the app's own sources, and on any networking import or URL-shaped string in the binary beyond the recorded library ones; three controls refused) and S2 (an unsigned Release `iphoneos` build scanned: the same three categories, no disk-space import, no SQLite defined, all 41 names bound from libsqlite3; the device SDK's tbd exports all 43); the reason control replaces the array; the `lstat` comment fixed; the -330 fallback recorded; e77257b report. Runs: aff8e57 app 47640560058, shared 47640560011 green.
+**The planner's merge (-332, "Planner does the merge"):** `app` 08173f9 merged into the branch as ea25e67, `app.yml`'s three conflicts resolved as the union of both sides; ea25e67 green on shared 47655347894, app 47655347975, brouter 47655348022.
+**The merge:** 52e3d2a on `app`. Open for release: App Store Connect's own scan; the database files' protection class and backup exclusion once on a real iPhone; collected data re-judged at A2-3 (the tripwire will force it).
+**Notes:** Written by the planner session by hand. Next free ID -335.
