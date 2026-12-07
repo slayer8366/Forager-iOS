@@ -113,7 +113,9 @@ internal fun SettingsPage(
                     if (backSwipeGoesBack(dx, speed, widthPx, flickPx)) {
                         onBack()
                     } else {
-                        scope.launch { offsetPx.animateTo(0f, spring(dampingRatio = 1f, stiffness = PUSH_STIFFNESS)) }
+                        // PLANT (app-night-mode-plant-s4, never merged): a short drag no longer springs back; the page stays
+                        // where the finger left it. Predicted red: ToolsPagePushTest.aShortSlowDragFromTheEdgeSpringsBackToZero
+                        // and NightModeUITests' back-and-swipe test at "a short slow drag did not spring back", only.
                     }
                 }
             }
