@@ -10127,3 +10127,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Seen by the planner, 2026-12-07 ~22:00Z:** one macOS job running across the repository; 30 runs queued; jobs repeatedly "not acquired by Runner of type hosted even after multiple attempts", GitHub's notice "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times"; the CI trim's second full check (`full` 47859609021) timed out red with app-release-device cancelled and three jobs never started, no test failing; the height fix's app-framework cancelled for no runner (47791276298). Checked: the workflows pin Xcode 26.2 (and 26.0.1 in one place); GitHub's `macos-15-arm64` image (20261130) carries Xcode 26.3, 26.2, 26.1.1, 26.0.1.
 **The owner's words, 2026-12-07, verbatim choice:** **"Try macOS 15 runners (Recommended)"** (a coder moves jobs to `macos-15` with the same Xcode, shows a full run gives the same results there, then the pool with room is used; rejected: "Wait it out", "Paid larger runners", "Self-hosted Mac").
 **Notes:** Written by the planner session by hand. Next free ID -356.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-356
+**Timestamp:** 2026-12-07T22:09:04Z
+**Continues:** 2026-10-28-355
+**Title:** On macOS 15, the simulator tests stay on iOS 26.2 (the planner's ruling: the gates keep their meaning)
+**Found (`ci-trim` 4177227):** the jobs take `runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}` (the variable unset), and a new `tools/ios-sim-check.sh` fails unless the pinned Xcode and an iOS 26.2 runtime are present. Read from the Kotlin Gradle plugin 2.4.21: with no device set, the simulator tests take the first device of the first iOS section of `simctl list`, which is iOS 18.5 on macos-15 (26.2 on macos-26) — a silent change of what "ran on the simulator" means.
+**The planner's ruling:** keep the tests on iOS 26.2 by setting the test device explicitly in the build (the coder's option (a)), with the `--gradle-default` check kept loud; accepting iOS 18.5 would change the gates and is not taken.
+**Notes:** Written by the planner session by hand. Next free ID -357.
