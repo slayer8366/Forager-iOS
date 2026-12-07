@@ -22,6 +22,7 @@ on:
     # that carries them; changed again for the probe's layout readout, so they run on that head too.
     # And for IosAlerts installed at launch (RECORD -319, -325) and from the Swift App's init() (RECORD -327), so they run on
     # that head too; and its final head, which touches app.yml as well, so all three run on one commit.
+    # app-frame-part2's head with the north test retried (RECORD -341): this line is its touch.
     # And the review's fixes (RECORD -331), so all three run on that head too.
     # app-frame-part2 (RECORD -341): this line is its touch, so the engine and shared run on its heads; touched again for the
     # default launch's head, and for the head with FrameMessage.onEnded (RECORD -346), with app.yml in the same commit.

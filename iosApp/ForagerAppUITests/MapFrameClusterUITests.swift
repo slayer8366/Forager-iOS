@@ -82,8 +82,13 @@ final class MapFrameClusterUITests: XCTestCase {
 
     func testResetToNorthTurnsTheMapBackToNorth() {
         let app = launchFrame()
-        element(app, "frame.map").rotate(CGFloat.pi / 3, withVelocity: 1)
-        XCTAssertTrue(waitUntil(5) { abs(probeDouble(app, "bearing") ?? 0) > 5 }, "the map did not turn (bearing \(probe(app)["bearing"] ?? "none"))")
+        // The synthesized two-finger turn sometimes turns the map by a degree or so on a loaded runner (app 47812071020:
+        // 1.1 degrees); it is tried up to three times. The check that matters, north restored, is unchanged.
+        for _ in 0..<3 where abs(probeDouble(app, "bearing") ?? 0) <= 5 {
+            element(app, "frame.map").rotate(CGFloat.pi / 3, withVelocity: 1)
+            _ = waitUntil(3) { abs(probeDouble(app, "bearing") ?? 0) > 5 }
+        }
+        XCTAssertTrue(abs(probeDouble(app, "bearing") ?? 0) > 5, "the map did not turn (bearing \(probe(app)["bearing"] ?? "none"))")
         tapCentre(app, "frame.cluster.north")
         XCTAssertTrue(waitUntil(5) {
             let b = probeDouble(app, "bearing") ?? 99
