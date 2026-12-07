@@ -8,6 +8,8 @@ import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
 import platform.UIKit.UIAccessibilityReduceMotionStatusDidChangeNotification
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
+import platform.UIKit.UIWindowDidBecomeVisibleNotification
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
@@ -34,6 +36,7 @@ internal class NightProcess(arguments: List<String>) {
         if (NIGHT_MODE_RESET_ARGUMENT in arguments) preferences.clear()
         state = NightModeState(preferences)
         println("NIGHT: launched in ${state.mode.name}")
+        observeWindows { state.mode }
     }
 }
 
@@ -77,4 +80,20 @@ internal fun styleFor(mode: AppThemeMode): UIUserInterfaceStyle = when (mode) {
     AppThemeMode.LIGHT -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
     AppThemeMode.DARK -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
     AppThemeMode.SYSTEM_DEFAULT -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
+}
+
+/**
+ * The review's S2: every window takes the chosen style, including one made after launch. A window that becomes visible takes
+ * it then (UIKit's `UIWindowDidBecomeVisibleNotification`), and every window again whenever the app becomes active, so the
+ * first window that took it is not the only one trusted. [mode] is read at each notification. Observers live as long as the
+ * process, as `NightProcess` does.
+ */
+private fun observeWindows(mode: () -> AppThemeMode) {
+    val center = NSNotificationCenter.defaultCenter
+    center.addObserverForName(UIWindowDidBecomeVisibleNotification, null, NSOperationQueue.mainQueue) { note ->
+        (note?.`object` as? UIWindow)?.overrideUserInterfaceStyle = styleFor(mode())
+    }
+    center.addObserverForName(UIApplicationDidBecomeActiveNotification, null, NSOperationQueue.mainQueue) { _ ->
+        applyNightModeToWindows(mode())
+    }
 }

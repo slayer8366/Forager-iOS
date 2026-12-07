@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -85,8 +85,11 @@ fun ToolsPage(tools: ToolsState, night: NightModeState, reduceMotion: Boolean) {
             val target = if (open) 0f else widthPx
             if (reduceMotion) offset.snapTo(target) else offset.animateTo(target, spring(dampingRatio = 1f, stiffness = PUSH_STIFFNESS))
         }
-        // Where the push stands, for the UI tests' probe: 0 in place, 1 off to the right.
-        SideEffect { tools.settingsOffsetFraction = if (widthPx > 0f) offset.value / widthPx else 1f }
+        // Where the push stands, for the UI tests' probe: 0 in place, 1 off to the right. Read live from the Animatable
+        // (the review's S4: a SideEffect here ran only when the page recomposed, never while the spring or a drag moved it).
+        LaunchedEffect(offset, widthPx) {
+            snapshotFlow { offset.value }.collect { tools.settingsOffsetFraction = if (widthPx > 0f) it / widthPx else 1f }
+        }
         if (open || offset.value < widthPx) {
             SettingsPage(
                 night = night,

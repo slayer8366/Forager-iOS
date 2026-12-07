@@ -15,4 +15,14 @@ internal suspend fun applyToWindowsWithin(
     frames: Int,
     awaitFrame: suspend () -> Unit,
     log: (String) -> Unit,
-): Int = apply(mode) // T: one try, no retry, no log
+): Int {
+    var took = apply(mode)
+    var waited = 0
+    while (took == 0 && waited < frames) {
+        awaitFrame()
+        waited++
+        took = apply(mode)
+    }
+    if (took == 0) log("No window took Night Mode's style (${mode.name}) within $frames frames; each window takes it as it appears.")
+    return took
+}
