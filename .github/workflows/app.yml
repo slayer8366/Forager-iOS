@@ -471,6 +471,9 @@ jobs:
   # every undefined _sqlite3_ name exported by the device SDK's libsqlite3.tbd. Not an archive, not signed: "built for
   # devices on a macOS runner", never run.
   app-release-device:
+    # RECORD -347 (the owner: "Yes, final check only"): not on a feature-branch push; on a manual dispatch, full.yml's
+    # merge-time run and every push to app. Its steps are unchanged.
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'
     runs-on: macos-26 # arm64; not macos-latest, which moves
     timeout-minutes: 75
     steps:
@@ -1330,6 +1333,9 @@ jobs:
   # are exported from the result bundle. Its own job, so the gates above are untouched. Simulator-checked only.
   # Light and dark are two passes (RECORD -319's head): see their steps.
   app-ui:
+    # RECORD -347 (the owner: "Yes, final check only"): not on a feature-branch push; on a manual dispatch, full.yml's
+    # merge-time run and every push to app. Its steps are unchanged.
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'
     runs-on: macos-26 # arm64; not macos-latest, which moves
     timeout-minutes: 60
     steps:

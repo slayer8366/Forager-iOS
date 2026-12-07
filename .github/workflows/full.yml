@@ -2,14 +2,16 @@
 # what needs to be tested, like what was changed, and then have the merge be the final full check?" and "Yes if we can keep
 # it safe while trimming it, would be the best of both worlds."
 #
-# Feature-branch pushes run only the workflows whose path filters match. Two things here make up the rest:
+# Feature-branch pushes run only the workflows whose path filters match, and app.yml's app-release-device and app-ui
+# not at all (RECORD -347: "Yes, final check only"); they run on a dispatch and on app. Two things here make up the rest:
 # - The merge-time run. The planner, on a branch's final head with origin/app already merged in, runs
 #     gh workflow run full.yml --ref <branch>
 #   This refuses unless the head contains app's head, then dispatches app.yml, shared.yml and brouter.yml on that ref (a
-#   dispatched run has no path filter, and no job in them has a condition, so every gate runs) and prints their run IDs.
+#   dispatched run has no path filter, and the only job conditions, app-release-device's and app-ui's, admit a dispatch,
+#   so every gate runs) and prints their run IDs.
 #   Those three runs green is the merge condition.
-# - Every push to app: each of the three that its push did not start (its path filter did not match) is dispatched on app,
-#   so every gate runs on every app commit. A slow API can only make a second run, never none.
+# - Every push to app that changes a file outside docs/ (RECORD -347): each of the three that its push did not start (its
+#   path filter did not match) is dispatched on app, so every gate runs on every such app commit. A slow API can only make a second run, never none.
 # Nothing here builds or tests; it starts the three workflows. Actions are pinned as in brouter.yml.
 name: full
 
@@ -17,6 +19,9 @@ on:
   workflow_dispatch:
   push:
     branches: [app]
+    # RECORD -347 (the owner: "Skip for docs-only (Recommended)"): a push to app that changes only docs/ starts nothing.
+    paths-ignore:
+      - 'docs/**'
 
 permissions:
   contents: read
