@@ -97,3 +97,43 @@ care. **No shared rule needs to change**; only the adapter does.
 **The one reading of mine, labelled:** the dispatch's "GPX `<ele>`" has no iOS code to test yet (row 8), so test 3 checks
 the per-point conversion Android's GPX path makes, through the shared `SeaLevelConverter` contract, against Android's value.
 When an iOS GPX writer is built it should call the same conversion and inherit this test's guarantee.
+
+## 6. Results (simulator-checked; runs on `app-ellipsoid-height` and its plant)
+
+| Commit | What | app | shared | brouter |
+|---|---|---|---|---|
+| 3ee91d4 | this pre-build | (docs only: no run) | | |
+| c90a3f3 | **T**, adapter unchanged | 47736028683 **failure**, as predicted | 47736028818 success | 47736028740 success |
+| da78c36 | **C**, the adapter reads `ellipsoidalAltitude` | 47744132772 success | (app code only: not triggered) | (not triggered) |
+| 7fdf570 | origin/app b347bb1 (the map frame) merged in | 47744170112 success | 47744170186 success | 47744170238 success |
+| bf4ebf1 | **planted control** on `app-ellipsoid-height-plant`: line 88 back to `altitude` | 47744183419 **failure**, as predicted | (not triggered) | (not triggered) |
+
+- **T** (job app-framework, the G tests step): 113 tests, **4 failed, exactly the four predicted** (section 5):
+  `EllipsoidHeightTest.theEllipsoidalHeightIsStoredNotTheSeaLevelOne` ("the reading. Expected 98.4, actual 120.0"),
+  `EllipsoidHeightTest.theShownHeightAndGpxEleEqualAndroidsForTheSameRawInput` ("the shown height. Expected 120.0 …,
+  actual 141.6": the double raise), `CoreLocationWrapperTest.mappingKeepsMillisecondsAndEveryReportedField` and
+  `IosLocationTrackerTest.aPassingFixIsCoreLocationRoundedDownWithEveryField` (both "Expected 41.5, actual 63.1"). The
+  invalid-accuracy test and the printing test passed, as predicted. Every other job green.
+- **C**: all jobs green; 113 tests, 0 failures, all 20 gated classes ran. **The merge**: all jobs of all three workflows
+  green; 138 tests, 0 failures, all 26 gated classes ran.
+- **The planted control** (on the merge): 138 tests, **the same 4 failed with the same messages** as T, nothing else; it
+  compiled and ran (the test count is the full suite's, and each failure is one this revert produces).
+
+### What the simulator gives for `ellipsoidalAltitude` (read from the runs' logs)
+
+- **An initializer-built `CLLocation`** (`altitude` 120.0): `ellipsoidalAltitude` = **0.0 with a valid vertical accuracy
+  (3.0) as well as with an invalid one (-1.0)** (every run above, the step "Recorded, not gating - the simulator's
+  ellipsoidalAltitude …"). Apple's initializers do not set it, so a hand-built location reads 0.0 even when its
+  `altitude` is valid. Only the subclass in the tests can give it a value.
+- **The route's real fixes** (`simctl location`, job app-bundle, runs 47736028683, 47744132772, 47744170112): every
+  `G: heights` line is `0.0 0.0 -1.0` (`altitude`, `ellipsoidalAltitude`, `verticalAccuracy`; 15 lines a run, one
+  distinct value). **The prediction held: the simulator gives no valid ellipsoidal altitude**, and the adapter stores
+  `null`, as it did for `altitude`.
+
+**What that leaves unshown:** Core Location's own ellipsoidal heights (their values, their offset from `altitude`, whether
+they are valid whenever `altitude` is); a stored iPhone height through a real recording; and the shown height and GPX on a
+real iPhone, which do not exist yet. The tests show that the adapter stores whatever `ellipsoidalAltitude` holds, under
+Apple's validity rule, and that a stored value then converts as Android's does. One consequence to keep in mind: if a later
+iOS piece ever builds a `CLLocation` itself (a last-known cache, a test fixture, a replay), its `ellipsoidalAltitude` will
+read 0.0 with a valid vertical accuracy, and this adapter would store 0.0 as a height. No such path exists today (section
+1, row 1).
