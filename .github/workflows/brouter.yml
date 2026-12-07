@@ -45,6 +45,8 @@ on:
       - 'tools/privacy-manifest-check.py'
       - 'tools/network-tripwire.py'
       - 'tools/xcresult-tests.py'
+      # full.yml builds nothing; it starts the three workflows (RECORD -343, -344).
+      - '.github/workflows/full.yml'
   pull_request:
   # RECORD -343, -344: a manual dispatch, and full.yml's merge-time run and its runs on app, run every job, with no path
   # filter.
