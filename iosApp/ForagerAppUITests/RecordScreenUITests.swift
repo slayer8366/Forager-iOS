@@ -48,9 +48,12 @@ final class RecordScreenUITests: XCTestCase {
                       file: file, line: line)
     }
 
-    /// Pixels within [tolerance] of [rgb] in the whole screenshot.
-    private func pixels(in shot: XCUIScreenshot, near rgb: (Int, Int, Int), tolerance: Int = 24) -> Int {
+    /// Pixels of the way back's line around [centre] (the dot, followed at the screen's centre): cyan-blue, so neither the
+    /// map's pure blue nor the dot's white ring nor the passed grey. Read by channel, not to one colour, since the
+    /// screenshot's colour space may move the exact value (the first run's exact match found none).
+    private func lineLikePixels(in shot: XCUIScreenshot, around centre: CGPoint, halfSide: CGFloat) -> Int {
         guard let cg = shot.image.cgImage else { return -1 }
+        let scale = CGFloat(cg.width) / shot.image.size.width
         let w = cg.width, h = cg.height
         var data = [UInt8](repeating: 0, count: w * h * 4)
         let drawn: Bool = data.withUnsafeMutableBytes { raw in
@@ -61,13 +64,16 @@ final class RecordScreenUITests: XCTestCase {
             return true
         }
         guard drawn else { return -1 }
+        let x0 = max(0, Int((centre.x - halfSide) * scale)), y0 = max(0, Int((centre.y - halfSide) * scale))
+        let x1 = min(w, Int((centre.x + halfSide) * scale)), y1 = min(h, Int((centre.y + halfSide) * scale))
+        guard x1 > x0, y1 > y0 else { return 0 }
         var count = 0
-        var o = 0
-        while o < data.count {
-            if abs(Int(data[o]) - rgb.0) <= tolerance && abs(Int(data[o + 1]) - rgb.1) <= tolerance && abs(Int(data[o + 2]) - rgb.2) <= tolerance {
-                count += 1
+        for y in y0..<y1 {
+            for x in x0..<x1 {
+                let o = (y * w + x) * 4
+                let r = Int(data[o]), g = Int(data[o + 1]), b = Int(data[o + 2])
+                if g >= 90 && g <= 200 && r <= 130 && b >= 150 && !(r >= 200 && g >= 200) { count += 1 }
             }
-            o += 4
         }
         return count
     }
@@ -86,7 +92,8 @@ final class RecordScreenUITests: XCTestCase {
         keepScreenshot("record-recording-light")
         tapCentre(app, "record.record")
         XCTAssertTrue(element(app, "record.sheet.keep").waitForExistence(timeout: 5), "a tap on Stop raised no sheet")
-        XCTAssertEqual(label(app, "record.record"), "Stop recording track", "the sheet alone stopped the recording")
+        // While the sheet is up the frame hides everything under it from accessibility (the frame's review S3), so the
+        // recording is read again once the sheet has closed.
         keepScreenshot("record-stop-sheet-light")
         tapCentre(app, "record.sheet.keep")
         XCTAssertTrue(waitUntil(5) { !element(app, "record.sheet.keep").exists }, "Keep recording did not close the sheet")
@@ -132,16 +139,20 @@ final class RecordScreenUITests: XCTestCase {
             inject(place(i))
         }
         RunLoop.current.run(until: Date().addingTimeInterval(32))
+        let window = app.windows.firstMatch.frame
+        let centre = CGPoint(x: window.midX, y: window.midY)
+        let before = lineLikePixels(in: XCUIScreen.main.screenshot(), around: centre, halfSide: 120)
+        keepScreenshot("record-walk-out-light")
         tapCentre(app, "record.return")
         XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
         inject(place(5, east: 0.00002))
         XCTAssertTrue(waitUntil(30) { label(app, "record.nav.distance").hasSuffix("by trail") },
                       "no distance by trail on the display (\(label(app, "record.nav.distance")); status \(label(app, "record.nav.status")))")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        let shot = XCUIScreen.main.screenshot()
-        let line = pixels(in: shot, near: (0x02, 0x88, 0xD1))
-        XCTAssertGreaterThan(line, 150, "the way back's line is not drawn in its colour (\(line) pixels)")
         keepScreenshot("record-way-back-light")
+        let line = lineLikePixels(in: XCUIScreen.main.screenshot(), around: centre, halfSide: 120)
+        XCTAssertLessThan(before, 20, "line-like pixels before Return: the check cannot tell the line apart (\(before))")
+        XCTAssertGreaterThan(line, 100, "the way back's line is not drawn (\(line) line-like pixels; \(before) before Return)")
         tapCentre(app, "record.nav.exit")
         XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
         tapCentre(app, "record.exit.confirm")
