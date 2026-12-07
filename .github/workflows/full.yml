@@ -18,7 +18,7 @@ name: full
 on:
   workflow_dispatch:
   push:
-    branches: [app]
+    branches: [app, ci-trim-docs-plant] # plant: this branch stands in for app (RECORD -347)
     # RECORD -347 (the owner: "Skip for docs-only (Recommended)"): a push to app that changes only docs/ starts nothing.
     paths-ignore:
       - 'docs/**'
