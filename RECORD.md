@@ -9995,3 +9995,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-07, verbatim:** "Would it be easier to test only what needs to be tested, like what was changed, and then have the merge be the final full check?" and, after the planner's answer (only the checks whose inputs changed on feature-branch pushes; test-first and plant runs never cancelled; one full run of every gate on the branch's final head with `app` merged in, before the merge; the full run on every push to `app` as now): "Yes if we can keep it safe while trimming it, would be the best of both worlds."
 **Consequence:** the planner merges a piece only after its final full run is green; the CI-trim coder builds to this shape (-343).
 **Notes:** Written by the planner session by hand. Next free ID -345.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-345
+**Timestamp:** 2026-12-07T09:32:27Z
+**Continues:** 2026-10-28-337, 2026-10-28-341
+**Title:** The height fix reviewed, nothing blocking; the owner: fix S1 and S2 then merge. The frame's step-2 and step-4 seams pushed; step 2's screen and the Journal start
+**The height fix:** `app-ellipsoid-height`: 3ee91d4 plan; T c90a3f3 (app 47736028683, 4 red); C da78c36 (app 47744132772 green); merge 7fdf570 green on app 47744170112, shared 47744170186, brouter 47744170238; plant bf4ebf1 (app 47744183419, the same 4 red). The simulator never gives a valid `ellipsoidalAltitude`. Review `docs/audits/2026-12-07-ellipsoid-height-ios-review.md` on `review-ellipsoid-height`, 704e49f: blocking none; Apple's docs confirm the shared validity rule. S1 one test claims more than it shows; S2 nothing guards a future app-built `CLLocation` (its `ellipsoidalAltitude` reads 0.0).
+**The owner's words, 2026-12-07, verbatim choice:** **"Fix S1, S2, then merge (Recommended)"** (the test renamed and trimmed; a CI guard that fails if `iosMain` builds a `CLLocation`, with a test that it fires; rejected: "Merge now").
+**The frame's seams (`app-frame-part2` 78055a1, app 47744340937 green, 22/22 UI tests; T 93fb972 red as predicted):** `eveningLines`, `quickSettings` (`FrameQuickSettings`), `journal`, `FrameSheetHeights.HALF_AND_FULL`, `MapScreenState.share`.
+**Started:** step 2's screen (K's coder), the Journal (a new coder), both from `app-frame-part2`.
+**Dispatches:** `docs/dispatches/2026-12-07-step2-screen-ios.md`, `docs/dispatches/2026-12-07-journal-ios.md`.
+**Notes:** Written by the planner session by hand. Next free ID -346.
