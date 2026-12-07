@@ -92,7 +92,7 @@ fun CLLocation.toCoreLocationReading(): CoreLocationReading? {
     return CoreLocationReading(
         lat = lat,
         lng = lng,
-        altitudeMeters = if (verticalValid) ellipsoidalAltitude else null,
+        altitudeMeters = if (verticalValid) altitude else null,
         horizontalAccuracyMeters = horizontalAccuracy,
         verticalAccuracyMeters = if (verticalValid) verticalAccuracy else null,
         speedMetersPerSecond = speed.takeIf { it >= 0.0 },
