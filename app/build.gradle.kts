@@ -70,6 +70,8 @@ kotlin {
         iosTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)
+            // The frame's sheet tests drive its VoiceOver actions by semantics (RECORD -331, the review's S3).
+            implementation(libs.compose.ui.test)
         }
     }
 }
