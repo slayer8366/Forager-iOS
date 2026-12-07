@@ -10116,3 +10116,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-07, verbatim choice:** **"Allow exactly these 7 (Recommended)"** (each recorded with its source; the scan gates every new address after; rejected: "Allow 6, block the demo style", "Keep blocking").
 **Also:** the UTF-16 control is made to require its FAIL line to name the planted address itself.
 **Notes:** Written by the planner session by hand. Next free ID -355.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-355
+**Timestamp:** 2026-12-07T22:03:58Z
+**Continues:** 2026-10-28-353
+**Title:** GitHub's macOS arm64 shortage blocks every iOS piece; the owner: try macOS 15 runners
+**Seen by the planner, 2026-12-07 ~22:00Z:** one macOS job running across the repository; 30 runs queued; jobs repeatedly "not acquired by Runner of type hosted even after multiple attempts", GitHub's notice "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times"; the CI trim's second full check (`full` 47859609021) timed out red with app-release-device cancelled and three jobs never started, no test failing; the height fix's app-framework cancelled for no runner (47791276298). Checked: the workflows pin Xcode 26.2 (and 26.0.1 in one place); GitHub's `macos-15-arm64` image (20261130) carries Xcode 26.3, 26.2, 26.1.1, 26.0.1.
+**The owner's words, 2026-12-07, verbatim choice:** **"Try macOS 15 runners (Recommended)"** (a coder moves jobs to `macos-15` with the same Xcode, shows a full run gives the same results there, then the pool with room is used; rejected: "Wait it out", "Paid larger runners", "Self-hosted Mac").
+**Notes:** Written by the planner session by hand. Next free ID -356.
