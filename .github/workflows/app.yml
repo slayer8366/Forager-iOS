@@ -388,7 +388,8 @@ jobs:
             com.zynergylabs.forager.app.record.RecordPermissionFlowTest \
             com.zynergylabs.forager.app.record.RecordLabelsTest \
             com.zynergylabs.forager.app.record.SharedAbandonedTracksTest \
-            com.zynergylabs.forager.app.record.AlertsNotificationAccessTest
+            com.zynergylabs.forager.app.record.AlertsNotificationAccessTest \
+            com.zynergylabs.forager.app.record.WayBackLayersTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
@@ -1447,6 +1448,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
             -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -skip-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -1458,6 +1460,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
             -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -only-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
       - name: Gating - every planned UI test ran, and none failed or was skipped
         if: ${{ !cancelled() }}
@@ -1481,7 +1484,12 @@ jobs:
             MapFrameClusterUITests/testMinimiseAndRestore \
             MapFrameClusterUITests/testResetToNorthTurnsTheMapBackToNorth \
             MapFramePositionUITests/testTheDotFollowsAnInjectedLocation \
-            MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome
+            MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome \
+            RecordScreenUITests/testRecordStartsAndTheStopSheetStopsOrKeeps \
+            RecordScreenUITests/testDuringAReturnTheLitReturnAndTheXAskBeforeExiting \
+            RecordScreenUITests/testTheWayBackLineAndTheDistanceAreDrawn \
+            RecordScreenUITests/testW5AfterForagerIsClosedDuringARecording \
+            RecordScreenUITests/testRecordScreenshotsInDark
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}
         run: |

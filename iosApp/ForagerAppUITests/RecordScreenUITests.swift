@@ -1,0 +1,186 @@
+// The record screen on the frame (dispatch 2026-12-05-record-screen-ios; RECORD -305, -306, -313, -340; report
+// docs/audits/2026-12-05-record-screen-ios.md, section 13). Every tap on the app is at screen coordinates (Forager's rule),
+// found by J's tags. Location is granted to the app by simctl before the run (app.yml, app-ui); the points are synthetic,
+// near 0,0 (RECORD -331). The system's notification prompt at the first Record (RECORD -305 answer 4) is answered by a tap
+// at its Allow button's place. Simulator-checked only.
+import XCTest
+import CoreLocation
+
+final class RecordScreenUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Synthetic points near 0,0, walking north about 25 m apart (0.000225 degree).
+    private func place(_ i: Int, east: Double = 0) -> CLLocation {
+        CLLocation(latitude: 0.0010 + Double(i) * 0.000225, longitude: 0.0010 + east)
+    }
+
+    private func inject(_ location: CLLocation) {
+        XCUIDevice.shared.location = XCUILocation(location: location)
+    }
+
+    private func label(_ app: XCUIApplication, _ id: String) -> String { element(app, id).label }
+
+    /// The system's notification prompt, if it comes (it comes once per install): Allow, by a tap at its place.
+    private func allowNotificationsIfAsked() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.alerts.buttons["Allow"]
+        guard allow.waitForExistence(timeout: 5) else { return }
+        let f = allow.frame
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
+        _ = waitUntil(5) { !allow.exists }
+    }
+
+    private func startRecording(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        tapCentre(app, "record.record")
+        allowNotificationsIfAsked()
+        XCTAssertTrue(waitUntil(10) { label(app, "record.record") == "Stop recording track" },
+                      "Record did not start a recording (label \(label(app, "record.record")))", file: file, line: line)
+    }
+
+    private func stopRecording(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        tapCentre(app, "record.record")
+        XCTAssertTrue(element(app, "record.sheet.stop").waitForExistence(timeout: 5), "no Stop sheet", file: file, line: line)
+        tapCentre(app, "record.sheet.stop")
+        XCTAssertTrue(waitUntil(10) { label(app, "record.record") == "Start recording track" }, "Stop recording did not stop",
+                      file: file, line: line)
+    }
+
+    /// Pixels within [tolerance] of [rgb] in the whole screenshot.
+    private func pixels(in shot: XCUIScreenshot, near rgb: (Int, Int, Int), tolerance: Int = 24) -> Int {
+        guard let cg = shot.image.cgImage else { return -1 }
+        let w = cg.width, h = cg.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = data.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return -1 }
+        var count = 0
+        var o = 0
+        while o < data.count {
+            if abs(Int(data[o]) - rgb.0) <= tolerance && abs(Int(data[o + 1]) - rgb.1) <= tolerance && abs(Int(data[o + 2]) - rgb.2) <= tolerance {
+                count += 1
+            }
+            o += 4
+        }
+        return count
+    }
+
+    /// Record, then Stop: the sheet; Keep recording keeps it; Stop recording stops it. Return is dimmed and does nothing before.
+    func testRecordStartsAndTheStopSheetStopsOrKeeps() {
+        inject(place(0))
+        let app = launchFrame()
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30), "no Record in the cluster")
+        XCTAssertEqual(label(app, "record.record"), "Start recording track")
+        XCTAssertEqual(label(app, "record.return"), "Return to vehicle — start recording first")
+        tapCentre(app, "record.return")
+        XCTAssertFalse(element(app, "record.nav.card").waitForExistence(timeout: 2), "Return started something before a recording")
+
+        startRecording(app)
+        keepScreenshot("record-recording-light")
+        tapCentre(app, "record.record")
+        XCTAssertTrue(element(app, "record.sheet.keep").waitForExistence(timeout: 5), "a tap on Stop raised no sheet")
+        XCTAssertEqual(label(app, "record.record"), "Stop recording track", "the sheet alone stopped the recording")
+        keepScreenshot("record-stop-sheet-light")
+        tapCentre(app, "record.sheet.keep")
+        XCTAssertTrue(waitUntil(5) { !element(app, "record.sheet.keep").exists }, "Keep recording did not close the sheet")
+        XCTAssertEqual(label(app, "record.record"), "Stop recording track", "Keep recording stopped the recording")
+        stopRecording(app)
+    }
+
+    /// During a return, the lit Return and the display's X each ask "Exit navigation?"; Exit ends navigation, not the recording.
+    func testDuringAReturnTheLitReturnAndTheXAskBeforeExiting() {
+        inject(place(0))
+        let app = launchFrame()
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
+        startRecording(app)
+        tapCentre(app, "record.return")
+        XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5), "Return showed no navigation display")
+        XCTAssertTrue(waitUntil(5) { label(app, "record.return") == "Stop navigating" }, "Return is not the X while returning")
+
+        tapCentre(app, "record.return")
+        XCTAssertTrue(element(app, "record.exit.title").waitForExistence(timeout: 5), "the lit Return did not ask")
+        XCTAssertEqual(label(app, "record.exit.title"), "Exit navigation?")
+        tapCentre(app, "record.exit.keep")
+        XCTAssertTrue(waitUntil(5) { !element(app, "record.exit.title").exists }, "Keep navigating did not close the prompt")
+        XCTAssertTrue(element(app, "record.nav.card").exists, "Keep navigating ended navigation")
+
+        tapCentre(app, "record.nav.exit")
+        XCTAssertTrue(element(app, "record.exit.title").waitForExistence(timeout: 5), "the display's X did not ask")
+        keepScreenshot("record-exit-prompt-light")
+        tapCentre(app, "record.exit.confirm")
+        XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "Exit did not end navigation")
+        XCTAssertEqual(label(app, "record.record"), "Stop recording track", "Exit ended the recording")
+        stopRecording(app)
+    }
+
+    /// A short walk out and Return: the way back's line drawn in its colour, the dot, and the distance by trail.
+    func testTheWayBackLineAndTheDistanceAreDrawn() {
+        inject(place(0))
+        let app = launchFrame()
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
+        startRecording(app)
+        // Five more points, 6 s apart (the recording keeps a point at most every 5 s), then past the 30 s write.
+        for i in 1...5 {
+            RunLoop.current.run(until: Date().addingTimeInterval(6))
+            inject(place(i))
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(32))
+        tapCentre(app, "record.return")
+        XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
+        inject(place(5, east: 0.00002))
+        XCTAssertTrue(waitUntil(30) { label(app, "record.nav.distance").hasSuffix("by trail") },
+                      "no distance by trail on the display (\(label(app, "record.nav.distance")); status \(label(app, "record.nav.status")))")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        let shot = XCUIScreen.main.screenshot()
+        let line = pixels(in: shot, near: (0x02, 0x88, 0xD1))
+        XCTAssertGreaterThan(line, 150, "the way back's line is not drawn in its colour (\(line) pixels)")
+        keepScreenshot("record-way-back-light")
+        tapCentre(app, "record.nav.exit")
+        XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
+        tapCentre(app, "record.exit.confirm")
+        stopRecording(app)
+    }
+
+    /// W5: Forager closed during a recording; at the next launch the bar says so (RECORD -306, -313).
+    func testW5AfterForagerIsClosedDuringARecording() {
+        inject(place(0))
+        var app = launchFrame()
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
+        startRecording(app)
+        app.terminate()
+        app = launchFrame()
+        let w5 = "Recording stopped when Forager was closed. Your track up to then is in Journal."
+        XCTAssertTrue(waitUntil(20) { element(app, "frame.message.text").exists && label(app, "frame.message.text") == w5 },
+                      "no W5 after the closed recording (bar: \(label(app, "frame.message.text")))")
+        keepScreenshot("record-w5-light")
+        XCTAssertEqual(label(app, "record.record"), "Start recording track", "a recording started by itself at launch")
+        tapCentre(app, "frame.message.dismiss")
+    }
+
+    /// Run alone, after app.yml sets the simulator dark; skipped in the light run.
+    func testRecordScreenshotsInDark() {
+        inject(place(0))
+        let app = launchFrame()
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
+        startRecording(app)
+        tapCentre(app, "record.return")
+        XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
+        keepScreenshot("record-returning-dark")
+        tapCentre(app, "record.nav.exit")
+        XCTAssertTrue(element(app, "record.exit.title").waitForExistence(timeout: 5))
+        keepScreenshot("record-exit-prompt-dark")
+        tapCentre(app, "record.exit.confirm")
+        tapCentre(app, "record.record")
+        XCTAssertTrue(element(app, "record.sheet.stop").waitForExistence(timeout: 5))
+        keepScreenshot("record-stop-sheet-dark")
+        tapCentre(app, "record.sheet.stop")
+        XCTAssertTrue(waitUntil(10) { label(app, "record.record") == "Start recording track" })
+    }
+}

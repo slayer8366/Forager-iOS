@@ -9,7 +9,10 @@ import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
@@ -49,6 +52,9 @@ class RecordScreenController(
     private var startPoint: Pair<String, TrackPoint>? = null
     private var arrivalHold: Job? = null
     private var started = false
+
+    /** Whether the navigation display is up, changing only when that does (the frame's top card follows it). */
+    fun navigationShownFlow(): Flow<Boolean> = state.map { it.navigationShown }.distinctUntilChanged()
 
     /** Begins watching; runs the abandoned-track sweep once and tells W5 if it ended a track. Call once. */
     fun start() {

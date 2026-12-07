@@ -23,7 +23,7 @@ class SharedAbandonedTracksTest {
         try {
             val tracks = rig.repositories.tracks
             tracks.create(Track(id = "left-open", name = null, startedAtEpochMillis = 1_000L, endedAtEpochMillis = null, points = emptyList())).getOrThrow()
-            tracks.appendPoints("left-open", listOf(point(45.0, -122.0, at = 2_000L), point(45.001, -122.0, at = 3_000L))).getOrThrow()
+            tracks.appendPoints("left-open", listOf(point(0.001, 0.001, at = 2_000L), point(0.002, 0.001, at = 3_000L))).getOrThrow()
             tracks.create(Track(id = "this-process", name = null, startedAtEpochMillis = 9_000L, endedAtEpochMillis = null, points = emptyList())).getOrThrow()
 
             val sweep = SharedAbandonedTracks(tracks, rig.returnWatch, processStartedAtEpochMillis = 5_000L)

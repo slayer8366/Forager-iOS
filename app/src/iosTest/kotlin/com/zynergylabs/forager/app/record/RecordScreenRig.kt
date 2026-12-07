@@ -122,10 +122,10 @@ class RecordScreenRig(private val name: String) {
     companion object {
         const val T0 = 1_790_000_000_000L
 
-        /** Fix [i]: 10 s and 0.001 degree north (about 111 m) after fix i - 1, 4 m accuracy: every mode keeps it. */
+        /** Fix [i]: 10 s and 0.001 degree north (about 111 m), near 0,0 (synthetic, RECORD -331) after fix i - 1, 4 m accuracy: every mode keeps it. */
         fun reading(i: Int) = CoreLocationReading(
-            lat = 45.0 + i * 0.001,
-            lng = -122.0,
+            lat = 0.001 + i * 0.001,
+            lng = 0.001,
             altitudeMeters = 100.0,
             horizontalAccuracyMeters = 4.0,
             verticalAccuracyMeters = 3.0,

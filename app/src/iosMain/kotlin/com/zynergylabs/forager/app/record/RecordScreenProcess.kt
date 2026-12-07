@@ -1,0 +1,158 @@
+package com.zynergylabs.forager.app.record
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.zynergylabs.forager.app.alert.IosAlerts
+import com.zynergylabs.forager.app.data.ForagerRepositories
+import com.zynergylabs.forager.app.frame.FrameMessage
+import com.zynergylabs.forager.app.frame.FrameMessageDuration
+import com.zynergylabs.forager.app.frame.FrameSheet
+import com.zynergylabs.forager.app.frame.MapFrameSlots
+import com.zynergylabs.forager.app.frame.MapScreenState
+import com.zynergylabs.forager.app.frame.frameColors
+import com.zynergylabs.forager.app.record.ui.ExitNavigationContent
+import com.zynergylabs.forager.app.record.ui.StopSheetContent
+import com.zynergylabs.forager.app.record.ui.rememberRecordFrameSlots
+import com.zynergylabs.forager.app.recording.IosRecording
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * J's process-level parts on the frame (RECORD -340): made once, at the frame's first build, and kept for the process, as
+ * the frame's own holder is. It opens the database, makes the recording holder (K's watches, the barometer) and the
+ * screen's controller over them, and binds the controller to the frame:
+ *
+ * - J's messages go to the frame's message bar, on the main thread (the frame's rule); a bar about something that stopped
+ *   stays until dismissed, the others take the bar's long time, each with a dismiss.
+ * - The Stop sheet and "Exit navigation?" are shown in the frame's sheet host while the controller asks for them; a sheet
+ *   closed by a swipe or the scrim counts as "Keep" (Android's dismiss of its sheet and dialog does the same).
+ * - During a recording the frame's dot reads the recording's fixes (`IosRecording.fixes`, RECORD -319), the same fixes the
+ *   way back is worked out from; between recordings the frame's own fixes feed it.
+ * - The abandoned-track sweep (W5) uses the launch time the frame's holder carries.
+ */
+internal class RecordScreenProcess(private val frame: MapScreenState) {
+    private val main = MainScope()
+    private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val ready = MutableStateFlow<RecordScreenController?>(null)
+    val controller: StateFlow<RecordScreenController?> get() = ready
+
+    /** Where the slots' taps run: the main thread, where the controller's prompts are raised. */
+    val actions: CoroutineScope get() = main
+
+    init {
+        main.launch {
+            val repositories = ForagerRepositories.open()
+            val holder = IosRecording(repositories)
+            lateinit var made: RecordScreenController
+            made = RecordScreenController(
+                recording = HolderRecordingControl(holder),
+                location = CoreLocationAccess(),
+                notifications = AlertsNotificationAccess(IosAlerts.shared.authorization),
+                abandoned = SharedAbandonedTracks(repositories.tracks, IosAlerts.shared.returnWatch, frame.processStartEpochMillis),
+                messages = MessagePost { item -> main.launch { post(item) { made.onMessageAction(it) } } },
+                flags = UserDefaultsOnceFlags(),
+                settings = IosSettingsOpener,
+                returnWatch = IosAlerts.shared.returnWatch,
+                readTrack = { id -> repositories.tracks.getById(id).getOrNull() },
+                scope = work,
+            )
+            bindSheets(made)
+            bindDot(made, holder)
+            ready.value = made
+            made.start()
+        }
+    }
+
+    private fun post(item: MessageItem, onAction: (MessageAction) -> Unit) {
+        val action = item.action
+        frame.messages.post(
+            FrameMessage(
+                text = item.text,
+                actionLabel = item.buttonLabel,
+                onAction = action?.let { { onAction(it) } },
+                withDismiss = true,
+                duration = if (item.staysUntilDismissed) FrameMessageDuration.UNTIL_DISMISSED else FrameMessageDuration.LONG,
+            ),
+        )
+    }
+
+    /** The two sheets follow the controller's state, on the main thread. */
+    private fun bindSheets(controller: RecordScreenController) {
+        var stopShown: FrameSheet? = null
+        var exitShown: FrameSheet? = null
+        var closing = false
+        fun close(sheet: FrameSheet?) {
+            if (sheet != null && frame.sheet.shown === sheet) {
+                closing = true
+                frame.sheet.dismiss()
+                closing = false
+            }
+        }
+        main.launch {
+            controller.state.collect { s ->
+                if (s.stopSheetShown && stopShown == null) {
+                    val sheet = FrameSheet(onDismissed = { stopShown = null; if (!closing) controller.keepRecording() }) {
+                        StopSheetContent(
+                            frameColors(),
+                            onStop = { main.launch { controller.confirmStop() } },
+                            onKeep = { controller.keepRecording() },
+                        )
+                    }
+                    stopShown = sheet
+                    frame.sheet.show(sheet)
+                } else if (!s.stopSheetShown && stopShown != null) {
+                    val sheet = stopShown
+                    stopShown = null
+                    close(sheet)
+                }
+                if (s.exitPromptShown && exitShown == null) {
+                    val sheet = FrameSheet(onDismissed = { exitShown = null; if (!closing) controller.keepNavigating() }) {
+                        ExitNavigationContent(
+                            frameColors(),
+                            onExit = { controller.confirmExit() },
+                            onKeep = { controller.keepNavigating() },
+                        )
+                    }
+                    exitShown = sheet
+                    frame.sheet.show(sheet)
+                } else if (!s.exitPromptShown && exitShown != null) {
+                    val sheet = exitShown
+                    exitShown = null
+                    close(sheet)
+                }
+            }
+        }
+    }
+
+    /** During a recording the dot reads the recording's fixes; otherwise the frame's own. */
+    private fun bindDot(controller: RecordScreenController, holder: IosRecording) {
+        main.launch {
+            controller.state.map { it.isRecording }.distinctUntilChanged().collect { recording ->
+                frame.usePositionFixes(if (recording) holder.fixes else null)
+            }
+        }
+    }
+
+    companion object {
+        private var process: RecordScreenProcess? = null
+
+        /** The process's one, made at the first call over the frame's one holder. Main thread only. */
+        fun of(frame: MapScreenState): RecordScreenProcess = process ?: RecordScreenProcess(frame).also { process = it }
+    }
+}
+
+/** J's slots for the frame, over the process's controller (RECORD -340). */
+@Composable
+fun recordFrameSlots(frame: MapScreenState): MapFrameSlots {
+    val process = RecordScreenProcess.of(frame)
+    val controller by process.controller.collectAsState()
+    return rememberRecordFrameSlots(controller, process.actions)
+}
