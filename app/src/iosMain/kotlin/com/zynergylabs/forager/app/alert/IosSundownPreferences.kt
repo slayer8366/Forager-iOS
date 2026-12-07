@@ -15,7 +15,8 @@ class IosSundownPreferences(
 ) : SundownPreferencesRepository {
 
     override suspend fun getDarknessMarginMinutes(): Result<Int> = runCatching {
-        if (defaults.objectForKey(MARGIN_KEY) == null) DEFAULT_DARKNESS_MARGIN_MINUTES else defaults.integerForKey(MARGIN_KEY).toInt()
+        // PLANT (RECORD -352): the default margin taken as hours, counted in minutes.
+        if (defaults.objectForKey(MARGIN_KEY) == null) DEFAULT_DARKNESS_MARGIN_MINUTES * 60 else defaults.integerForKey(MARGIN_KEY).toInt()
     }
 
     override suspend fun setDarknessMarginMinutes(minutes: Int): Result<Unit> = runCatching { defaults.setInteger(minutes.toLong(), MARGIN_KEY) }
