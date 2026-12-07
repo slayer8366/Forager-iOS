@@ -62,6 +62,7 @@ on:
       # RECORD -322: the privacy manifest's checker.
       - 'tools/privacy-manifest-check.py'
       - 'tools/network-tripwire.py'
+      - 'tools/clocation-guard.py'
       # RECORD -313: the map frame's UI test result reader.
       - 'tools/xcresult-tests.py'
 
@@ -90,6 +91,19 @@ jobs:
         run: |
           python3 --version
           python3 -I tools/png-region-test.py
+      # RECORD -337, -345 (the review's S2): the adapter stores CLLocation.ellipsoidalAltitude, which no Apple initializer
+      # sets, so a CLLocation built by the app would store 0.0 as a height. Fails if app/src/iosMain builds one. Its
+      # controls: the self-test's made-up files, and the real tree copied with one built CLLocation planted, refused.
+      - name: No CLLocation built in the app's code, with controls (RECORD -337, the review's S2, gating)
+        run: |
+          python3 -I tools/clocation-guard.py --self-test
+          python3 -I tools/clocation-guard.py app/src/iosMain
+          C=$(mktemp -d)
+          cp -R app/src/iosMain "$C/iosMain"
+          F=$(find "$C/iosMain" -name CoreLocationReading.kt)
+          echo 'private val planted = CLLocation(latitude = 0.0, longitude = 0.0)' >> "$F"
+          if python3 -I tools/clocation-guard.py "$C/iosMain"; then echo "FAIL: the control (a CLLocation planted in a copy of the tree) passed"; exit 1; fi
+          echo "OK: the control (a CLLocation planted in a copy of the tree) was refused"
 
   # Both iOS klibs of :app on Linux, as brouter.yml's jvm job checks the engine's: no link here.
   app-klibs:
