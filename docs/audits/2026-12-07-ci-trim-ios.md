@@ -255,3 +255,46 @@ evidence, the full run replaces them) and the positive control's three dispatche
 Per typical feature push, the same 91 heads re-read: app now costs 24.3 macOS minutes when it runs (app-framework and
 app-bundle), so mean **44.7** (median 24.3), less up to about 9.7 from cancelled superseded runs: about **35 to 45**, against
 103.4 before. Per merged branch, the full run (150.8) is unchanged; per docs-only push to `app`, nothing.
+
+## Part 4. The review's fixes (RECORD -349)
+
+The review: `docs/audits/2026-12-07-ci-trim-ios-review.md` on `review-ci-trim` (nothing blocking; S1, S2 should-fix; N1 to
+N7 notes). The owner, verbatim (RECORD -349): **"Wait and give the verdict (Recommended)"**. Built in `6e2138c`:
+
+- **S1, the verdict.** `full.yml` no longer goes green on dispatching. After finding the three runs it runs
+  `tools/full-verdict.py`, which polls them every minute and passes only if each is on the dispatched commit, concluded
+  `success`, and every job in it concluded `success`; a `skipped`, `cancelled` or `failure` job fails it as soon as that job
+  completes, without waiting for the rest. Then, for a dispatch on a branch, it fetches `app` again and fails if the head no
+  longer contains `app`'s head (`app` moved). The job's timeout is 360 minutes, a hosted runner's limit; a run still queued
+  then is red, never green. So `full` green is the merge condition by itself.
+- **S2, the push-to-`app` count.** The "did the push start it" query now asks for push runs on `branch=app` at the commit, and
+  counts only runs not `cancelled`, `failure` or `startup_failure`; it takes the latest such run's ID, and the verdict waits
+  on it as on a dispatch. A cancelled, failed or refused push run is replaced by a dispatch.
+- **N2, the concurrency markers.** The exemption reads every commit message of the push
+  (`join(github.event.commits.*.message, ' | ')`) as well as the head commit's, and the markers are now `predicted red`,
+  `predicted-red`, `plant`, `test-first`, `test first`, `red-first`, `red first` and `[keep-run]`.
+- `tools/full-verdict.py` is read only by `full.yml`, so brouter.yml ignores it as it ignores `full.yml`.
+- The report's "see 3.2" slip (3.1, the full-run row) is replaced by that run's IDs and state.
+Not changed: N1 (the oldest-first pick of a dispatched run; the SHA check still holds, and the verdict then reads the run it
+names), N3 to N7 (notes, no change asked).
+
+Local checks of `tools/full-verdict.py --once` against existing runs: app 47798826443 and shared 47798830797 on `e266aec`,
+exit 0, "every job success"; app 47798351156 (a feature push, jobs cancelled and skipped) exit 1; app 47798826443 against
+another commit, exit 1 ("is on e266aec…, not b31b44b…"); a failed app run, exit 1 ("job app-ui concluded failure"); brouter
+47798836582 while queued, exit 3 ("queued, 3 of 4 jobs done").
+
+### 4.1 The controls
+
+| Control | Predicted | Seen |
+|---|---|---|
+| A failed job: `ci-trim-red-plant` at `0ee0f84`, `tools/png-region-test.py` exits 1 before any case; `full.yml` dispatched on it | `full` red on png-region's failure, without waiting for the macOS jobs | `full` 47820163851 failure: "FAIL: app run 47820209320: job png-region concluded failure", shared and brouter still queued. As predicted |
+| A skipped job: `ci-trim-skip-plant` at `8e19014`, app.yml's png-region given `if: github.event_name == 'push'`; `full.yml` dispatched on it | `full` red on the skipped job | `full` 47820168230 failure: "FAIL: app run 47820196749: job png-region concluded skipped". As predicted |
+| S2: `ci-trim-s2-stage` at `b586b20` names `ci-trim-s2-plant` in `full.yml`'s push trigger (pushed under the stage's name); `ci-trim-s2-plant` at `e6258b4` changes a comment in `tools/png-region-test.py`, and its app push run 47820355893 is cancelled by hand within ten seconds | `full` does not count the cancelled run and dispatches app (and shared and brouter, which the push did not start) | `full` 47820355717: "app.yml: dispatched on ci-trim-s2-plant", then shared and brouter; runs 47820570688, 47820575763, 47820580017 on `e6258b4`. I then cancelled those three, and the verdict failed on the cancelled jobs ("job app-ui concluded cancelled"), as a cancelled run must |
+| N2: `ci-trim-conc2`, one push of `9b45dc7` (message holds "red first") then `74aefc0` (unmarked, the push's last), then two unmarked pushes `0287968` and `2180f32` | the first push's run is not cancelled by either later push (the marker is on a commit that is not the last); the third push's run is cancelled by the fourth | run 47820408867 (`74aefc0`) still queued after both later pushes; run 47820444257 (`0287968`) cancelled when 47820470387 (`2180f32`) started. As predicted |
+| The full run on this branch's head | green: every run on the head, every job `success`, `app` not moved | the run ID is in the hand-back (this file is part of the head it runs on) |
+
+Cancelled by hand, my own runs only: the push runs of `6e2138c` (47819991298, 47819991359, 47819991437) and of the plants
+(47820142425, 47820146982, 47820147061), the plants' dispatched runs once their verdict was in (47820196749, 47820201557,
+47820207297, 47820209320, 47820214094, 47820218448), the S2 plant's (above), the N2 runs 47820408867 and 47820470387, the
+superseded full-run brouter 47798836582 on `e266aec`, and the full run dispatched on `6e2138c` (`full` 47820061655, app
+47820082899, shared 47820086818, brouter 47820090475), replaced by the run on the head that carries this part.
