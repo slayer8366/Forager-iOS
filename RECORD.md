@@ -10093,3 +10093,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-07, verbatim choice:** flaky tests: **"Fix each race, keep strictness (Recommended)"** (rejected: "Auto-retry once", "Leave them").
 **Dispatch:** `docs/dispatches/2026-12-07-flaky-tests-ios.md`.
 **Notes:** Written by the planner session by hand. Next free ID -353.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-353
+**Timestamp:** 2026-12-07T18:56:47Z
+**Continues:** 2026-10-28-349
+**Title:** The CI trim waits for one clean final check
+**Seen by the planner:** `ci-trim` 19f508f's first full check (`full` 47821663963) red only because app-bundle was cancelled (not acquired by a runner; GitHub cited macOS arm64 capacity); re-dispatched as `full` 47859609021 at 15:53Z: brouter 47859656506 green, app 47859643073 and shared 47859649664 still queued at 18:55Z; 31 iOS runs queued. `app-ellipsoid-height`'s app-framework cancelled again for no runner; rerun.
+**The owner's words, 2026-12-07, verbatim choice:** **"Wait for one clean check"** (merge only when a single final check is all green; rejected: "Merge on combined evidence").
+**Notes:** Written by the planner session by hand. Next free ID -354.
