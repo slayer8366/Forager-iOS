@@ -37,7 +37,8 @@ on:
     # (RECORD -320, -322).
     # app-step2-alerts and its plant added for step 2's alerts (RECORD -326, dispatch 2026-12-05-step2-alerts-ios).
     # app-map-frame and its planted control app-map-frame-plant added for the map screen's frame (RECORD -313).
-    # app-night-mode and its planted control app-night-mode-plant added for Night Mode (RECORD -331, -336).
+    # app-night-mode and its planted control app-night-mode-plant added for Night Mode (RECORD -331, -336); this line also
+    # its final head's touch, with brouter.yml's, so all three workflows run on one commit.
     branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant, app-map-frame, app-map-frame-plant, app-night-mode, app-night-mode-plant]
     paths:
       - 'app/**'
