@@ -217,3 +217,43 @@ practice); a real recording killed by iOS (W5's track ended before the list show
   journal entries in the first release, so the copy step has nothing to copy; but backup "both ways" (-245) makes a restored
   database with entries possible later. (a) Port the detach-then-delete here now and leave the copy to when entries come; or
   (b) a Forager piece moving the use case and its repository into `:shared` first.
+
+## 10. After the answers (RECORD -348): what is built now, what waits, the tests and the plant
+
+**The answers applied.** The segmented control "Tracks | Offline maps"; the Offline maps part's empty line "No offline maps
+yet. Download an area from the map to use it without signal."; the small map anyway, on the frame's base style; units by the
+iPhone's region ("Metric" kilometres, "U.S." and "U.K." miles, the two systems Android has); "Couldn't open sharing. Try
+again." for a share sheet that could not open; the coarse-fix note "N more not shown (coarse fixes)" and "No usable points —
+all N fixes were too coarse to keep."; `FrameMessage.onEnded` (frame f19d174, merged here) ends a pending delete; one
+process-wide holder for the database and the sweep (`data/ForagerDatabaseHolder.kt`), which J moves onto.
+
+**Built now** (`app/src/commonMain/.../journal/`, `app/src/iosMain/.../journal/`, the holder): the page and its two parts;
+the rows (drawing, title, second line, Share where offered); the swipe with Delete and the Undo bar; the long-press menu; the
+sheet at two heights with the small map, the tiles, the profile, the fields, the fold; the rename prompt; the share's order and
+the file's removal; the holder. `MainViewController()` fills the Journal slot after the frame is made (one call).
+
+**Waiting on Forager's pins, behind `JournalActions`:** delete (Forager -2314 moves delete-track into `:shared`), rename
+(`TrackRepository.rename`, Forager's rows/rename branch), the GPX writer (Forager -2314). Until each lands, the app offers that
+action nowhere: no Share button, no menu, no swipe (field rule: an action that cannot work is not shown). Test mode
+(`journal-test`) gives each a stand-in so the screens and their order are tested now: delete by the repository's `delete`
+alone, rename by one SQL update, a file of test text.
+
+**Two things the code does that no ruling names, recorded:** until a read of the list has succeeded nothing is listed, and no
+empty line shows (Android starts from an empty list and would show "No recorded tracks yet." over a failed read; a failed read
+is logged here, as Android logs it); "Waypoints on this track" is not drawn (the iPhone's recording drops none).
+
+**Tests, red first.** T commits the Kotlin tests (`JournalTextsTest`, `JournalStateTest`, `TrackDrawingTest`,
+`ForagerDatabaseHolderTest`), the UI tests (`JournalUITests`, eleven, one of them the dark pass's) and their gate lines in
+`app.yml`, with no Journal code. Predicted red at T: app-framework's simulator tests fail to compile (unresolved `journal`
+names and `ForagerDatabaseHolder`); app-ui's Journal tests fail, finding no `journal.probe`; every other gate as before.
+
+**The plant** (`app-journal-plant`, from C): the pending delete written at once, the bar's Undo doing nothing. Predicted red:
+`JournalStateTest.aDeleteHidesTheRowAndPostsTrackDeletedWithUndoForTheLongTime`, `undoBringsTheRowBackAndWritesNothing`,
+`aSecondDeleteEndsTheFirstsBarWhichWritesTheFirst`, and the UI test `testASwipeRevealsDeleteAndUndoBringsTheRowBack`;
+nothing else (`theBarsEndWritesTheDelete`, `aFailedWriteBringsTheRowBackWithTheLine` and the full-swipe UI test stay green:
+a delete written early still ends written, and a failure still restores the row).
+
+**Local evidence before CI** (not a gate): `:app:compileKotlinIosSimulatorArm64`, `:app:compileKotlinIosArm64` and
+`:app:compileTestKotlinIosSimulatorArm64` compile on Linux (Kotlin/Native's cross-compilation of klibs; the test task's
+MapLibre strip step skipped there, since Linux's `ranlib` cannot write the Apple archive). `oneDecimal` matched Java's
+`String.format(Locale.US, "%.1f", x)` on 400,015 values, ties included, Kotlin/Native on Linux against OpenJDK 21.
