@@ -36,7 +36,7 @@ on:
     # app-privacy-manifest and its planted control app-privacy-manifest-plant added for iOS's SQLite and the privacy manifest
     # (RECORD -320, -322).
     # app-step2-alerts and its plant added for step 2's alerts (RECORD -326, dispatch 2026-12-05-step2-alerts-ios).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant]
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant, app-ellipsoid-height, app-ellipsoid-height-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -372,7 +372,8 @@ jobs:
             com.zynergylabs.forager.app.alert.IosStep2LaunchTest \
             com.zynergylabs.forager.app.alert.IosPickATimeTest \
             com.zynergylabs.forager.app.alert.IosSundownPreferencesTest \
-            com.zynergylabs.forager.app.recording.IosRecordingStep2Test
+            com.zynergylabs.forager.app.recording.IosRecordingStep2Test \
+            com.zynergylabs.forager.app.location.EllipsoidHeightTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
@@ -414,6 +415,11 @@ jobs:
       - name: Recorded, not gating - the holder's FILES lines (H)
         if: ${{ !cancelled() }}
         run: grep -h -o 'FILES [a-zA-Z0-9]* [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.data.ForagerRepositoriesTest.xml || echo "no FILES line"
+      # RECORD -337 (docs/audits/2026-12-06-ellipsoid-height-ios.md, section 3): what an initializer-built CLLocation reports
+      # for ellipsoidalAltitude on the simulator. The gate is EllipsoidHeightTest's assertions; this step only prints.
+      - name: Recorded, not gating - the simulator's ellipsoidalAltitude of an initializer-built CLLocation (RECORD -337)
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'ELLIPSOID [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.location.EllipsoidHeightTest.xml || echo "no ELLIPSOID line"
       # I (RECORD -310): the recording holder's RECORDING lines: what was stored before and after the stop, the end, the halt.
       - name: Recorded, not gating - the recording holder's RECORDING lines (I)
         if: ${{ !cancelled() }}
