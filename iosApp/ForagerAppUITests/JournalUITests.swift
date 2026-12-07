@@ -53,10 +53,11 @@ final class JournalUITests: XCTestCase {
         point(app, f.minX + 80, f.midY).press(forDuration: 1.0)
     }
 
-    /// A tap on the page's title area, outside every row and the menu.
+    /// A tap on the page's title area, outside every row and the menu. From the window's frame, not the probe: while the
+    /// menu (a focusable popup) is open, the frame's probe is not in the accessibility tree.
     private func tapAbovePage(_ app: XCUIApplication) {
-        let safe = safeRect(app)
-        tap(app, at: CGPoint(x: safe.minX + 40, y: safe.minY + 24))
+        let window = app.windows.firstMatch.frame
+        tap(app, at: CGPoint(x: window.minX + 40, y: window.minY + 100))
     }
 
     private func closeShareSheet(_ app: XCUIApplication) {
@@ -208,12 +209,15 @@ final class JournalUITests: XCTestCase {
 
     func testAPartialFileSaysSoInTheBarAroundTheShareSheet() {
         let app = openJournal([JournalLaunch.partial])
+        let partial = "Couldn't add the full GPS record. This file has the track only. Share again to retry."
         tapCentre(app, "journal.track.\(JournalLaunch.longWalk).share")
-        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        // The line is posted before the share sheet opens and lasts 10 s: seen at once, or after the sheet is cancelled.
+        var seen = waitUntil(3) { element(app, "frame.message.text").exists && element(app, "frame.message.text").label == partial }
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
         closeShareSheet(app)
         XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" })
-        XCTAssertEqual(element(app, "frame.message.text").label,
-                       "Couldn't add the full GPS record. This file has the track only. Share again to retry.")
+        if !seen { seen = element(app, "frame.message.text").exists && element(app, "frame.message.text").label == partial }
+        XCTAssertTrue(seen, "the partial-file line was not shown")
     }
 
     func testAFileThatCannotBeWrittenSaysSoAndNoShareSheetOpens() {
