@@ -38,7 +38,7 @@ on:
     # app-step2-alerts and its plant added for step 2's alerts (RECORD -326, dispatch 2026-12-05-step2-alerts-ios).
     # app-map-frame and its planted control app-map-frame-plant added for the map screen's frame (RECORD -313).
     # ci-flaky and its planted control ci-flaky-plant added for the three flaky tests (RECORD -352).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant, app-map-frame, app-map-frame-plant, ci-flaky, ci-flaky-plant]
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant, app-map-frame, app-map-frame-plant, ci-flaky, ci-flaky-plant, ci-flaky-repeat]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -164,7 +164,7 @@ jobs:
   # The framework link, which runs only on macOS. The listing step after it is the check.
   app-framework:
     runs-on: macos-26 # arm64; not macos-latest, which moves
-    timeout-minutes: 45
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -448,6 +448,25 @@ jobs:
       - name: Recorded, not gating - step 2's STEP2 lines
         if: ${{ !cancelled() }}
         run: cat app/build/test-results/iosSimulatorArm64Test/TEST-*.xml | grep -h -o 'STEP2 [^&<]*' || echo "no STEP2 line"
+      # REPEAT BRANCH ONLY (RECORD -352): IosRecordingTest and FrameClusterLongPressTest 20 more times, each a fresh run.
+      - name: REPEAT - IosRecordingTest and FrameClusterLongPressTest, 20 runs (gating)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 60
+        run: |
+          fail=0
+          mkdir -p build/repeat
+          for rep in $(seq 1 20); do
+            rc=0
+            ./gradlew --console=plain :app:iosSimulatorArm64Test --rerun \
+              --tests 'com.zynergylabs.forager.app.recording.IosRecordingTest' \
+              --tests 'com.zynergylabs.forager.app.frame.FrameClusterLongPressTest' > build/repeat/run-$rep.log 2>&1 || rc=$?
+            r=$(grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*" timestamp="[^"]*"' \
+              app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.recording.IosRecordingTest.xml \
+              app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.frame.FrameClusterLongPressTest.xml | tr '\n' ' ' || true)
+            echo "REPEAT framework $rep: gradle exit $rc; $r"
+            [ "$rc" = 0 ] || { fail=1; tail -n 40 build/repeat/run-$rep.log; }
+          done
+          exit "$fail"
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |
@@ -481,6 +500,8 @@ jobs:
   # every undefined _sqlite3_ name exported by the device SDK's libsqlite3.tbd. Not an archive, not signed: "built for
   # devices on a macOS runner", never run.
   app-release-device:
+    # REPEAT BRANCH ONLY (RECORD -352): not run here, to spare a macOS runner.
+    if: ${{ github.ref_name != 'ci-flaky-repeat' }}
     runs-on: macos-26 # arm64; not macos-latest, which moves
     timeout-minutes: 75
     steps:
@@ -609,7 +630,7 @@ jobs:
             build/xcodebuild-release.log
   app-bundle:
     runs-on: macos-26 # arm64; not macos-latest, which moves
-    timeout-minutes: 45
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -1192,34 +1213,42 @@ jobs:
       # (probe A's waypoints) at 1.4 m/s, one update a second; 30 s with the app in front, then Settings opened over it and
       # 180 s in the background. The background part is not evidence for the background flag (the review's S3, RECORD
       # -284): the simulator does not suspend a backgrounded app, so the same output would come with the flag off.
-      - name: A simctl route through the wrapper, foreground then background (G)
+      - name: REPEAT - the simctl route and its check, 5 runs (G, gating)
         if: ${{ !cancelled() && env.UDID != '' }}
-        timeout-minutes: 8
+        timeout-minutes: 40
         run: |
-          ID=com.zynergylabs.forager.ios.dev
-          OUT="$PWD/build/g/route-stdout.txt"
-          ERR="$PWD/build/g/route-stderr.txt"
-          mkdir -p build/g
-          set -x
-          xcrun simctl privacy "$UDID" grant location "$ID"
-          xcrun simctl location "$UDID" set 40.7800,-73.9680
-          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" g-location
-          set +x
-          for i in $(seq 1 60); do grep -q '^G: launched' "$OUT" 2>/dev/null && break; sleep 1; done
-          sleep 5
-          set -x
-          xcrun simctl location "$UDID" start --speed=1.4 --interval=1 \
-            40.7800,-73.9680 40.7825,-73.9660 40.7835,-73.9640 40.7815,-73.9625 40.7795,-73.9650 40.7800,-73.9680
-          sleep 30
-          python3 -c 'import time;print(f"BACKGROUND at {time.time()*1000:.0f} ms")' | tee build/g/marks.txt
-          xcrun simctl launch "$UDID" com.apple.Preferences
-          sleep 180
-          python3 -c 'import time;print(f"END at {time.time()*1000:.0f} ms")' | tee -a build/g/marks.txt
-          echo "NOTE: the background fixes below are not evidence for the background flag: the simulator does not suspend a backgrounded app"
-          xcrun simctl location "$UDID" clear
-          set +x
-          echo "--- app stdout"; cat "$OUT" 2>/dev/null || echo "(no stdout file)"
-          echo "--- app stderr"; cat "$ERR" 2>/dev/null || echo "(no stderr file)"
+          fail=0
+          for rep in 1 2 3 4 5; do
+            ID=com.zynergylabs.forager.ios.dev
+            OUT="$PWD/build/g/route-stdout-$rep.txt"
+            ERR="$PWD/build/g/route-stderr-$rep.txt"
+            mkdir -p build/g
+            set -x
+            xcrun simctl privacy "$UDID" grant location "$ID"
+            xcrun simctl location "$UDID" set 40.7800,-73.9680
+            xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" g-location
+            set +x
+            for i in $(seq 1 60); do grep -q '^G: launched' "$OUT" 2>/dev/null && break; sleep 1; done
+            sleep 5
+            set -x
+            xcrun simctl location "$UDID" start --speed=1.4 --interval=1 \
+              40.7800,-73.9680 40.7825,-73.9660 40.7835,-73.9640 40.7815,-73.9625 40.7795,-73.9650 40.7800,-73.9680
+            sleep 30
+            python3 -c 'import time;print(f"BACKGROUND at {time.time()*1000:.0f} ms")' | tee -a build/g/marks.txt
+            xcrun simctl launch "$UDID" com.apple.Preferences
+            sleep 180
+            python3 -c 'import time;print(f"END at {time.time()*1000:.0f} ms")' | tee -a build/g/marks.txt
+            echo "NOTE: the background fixes below are not evidence for the background flag: the simulator does not suspend a backgrounded app"
+            xcrun simctl location "$UDID" clear
+            set +x
+            rc=0
+            python3 -I tools/g-location-check.py route "$OUT" --min-background-span-s 150 --max-background-gap-s 10 > build/g/check-$rep.txt || rc=$?
+            echo "REPEAT G $rep: exit $rc"; grep -E "^FAIL|^updates|equal to some wrapper|^fixes" build/g/check-$rep.txt || true
+            [ "$rc" = 0 ] || fail=1
+            xcrun simctl terminate "$UDID" com.apple.Preferences || true
+          done
+          cp build/g/route-stdout-5.txt build/g/route-stdout.txt
+          exit "$fail"
       - name: Gating - fixes and the shared tracker's updates in order, in front and in the background for 150 s or more, no denial or failure (G)
         if: ${{ !cancelled() && env.UDID != '' }}
         run: python3 -I tools/g-location-check.py route build/g/route-stdout.txt --min-background-span-s 150 --max-background-gap-s 10
@@ -1341,7 +1370,7 @@ jobs:
   # Light and dark are two passes (RECORD -319's head): see their steps.
   app-ui:
     runs-on: macos-26 # arm64; not macos-latest, which moves
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -1451,6 +1480,22 @@ jobs:
             MapFrameClusterUITests/testResetToNorthTurnsTheMapBackToNorth \
             MapFramePositionUITests/testTheDotFollowsAnInjectedLocation \
             MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome
+      # REPEAT BRANCH ONLY (RECORD -352): every test with a cluster long-press drag, 10 iterations each.
+      - name: REPEAT - the cluster's long-press drag tests, 10 iterations (gating)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 60
+        run: |
+          set -o pipefail
+          xcrun simctl ui "$UDID" appearance light
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/repeat.xcresult \
+            -only-testing:ForagerAppUITests/MapFrameClusterUITests/testALongPressDragMovesTheClusterDownAndPastNinetySixPointsToTheLeft \
+            -only-testing:ForagerAppUITests/MapFrameClusterUITests/testADragStopsAtTheStripAndAtTheTabBar \
+            -only-testing:ForagerAppUITests/MapFrameClusterUITests/testTheSideAndHeightAreKeptAcrossARelaunch \
+            -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testFullscreenHidesTheTabBarAndTheClusterStaysAboveTheHomeIndicator \
+            -test-iterations 10 -retry-tests-on-failure NO \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/repeat.log
+          grep -E "^Test Case .*(passed|failed)" build/ui/repeat.log | sed -E 's/.*\[ForagerAppUITests\.([A-Za-z]+) ([A-Za-z]+)\]. (passed|failed).*/\1 \2 \3/' | sort | uniq -c || true
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}
         run: |
