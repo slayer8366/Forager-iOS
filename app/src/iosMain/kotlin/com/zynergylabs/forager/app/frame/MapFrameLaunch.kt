@@ -71,7 +71,7 @@ internal fun frameProcess(arguments: List<String>, processStartEpochMillis: Long
  */
 fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Long): UIViewController {
     val p = frameProcess(arguments, processStartEpochMillis)
-    return ComposeUIViewController { MapFrame(p.state, MapFrameSlots(), p.platform, p.probe) }
+    return ComposeUIViewController { MapFrame(p.state, MapFrameSlots(), p.platform, p.probe) } // T: no Night Mode
 }
 
 /** Wall-clock milliseconds now. */

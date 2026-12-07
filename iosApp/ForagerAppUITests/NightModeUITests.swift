@@ -1,0 +1,189 @@
+// Night Mode on iOS (dispatch 2026-12-06-night-mode-ios; pre-build docs/audits/2026-12-06-night-mode-ios.md, section 6,
+// tests 4 to 7; the owner, RECORD -336: "Tools > Settings", "Android's words, checkmarks"). Every touch is at screen
+// coordinates. The simulator's appearance is set by app.yml with simctl: the light pass runs every test here but the dark
+// one, the dark pass runs the dark one alone. Simulator-checked only.
+import XCTest
+
+final class NightModeUITests: XCTestCase {
+    static let reset = "night-mode-reset"
+
+    /// Android's page colours (FrameTheme.kt's `page`): light FAF8F3, dark 1B1B1B.
+    static let lightPage: (Int, Int, Int) = (0xFA, 0xF8, 0xF3)
+    static let darkPage: (Int, Int, Int) = (0x1B, 0x1B, 0x1B)
+
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Leaves no stored choice behind for any later test: a launch that forgets it.
+    override func tearDown() {
+        let app = XCUIApplication()
+        app.launchArguments = [FrameLaunch.frame, FrameLaunch.probe, Self.reset]
+        app.launch()
+        _ = element(app, "night.probe").waitForExistence(timeout: 30)
+        app.terminate()
+    }
+
+    private func launch(reset: Bool) -> XCUIApplication {
+        let app = launchFrame(reset ? [Self.reset] : [])
+        XCTAssertTrue(element(app, "night.probe").waitForExistence(timeout: 30), "no night.probe")
+        return app
+    }
+
+    private func night(_ app: XCUIApplication) -> [String: String] {
+        var out: [String: String] = [:]
+        for pair in element(app, "night.probe").label.split(separator: ";") {
+            let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            if kv.count == 2 { out[kv[0]] = kv[1] }
+        }
+        return out
+    }
+
+    /// Waits until the frame draws [dark] and every window's resolved style is UIKit's [dark] one.
+    private func assertLook(_ app: XCUIApplication, dark: Bool, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        let style = dark ? "UIUserInterfaceStyleDark/" : "UIUserInterfaceStyleLight/"
+        let ok = waitUntil(5) {
+            let windows = (night(app)["window"] ?? "").split(separator: ",")
+            return probe(app)["dark"] == (dark ? "1" : "0") && !windows.isEmpty && windows.allSatisfy { $0.hasPrefix(style) }
+        }
+        XCTAssertTrue(ok, "\(what): expected \(dark ? "dark" : "light"); frame dark=\(probe(app)["dark"] ?? "?"), night probe \(element(app, "night.probe").label)", file: file, line: line)
+    }
+
+    private func openSettings(_ app: XCUIApplication) {
+        tapCentre(app, "frame.tab.tools")
+        XCTAssertTrue(element(app, "frame.page.tools").waitForExistence(timeout: 5), "no Tools page")
+        tapCentre(app, "tools.settings")
+        XCTAssertTrue(element(app, "settings.page").waitForExistence(timeout: 5), "Settings did not open")
+        // The push has settled when the page's left edge is the window's.
+        XCTAssertTrue(waitUntil(3) { abs(element(app, "settings.page").frame.minX - app.windows.firstMatch.frame.minX) < 1 },
+                      "the Settings page did not settle in place: \(element(app, "settings.page").frame)")
+    }
+
+    private func row(_ app: XCUIApplication, _ mode: String) -> XCUIElement { element(app, "settings.night.\(mode)") }
+
+    private func assertSelected(_ app: XCUIApplication, _ mode: String, file: StaticString = #filePath, line: UInt = #line) {
+        let ok = waitUntil(3) { ["light", "dark", "system_default"].allSatisfy { row(app, $0).isSelected == ($0 == mode) } }
+        XCTAssertTrue(ok, "only \(mode) should be selected: " +
+                      ["light", "dark", "system_default"].map { "\($0)=\(row(app, $0).isSelected)" }.joined(separator: " "),
+                      file: file, line: line)
+    }
+
+    /// The colour drawn at a point of the page's empty area below its rows, read from a screenshot.
+    private func pagePixel(_ app: XCUIApplication) -> (Int, Int, Int)? {
+        let window = app.windows.firstMatch.frame
+        let p = CGPoint(x: window.midX, y: window.minY + window.height * 0.68)
+        let shot = XCUIScreen.main.screenshot()
+        guard let cg = shot.image.cgImage else { return nil }
+        let scale = CGFloat(cg.width) / shot.image.size.width
+        var data = [UInt8](repeating: 0, count: 4)
+        let drawn: Bool = data.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(cg, in: CGRect(x: -p.x * scale, y: -(CGFloat(cg.height) - p.y * scale - 1), width: CGFloat(cg.width), height: CGFloat(cg.height)))
+            return true
+        }
+        return drawn ? (Int(data[0]), Int(data[1]), Int(data[2])) : nil
+    }
+
+    private func assertPage(_ app: XCUIApplication, _ want: (Int, Int, Int), _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        var got: (Int, Int, Int)? = nil
+        let ok = waitUntil(3) {
+            got = pagePixel(app)
+            guard let g = got else { return false }
+            return abs(g.0 - want.0) <= 6 && abs(g.1 - want.1) <= 6 && abs(g.2 - want.2) <= 6
+        }
+        XCTAssertTrue(ok, "\(what): the page drew \(String(describing: got)), expected \(want)", file: file, line: line)
+    }
+
+    func testSystemDefaultIsTheDefaultAndFollowsTheLightAppearance() {
+        let app = launch(reset: true)
+        XCTAssertEqual(night(app)["mode"], "SYSTEM_DEFAULT")
+        assertLook(app, dark: false, "System Default in a light appearance")
+        openSettings(app)
+        assertSelected(app, "system_default")
+        assertPage(app, Self.lightPage, "System Default in a light appearance")
+        keepScreenshot("night-settings-system-light")
+    }
+
+    func testDarkChosenInALightAppearanceIsShownAndKeptAcrossARelaunch() {
+        var app = launch(reset: true)
+        openSettings(app)
+        tapCentre(app, "settings.night.dark")
+        assertSelected(app, "dark")
+        assertLook(app, dark: true, "Dark chosen")
+        assertPage(app, Self.darkPage, "Dark chosen")
+        keepScreenshot("night-settings-dark-in-light")
+        tapCentre(app, "frame.tab.maps")
+        assertLook(app, dark: true, "Dark on the map")
+        keepScreenshot("night-map-dark-in-light")
+        app.terminate()
+        app = launch(reset: false)
+        XCTAssertEqual(night(app)["mode"], "DARK", "the choice was not kept across a relaunch")
+        assertLook(app, dark: true, "Dark after a relaunch")
+        openSettings(app)
+        assertSelected(app, "dark")
+        assertPage(app, Self.darkPage, "Dark after a relaunch")
+    }
+
+    func testEveryRowSelectsAtEachPointOfItsBounds() {
+        let app = launch(reset: true)
+        openSettings(app)
+        let window = app.windows.firstMatch.frame
+        // Each row from another, so every touch is a change.
+        for (mode, from) in [("light", "dark"), ("dark", "light"), ("system_default", "light")] {
+            for p in samplePoints(row(app, mode).frame, window: window) {
+                tapCentre(app, "settings.night.\(from)")
+                assertSelected(app, from)
+                tap(app, at: p)
+                assertSelected(app, mode)
+            }
+        }
+    }
+
+    func testTheBackButtonAndTheEdgeSwipeReturnToToolsAndATabChangeKeepsSettings() {
+        let app = launch(reset: true)
+        openSettings(app)
+        tapCentre(app, "settings.back")
+        XCTAssertTrue(waitUntil(3) { !element(app, "settings.page").exists }, "the back button left Settings up")
+        XCTAssertTrue(element(app, "tools.settings").waitForExistence(timeout: 3))
+
+        openSettings(app)
+        let window = app.windows.firstMatch.frame
+        let y = window.minY + window.height * 0.6
+        point(app, window.minX + 2, y).press(forDuration: 0.05, thenDragTo: point(app, window.minX + window.width * 0.7, y))
+        XCTAssertTrue(waitUntil(3) { !element(app, "settings.page").exists }, "a swipe from the left edge left Settings up")
+
+        // A short slow drag from the edge springs back.
+        openSettings(app)
+        point(app, window.minX + 2, y).press(forDuration: 0.05, thenDragTo: point(app, window.minX + 40, y), withVelocity: 40, thenHoldForDuration: 0.3)
+        XCTAssertTrue(waitUntil(2) { abs(element(app, "settings.page").frame.minX - window.minX) < 1 }, "a short slow drag did not spring back")
+        XCTAssertTrue(element(app, "settings.page").exists, "a short slow drag closed Settings")
+
+        tapCentre(app, "frame.tab.maps")
+        tapCentre(app, "frame.tab.tools")
+        XCTAssertTrue(element(app, "settings.page").waitForExistence(timeout: 3), "a tab change closed Settings")
+    }
+
+    /// Run alone, after app.yml sets the simulator dark; skipped in the light pass.
+    func testNightModeInADarkAppearance() {
+        let app = launch(reset: true)
+        assertLook(app, dark: true, "System Default in a dark appearance")
+        openSettings(app)
+        assertSelected(app, "system_default")
+        assertPage(app, Self.darkPage, "System Default in a dark appearance")
+        keepScreenshot("night-settings-system-dark")
+        tapCentre(app, "settings.night.light")
+        assertSelected(app, "light")
+        assertLook(app, dark: false, "Light chosen in a dark appearance")
+        assertPage(app, Self.lightPage, "Light chosen in a dark appearance")
+        keepScreenshot("night-settings-light-in-dark")
+        tapCentre(app, "frame.tab.maps")
+        keepScreenshot("night-map-light-in-dark")
+        tapCentre(app, "frame.tab.tools")
+        tapCentre(app, "settings.night.system_default")
+        assertLook(app, dark: true, "System Default again in a dark appearance")
+        assertPage(app, Self.darkPage, "System Default again")
+    }
+}

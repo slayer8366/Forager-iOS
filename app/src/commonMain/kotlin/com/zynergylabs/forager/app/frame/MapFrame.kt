@@ -115,6 +115,8 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                         onBoundsMeasured = if (probe != null) { top, bottom -> clusterTopPx = top; clusterBottomPx = bottom } else { _, _ -> },
                     ),
                 )
+            } else if (state.tab == FrameTab.TOOLS && slots.toolsPage != null) {
+                slots.toolsPage.invoke()
             } else {
                 FramePage(state.tab, colors, safeTop, safeLeft)
             }

@@ -13,4 +13,6 @@ class MapFrameSlots(
     val topCard: (@Composable () -> Unit)? = null,
     /** Map layers above the base style and below the position dot (the way back's line): MapLibre Compose layer content. */
     val mapLayers: (@Composable () -> Unit)? = null,
+    /** The Tools tab's page in place of the empty one (Night Mode's Settings row, RECORD -336). It draws its own background. */
+    val toolsPage: (@Composable () -> Unit)? = null,
 )

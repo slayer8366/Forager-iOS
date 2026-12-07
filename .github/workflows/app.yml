@@ -37,7 +37,8 @@ on:
     # (RECORD -320, -322).
     # app-step2-alerts and its plant added for step 2's alerts (RECORD -326, dispatch 2026-12-05-step2-alerts-ios).
     # app-map-frame and its planted control app-map-frame-plant added for the map screen's frame (RECORD -313).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant, app-map-frame, app-map-frame-plant]
+    # app-night-mode and its planted control app-night-mode-plant added for Night Mode (RECORD -331, -336).
+    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant, app-map-frame, app-map-frame-plant, app-night-mode, app-night-mode-plant]
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -381,7 +382,10 @@ jobs:
             com.zynergylabs.forager.app.frame.FrameMessagesTest \
             com.zynergylabs.forager.app.frame.ClusterPlacementStoreTest \
             com.zynergylabs.forager.app.frame.FrameProcessTest \
-            com.zynergylabs.forager.app.frame.FrameSheetSemanticsTest
+            com.zynergylabs.forager.app.frame.FrameSheetSemanticsTest \
+            com.zynergylabs.forager.app.night.UserDefaultsAppThemePreferencesTest \
+            com.zynergylabs.forager.app.night.NightModeRulesTest \
+            com.zynergylabs.forager.app.night.NightModeBlendTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
@@ -1414,6 +1418,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
             -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -skip-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -1425,6 +1430,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
             -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -only-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
       - name: Gating - every planned UI test ran, and none failed or was skipped
         if: ${{ !cancelled() }}
@@ -1448,7 +1454,12 @@ jobs:
             MapFrameClusterUITests/testMinimiseAndRestore \
             MapFrameClusterUITests/testResetToNorthTurnsTheMapBackToNorth \
             MapFramePositionUITests/testTheDotFollowsAnInjectedLocation \
-            MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome
+            MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome \
+            NightModeUITests/testSystemDefaultIsTheDefaultAndFollowsTheLightAppearance \
+            NightModeUITests/testDarkChosenInALightAppearanceIsShownAndKeptAcrossARelaunch \
+            NightModeUITests/testEveryRowSelectsAtEachPointOfItsBounds \
+            NightModeUITests/testTheBackButtonAndTheEdgeSwipeReturnToToolsAndATabChangeKeepsSettings \
+            NightModeUITests/testNightModeInADarkAppearance
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}
         run: |
