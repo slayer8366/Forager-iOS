@@ -20,6 +20,12 @@ data class FrameMessage(
     val onAction: (() -> Unit)? = null,
     val withDismiss: Boolean = false,
     val duration: FrameMessageDuration = FrameMessageDuration.SHORT,
+    /**
+     * Called once when the message ends for any reason but its action (RECORD -346, for the Journal's pending delete): its
+     * time ran out, it was dismissed (by the bar's Dismiss or its handle, shown or still waiting). Not while it waits, under
+     * a sheet or behind another message; not when its action runs (then [onAction] is called instead).
+     */
+    val onEnded: (() -> Unit)? = null,
 )
 
 /** What [FrameMessages.post] returns: dismisses the message whether it is showing or still waiting. */
@@ -44,7 +50,7 @@ class FrameMessages {
         return handle
     }
 
-    /** The bar's action: runs the caller's action once and dismisses. */
+    /** The bar's action: runs the caller's action once and dismisses; [FrameMessage.onEnded] is not called. */
     fun performAction() {
         val shown = current ?: return
         advance()
@@ -53,11 +59,22 @@ class FrameMessages {
 
     /** The bar's timer: ends [shown] if it is still the one showing. */
     fun expire(shown: FrameShownMessage) {
-        if (current === shown) advance()
+        if (current === shown) {
+            advance()
+            shown.message.onEnded?.invoke()
+        }
     }
 
     internal fun dismiss(handle: FrameMessageHandle) {
-        if (current?.handle === handle) advance() else waiting.removeAll { it.handle === handle }
+        val shown = current
+        if (shown?.handle === handle) {
+            advance()
+            shown.message.onEnded?.invoke()
+            return
+        }
+        val gone = waiting.filter { it.handle === handle }
+        waiting.removeAll { it.handle === handle }
+        gone.forEach { it.message.onEnded?.invoke() }
     }
 
     private fun advance() {
