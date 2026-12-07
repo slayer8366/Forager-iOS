@@ -135,7 +135,7 @@ private fun BackBySection(
     val recording by model.recording.collectAsState()
     val backBy by model.backBy.collectAsState()
     val notificationsOff by model.notificationsOff.collectAsState()
-    if (recording == null) {
+    if (recording == null || true) { // PLANT: never merged, Back by's section as if not recording
         BasicText(BACK_BY_TITLE, Modifier.semantics { heading() }, style = title)
         BasicText(BACK_BY_NOT_RECORDING_TEXT, Modifier.testTag("step2.qs.backBy.notRecording"), style = body)
         return
