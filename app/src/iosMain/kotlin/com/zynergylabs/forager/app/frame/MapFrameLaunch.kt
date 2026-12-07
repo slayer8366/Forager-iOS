@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.window.ComposeUIViewController
+import com.zynergylabs.forager.app.record.recordFrameSlots
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSDate
@@ -71,7 +72,8 @@ internal fun frameProcess(arguments: List<String>, processStartEpochMillis: Long
  */
 fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Long): UIViewController {
     val p = frameProcess(arguments, processStartEpochMillis)
-    return ComposeUIViewController { MapFrame(p.state, MapFrameSlots(), p.platform, p.probe) }
+    // J's parts in the slots (RECORD -340): the record screen's pill, card and way back, over the one holder.
+    return ComposeUIViewController { MapFrame(p.state, recordFrameSlots(p.state), p.platform, p.probe) }
 }
 
 /** Wall-clock milliseconds now. */
