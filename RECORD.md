@@ -9972,3 +9972,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Why now:** Forager merged MGRS into `pre-main` as PR #533, 959cb67b3, `shared` tree 236cfc2a (Forager RECORD -2312); the owner's "Keep NGA's code, test on iPhone (Recommended)" (Forager -2311).
 **Dispatch:** `docs/dispatches/2026-12-07-mgrs-ios.md`.
 **Notes:** Written by the planner session by hand. Next free ID -343.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-343
+**Timestamp:** 2026-12-07T05:50:29Z
+**Continues:** 2026-10-28-342
+**Title:** The macOS queue; the owner: trim CI per feature-branch push, nothing loosened at merge
+**Seen by the planner, 2026-12-07 05:49Z:** 18 iOS runs queued or running; about 2 macOS jobs in progress at a time (e.g. app-ellipsoid-height's app-release-device and ios-memory), each 30–60 min; night mode's runs queued over 2 hours.
+**The owner's words, 2026-12-07, verbatim choice:** **"Trim CI per push (Recommended)"** (rejected: "Pay for more macOS capacity", "Self-hosted Mac runner", "Fewer iOS coders at once").
+**Dispatch:** `docs/dispatches/2026-12-07-ci-trim-ios.md`. Every gate still runs in full on `app`, on manual dispatch, and on a branch's final head before a merge; red-first and plant runs are never cancelled.
+**Notes:** Written by the planner session by hand. Next free ID -344.
