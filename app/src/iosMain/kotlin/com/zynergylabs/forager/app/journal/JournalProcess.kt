@@ -1,0 +1,79 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlinx.cinterop.BetaInteropApi::class)
+
+package com.zynergylabs.forager.app.journal
+
+import com.zynergylabs.forager.app.data.ForagerDatabaseHolder
+import com.zynergylabs.forager.app.frame.MapFrameSlots
+import com.zynergylabs.forager.app.frame.MapScreenState
+import com.zynergylabs.forager.app.frame.PROBE_ARGUMENT
+import kotlinx.coroutines.MainScope
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSTemporaryDirectory
+
+/** The launch argument that puts the Journal in test mode (synthetic tracks in a database of its own; see `JournalTestMode.kt`). */
+const val JOURNAL_TEST_ARGUMENT = "journal-test"
+
+/** Where shared GPX files are written: the app's temporary folder, `tracks/` (pre-build section 2). */
+fun sharedTracksFolder(): String = NSTemporaryDirectory().trimEnd('/') + "/tracks"
+
+/**
+ * Removes a shared file once the share sheet is done with it, and at the Journal's first load empties the folder of any
+ * left behind (a share interrupted by the app's end). A file that cannot be removed is logged and left for the next pass.
+ */
+object IosSharedFiles : SharedFileRemover {
+    override fun remove(path: String) {
+        if (NSFileManager.defaultManager.fileExistsAtPath(path) && !NSFileManager.defaultManager.removeItemAtPath(path, null)) {
+            println("JOURNAL: couldn't remove the shared file '$path'; it is left for the next pass")
+        }
+    }
+
+    fun sweep() {
+        val folder = sharedTracksFolder()
+        NSFileManager.defaultManager.contentsOfDirectoryAtPath(folder, null)?.forEach { remove("$folder/$it") }
+    }
+}
+
+private var installed: JournalState? = null
+
+/**
+ * Fills the frame's Journal slot, once per process (RECORD -345, -348): the list from the process's database after its
+ * abandoned-track sweep ([ForagerDatabaseHolder]). Delete, rename and the GPX file wait on Forager's pins (RECORD -348:
+ * Q-J9, Q-J10, Forager -2314), so this build offers none of them outside test mode; their seams are [JournalActions].
+ */
+fun installJournal(arguments: List<String>, frame: MapScreenState, slots: MapFrameSlots) {
+    if (installed != null) return
+    // Test mode only under the frame's UI-test probe too, as the frame's own test arguments are.
+    val testing = JOURNAL_TEST_ARGUMENT in arguments && PROBE_ARGUMENT in arguments
+    val scope = MainScope()
+    val texts = IosJournalTexts()
+    IosSharedFiles.sweep()
+    val state = if (testing) {
+        journalTestState(arguments, frame, texts, scope)
+    } else {
+        val holder = ForagerDatabaseHolder.of(frame.processStartEpochMillis)
+        JournalState(
+            source = holderTrackSource(holder),
+            actions = JournalActions(),
+            messages = frame.messages,
+            share = frame.share,
+            remover = IosSharedFiles,
+            prompt = IosRenamePrompt(),
+            texts = texts,
+            scope = scope,
+        )
+    }
+    installed = state
+    slots.journal = journalSlot(state, frame, if (testing) ::journalTestProbe else null)
+}
+
+/** Tracks from [holder]'s database, after its sweep; a failed sweep is logged (by the holder) and the read goes on. */
+fun holderTrackSource(holder: ForagerDatabaseHolder) = JournalTrackSource {
+    try {
+        holder.sweptOnce()
+        holder.repositories().tracks.getAll()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Result.failure(e)
+    }
+}
