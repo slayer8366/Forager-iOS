@@ -10081,3 +10081,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-07, verbatim choice:** **"Allow exactly those two lines (Recommended)"** (the two lines of `GpxEncoder.kt`, matched by full text, with a control that a third URL there still fails; rejected: "Allow the two strings anywhere", "Keep blocking").
 **The planner's ruling:** close the binary hole: the tripwire also scans UTF-16 strings, with a control that a planted UTF-16 URL is refused.
 **Notes:** Written by the planner session by hand. Next free ID -352.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-352
+**Timestamp:** 2026-12-07T18:33:08Z
+**Continues:** 2026-10-28-342, 2026-10-28-333, 2026-10-28-340
+**Title:** MGRS on iOS byte-equal on the simulator; three flaky tests; the owner: fix each race, keep strictness
+**MGRS (`app-mgrs`):** 4a816bb plan; T 74f229e (shared 47756867569 red as predicted); C 08bb54a, all pins at Forager 959cb67b3 plus a fifth `shared/forager-mgrs.pin` (golden folder 2f213903): shared 47757326262 green — the golden vectors 5,737/5,737 identical on the JVM and the simulator; brouter 47757326233 green; app 47757326214 not green (attempt 1: `IosRecordingTest`'s barometer line and a frame UI drag test red; app-framework green on rerun; app-ui never acquired a runner on three reruns, GitHub citing macOS arm64 capacity). Plant ead80f5 (row 4464's 1 m string) red on exactly that row on both. Not built: NGA's credits (the iPhone has no credits screen yet; Forager's three entries are in the report for step 5) and the strip's MGRS line (after `app-frame-part2`). The copied `MgrsConverterTest` carries public city points, as -246's "Allow public city fixtures" permits.
+**The owner's words, 2026-12-07, verbatim choice:** flaky tests: **"Fix each race, keep strictness (Recommended)"** (rejected: "Auto-retry once", "Leave them").
+**Dispatch:** `docs/dispatches/2026-12-07-flaky-tests-ios.md`.
+**Notes:** Written by the planner session by hand. Next free ID -353.
