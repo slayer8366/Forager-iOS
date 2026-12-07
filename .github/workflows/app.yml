@@ -14,30 +14,9 @@ name: app
 
 on:
   push:
-    # app-kotlin added for the Kotlin move's branch (RECORD -214: "Both on branches, one merge word"), session 89.
-    # app-a2-1 added for A2-1, stacked on app-kotlin (RECORD -225, dispatch 2026-11-30-a2-1-map-dependency).
-    # app-a2-2 added for A2-2, stacked on app-a2-1 (RECORD -231, dispatch 2026-11-30-a2-2-local-style).
-    # app-shared-1 added for the first shared piece, stacked on app-a2-2 (RECORD -234, dispatch 2026-12-01-shared-first-piece-ios).
-    # app-shared-2 added for the first piece's should-fix items and the second shared piece (RECORD -238, dispatch
-    # 2026-12-01-shared-second-piece-ios).
-    # app-shared-3 added for the third shared piece, so the app runs on its pin move (RECORD -255, the review's should-fix 1,
-    # docs/audits/2026-12-02-shared-third-piece-review.md).
-    # ci-cache added for the dependency cache (RECORD -263, -264; dispatch 2026-12-03-ci-dependency-cache).
-    # ci-cache-app-only added for the save-only-on-app change (RECORD -266), so the app runs on that branch.
-    # app-shared-db added for the shared database (RECORD -269, dispatch 2026-12-03-shared-database-ios).
-    # app-shared-leaves added for step 1's leaves (RECORD -275, dispatch 2026-12-03-shared-leaves-ios).
-    # app-location added for step 1's G, the Core Location adapter (RECORD -281, dispatch 2026-12-03-location-adapter-ios).
-    # app-repositories added for step 1's H, the shared repositories (RECORD -291, dispatch 2026-12-04-repositories-ios-build).
-    # app-return-watch added for step 1's E, ReturnWatch on the pin (RECORD -294, dispatch 2026-12-04-return-watch-ios).
-    # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
-    # app-recording-session added for step 1's I, the recording session and its iOS holder (RECORD -310).
-    # app-barometer and its planted control app-barometer-plant added for the barometer on iOS (RECORD -311, -312).
-    # app-off-track-alert and its plant added for step 1's K, the off-track alert (RECORD -312, dispatch 2026-12-05-off-track-alert-ios).
-    # app-privacy-manifest and its planted control app-privacy-manifest-plant added for iOS's SQLite and the privacy manifest
-    # (RECORD -320, -322).
-    # app-step2-alerts and its plant added for step 2's alerts (RECORD -326, dispatch 2026-12-05-step2-alerts-ios).
-    # app-map-frame and its planted control app-map-frame-plant added for the map screen's frame (RECORD -313).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant, app-map-frame, app-map-frame-plant]
+    # Patterns, not a hand-kept list (RECORD -343, docs/audits/2026-12-07-ci-trim-ios.md): every branch the list named from
+    # RECORD -214 to -313 matches one, and a new piece needs no entry here.
+    branches: [app, 'app-*', 'ci-*']
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -64,8 +43,21 @@ on:
       # RECORD -313: the map frame's UI test result reader.
       - 'tools/xcresult-tests.py'
 
+  # RECORD -343, -344: a manual dispatch, and full.yml's merge-time run and its runs on app, run every job, with no path
+  # filter.
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+# RECORD -343, -344 (docs/audits/2026-12-07-ci-trim-ios.md): a newer push to the same feature branch cancels this workflow's
+# older run there. A run that must finish gets a group of its own (its run ID), so nothing can cancel it: any run not
+# started by a push (a manual dispatch, full.yml's merge-time run, a pull request), a push to app, a branch whose name holds
+# -plant, -revert, -control or probe, and a head commit whose message holds "predicted red", "plant", "test-first",
+# "red-first" or "[keep-run]" (contains() ignores case).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name != 'push' || github.ref == 'refs/heads/app' || contains(github.ref, '-plant') || contains(github.ref, '-revert') || contains(github.ref, '-control') || contains(github.ref, 'probe') || contains(github.event.head_commit.message, 'predicted red') || contains(github.event.head_commit.message, 'plant') || contains(github.event.head_commit.message, 'test-first') || contains(github.event.head_commit.message, 'red-first') || contains(github.event.head_commit.message, '[keep-run]')) && github.run_id || 'push' }}
+  cancel-in-progress: true
 
 env:
   # RECORD -272, -273: the source ids embedded in the two SQLite builds that could reach the app (read from their static

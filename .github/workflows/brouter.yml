@@ -24,6 +24,8 @@ on:
     # that head too; and its final head, which touches app.yml as well, so all three run on one commit.
     # And the review's fixes (RECORD -331), so all three run on that head too.
     # And this one Part B's change's, whose other files are all ignored below, so the engine's counts are compared on it too.
+    # From RECORD -343, -344 a head needs no touch line here: full.yml runs every gate on a branch's final head before it is
+    # merged, and on every push to app.
     paths-ignore:
       - 'docs/**'
       - 'app/src/**'
@@ -35,10 +37,30 @@ on:
       # lines went, and a pin move now runs the engine too. tools/shared-gate-controls.sh puts them back in its copies to
       # show the gate still refuses that.
       - '.github/workflows/shared.yml'
+      # RECORD -343, -344: tools read only by app.yml (no reader in brouter.yml, shared.yml, any build script or another
+      # tool; docs/audits/2026-12-07-ci-trim-ios.md, 1.2).
+      - 'tools/png-region.py'
+      - 'tools/png-region-test.py'
+      - 'tools/g-location-check.py'
+      - 'tools/privacy-manifest-check.py'
+      - 'tools/network-tripwire.py'
+      - 'tools/xcresult-tests.py'
   pull_request:
+  # RECORD -343, -344: a manual dispatch, and full.yml's merge-time run and its runs on app, run every job, with no path
+  # filter.
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# RECORD -343, -344 (docs/audits/2026-12-07-ci-trim-ios.md): a newer push to the same feature branch cancels this workflow's
+# older run there. A run that must finish gets a group of its own (its run ID), so nothing can cancel it: any run not
+# started by a push (a manual dispatch, full.yml's merge-time run, a pull request), a push to app, a branch whose name holds
+# -plant, -revert, -control or probe, and a head commit whose message holds "predicted red", "plant", "test-first",
+# "red-first" or "[keep-run]" (contains() ignores case).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name != 'push' || github.ref == 'refs/heads/app' || contains(github.ref, '-plant') || contains(github.ref, '-revert') || contains(github.ref, '-control') || contains(github.ref, 'probe') || contains(github.event.head_commit.message, 'predicted red') || contains(github.event.head_commit.message, 'plant') || contains(github.event.head_commit.message, 'test-first') || contains(github.event.head_commit.message, 'red-first') || contains(github.event.head_commit.message, '[keep-run]')) && github.run_id || 'push' }}
+  cancel-in-progress: true
 
 jobs:
   # From Phase 2's first commit: the JVM tests (the differential tests against the oracle, item D) and both iOS klib
