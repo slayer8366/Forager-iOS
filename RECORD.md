@@ -10009,3 +10009,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Started:** step 2's screen (K's coder), the Journal (a new coder), both from `app-frame-part2`.
 **Dispatches:** `docs/dispatches/2026-12-07-step2-screen-ios.md`, `docs/dispatches/2026-12-07-journal-ios.md`.
 **Notes:** Written by the planner session by hand. Next free ID -346.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-346
+**Timestamp:** 2026-12-07T10:11:18Z
+**Continues:** 2026-10-28-345, 2026-10-28-323, 2026-10-28-321
+**Title:** Step 2's screen pre-build; the owner approves the polar-night words; the planner rules the navigation card and the install line
+**The pre-build:** `docs/audits/2026-12-07-step2-screen-ios.md` section 1 on `app-step2-screen`, 207b2dc (from `app-frame-part2` a4b4f36).
+**The owner's words, 2026-12-07, verbatim choice:** polar night: **"\"Sun stays down today\" (Recommended)"** (on both phones; rejected: "Show nothing", "I'll write it").
+**The planner's rulings (Android parity, -321 "as Android"):** B: while navigating, the evening lines move from the strip into the navigation card in Android's shortened stacked form; this piece supplies the composable, J places it in its `topCard`, and the strip hides the lines while J's return runs. C: the step-2 screen's one install call goes in `FrameProcess`; K's coder adds that single line on its own branch and tells the frame coder; the second to merge keeps both.
+**Notes:** Written by the planner session by hand. Next free ID -347.
