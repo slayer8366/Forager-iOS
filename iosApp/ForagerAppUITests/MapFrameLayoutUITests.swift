@@ -103,7 +103,7 @@ final class MapFrameLayoutUITests: XCTestCase {
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.tabbar").exists })
         let handle = element(app, "frame.cluster.minimise").frame
         let window = app.windows.firstMatch.frame
-        point(app, handle.midX, handle.midY).press(forDuration: 0.8, thenDragTo: point(app, handle.midX, window.maxY - 6))
+        point(app, handle.midX, handle.midY).press(forDuration: clusterLongPressHold, thenDragTo: point(app, handle.midX, window.maxY - 6))
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         // Compose's own layout from the probe; see MapFrameClusterUITests.testADragStopsAtTheStripAndAtTheTabBar.
         let bottom = probeDouble(app, "clusterBottom") ?? 9999

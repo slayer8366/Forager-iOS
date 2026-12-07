@@ -123,6 +123,9 @@ class IosRecordingTest {
             val track = rig.holder.start(TrackRecordingMode.HIGH_ACCURACY, name = "Walk").getOrThrow()
             assertEquals(track.id, rig.holder.recordingTrackId.value)
             assertTrue(rig.holder.start(TrackRecordingMode.HIGH_ACCURACY).isFailure, "a second start while recording is refused")
+            // The barometer's line before anything else (RECORD -352): its job runs beside the fixes', so a stop could come
+            // before it logs. What the line says, and that it comes once, is asserted after the stop as before.
+            waitFor("the barometer's line") { rig.infos.value.isNotEmpty() }
             (1..25).forEach { rig.send(it) }
             // Every fix taken in by the session (S4a), and the twentieth's batch stored; the five after it wait.
             waitFor("all 25 fixes taken in and the batch of twenty stored") { rig.fixesTaken.value == 25 && rig.read(track.id).points.size >= 20 }

@@ -4,6 +4,7 @@ import com.zynergylabs.forager.app.domain.LocationFix
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
@@ -26,7 +27,10 @@ const val G_LOCATION_ARGUMENT = "g-location"
  *
  * Beside it, a second collection, of the shared `LocationTracker` ([IosLocationTracker], its own manager): `G: update <m>
  * <app state> <received ms> <timestamp ms> <lat> <lng> <accuracy> <altitude> <speed> <speed acc> <provider>`,
- * `G: tracker denied`, `G: tracker completed`.
+ * `G: tracker denied`, `G: tracker completed`; and, for each reading the tracker's own manager delivers, just before the
+ * tracker turns it into an update, `G: traw <k> <timestamp ms>` (RECORD -352): each manager is handed its own first fix,
+ * so the tracker's updates are matched against these, not against the wrapper's fixes. The tracker is built as its public
+ * constructor builds it, `IosLocationTracker(CoreLocationWrapper().events)`, with the print added.
  */
 object LocationRun {
     fun start() {
@@ -39,8 +43,12 @@ object LocationRun {
             }
         }
         var m = 0
+        var k = 0
+        val trackerReadings = CoreLocationWrapper().events.onEach { event ->
+            if (event is CoreLocationEvent.Fix) println("G: traw\t${++k}\t${event.fix.timestampEpochMillis}")
+        }
         MainScope().launch {
-            IosLocationTracker().fixes
+            IosLocationTracker(trackerReadings).fixes
                 .onCompletion { cause -> println("G: tracker completed${if (cause != null) " ($cause)" else ""}") }
                 .collect { fix ->
                     when (fix) {

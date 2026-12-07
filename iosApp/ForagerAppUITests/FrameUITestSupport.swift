@@ -15,6 +15,12 @@ enum FrameLaunch {
     static let showSheet = "frame-show-sheet"
 }
 
+/// The hold of every long press that starts a cluster drag (RECORD -352): 3 s, not 0.8 s. Compose ends a long press without a
+/// drag when it handles a move off the handle before its 500 ms; in run 47757326214 the app showed a 0.92 s gesture's press
+/// for about 1.9 s and the cluster stayed put, so 0.3 s over 500 ms was not enough on a slow runner. That a 0.8 s press
+/// still starts the drag is FrameClusterLongPressTest's, on the test's own clock.
+let clusterLongPressHold: TimeInterval = 3.0
+
 extension XCTestCase {
     /// Launches the app on the frame. [extra] adds arguments; [resetPlacement] false keeps a stored cluster placement.
     func launchFrame(_ extra: [String] = [], resetPlacement: Bool = true) -> XCUIApplication {

@@ -12,8 +12,10 @@ their own timestamps (default 150) with no gap between consecutive background fi
 is no 'G: denied' or 'G: failed' line. Prints counts and the set of each field's values, not gating.
 The shared LocationTracker's collection beside it ('G: update' lines, IosLocationTracker): updates in the foreground and the
 background, numbered from 1 without a gap, timestamps never decreasing, every one CORE_LOCATION (every simulated fix is 5 m)
-with a whole-second timestamp equal to some raw fix's timestamp rounded down; the background updates span the same minimum;
-no 'G: tracker denied' and no 'G: tracker completed'.
+with a whole-second timestamp equal to the timestamp, rounded down, of the reading the tracker's own manager delivered for
+it ('G: traw <k> <ms>', one per update, in order; RECORD -352: each manager is handed its own first fix, so the wrapper's
+fixes are compared only in a printed line); the background updates span the same minimum; no 'G: tracker denied' and no
+'G: tracker completed'.
 
 denied: fails unless there is exactly one 'G: denied' line, then a 'G: completed' line after it, and no 'G: fix'; and, for
 the tracker, exactly one 'G: tracker denied', then 'G: tracker completed', and no 'G: update'.
@@ -35,17 +37,21 @@ import sys
 FIX = "G: fix"
 UPDATE = "G: update"
 TRAW = "G: traw"
+TCOLS = ["tag", "n", "timestamp"]
 UCOLS = ["tag", "n", "state", "received", "timestamp", "lat", "lng", "acc", "alt", "speed", "speedacc", "provider"]
 COLS = ["tag", "n", "state", "received", "timestamp", "lat", "lng", "hacc", "vacc", "alt", "speed", "speedacc",
         "course", "courseacc", "simulated"]
 
 
-def parse(lines):
-    """(fixes, updates, other): other is (kind, line), kind the words after 'G: ' ('tracker denied' is two)."""
+def parse(lines, traws=None):
+    """(fixes, updates, other): other is (kind, line), kind the words after 'G: ' ('tracker denied' is two). With traws (a
+    list), the tracker manager's own readings ('G: traw' lines) are appended to it."""
     fixes, updates, other = [], [], []
+    if traws is None:
+        traws = []
     for line in lines:
         line = line.rstrip("\n")
-        for tag, cols, into in ((FIX, COLS, fixes), (UPDATE, UCOLS, updates)):
+        for tag, cols, into in ((FIX, COLS, fixes), (UPDATE, UCOLS, updates), (TRAW, TCOLS, traws)):
             if line.startswith(tag + "\t"):
                 parts = line.split("\t")
                 if len(parts) != len(cols):
@@ -53,7 +59,8 @@ def parse(lines):
                     break
                 row = dict(zip(cols, parts))
                 for k in ("n", "timestamp", "received"):
-                    row[k] = int(row[k])
+                    if k in row:
+                        row[k] = int(row[k])
                 into.append(row)
                 break
         else:
@@ -64,7 +71,7 @@ def parse(lines):
     return fixes, updates, other
 
 
-def check_updates(updates, fixes, min_span_s, out):
+def check_updates(updates, fixes, traws, min_span_s, out):
     fail = []
     active = [u for u in updates if u["state"] == "active"]
     background = [u for u in updates if u["state"] == "background"]
@@ -84,21 +91,26 @@ def check_updates(updates, fixes, min_span_s, out):
             fail.append(f"update {cur['n']}'s timestamp {cur['timestamp']} is earlier than update {prev['n']}'s")
         same_second += cur["timestamp"] == prev["timestamp"]
     out(f"consecutive updates on the same whole second (printed, not gating): {same_second}")
+    # RECORD -352: each manager is handed its own first fix (runs 47504948461, 47604759714: the tracker's update 1 from a
+    # fix the wrapper's manager never had, newer or older than the wrapper's first). So update k is matched against the
+    # k-th reading the tracker's own manager delivered ('G: traw'), rounded down; the wrapper's fixes are compared only
+    # in a printed line.
+    if len(traws) != len(updates):
+        fail.append(f"{len(traws)} readings from the tracker's manager ('G: traw') but {len(updates)} updates")
     floors = {f["timestamp"] // 1000 * 1000 for f in fixes}
-    # The two collections have their own managers, and either may first be handed a fix the other never sees (run
-    # a150b42: the tracker's first update came from a fix 1.4 s older than the wrapper's first). Updates from before the
-    # wrapper's first fix are printed, not matched.
-    first_floor = min(floors) if floors else None
-    early = [u for u in updates if first_floor is not None and u["timestamp"] < first_floor]
-    for u in early:
-        out(f"update {u['n']} at {u['timestamp']} is from before the wrapper's first fix (printed, not matched)")
+    out(f"updates equal to some wrapper fix rounded down (printed, not gating): "
+        f"{sum(u['timestamp'] in floors for u in updates)} of {len(updates)}")
     for u in updates:
         if u["provider"] != "CORE_LOCATION":
             fail.append(f"update {u['n']} carries {u['provider']}, not CORE_LOCATION (every simulated fix is 5 m)")
         if u["timestamp"] % 1000 != 0:
             fail.append(f"update {u['n']}'s timestamp {u['timestamp']} is not on a whole second")
-        elif u["timestamp"] not in floors and u not in early:
-            fail.append(f"update {u['n']}'s timestamp {u['timestamp']} is no raw fix's timestamp rounded down")
+    for t, u in zip(traws, updates):
+        if t["n"] != u["n"]:
+            fail.append(f"tracker reading {t['n']} is paired with update {u['n']}")
+        elif u["timestamp"] % 1000 == 0 and u["timestamp"] != t["timestamp"] // 1000 * 1000:
+            fail.append(f"update {u['n']}'s timestamp {u['timestamp']} is not tracker reading {t['n']}'s "
+                        f"{t['timestamp']} rounded down")
     if background:
         span = (background[-1]["timestamp"] - background[0]["timestamp"]) / 1000.0
         out(f"background updates span {span:.3f} s of their own timestamps")
@@ -108,7 +120,8 @@ def check_updates(updates, fixes, min_span_s, out):
 
 
 def check_route(lines, min_span_s=150.0, max_gap_s=10.0, out=print):
-    fixes, updates, other = parse(lines)
+    traws = []
+    fixes, updates, other = parse(lines, traws)
     fail = []
     active = [f for f in fixes if f["state"] == "active"]
     background = [f for f in fixes if f["state"] == "background"]
@@ -135,7 +148,7 @@ def check_route(lines, min_span_s=150.0, max_gap_s=10.0, out=print):
             fail.append(f"the background fixes span {span:.3f} s, under {min_span_s} s")
         if biggest > max_gap_s:
             fail.append(f"a gap of {biggest:.3f} s between background fixes, over {max_gap_s} s")
-    fail += check_updates(updates, fixes, min_span_s, out)
+    fail += check_updates(updates, fixes, traws, min_span_s, out)
     for kind, line in other:
         if kind in ("denied", "failed", "malformed", "tracker denied", "tracker completed"):
             fail.append(f"a '{kind}' line: {line}")
@@ -291,9 +304,9 @@ def self_test():
         ("route: control, a 30 s gap", check_route(good[:101] + shifted + ups, out=quiet), False),
         ("route: control, a failed line", check_route(good + ["G: failed kCLErrorDomain 2 x"], out=quiet), False),
         ("route: control, no update", check_route(good[:206], out=quiet), False),
-        ("route: control, an update with milliseconds", check_route(good + [_update(206, "background", 210001)],
+        ("route: control, an update with milliseconds", check_route(good + [_traw(206, 210001), _update(206, "background", 210001)],
                                                                     out=quiet), False),
-        ("route: control, a coarse update", check_route(good + [_update(206, "background", 210000, "CORE_LOCATION_COARSE")],
+        ("route: control, a coarse update", check_route(good + [_traw(206, 210000), _update(206, "background", 210000, "CORE_LOCATION_COARSE")],
                                                          out=quiet), False),
         # RECORD -352: each manager's first fix is its own, older or newer than the wrapper's first; every update is matched
         # against the fix its own manager was handed ('G: traw'), so neither direction needs an excuse.
@@ -308,7 +321,7 @@ def self_test():
         ("route: control, an update a second late (rounded to the nearest second)",
          check_route(good[:-205] + ups[:2] + [_update(3, "active", 4000)] + ups[3:], out=quiet), False),
         ("route: control, a tracker fix with no update", check_route(good + [_traw(206, 209000)], out=quiet), False),
-        ("route: control, an update no fix rounds to", check_route(good + [_update(206, "background", 999000000)],
+        ("route: control, an update no fix rounds to", check_route(good + [_traw(206, 210000), _update(206, "background", 999000000)],
                                                                    out=quiet), False),
         ("route: control, the tracker completed", check_route(good + ["G: tracker completed"], out=quiet), False),
         ("denied: a good run", check_denied(["G: launched with g-location", "G: denied DENIED", "G: tracker denied",

@@ -11,7 +11,7 @@ final class MapFrameClusterUITests: XCTestCase {
     /// A long press on the handle, then a drag by (dx, dy) points.
     private func dragHandle(_ app: XCUIApplication, dx: CGFloat, dy: CGFloat) {
         let h = element(app, "frame.cluster.minimise").frame
-        point(app, h.midX, h.midY).press(forDuration: 0.8, thenDragTo: point(app, h.midX + dx, h.midY + dy))
+        point(app, h.midX, h.midY).press(forDuration: clusterLongPressHold, thenDragTo: point(app, h.midX + dx, h.midY + dy))
         RunLoop.current.run(until: Date().addingTimeInterval(1))
     }
 
@@ -52,7 +52,7 @@ final class MapFrameClusterUITests: XCTestCase {
         let app = launchFrame()
         let window = app.windows.firstMatch.frame
         let h = element(app, "frame.cluster.minimise").frame
-        point(app, h.midX, h.midY).press(forDuration: 0.8, thenDragTo: point(app, h.midX, window.maxY - 6))
+        point(app, h.midX, h.midY).press(forDuration: clusterLongPressHold, thenDragTo: point(app, h.midX, window.maxY - 6))
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         let tabTop = probeDouble(app, "tabTop") ?? -1
         let low = probeDouble(app, "clusterBottom") ?? 9999
@@ -60,7 +60,7 @@ final class MapFrameClusterUITests: XCTestCase {
         XCTAssertLessThanOrEqual(low, tabTop + 0.5, "the cluster went under the tab bar (probe: \(probe(app)))")
         XCTAssertGreaterThan(low, tabTop - 4, "the cluster stopped short of the tab bar (probe: \(probe(app)))")
         let h2 = element(app, "frame.cluster.minimise").frame
-        point(app, h2.midX, h2.midY).press(forDuration: 0.8, thenDragTo: point(app, h2.midX, window.minY + 6))
+        point(app, h2.midX, h2.midY).press(forDuration: clusterLongPressHold, thenDragTo: point(app, h2.midX, window.minY + 6))
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         let stripBottom = probeDouble(app, "stripBottom") ?? 9999
         let high = probeDouble(app, "clusterTop") ?? -1
