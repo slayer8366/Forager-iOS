@@ -41,6 +41,16 @@ EXPECTED_URLS = {
 # scan sees each is printed on every run.
 GPX_NAMESPACE_URLS = {"https://zynergy-labs.com/forager/gpx/1", "http://www.topografix.com/GPX/1/1"}
 EXPECTED_URLS |= GPX_NAMESPACE_URLS
+# RECORD -354 (the owner: "Allow exactly these 7 (Recommended)"): the UTF-16LE strings the first --binary scan found in the
+# app's code (plant run 47884461001), each with its suspected source, read from its text, not checked in the libraries.
+EXPECTED_URLS |= {
+    "http://schemas.android.com/aapt", "http://schemas.android.com/apk/res/android",  # XML namespace names: Compose resources' vector parser
+    "https://demotiles.maplibre.org/style.json",  # MapLibre Compose's default style; the app passes its own inline style
+    "https://maplibre.org/",  # MapLibre Compose's attribution text
+    "https://goo.gle/compose-feedback",  # a Compose error message
+    "https://issuetracker.google.com/issues/new?component=413107&template=1096568.",  # a Compose error message
+    "https://youtrack.jetbrains.com/issue/CMP-720",  # a Compose Multiplatform message
+}
 EXPECTED_IMPORTS = {
     "_OBJC_CLASS_$_NSURL", "_OBJC_CLASS_$_NSURLComponents", "_OBJC_CLASS_$_NSURLQueryItem",
     "_OBJC_CLASS_$_NSURLSession", "_OBJC_CLASS_$_NSURLSessionConfiguration",  # MapLibre Native's HTTPFileSource
