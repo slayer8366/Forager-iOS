@@ -257,3 +257,36 @@ a delete written early still ends written, and a failure still restores the row)
 `:app:compileTestKotlinIosSimulatorArm64` compile on Linux (Kotlin/Native's cross-compilation of klibs; the test task's
 MapLibre strip step skipped there, since Linux's `ranlib` cannot write the Apple archive). `oneDecimal` matched Java's
 `String.format(Locale.US, "%.1f", x)` on 400,015 values, ties included, Kotlin/Native on Linux against OpenJDK 21.
+
+## 11. The pins at Forager 8790d51 (RECORD -348; Forager -2317): the shared writer and delete, before the code
+
+**What moves in each pin** (Forager pre-main 8790d51581, the merge of `shared-gpx-delete`, PR #534, which holds MGRS's
+959cb67b3):
+- `forager.pin`: `shared/` tree e0cb1086 to 925c866b: MGRS's three files and the GPX writer's and delete's eleven
+  (`GpxEncoder`, `JavaNumberText`, `IsoInstantText`, `ExactNatural`, `GpxExportFileName`, `GpxSeaLevel`, `GpxDocument`,
+  `DeleteTrackUseCase`, `KeptTrackPathRepository`, `RoomKeptTrackPathRepository`, `TrackPathCodec`); nothing removed.
+- `forager-schemas.pin`, `forager-fixture.pin`, `forager-replay.pin`: the commit only; their trees are unchanged at 8790d51
+  (c16a3d47, a12bf027, 412378c1; read with `git rev-parse` at both commits).
+- New, `forager-gpx.pin`: Forager's `app/src/test/resources/fixtures/gpx-golden` (tree 20199cd3, twelve files; the tree id
+  names every file's blob, and `gpx-golden-documents.tsv`'s SHA-256 is checked as well), fetched and refused as the other
+  fixture pins are, with the same two controls in `shared.yml`.
+
+**The gates.** `GpxGoldenComparisonTest` in `shared/src/commonTest`, run on the JVM and the iOS simulator: every number
+vector (29,800) through `JavaNumberText`, every time vector (1,516) through `IsoInstantText`, every file-name vector (1,256)
+through `gpxExportFileName`, and the seven whole documents through `GpxEncoder.encode`, byte for byte against Android's
+files; counts fixed, every differing row printed. Measured before CI: JVM, all equal (local `:shared:jvmTest`); Kotlin/Native
+on Linux, numbers, times and names all equal (the shared printer's files compiled alone; documents not run there). The
+simulator is CI's. If any byte differs there the build stops and the rows go to the planner.
+
+**The wiring.** `IosGpxFileWriter`: the track as listed, its dropped waypoints, its full record (a failed read logged and the
+file marked partial), heights through `gpxHeightsAboveSeaLevel` with `NoSeaLevelConverter` ("No heights for now"), the rules,
+`GpxEncoder.encode`, UTF-8, the name `gpxExportFileName` gives in the phone's zone. Delete: the shared `DeleteTrackUseCase`
+with `RoomKeptTrackPathRepository`. Both are now offered in the app (Share on rows, the menu and the sheet; the swipe and
+Delete); rename still waits for Forager's rows/rename merge.
+
+**Tests, red first.** T: the pins, the golden comparison, `IosTrackActionsTest` (the file is the shared writer's text with
+no `<ele>` under Android's name in a given zone; a failed full record makes a partial file; delete detaches and removes).
+Predicted at T: app-framework red, the simulator tests not compiling (no `IosGpxFileWriter`, no `sharedTrackDelete`); the
+golden comparison green on the JVM and, if the printer is exact on Kotlin/Native, on the simulator. **Plant** (on
+`app-journal-plant`): the writer skips `gpxHeightsAboveSeaLevel`, so raw heights reach `<ele>`; predicted red at
+`IosTrackActionsTest.theFileIsTheSharedWritersTextWithNoHeightsUnderAndroidsName` only.
