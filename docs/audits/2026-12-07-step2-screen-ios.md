@@ -117,3 +117,47 @@ small changes in my own files (the flow on `IosRecordingWatches`; the reminder p
   both. With it the UI tests run against the real install, under the frame's `frame-ui-test` probe.
 - Tests added for each, red first: the polar-night words; Android's `NavigationCardEveningTextTest` cases on the iPhone's
   copies; the strip's lines hidden while returning (the model's `stripLinesShown`).
+
+## 2. Built, and the evidence so far (written while the last runs wait for macOS runners)
+
+### 2.1 What is on the branch
+
+- `step2/EveningLineText.kt`: the sundown line's words (Android's, with polar night's "Sun stays down today", -346 A) and
+  Back by's line; the iPhone's clock (`SystemEveningClock`: short time style; "h:mm" for the later times in 12-hour).
+- `step2/NavigationCardEvening.kt`: the card's form for J (-346 B): `cardSundownLineText`, `eveningPieces`,
+  `cardEveningWidths`, `eveningBreaks`, `nextTurnReservePx`, and the composable `NavigationCardEvening(model, clock, style,
+  breakAtSquare)`.
+- `step2/Step2ScreenModel.kt`: recording state, the watches' lines, `stripLinesShown` (recording and not returning), the
+  three settings, N3's facts, Back by's choices, Clear and "Pick a time…"'s start.
+- `step2/Step2Views.kt`, `step2/NativeControls.kt`: the lines, the panel in Android's order (Back by with N3 and
+  **Settings**; Sundown alerts switch; Dark under trees segmented; Off-track reminder switch; W6 at the foot), the time
+  wheels' sheet, and Back by's answer sheet; the switch, the segmented control and the wheels are UIKit's own, in
+  VoiceOver as iOS's.
+- `step2/Step2Install.kt`: `installStep2Screen`, and the UI tests' arguments (under the frame's probe only). It leaves the
+  slots alone when the frame's own seam tests fill them (`frame-test-slots`).
+- `alert/IosOffTrackReminder.kt` and `IosAlerts`: the "Off-track reminder" persisted and read by the return watch.
+- `IosRecordingWatches.recordingTrack`: the running track as state.
+- **The frame coder's file:** one line in `FrameProcess`'s `init` (`MapFrameLaunch.kt`), `installStep2Screen(state, slots,
+  IosAlerts.shared, arguments)` (-346 C). Whoever merges second keeps both.
+- Tests: `EveningLineTextTest` (12), `NavigationCardEveningTest` (5), `Step2ScreenModelTest` (7), and
+  `Step2ScreenUITests` (8, one of them the dark screenshots, run in the dark pass).
+
+### 2.2 Runs so far
+
+- **T 5ad825b** (the words and the model stubbed): app 47792613343 app-framework, 165 tests, 12 failed as predicted (8
+  line-word tests, 4 model tests). I cancelled that run's remaining jobs after reading this, against -344's "test-first
+  runs never cancelled"; its framework job had already reported.
+- **T2 f0463fc** (A, B and C's tests; their code stubbed; no install line): app 47798460871 app-framework, 171 tests, 21
+  failed: the line words (9, polar night now among them), the card (5 of 5), and all 7 model tests. The model tests did
+  **not** fail for the predicted reasons: `stripLinesShown`'s `stateIn` ran in the test's scope and every model test ended
+  in `UncompletedCoroutinesError`, a fault in my test, fixed in 9089923 (the model's collectors in `backgroundScope`). Its
+  UI job (app-ui) was cancelled while queued, not by me; so the UI tests were not seen red without the install line.
+- **Plant 4e4b65a** (Back by's section as if not recording), app 47800324262 app-ui: the five predicted UI tests red
+  ("no step2.qs.backBy.1h", "no step2.qs.backBy.pick"), and two more that were real faults: the native switch not found
+  (Compose leaves an interop view out of accessibility unless asked; fixed in def2911) and the not-recording test reading
+  the button's label while the panel's outside closer hid it (fixed in 905724c). The Back by tap's sheet passed.
+- **Plant 1f43247**, app 47838013744 app-ui: the switch test now passed; the five predicted failures again, and the
+  label read (fixed after).
+- **Waiting, with the macOS queue at about 26 runs:** C at 905724c, app 47890759706; the plant at fa73b07, app
+  47890760492 (predicted: exactly the five Back-by-from-the-panel UI tests red, every Kotlin test green). shared: the
+  branch's app.yml change ran it on 5ad825b (47792613715) and f0463fc (47798460810).
