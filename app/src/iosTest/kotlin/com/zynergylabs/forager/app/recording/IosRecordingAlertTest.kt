@@ -51,9 +51,11 @@ class IosRecordingAlertTest {
         val repositories = ForagerRepositories.open("$folder/forager.db")
         val events = Channel<CoreLocationEvent>(Channel.UNLIMITED)
         val center = RecordingNotificationCenter()
-        // T (RECORD -352), predicted red: the watches' clock at 17:00 UTC on T0's day, inside the sundown heads-up's daily
-        // window at 0, 0, where runs 47818088448 and 47848937554 (16:44 and 17:15 UTC) failed on the wall clock.
-        val alerts = IosAlerts(center, clock = CurrentTimeProvider { IN_SUNDOWN_WINDOW })
+        // The watches' clock is the walk's own time, not the wall clock (RECORD -352): on the wall clock the sundown watch
+        // posted its heads-up whenever the run fell in the 90 minutes before sunset at 0, 0 (runs 47812009914, 47818088448,
+        // 47834624029 and 47848937554, 16:33 to 17:42 UTC). At T0 (14:13 UTC) sunset there is at about 17:56 UTC, so the
+        // heads-up's window opens over two hours after the walk; an off-track alert is the only one due.
+        val alerts = IosAlerts(center, clock = CurrentTimeProvider { T0 })
         val holder = IosRecording(
             repositories = repositories,
             locationTracker = IosLocationTracker(events.receiveAsFlow()),
@@ -111,7 +113,6 @@ class IosRecordingAlertTest {
     private companion object {
         const val OUT = 10
         const val T0 = 1_790_000_000_000L
-        const val IN_SUNDOWN_WINDOW = 1_790_010_000_000L
 
         fun reading(i: Int, lat: Double, lng: Double) = CoreLocationReading(
             lat = lat,
