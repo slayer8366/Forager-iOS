@@ -383,6 +383,6 @@ barometer's line (app 47661022118), which passed on the plant's identical Kotlin
 - S3: Compose Multiplatform's iOS escape gesture (two-finger Z) on the sheet is not checked; VoiceOver's reach while a
   sheet is up is shown through the accessibility tree XCUITest reads, not with VoiceOver itself.
 - S2: a finger at a tab's outer bottom corner stays on the device list.
-- N3 (the review): beyond the three plants (the cluster's bound, the launch call), no test here has been shown red for its
+- N3 (the review): beyond the two plants (the cluster's bound, the launch call), no test here has been shown red for its
   own reason; the T and T' reds show only that each test needs the frame.
 - Not in this piece (the owner, -331): MGRS, the landscape L, night mode.
