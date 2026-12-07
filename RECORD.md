@@ -10056,3 +10056,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The review:** `docs/audits/2026-12-07-ci-trim-ios-review.md` on `review-ci-trim`, 12e518f, a different model. Blocking none; no gate lost (only two `if:` lines inside jobs; no `needs:`); every job runs on a push to `app` (not docs-only), on dispatch and in the full run; nothing reads `docs/`; all 26 old branches match the patterns. S1: `full.yml` goes green before its three runs finish; S2: its "did the push start it" query is not scoped to `app` and counts cancelled runs. N2: the concurrency markers read only a push's tip commit.
 **The owner's words, 2026-12-07, verbatim choice:** **"Wait and give the verdict (Recommended)"** (the full check waits for all three runs and is green only if every job succeeded, skipped counting as failure; rejected: "Planner's checklist").
 **Notes:** Written by the planner session by hand. Next free ID -350.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-350
+**Timestamp:** 2026-12-07T13:45:48Z
+**Continues:** 2026-10-28-336
+**Title:** Night mode built and reviewed, nothing blocking; the owner: fix S1, S2 and S4 then merge; the launch screen follows the phone
+**Built (`app-night-mode`):** T 6df51e3 (app 47744760474: 7 Kotlin and 5 UI red on stubs); C adce1d9 (app 47744830377 green: 147 Kotlin, 22 UI incl. the dark pass; the drawn fade 0.939 ×4 then 0.52 → 0.011 over six frames, two compositions); plant 1766798 (app 47744872095: 1 red as predicted). 6662b92's probe of the push offset read 1.0 everywhere (red, reverted at e2ef768); final head 6f3f1e5 queued at writing. Brouter's `jvm` failed twice on a 503 fetching msun sources (outside).
+**The review:** `docs/audits/2026-12-07-night-mode-ios-review.md` on `review-night-mode`, f0b127f, a different model. Blocking none; every ruling met; the fade a line-for-line port of Android's `NightModeBlend`. S1 conflicts with `app-frame-part2` (`MapFrameSlots.kt`, `MapFrameLaunch.kt`, workflows); S2 the window override stops at the first window and gives up silently after 60 frames; S3 the launch screen follows the phone, so a Dark user on a light phone sees a light launch screen; S4 the probe, not the push, was wrong (`ToolsPage.kt:89-90` short-circuits the offset read), so "settles" and "springs back" are unproven. Notes N1–N6.
+**The owner's words, 2026-12-07, verbatim choices:** **"Fix them, then merge (Recommended)"** (S1, S2, S4; rejected: "Merge now"); the launch screen: **"Follow the phone"** (a Dark-in-Forager user on a light phone sees a brief light launch screen; rejected: "Always dark", "Neutral mid-tone").
+**Notes:** Written by the planner session by hand. Next free ID -351.
