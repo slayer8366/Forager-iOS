@@ -34,6 +34,7 @@ import sys
 
 FIX = "G: fix"
 UPDATE = "G: update"
+TRAW = "G: traw"
 UCOLS = ["tag", "n", "state", "received", "timestamp", "lat", "lng", "acc", "alt", "speed", "speedacc", "provider"]
 COLS = ["tag", "n", "state", "received", "timestamp", "lat", "lng", "hacc", "vacc", "alt", "speed", "speedacc",
         "course", "courseacc", "simulated"]
@@ -253,12 +254,32 @@ def _update(n, state, t, provider="CORE_LOCATION"):
     return "\t".join([UPDATE, str(n), state, str(t), str(t), "40.78", "-73.968", "5.0", "null", "1.4", "null", provider])
 
 
+def _traw(k, t):
+    return "\t".join([TRAW, str(k), str(t)])
+
+
+def _two_managers(tracker_first, update_first=None):
+    """The shape of runs 47504948461 and 47604759714 (RECORD -352): the wrapper's manager is handed fix 1, then nothing for
+    9.7 s, then the route once a second; the tracker's manager is handed its own first fix (tracker_first), then the same
+    route. update_first replaces update 1's timestamp (a control)."""
+    times = [99916] + [109612 + i * 1010 for i in range(204)]
+    states = ["active"] * 5 + ["background"] * 200
+    fixes = [_fix(i + 1, s, t) for i, (s, t) in enumerate(zip(states, times))]
+    own = [tracker_first] + times[1:]
+    traws = [_traw(i + 1, t) for i, t in enumerate(own)]
+    ups = [_update(i + 1, s, t // 1000 * 1000) for i, (s, t) in enumerate(zip(states, own))]
+    if update_first is not None:
+        ups[0] = _update(1, "active", update_first)
+    return ["G: launched with g-location"] + fixes + traws + ups
+
+
 def self_test():
     quiet = lambda *_: None
     raw = [_fix(i + 1, "active", 1000 + i * 1010 + 7) for i in range(5)] + \
         [_fix(i + 6, "background", 6057 + i * 1010) for i in range(200)]
     ups = [_update(i + 1, l.split("\t")[2], int(l.split("\t")[4]) // 1000 * 1000) for i, l in enumerate(raw)]
-    good = ["G: launched with g-location"] + raw + ups
+    traws = [_traw(i + 1, int(l.split("\t")[4])) for i, l in enumerate(raw)]
+    good = ["G: launched with g-location"] + raw + traws + ups
     shifted = [_fix(n, "background", t + 30000) for n, t in ((int(l.split("\t")[1]), int(l.split("\t")[4])) for l in raw[100:])]
     cases = [
         ("route: a good run", check_route(good, out=quiet), True),
@@ -274,9 +295,19 @@ def self_test():
                                                                     out=quiet), False),
         ("route: control, a coarse update", check_route(good + [_update(206, "background", 210000, "CORE_LOCATION_COARSE")],
                                                          out=quiet), False),
-        ("route: an update from before the wrapper's first fix", check_route(
-            ["G: launched with g-location"] + raw + [_update(1, "active", 0)] +
-            [_update(i + 2, l.split("\t")[2], int(l.split("\t")[4]) // 1000 * 1000) for i, l in enumerate(raw)], out=quiet), True),
+        # RECORD -352: each manager's first fix is its own, older or newer than the wrapper's first; every update is matched
+        # against the fix its own manager was handed ('G: traw'), so neither direction needs an excuse.
+        ("route: the tracker's first fix newer than the wrapper's first (run 47504948461)",
+         check_route(_two_managers(100040), out=quiet), True),
+        ("route: the tracker's first fix older than the wrapper's first (run 47504948461, attempt 2)",
+         check_route(_two_managers(98950), out=quiet), True),
+        ("route: control, update 1 not its own fix rounded down, after the wrapper's first",
+         check_route(_two_managers(100040, update_first=101000), out=quiet), False),
+        ("route: control, update 1 not its own fix rounded down, before the wrapper's first",
+         check_route(_two_managers(98950, update_first=97000), out=quiet), False),
+        ("route: control, an update a second late (rounded to the nearest second)",
+         check_route(good[:-205] + ups[:2] + [_update(3, "active", 4000)] + ups[3:], out=quiet), False),
+        ("route: control, a tracker fix with no update", check_route(good + [_traw(206, 209000)], out=quiet), False),
         ("route: control, an update no fix rounds to", check_route(good + [_update(206, "background", 999000000)],
                                                                    out=quiet), False),
         ("route: control, the tracker completed", check_route(good + ["G: tracker completed"], out=quiet), False),
