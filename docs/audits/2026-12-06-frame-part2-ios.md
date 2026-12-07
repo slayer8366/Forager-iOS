@@ -99,11 +99,37 @@ the Journal content under the title and above the tab bar; the two-height sheet 
 half, then closed; the share sheet shown and cancelled. Predicted red at T for want of the slots (unresolved names in
 Kotlin; no `frame.strip.quickSettings` in UI). A plant: the panel not closing on an outside tap.
 
-## 2. The landscape L (outline; its own section before code)
+## 2. The landscape L (before its code)
 
-Android's `LandscapeLCluster` (the bar sideways along the top of the cluster's column, the pill under it), its ruling of
-the cluster's side by the port and punch-hole edges, and its clamps, read before building; placed inside the safe area on
-both sides; UI tests in landscape; screenshots.
+Read [read, Forager `pre-main`]: `LandscapeLCluster.kt` (the L's layout), `CompactMapIconCluster.kt` (the landscape bar and
+pill), `MapIconClusterPositionState.kt` (the landscape side kept as the port or punch-hole side), `AvailabilityMapIconCluster.kt`
+(clamps, handles, the landscape top limit).
+
+**Android's L.** In a landscape window the cluster is an L, the owner's: "on either side it looks like an L. On the right
+side it just looks like an inverse L". The bar on top, its rows 48 apart with no spacing, each row taking touches across its
+whole 48 square, one layer at the standing 0.8 fill with the hairline; an 8 dp gap; the pill turned sideways (96 by 48) under
+it, its outer end flush with the bar's outer edge, so Record sits under the bar's column and Return reaches inboard. Nothing is
+drawn around the two shapes, and the gap is the map's. The minimise handle is 48 tall in landscape. The side is kept as the
+port side or the punch-hole side, not left or right, so turning the phone from one landscape to the other keeps the cluster on
+the same edge of the device; it starts on the punch-hole side. Side and height persist per orientation (portrait apart).
+
+**On iPhone, here:**
+- The same L, with this frame's three rows (144 pt), the same 8 pt gap and the pill slot turned sideways: a new slot,
+  `landscapeClusterPill(onLeftSide)`, defaulted, next to `clusterPill`; J fills both (Android has `pill` and
+  `landscapePill`). With the slot empty the L is the bar alone.
+- The punch-hole side is the Dynamic Island's side: the frame asks the window scene for its interface orientation (island
+  on the left in landscape right, on the right in landscape left [general; checked by a UI test reading the probe]). The
+  landscape placement's side is stored as "on the island side", starting there.
+- Placed inside the safe area on both sides and clamped as in portrait (below the strip, above the tab bar or the home
+  indicator), the clamp using the L's whole height.
+- Not in this piece: Android's slide of the L under the navigation display and its fixed-left side while navigating
+  (RECORD -766, -955 on Android): they follow J's navigation display.
+
+**Tests, red first** (landscape, the slot filled in test mode with two 48 squares): the L's shape (bar 48 wide with three
+48 rows, the pill 8 pt under it, its outer end flush with the bar's outer edge); the cluster on the island's side by default
+in both landscapes, after a turn from one to the other; a drag to the other side kept across a relaunch and apart from
+portrait; a drag on the map in the L's gap moves the camera; inside the safe area. Screenshots in both landscapes. A plant:
+the side stored as screen-left, so the turn moves the cluster off the island side.
 
 ## 3. The frame as the default launch (outline; its own section before code)
 
