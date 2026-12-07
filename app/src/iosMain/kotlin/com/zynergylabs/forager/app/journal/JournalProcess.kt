@@ -37,8 +37,9 @@ private var installed: JournalState? = null
 
 /**
  * Fills the frame's Journal slot, once per process (RECORD -345, -348): the list from the process's database after its
- * abandoned-track sweep ([ForagerDatabaseHolder]). Delete, rename and the GPX file wait on Forager's pins (RECORD -348:
- * Q-J9, Q-J10, Forager -2314), so this build offers none of them outside test mode; their seams are [JournalActions].
+ * abandoned-track sweep ([ForagerDatabaseHolder]); delete through the shared `DeleteTrackUseCase` and the GPX file through
+ * the shared `GpxEncoder` (Forager -2317, pinned at 8790d51). Rename waits for Forager's rows/rename merge (RECORD -348,
+ * Q-J9), so it is offered nowhere outside test mode; its seam is [JournalActions.rename].
  */
 fun installJournal(arguments: List<String>, frame: MapScreenState, slots: MapFrameSlots) {
     // Only into an empty slot: the frame's own seam tests fill it with test content (frame-test-slots) and keep it.
@@ -54,7 +55,8 @@ fun installJournal(arguments: List<String>, frame: MapScreenState, slots: MapFra
         val holder = ForagerDatabaseHolder.of(frame.processStartEpochMillis)
         JournalState(
             source = holderTrackSource(holder),
-            actions = JournalActions(),
+            // Rename waits for Forager's rows/rename merge (RECORD -348, Q-J9); delete and the file are the shared ones.
+            actions = JournalActions(delete = sharedTrackDelete(holder), gpx = IosGpxFileWriter(holder)),
             messages = frame.messages,
             share = frame.share,
             remover = IosSharedFiles,

@@ -16,21 +16,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
-import platform.Foundation.NSUTF8StringEncoding
-import platform.Foundation.create
-import platform.Foundation.writeToFile
 
 /**
  * The Journal under the UI tests (launch argument [JOURNAL_TEST_ARGUMENT]), test words and synthetic coordinates only:
  * - a database of its own in the temporary folder, emptied at launch unless `journal-keep-db` is given (so a test can
  *   relaunch and see what was written), seeded with [seedTracks];
  * - the process's abandoned-track sweep over it (the seeded track left open before this launch is ended by it);
- * - stand-ins for the three actions that wait on Forager's pins (RECORD -348): delete through the shared repository's
- *   `delete` alone (the real delete-track rule moves into `:shared` in Forager -2314), rename through one SQL update (the
- *   repository's `rename` is on Forager's unmerged rows/rename branch), and a GPX file of test text (the real writer moves
- *   into `:shared` in Forager -2314). `journal-partial` makes the file "partial"; `journal-unwritable` makes it fail.
+ * - the app's own delete and GPX writer (the shared ones, Forager -2317); `journal-partial` makes the full record's read fail,
+ *   so the file is partial; `journal-unwritable` makes the file fail to be written;
+ * - a stand-in for rename, which waits on Forager's rows/rename merge (RECORD -348, Q-J9): one SQL update.
  * None of these is reachable without the argument.
  */
 internal fun journalTestState(arguments: List<String>, frame: MapScreenState, texts: JournalTexts, scope: CoroutineScope): JournalState {
@@ -50,7 +45,7 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
         holderTrackSource(holder).tracks()
     }
     val actions = JournalActions(
-        delete = TrackDelete { id -> holder.repositories().tracks.delete(id) },
+        delete = sharedTrackDelete(holder),
         rename = TrackRename { id, name ->
             runCatching<Unit> {
                 holder.repositories().database.useWriterConnection { connection ->
@@ -62,7 +57,14 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
                 }
             }
         },
-        gpx = GpxFileWriter { track -> testGpxFile(track, arguments) },
+        gpx = if ("journal-unwritable" in arguments) {
+            GpxFileWriter { GpxFile.NotWritten(IllegalStateException("UI test: an unwritable file")) }
+        } else {
+            IosGpxFileWriter(
+                holder,
+                fullRecord = if ("journal-partial" in arguments) { { Result.failure(IllegalStateException("UI test: no full record")) } } else null,
+            )
+        },
     )
     return JournalState(
         source = source,
@@ -92,17 +94,6 @@ private class RecordingShare(private val inner: FrameShare) : FrameShare {
             lastShare = result.name
         }
     }
-}
-
-private fun testGpxFile(track: Track, arguments: List<String>): GpxFile {
-    if ("journal-unwritable" in arguments) return GpxFile.NotWritten(IllegalStateException("UI test: an unwritable file"))
-    val folder = sharedTracksFolder()
-    NSFileManager.defaultManager.createDirectoryAtPath(folder, withIntermediateDirectories = true, attributes = null, error = null)
-    val path = "$folder/journal-ui-test-${track.id}.gpx"
-    @Suppress("CAST_NEVER_SUCCEEDS")
-    val written = (NSString.create(string = "<gpx version=\"1.1\" creator=\"UI test\"/>\n") as NSString)
-        .writeToFile(path, atomically = true, encoding = NSUTF8StringEncoding, error = null)
-    return if (written) GpxFile.Written(path, fullRecordMissing = "journal-partial" in arguments) else GpxFile.NotWritten(IllegalStateException("not written"))
 }
 
 /** Test track ids, for the UI tests. */
