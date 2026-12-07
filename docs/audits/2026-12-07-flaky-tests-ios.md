@@ -166,6 +166,42 @@ IosSundownPreferencesTest.
 **Repeated runs.** Added to the app-framework loop (20 fresh runs). They show no new flake; they cannot show the window,
 since a run lands in it only if it starts between about 16:25 and 17:55 UTC. The fixed clock is what removes it.
 
+## 3b. A fifth, from the planner: `testADragStopsAtTheStripAndAtTheTabBar`, "the cluster stopped short"
+
+**What fails.** MapFrameClusterUITests.swift:61, 517 not greater than 772 (night mode's T run 47834530511, app-ui job
+146681796460).
+
+**Read.** The probe at the failure: clusterTop 357, clusterBottom 517, tabTop 776. The cluster's centre is 437, the
+handle's own y in the synthesized press, so the cluster had not moved at all: the reset placement. The press was the test's
+first gesture, 2.7 s after the frame's probe appeared, after a launch of 21 s ("Launch" at 4.62 s, idle at 26.00 s), against
+4 to 5 s in calm runs; "Synthesize event" took 2.7 s for a 0.8 s hold and a 431 pt drag.
+
+**Cause.** The same as section 3 (inferred from the same evidence, the recording not decoded for this run): the 0.8 s hold
+with a late main thread, so the long press ended without a drag. **Fix:** already in C (b34ad6c): both presses in this
+test use `clusterLongPressHold`, 3 s. **Plant:** the cluster plant (the drag ignores vertical movement) turns it red the
+same way, the cluster left at 517.
+
+## 3c. A sixth, from the planner: A2-2's colour check on `after-a2-local.png`
+
+**What fails.** app-bundle job 146681796632 of run 47834530511: "0/2530188 pixels within 8 of 0000FF"; the most common
+colour is FFFFFF on every pixel of the band.
+
+**Read.**
+- The screenshot (the `a1-3-simulator` artifact): a white screen with the status bar, nothing else.
+- The app's stdout: "A2: style loaded", then "A2: map idle"; its stderr: "Rendered the first map frame with Metal ...
+  physical=1206x2622" at 15:44:59.476. The screenshot was written at 15:45:15, 16 s later.
+- The simulator log for that process: the scene became active and key, deactivation reasons fell to 0, then the first
+  map frame; no termination, no second launch, no alert.
+- Of the 16 app-bundle jobs in the last 60 app runs that reached this check, it failed once (this one); the other 15 were
+  2530188/2530188.
+
+**Cause: not found.** The logs show the map rendered and the app in front, and a white screen photographed 16 s later.
+Whether the map's frame reached the screen late, or never, is not in any log. Per Forager's CLAUDE.md (more data, not a
+third hypothesis) and the dispatch (no loosening): no fix, and no retry of the gate. **Instead (124977a), data:** when the
+check fails, the step takes a second screenshot 10 s later and prints its colour, not gating; the job still fails on the
+first. The next failure then tells a late frame from one never shown. **Plant:** none; there is nothing fixed to plant
+against. Unverified: everything about the cause.
+
 ## 4. Runs, and what repeated runs can show
 
 T (test-first, "predicted red"), C (the fixes), one plant commit on `ci-flaky-plant` with the three planted faults (their reds
