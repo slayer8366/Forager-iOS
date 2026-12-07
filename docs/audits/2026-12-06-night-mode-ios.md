@@ -222,8 +222,10 @@ waits for the planner's word that `app-map-frame` is merged.
     the probe in `MapFrameLaunch.kt`.
   - `night/NightProbe.kt`: under the UI test argument, the mode, each window's resolved and override style, and where
     the Settings push stands; `night-mode-reset` forgets the stored choice.
-- The final head (this section's commit): the probe's push offset replaces two position checks (section 13), and
-  `brouter.yml`'s touch so all three workflows run on it.
+- 6662b92: the probe's push offset in place of two position checks (section 13), `brouter.yml`'s touch, this report.
+  Its app run 47791415944 went red: in all five Night Mode UI tests the probe read the offset as 1.0 with Settings
+  shown. The next commit puts C's two frame checks back (gating, as green at C) and keeps the probe's offset as a
+  printed reading, not a gate, until it is understood.
 - Planted control, branch `app-night-mode-plant` 1766798, never merged: the fade's content composed again on every frame
   (`key(outgoingAlpha.value)`), as the blend before Forager's -752.
 
@@ -245,10 +247,12 @@ frames: two, the light end and the dark end.
 
 1. **`selectable` reaches XCUITest as `isSelected`:** yes. Every check that exactly one row is selected passed, at five
    points of each row's bounds.
-2. **The push's `graphicsLayer` offset in the accessibility frames:** not shown either way at C. The two checks that read
-   `settings.page`'s frame (settled, sprung back) would pass whether or not the frame moves, so they proved nothing. The
-   final head reads the push from the probe instead (`settingsOffset`, 0 in place, 1 gone), with a positive control: after
-   the back button it must read 1.
+2. **The push's `graphicsLayer` offset in the accessibility frames:** still not shown. The two checks that read
+   `settings.page`'s frame (settled, sprung back) pass whether or not the frame moves, so they prove only that Settings is
+   up (and, after the short drag, still up). An attempt to read the push from the probe (`settingsOffset`, written by a
+   `SideEffect` in the Tools page) read 1.0 with Settings shown in every test (run 47791415944): either the write or the
+   label's refresh does not happen as I assumed, not diagnosed. It is printed (`NIGHT-PUSH`) and not gated. Whether the
+   push settles in place, and springs back after a short drag, is unshown on the simulator; a device item.
 3. **The page pixel's tolerance (6 per channel) under the screenshot's colours:** held: the light page (FAF8F3) and the
    dark page (1B1B1B) were each read within it, in both passes.
 4. **Picture and capture in Compose's iOS test harness:** both work: `GraphicsLayer.toImageBitmap` made the fade's picture
