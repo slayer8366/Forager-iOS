@@ -210,3 +210,48 @@ plant 1's run did; until then `gh workflow run full.yml` answered 404.)
 Decisions left to the planner: whether a docs-only push to `app` should start the full run (it does now, as "every push to
 `app`" reads); and whether app-release-device and app-ui, the two app jobs no file can be shown to feed alone, should run on
 feature pushes at all or only in the full run (35.1 of app's 59.4 minutes; not done, since it is not path-based).
+
+## Part 3. The owner's two answers (RECORD -347)
+
+The owner, verbatim: **"Yes, final check only"**: app-release-device and app-ui run only in the full check (full.yml's
+dispatches and pushes to `app`), not on feature-branch pushes; and **"Skip for docs-only (Recommended)"**: a push to `app`
+that changes only `docs/` does not run the full check. Both answered the two questions part 2, 2.3 left to the planner.
+
+Built in `95d81c9`:
+- app.yml: app-release-device and app-ui each gain one job-level line,
+  `if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'`. Their steps are unchanged. app.yml has
+  no other trigger, so they run on a manual dispatch, on `full.yml`'s dispatches and on every push to `app`, and are skipped on
+  any other push.
+- full.yml: its push trigger gains `paths-ignore: ['docs/**']`, so a push to `app` whose every file is under `docs/` starts
+  nothing (app.yml's and shared.yml's `paths` never named `docs/`, and brouter.yml ignores it, so none of the three starts on
+  such a push either). Any other push to `app` runs it as before.
+
+Where each gate runs, from `95d81c9` (part 1's table, with the two jobs moved):
+
+| Gate (job) | Feature-branch push | Final full run | Push to `app` outside docs/ | Docs-only push to `app` |
+|---|---|---|---|---|
+| png-region, app-klibs, app-framework, app-bundle | when app.yml's `paths` match | always | always | none |
+| app-release-device, app-ui | never | always | always | none |
+| shared-linux, shared-ios | when shared.yml's `paths` match | always | always | none |
+| jvm, ios-smoke, ios-memory, jvm-production | unless every changed file is ignored | always | always | none |
+
+The final full run still runs every job of every workflow: a dispatched run has no path filter, and the only two job
+conditions admit `workflow_dispatch`.
+
+### 3.1 The controls
+
+| Control | Predicted | Seen |
+|---|---|---|
+| A feature push: `95d81c9` itself on `ci-trim` (it changes app.yml, so app.yml and shared.yml start) | app.yml's app-release-device and app-ui skipped, the other four queued or run | app run 47798351156: app-release-device and app-ui "completed skipped" at once, app-framework and app-bundle queued, png-region green. As predicted |
+| A docs-only push to a stand-in for `app`: `ci-trim-docs-stage` at `92ab6b1` sets `full.yml`'s push branches to `[app, ci-trim-docs-plant]` (pushed under the stage's name, so its own push matches nothing), then `ci-trim-docs-plant` at `cc4d977` adds one file under `docs/` | no run of full, app, shared or brouter on either commit | `gh run list --commit` lists none for `92ab6b1` and none for `cc4d977`. As predicted |
+| Its positive: `bd6dcca` on `ci-trim-docs-plant`, a comment in `full.yml` (outside `docs/`) | full runs and dispatches all three (no push run of any) | full run 47798472815 green: dispatched app 47798662086, shared 47798666391, brouter 47798670237, each checked on `bd6dcca`. As predicted |
+| The full run on this branch's head | every job of the three runs, app-release-device and app-ui included; green | see 3.2 |
+
+Cancelled by hand, my own runs only: the feature push's app and shared runs (47798351156, 47798351194; the skip was the
+evidence, the full run replaces them) and the positive control's three dispatched runs (their dispatch was the evidence).
+
+### 3.2 Minutes, after RECORD -347
+
+Per typical feature push, the same 91 heads re-read: app now costs 24.3 macOS minutes when it runs (app-framework and
+app-bundle), so mean **44.7** (median 24.3), less up to about 9.7 from cancelled superseded runs: about **35 to 45**, against
+103.4 before. Per merged branch, the full run (150.8) is unchanged; per docs-only push to `app`, nothing.
