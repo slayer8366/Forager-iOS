@@ -24,7 +24,7 @@ on:
     # that head too; and its final head, which touches app.yml as well, so all three run on one commit.
     # And the review's fixes (RECORD -331), so all three run on that head too.
     # app-frame-part2 (RECORD -341): this line is its touch, so the engine and shared run on its heads; touched again for the
-    # default launch's head, and for the head with FrameMessage.onEnded (RECORD -346).
+    # default launch's head, and for the head with FrameMessage.onEnded (RECORD -346), with app.yml in the same commit.
     # And this one Part B's change's, whose other files are all ignored below, so the engine's counts are compared on it too.
     paths-ignore:
       - 'docs/**'
