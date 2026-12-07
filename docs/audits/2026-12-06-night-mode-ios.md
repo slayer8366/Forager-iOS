@@ -178,3 +178,17 @@ notification on hardware.
 - **N5.** `AppThemeMode`, `resolveDark` and the repository interface move to Forager's `:shared` first (a Forager dispatch).
 - **N6.** Built on `app-night-mode` after `app-map-frame` merges into `app` (the Tools page and the frame's colours are
   there); new files in `app/`, one line in `ForagerApp.swift` or `MainViewController.kt` for the window override.
+
+## 10. Rulings (RECORD -336)
+
+The owner's words, verbatim choices, relayed by the planner:
+- Q1: **"Tools > Settings (Recommended)"**: a Settings row on the Tools page opens a Settings page holding Night Mode.
+- Q2: **"Android's words, checkmarks (Recommended)"**: heading "Night Mode"; rows "Light", "Dark", "System Default" as an
+  iPhone checkmark list, the whole row the target.
+- Q3: Night Maps **"With the real tiles (Recommended)"**: not in this piece; no switch until it changes the ground.
+
+The planner: N1 to N6 stand, with N5 changed: nothing is copied or moved to Forager's `:shared` now. `AppThemeMode` and
+`resolveDark` live in iOS's `:app`, the store behind an interface (`AppThemePreferences`, get and set, with the
+`NSUserDefaults` implementation beside it), so a later move to `:shared` is a package change. Section 4's `:shared` column
+is therefore a later option, not this build's plan; the planner dispatches a Forager move if it is worth it. The build
+waits for the planner's word that `app-map-frame` is merged.
