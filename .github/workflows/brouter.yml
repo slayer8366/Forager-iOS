@@ -17,6 +17,12 @@ on:
     # app-shared-2 (RECORD -238): this line is its baseline's touch, so the engine runs on that baseline.
     # app-barometer (RECORD -312): this line is its touch, so the engine runs on a branch whose other files it ignores.
     # app-barometer's review fixes (RECORD -316): this line is their touch, so the engine and shared run on that head too.
+    # app-map-frame (RECORD -313): this line is its touch, so the engine runs on a branch whose other files it ignores.
+    # app-map-frame's launch seam and test fixes (RECORD -319): this line is their touch, so the engine and shared run on the head
+    # that carries them; changed again for the probe's layout readout, so they run on that head too.
+    # And for IosAlerts installed at launch (RECORD -319, -325) and from the Swift App's init() (RECORD -327), so they run on
+    # that head too; and its final head, which touches app.yml as well, so all three run on one commit.
+    # And the review's fixes (RECORD -331), so all three run on that head too.
     # And this one Part B's change's, whose other files are all ignored below, so the engine's counts are compared on it too.
     paths-ignore:
       - 'docs/**'
