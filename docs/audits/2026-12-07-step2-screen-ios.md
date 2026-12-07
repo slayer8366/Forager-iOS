@@ -1,0 +1,104 @@
+# Step 2 on iOS, part 2: the screen (the evening lines, the quick-settings panel, Back by's sheet)
+
+Dispatch `docs/dispatches/2026-12-07-step2-screen-ios.md` (on `records-after-236`; RECORD -345). Record: RECORD -321, -323,
+-327, -329, -332, -341, -345. Branch `app-step2-screen` from `origin/app-frame-part2` (a4b4f36, which holds 78055a1's seams and
+`app` b347bb1 with step 2 part 1). Android read at Forager `pre-main` 959cb67b3. The proposal: `docs/design/2026-12-05-ios-step2-sundown-backby.md`
+on `design-s2` (cb93622). `A` is Forager's `app/src/main/java/com/zynergylabs/forager/app`.
+
+## 1. Pre-build, written before any code
+
+### 1.1 The owner's words this rests on
+
+-321: Q4 **"A panel, as Android"**; Q5 **"36 pt, as Android"**; Q6 to Q8 **"iPhone controls (Recommended)"** (switches, a
+segmented control, time wheels); Q9 **"Actions + tap opens sheet (Recommended)"**; Q10 **"Widen both (Recommended)"** (W6 and W7
+to every alert, W6's standing line at the foot of the quick settings); Q11 **"Say so (Recommended)"**; Q12 **"Leave it out
+(Recommended)"** (no battery saver). -323, the words exactly as approved:
+- W6: "If your iPhone is silenced or in a Focus, Forager's alerts may not be heard or felt."
+- W7: "Notifications are off for Forager, so its alerts won't reach you while Forager isn't on screen." (the recording's
+  start; J's, not this piece)
+- N3: "Notifications are off for Forager, so your Back by alert won't reach you. Turn them on in Settings." with W1
+  "Settings".
+
+### 1.2 Android's evening lines (`A/ui/availability/SundownLineText.kt`, `AvailabilityMapControlsUi.kt:491` to `:541`, `CompactMapTopStrip.kt:145` to `:148`)
+
+- **The sundown line**, from the recording's `SundownWatch.shown` line, worded by `sundownLineText` (`:62` to `:86`):
+  "Sunset 6:42 PM · start back by 5:32"; "… · start back was 5:32" once passed; "Sunset 6:42 PM · in 1 h 12 min · dark 7:13"
+  with no start-back time (the "dark" part only when civil dusk is known); "Sun set 6:42 PM · dark in 21 min" after sunset;
+  "Dark since 7:13 PM"; "Sun stays down today" (polar night); nothing before a position or in polar day, or outside its
+  window (`SundownLine.isShown`). The first time in the phone's clock ("6:42 PM"), later ones short ("5:32": 24-hour as is,
+  12-hour without AM/PM); countdowns round down ("less than 1 min", "21 min", "1 h", "1 h 12 min").
+- **Back by's line** under it: "Back by 3:30 PM" from an hour before the time, and after it while set
+  (`backByLineText`, `MapQuickSettings.kt:163`).
+- **Only while recording** (the strip is handed the recording's line), and **not while navigating**: then both go to the
+  navigation card (`CompactMapTopStrip.kt:147`, `:148`).
+- **Motion:** each fades in and the strip grows down to hold it, the reverse when it closes; fade only under reduced
+  motion; a change of words crossfades, a change of times alone does not.
+- **TalkBack:** plain text.
+
+### 1.3 Android's quick settings (`A/ui/availability/MapQuickSettings.kt`, `AvailabilitySundownSettings.kt`)
+
+The three-dot button (36 dp, "Quick settings", ", Back by set" and a dot while set) opens a menu at 80% that stays open
+after a choice and closes on a tap on the map. In order, with dividers:
+1. **Back by.** Not recording: "Back by" and "Start a recording to set a Back by time." Recording, none set: "Back by";
+   set: "Back by 3:30 PM" (the full clock) with **Clear**. Then "+1 h", "+2 h", "+3 h", "Pick a time…" as text buttons.
+   "Pick a time…" opens Material's clock in a dialog titled "Back by", starting at the time set or an hour from now, with
+   **Set** and **Cancel**; Set uses `backByAtFor` (a time not later than now is tomorrow's).
+2. **Sundown:** a "Sundown alerts" checkbox (on by default); "Dark under trees" and four chips "30 min", "45 min", "1 h"
+   (default), "1 h 30". A changed margin moves the line at once (`SundownWatch.onMarginChanged`).
+3. **Off-track reminder:** a checkbox, on by default; off, the alert is not delivered (the judge still runs).
+4. **Battery saver:** a checkbox and its line.
+
+TalkBack: the checkboxes as checkboxes with their labels; the chips as selectable; the buttons with their words.
+
+### 1.4 The iPhone form of each, under the rulings
+
+| Android | iPhone, as I will build it |
+|---|---|
+| The two lines in the strip | `MapFrameSlots.eveningLines`: the same words (copied from `SundownLineText`, with the clock as the alerts', short form 24-hour as is, 12-hour "h:mm"), under the strip's first line, each fading and growing as Android's (fade only under Reduce Motion); shown only while a recording runs |
+| Hidden while navigating | See question B (1.6) |
+| The button | The frame's 36 pt three-dot button ("36 pt, as Android"): `FrameQuickSettings(label = "Quick settings" / "Quick settings, Back by set", marked = Back by set)` |
+| The menu | The frame's panel ("A panel, as Android"), staying open after a choice, closing on a tap outside, the content in Android's order with dividers |
+| Back by not recording / recording / set + Clear | The same words; "+1 h", "+2 h", "+3 h", "Pick a time…" and "Clear" as text buttons with 44 pt hit regions (the proposal, 3.4) |
+| N3 | Under Back by's row while a time is set and notifications are off for Forager (`NotificationAuthorization.current()`, read when the panel opens and when Back by is set): N3's words and a **Settings** button opening Forager's notification settings (`UIApplicationOpenNotificationSettingsURLString`, iOS 16) |
+| Material's clock dialog | A sheet in the frame's host ("time wheels", Q8): "Back by", the iPhone's time wheels (hour and minute, 12/24-hour from the iPhone's setting), **Set** and **Cancel**, starting at the time set or an hour from now. Set calls `IosAlerts.backBy.set` with `iosBackByAtFor` (Android's rule, -332) |
+| Sundown alerts checkbox | A switch at the row's trailing end (Q6), on by default, writing `IosSundownPreferences` |
+| Dark under trees chips | A segmented control of the same four (Q7), writing the margin and calling `SundownWatch.onMarginChanged` |
+| Off-track reminder checkbox | A switch, on by default, persisted (`NSUserDefaults`, as the sundown settings) and read by the return watch's `isReminderOn` at each decision, as Android's DataStore value is |
+| Battery saver | Absent (Q12) |
+| (none) | W6 widened as a standing line at the panel's foot (Q10) |
+| No sheet on Android | Back by's tap (`IosAlerts.backByTaps`) shows a fitted sheet: the title "You planned to be back by 3:30 PM", **I'm back** and **+30 min**, which call `backByResponses.imBack` / `later` and close it; `tapHandled()` when shown |
+| TalkBack | VoiceOver: switches as switches with their labels and on/off value; the segmented control's segments as selectable buttons with "selected" on the chosen one; the buttons with their words; the lines as text |
+
+**Wiring.** One new install function, `installStep2Screen(state, slots, alerts)`, fills `eveningLines` and `quickSettings`
+and listens for Back by's taps to show the sheet. The recording state comes from a new `StateFlow` of the running track on
+`IosRecordingWatches` (mine); the lines from `IosAlerts.sundown.shown` and `backBy.shown`. All in new files under
+`app/src/commonMain/.../step2/` (the views) and `app/src/iosMain/.../step2/` (the install and the iOS pieces), except two
+small changes in my own files (the flow on `IosRecordingWatches`; the reminder preference in `IosAlerts`).
+
+### 1.5 Tests, red first
+
+- **Kotlin (simulator):** the lines' words for each `SundownLine` form and Back by's window, in 12- and 24-hour clocks
+  (Android's `SundownLineTextTest` and `backByLineText` cases as expectations); the panel's state (not recording; none set;
+  set, with N3 when notifications are off and not when on); the off-track preference read by the return watch; the margin
+  change reaching the watch; the Back by sheet's two answers.
+- **XCUITest, coordinate taps** (as the frame's tests): the three dots open the panel; "+1 h" sets Back by (the dot, the
+  label ", Back by set", "Back by …" with Clear); Clear; "Pick a time…" opens the wheels sheet and Set sets; the switches and
+  the segmented control change; W6 at the foot; a tap outside closes; a launch argument that delivers a Back by tap shows
+  the sheet and "I'm back" closes it. Screenshots light and dark. Driven by a test argument read by my install function
+  under the frame's `frame-ui-test` probe, with a fake recording (no real fixes) and a fixed clock.
+- **T:** the tests with the step-2 views as stubs drawing nothing; predicted red in each. **Plant:** the panel's Back by
+  section showing "Start a recording…" while recording, predicted red in the set-Back-by tests.
+
+### 1.6 Paths no ruling covers: asked, not built
+
+- **A. Polar night.** -323 lists the polar-night line as still open. Android shows "Sun stays down today" (its coder's
+  words, never ruled). Until ruled, the iPhone line shows nothing in polar night (`SunStaysDown` hidden), not Android's
+  unruled words.
+- **B. While navigating.** Android moves both lines out of the strip into the navigation card, in a shortened stacked
+  form ("Sunset: 4:52 PM ▪︎ Dark: 5:23 PM", `NavigationCardEvening.kt`). The card is J's (`topCard`). Is the card's form
+  this piece's (a composable J places) or J's, and should the strip hide the lines while J's return runs? Until answered,
+  the strip shows them while navigating too.
+- **C. Where the install call goes.** The sheet host is the frame's `MapScreenState`, made in `FrameProcess` (the frame
+  coder's `MapFrameLaunch.kt`). The call `installStep2Screen(state, slots, IosAlerts.shared)` belongs in `FrameProcess`'s
+  `init`, one line, in the frame coder's file. I will not edit it; until it is there, nothing of this piece shows in the
+  app, and my UI tests need it to run. If the planner prefers, the frame could expose its sheet host instead.
