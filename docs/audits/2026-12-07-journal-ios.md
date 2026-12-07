@@ -83,6 +83,11 @@ highlighted, a menu of the three items beside it at the map chrome's look, close
    code uses the JDK's; Kotlin/Native has its own implementation. Whether all three print every value the same is **not known**
    [unverified]; the shortest-representation rules changed in JDK 19, and ART's libcore is its own. A latitude printed
    "45.123450000000005" on one and "45.12345" on the other is a different file.
+   **Measured since (2026-12-07, a local program, not committed):** Kotlin/Native 2.4.21 (linux x86-64; its number printing is
+   the runtime's own, assumed the same on iOS [inferred]) against OpenJDK 21.0.13, the same bit patterns: 300,014 `Double`s
+   (latitudes, heights, edge values) printed identically; of 250,007 `Float`s (0 to 100, and hundredths to 50), **13 differ**,
+   each a last-digit tie: JDK "56.976562", Kotlin/Native "56.976563" (also 47.132812/3, 40.070312/3 and ten more). So an
+   accuracy or a speed can make the two files differ by one digit, whichever way the writer is shared. ART was not measured.
 2. **`java.time.Instant`** does not exist on Kotlin/Native; its format must be reproduced exactly (UTC, `Z`, seconds always,
    `.SSS` only when milliseconds are not zero).
 3. **Sea level.** iOS has no `SeaLevelConverter` (searched `app/src` here and `app-ellipsoid-height`: only a test double). With
