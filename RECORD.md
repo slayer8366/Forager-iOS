@@ -10021,3 +10021,26 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-07, verbatim choice:** polar night: **"\"Sun stays down today\" (Recommended)"** (on both phones; rejected: "Show nothing", "I'll write it").
 **The planner's rulings (Android parity, -321 "as Android"):** B: while navigating, the evening lines move from the strip into the navigation card in Android's shortened stacked form; this piece supplies the composable, J places it in its `topCard`, and the strip hides the lines while J's return runs. C: the step-2 screen's one install call goes in `FrameProcess`; K's coder adds that single line on its own branch and tells the frame coder; the second to merge keeps both.
 **Notes:** Written by the planner session by hand. Next free ID -347.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-347
+**Timestamp:** 2026-12-07T10:15:09Z
+**Continues:** 2026-10-28-343, 2026-10-28-344
+**Title:** The CI trim built; the owner: the two slowest app jobs run only in the full check; docs-only merges skip the full check on `app`
+**Built (`ci-trim`):** 6ab3192 plan; 85267c3 workflows (`app-*`/`ci-*` branch patterns; `workflow_dispatch` and `concurrency` on all three; brouter ignores six app-only tools; `full.yml` dispatches all three on a branch's final head, refusing unless it holds `app`'s head); b31b44b; 9c62ea2 results. Controls: a triggering change triggered (47760657952, 47760658350 → 47760798079, 47760801413); docs-only push ran nothing; a "predicted red" run survived later pushes (47760918891) and an unmarked one was cancelled (47760942833 by 47760958416); `full` refused a branch without `app`'s head (47761125513). Mean macOS minutes per feature push 103.4 → 78.3. Its own full run (`full` 47760890247): shared 47760912565 and brouter 47760916409 green, app 47760909478 queued at writing.
+**The owner's words, 2026-12-07, verbatim choices:** **"Yes, final check only"** (app-release-device and app-ui run only in the pre-merge full check and on `app`; UI breaks surface at the final check; rejected: "No, keep per push"); **"Skip for docs-only (Recommended)"** (a merge into `app` touching only `docs/` does not run the full check; rejected: "Always full on app").
+**Notes:** Written by the planner session by hand. Next free ID -348.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-348
+**Timestamp:** 2026-12-07T10:15:09Z
+**Continues:** 2026-10-28-338, 2026-10-28-339, 2026-10-28-345
+**Title:** The Journal's pre-build; the owner's answers and the new words; the planner's seams
+**The pre-build:** `docs/audits/2026-12-07-journal-ios.md` on `app-journal`, 27f022c and 4b40917 (Kotlin/Native and the JDK print 13 of 250,007 floats differently in the last digit; 300,014 doubles alike).
+**The owner's words, 2026-12-07, verbatim choices:** the form: **"Segmented control (Recommended)"** ("Tracks | Offline maps"; rejected: "Two chips, as Android", "One list, two sections"); the GPX file: **"Shared writer + own printer (Recommended)"** (Android's GPX writer moves to `:shared` with one number printer both phones use; an Android-made golden file proves the iPhone byte for byte; a Forager piece first, Forager -2314; rejected: "Port it on iPhone"); heights: **"No heights for now (Recommended)"** (no `<ele>` until the iPhone can convert to sea level, as Android below 14; rejected: "Add a sea-level model first"); the small map: **"The map anyway (Recommended)"** (rejected: "Android's drawing for now"); units: **"Follow the iPhone's region (Recommended)"** (rejected: "Metric"); the words: **"Approved as written"**: Offline maps empty **"No offline maps yet. Download an area from the map to use it without signal."**; sharing could not open **"Couldn't open sharing. Try again."**; the coarse-fix note **"N more not shown (coarse fixes)"** and **"No usable points — all N fixes were too coarse to keep."**
+**The planner's rulings:** Q-J3: `FrameMessage.onEnded` added by the frame coder (`app-frame-part2` f19d174). Q-J6: one process-wide holder for the database and the abandoned-track sweep's completion, in a new file the Journal's coder writes; J moves `RecordScreenProcess` onto it. Q-J9: pin the rename only after Forager merges `records-track-rows-rename`. Q-J10: delete-track moves to `:shared` in the same Forager piece as the GPX writer, so both phones run one rule.
+**Notes:** Written by the planner session by hand. Next free ID -349.
