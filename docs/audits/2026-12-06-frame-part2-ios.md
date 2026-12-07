@@ -163,3 +163,69 @@ gates see the frame: predicted red at "A1: first frame drawn".
 
 The share sheet's targets on a real iPhone (AirDrop, Messages, Files with iCloud) and whether a GPX file opens in them; a
 thumb on the 36 pt button; the two-height sheet's feel under a finger.
+
+---
+
+# Post-build (RECORD -341, -346)
+
+Every iOS result is **simulator-checked**.
+
+## 5. What landed
+
+| Commit | What |
+|---|---|
+| b8fe8a2, 55c6340, 9d89068 | This pre-build: section 1 (the seams), then 2 (the L) and 3 (the default launch), each before its code |
+| 93fb972 | Seams, T: `FrameSheetRestTest`, `FrameShareTest`, five UI tests in `MapFrameSeamsUITests` |
+| 78055a1 | Seams, C: the settable `MapFrameSlots` (old three kept by name and order) with `eveningLines`, `quickSettings`, `journal`; `mapFrameSlots()`; the 36 pt three-dot button and its panel host; the Journal content slot; `FrameSheetHeights`, `sheetRestAfterDrag`, `expand()`/`collapse()`; `FrameShare`/`IosFrameShare`, `MapScreenState.share`; `FrameTestMode.kt` |
+| 1d38890 | The L, T: `ClusterSideTest`, four UI tests in `MapFrameLandscapeUITests` |
+| 806b33b | The L, C: `LandscapeL` in `FrameCluster.kt`, the `landscapeClusterPill` slot, the side kept as "on the island side", `FramePlatform.islandOnLeft` |
+| 2d12218 | The default launch, T: A1's launch with `a1`; a gate and a UI test that a no-argument launch shows the frame |
+| a4b4f36 | The default launch, C: `MainViewController()` |
+| f19d174 | `FrameMessage.onEnded` (RECORD -346), with two `FrameMessagesTest` cases, code and tests together |
+| 88ab03b, a9d52a4 | Workflow comments only, so all three workflows run on one head |
+
+## 6. Evidence
+
+FINAL-EVIDENCE
+
+**Red first.**
+- Seams, T 93fb972, app 47744001711: the five new UI tests red ("no three-dot button", "no evening line", "no Journal
+  content", "no sheet", "the share sheet was not presented"), 17 others passed; Kotlin red on the missing names. As predicted.
+- The L, T 1d38890, app 47772969572: its first attempt was cancelled in the queue (not by this coder); its rerun is
+  LT-EVIDENCE.
+- The default launch, T 2d12218, app 47773105636: red in exactly `testALaunchWithNoFrameArgumentShowsTheFrame` ("a launch
+  without map-frame did not show the frame"; 26 others passed, the L's four among them) and app-bundle's new gate ("no
+  'FRAME: launched' line", and the screenshot passed A1's colour check); A1's gates green with `a1`. As predicted.
+
+**The plants** (`app-frame-part2-plant`, never to be merged).
+- 1, a5d50f0 (a4b4f36 plus: a tap outside the quick-settings panel does not close it), app 47773197865: app-ui 26 of 27,
+  red in exactly the predicted test at "a tap on the map did not close the panel"; every other job green.
+- 2 and 3 in one run, f2952fd (a4b4f36 plus: the landscape side kept as screen-left; app.yml's A1 launch without `a1`), app
+  47812009914:
+  - 3: app-bundle red at exactly the A1 launch step ("no line 'A1: first frame drawn'"); its one error. The privacy
+    manifest's FAIL lines in that log are its controls' expected ones.
+  - 2: app-framework red in `ClusterSideTest.onTheIslandSideFollowsTheIslandAcrossATurn` and app-ui in
+    `testTheLStartsOnTheIslandSideInBothLandscapes` ("landscape right: not on the island side"), as predicted.
+  - **Not predicted, in the same run:** app-ui's `testALongPressDragMovesTheClusterDownAndPastNinetySixPointsToTheLeft`
+    (the portrait cluster did not follow a drag: 0 against 60) and app-framework's
+    `IosRecordingAlertTest.theHolderBeginsFeedsAndEndsTheWatch...` (K's). Neither touches the planted code (the plant
+    changes the side only in landscape); both passed on every other run here. Not diagnosed; reported as unexplained.
+
+**Screenshots** (the run's `frame-ui` artifact): the quick-settings panel, the Journal's content, the two-height sheet at half
+and full, the share sheet, the L in both landscapes (captures are unrotated: read the layout from the tests).
+
+## 7. Notes for the planner
+
+- **The landscape strip.** In landscape the strip still spans the window's top, three lines tall with an evening line, which
+  leaves the map little height on an iPhone in landscape (seen in the L's screenshot). Android's landscape strip sits in a
+  top corner beside the search pill; that layout was not in this dispatch.
+- **Compose's 48 pt touch minimum** widens the 36 pt three-dot button's touch area beyond its square, as it did the 20 pt
+  handle; the tests check the 36 pt square from the probe's layout. Android's button meets the same rule (Compose there too).
+- **The L's pill slot is J's**: `landscapeClusterPill(onLeftSide)`, Record outer, Return inboard.
+- **The share seam** presents from the key window's top view controller; on an iPad (not a target) it sets a popover source.
+- **Not done here:** Android's slide of the L under the navigation display and its fixed-left side while navigating (they
+  follow J's display); the landscape strip's corner layout.
+
+## 8. What a simulator cannot show
+
+As section 4, and: the L under a thumb in both landscapes; the share sheet's real targets (AirDrop, Messages, Files).
