@@ -6,6 +6,8 @@ The PNGs are written by an encoder in this file that applies each of the five ro
 inverse filters are checked against pixels known in advance, byte for byte, including filter type 3 (Average) on rows
 whose left and upper neighbours are not zero.
 """
+import sys
+sys.exit("Plant (RECORD -349): png-region fails, so full.yml must turn red")
 import importlib.util
 import os
 import random
