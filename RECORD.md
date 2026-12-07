@@ -9984,3 +9984,14 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-07, verbatim choice:** **"Trim CI per push (Recommended)"** (rejected: "Pay for more macOS capacity", "Self-hosted Mac runner", "Fewer iOS coders at once").
 **Dispatch:** `docs/dispatches/2026-12-07-ci-trim-ios.md`. Every gate still runs in full on `app`, on manual dispatch, and on a branch's final head before a merge; red-first and plant runs are never cancelled.
 **Notes:** Written by the planner session by hand. Next free ID -344.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-344
+**Timestamp:** 2026-12-07T05:52:53Z
+**Continues:** 2026-10-28-343
+**Title:** The CI trim's shape, in the owner's words: test what changed on each push, one full check before each merge
+**The owner's words, 2026-12-07, verbatim:** "Would it be easier to test only what needs to be tested, like what was changed, and then have the merge be the final full check?" and, after the planner's answer (only the checks whose inputs changed on feature-branch pushes; test-first and plant runs never cancelled; one full run of every gate on the branch's final head with `app` merged in, before the merge; the full run on every push to `app` as now): "Yes if we can keep it safe while trimming it, would be the best of both worlds."
+**Consequence:** the planner merges a piece only after its final full run is green; the CI-trim coder builds to this shape (-343).
+**Notes:** Written by the planner session by hand. Next free ID -345.
