@@ -15,6 +15,9 @@ import platform.UIKit.UIWindowScene
 /** The UI tests' argument that forgets the stored Night Mode before anything reads it. */
 const val NIGHT_MODE_RESET_ARGUMENT = "night-mode-reset"
 
+/** The UI tests' argument that makes a second window two seconds after launch (the review's S2: a window made later). */
+const val NIGHT_LATE_WINDOW_ARGUMENT = "night-late-window"
+
 /**
  * Night Mode's process-level parts, made at the first [nightProcess] call and handed back after, as the frame's
  * `FrameProcess`: the stored choice read once (before the first frame), whether Settings is open, and the phone's reduce
@@ -25,6 +28,7 @@ internal class NightProcess(arguments: List<String>) {
     val state: NightModeState
     val tools = ToolsState()
     val reduceMotion: State<Boolean> = reduceMotionState()
+    val lateWindow = NIGHT_LATE_WINDOW_ARGUMENT in arguments
 
     init {
         if (NIGHT_MODE_RESET_ARGUMENT in arguments) preferences.clear()
@@ -50,24 +54,27 @@ private fun reduceMotionState(): State<Boolean> {
 
 /**
  * Puts [mode] on every window of the app's scenes as `overrideUserInterfaceStyle`: Light and Dark force it, System Default
- * leaves it to the phone. The status bar, the keyboard and system alerts then match the app (pre-build N2). `false` when
- * there is no window yet.
+ * leaves it to the phone. The status bar, the keyboard and system alerts then match the app (pre-build N2). Returns how
+ * many windows took it, 0 when there is none yet.
  */
 @OptIn(ExperimentalForeignApi::class)
-internal fun applyNightModeToWindows(mode: AppThemeMode): Boolean {
-    val style = when (mode) {
-        AppThemeMode.LIGHT -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
-        AppThemeMode.DARK -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
-        AppThemeMode.SYSTEM_DEFAULT -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
-    }
-    var any = false
+internal fun applyNightModeToWindows(mode: AppThemeMode): Int {
+    val style = styleFor(mode)
+    var count = 0
     UIApplication.sharedApplication.connectedScenes.forEach { scene ->
         (scene as? UIWindowScene)?.windows?.forEach { window ->
             (window as? UIWindow)?.let {
                 it.overrideUserInterfaceStyle = style
-                any = true
+                count++
             }
         }
     }
-    return any
+    return count
+}
+
+/** UIKit's style for [mode]: Light and Dark forced, System Default left to the phone. */
+internal fun styleFor(mode: AppThemeMode): UIUserInterfaceStyle = when (mode) {
+    AppThemeMode.LIGHT -> UIUserInterfaceStyle.UIUserInterfaceStyleLight
+    AppThemeMode.DARK -> UIUserInterfaceStyle.UIUserInterfaceStyleDark
+    AppThemeMode.SYSTEM_DEFAULT -> UIUserInterfaceStyle.UIUserInterfaceStyleUnspecified
 }

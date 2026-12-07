@@ -55,12 +55,8 @@ final class NightModeUITests: XCTestCase {
         XCTAssertTrue(element(app, "frame.page.tools").waitForExistence(timeout: 5), "no Tools page")
         tapCentre(app, "tools.settings")
         XCTAssertTrue(element(app, "settings.page").waitForExistence(timeout: 5), "Settings did not open")
-        // Run 47791415944 (6662b92): the probe's push offset read 1.0 here with Settings shown, so it is recorded, not
-        // gated, until that is understood. The frame check below is C's (green at 47744830377), which passes whether or not
-        // the accessibility frame moves (post-build section 13).
-        XCTAssertTrue(waitUntil(3) { abs(element(app, "settings.page").frame.minX - app.windows.firstMatch.frame.minX) < 1 },
-                      "the Settings page's frame is not at the window's left edge: \(element(app, "settings.page").frame)")
-        print("NIGHT-PUSH settled? frame minX \(element(app, "settings.page").frame.minX), probe settingsOffset \(settingsOffset(app))")
+        // The push has settled when the probe's offset reads 0 (the review's S4; the accessibility frame is not relied on).
+        XCTAssertTrue(waitUntil(3) { settingsOffset(app) < 0.002 }, "the Settings page did not settle in place: \(settingsOffset(app))")
     }
 
     /// Where the Settings push stands, from the night probe: 0 in place, 1 off to the right; 9 when not read.
@@ -153,7 +149,8 @@ final class NightModeUITests: XCTestCase {
         openSettings(app)
         tapCentre(app, "settings.back")
         XCTAssertTrue(waitUntil(3) { !element(app, "settings.page").exists }, "the back button left Settings up")
-        print("NIGHT-PUSH after back: probe settingsOffset \(settingsOffset(app))")
+        // Positive control for the probe's offset: it reads 1 once Settings has gone.
+        XCTAssertTrue(waitUntil(3) { settingsOffset(app) > 0.998 && settingsOffset(app) < 1.002 }, "after back the offset reads \(settingsOffset(app)), not 1")
         XCTAssertTrue(element(app, "tools.settings").waitForExistence(timeout: 3))
 
         openSettings(app)
@@ -165,13 +162,26 @@ final class NightModeUITests: XCTestCase {
         // A short slow drag from the edge springs back.
         openSettings(app)
         point(app, window.minX + 2, y).press(forDuration: 0.05, thenDragTo: point(app, window.minX + 40, y), withVelocity: 40, thenHoldForDuration: 0.3)
-        XCTAssertTrue(waitUntil(2) { abs(element(app, "settings.page").frame.minX - window.minX) < 1 }, "a short slow drag: the frame is not back at the edge")
-        print("NIGHT-PUSH after a short slow drag: frame minX \(element(app, "settings.page").frame.minX), probe settingsOffset \(settingsOffset(app))")
+        XCTAssertTrue(waitUntil(2) { settingsOffset(app) < 0.002 }, "a short slow drag did not spring back: \(settingsOffset(app))")
         XCTAssertTrue(element(app, "settings.page").exists, "a short slow drag closed Settings")
 
         tapCentre(app, "frame.tab.maps")
         tapCentre(app, "frame.tab.tools")
         XCTAssertTrue(element(app, "settings.page").waitForExistence(timeout: 3), "a tab change closed Settings")
+    }
+
+    /// The review's S2: a window made after launch (a test-only second window, 2 s in) takes the chosen style too.
+    func testAWindowMadeAfterLaunchTakesTheChosenStyle() {
+        var app = launch(reset: true)
+        openSettings(app)
+        tapCentre(app, "settings.night.dark")
+        assertSelected(app, "dark")
+        app.terminate()
+        app = launchFrame(["night-late-window"])
+        XCTAssertTrue(element(app, "night.probe").waitForExistence(timeout: 30), "no night.probe")
+        XCTAssertTrue(waitUntil(10) { (night(app)["window"] ?? "").split(separator: ",").count >= 2 },
+                      "the later window did not appear: \(element(app, "night.probe").label)")
+        assertLook(app, dark: true, "Dark, with a window made after launch")
     }
 
     /// Run alone, after app.yml sets the simulator dark; skipped in the light pass.

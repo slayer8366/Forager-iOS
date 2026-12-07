@@ -386,7 +386,9 @@ jobs:
             com.zynergylabs.forager.app.frame.FrameSheetSemanticsTest \
             com.zynergylabs.forager.app.night.UserDefaultsAppThemePreferencesTest \
             com.zynergylabs.forager.app.night.NightModeRulesTest \
-            com.zynergylabs.forager.app.night.NightModeBlendTest
+            com.zynergylabs.forager.app.night.NightModeBlendTest \
+            com.zynergylabs.forager.app.night.NightWindowsTest \
+            com.zynergylabs.forager.app.night.ToolsPagePushTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
@@ -1460,6 +1462,7 @@ jobs:
             NightModeUITests/testDarkChosenInALightAppearanceIsShownAndKeptAcrossARelaunch \
             NightModeUITests/testEveryRowSelectsAtEachPointOfItsBounds \
             NightModeUITests/testTheBackButtonAndTheEdgeSwipeReturnToToolsAndATabChangeKeepsSettings \
+            NightModeUITests/testAWindowMadeAfterLaunchTakesTheChosenStyle \
             NightModeUITests/testNightModeInADarkAppearance
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}

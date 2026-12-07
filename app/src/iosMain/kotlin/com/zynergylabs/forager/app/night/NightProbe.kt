@@ -13,7 +13,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.delay
+import platform.CoreGraphics.CGRectMake
 import platform.UIKit.UIApplication
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
@@ -25,8 +27,14 @@ import platform.UIKit.UIWindowScene
  * to the right), which the accessibility frames do not show reliably. It takes no touch and draws nothing.
  */
 @Composable
-internal fun NightProbe(mode: AppThemeMode, tools: ToolsState) {
+internal fun NightProbe(mode: AppThemeMode, tools: ToolsState, lateWindow: Boolean) {
     var window by remember { mutableStateOf("") }
+    if (lateWindow) {
+        LaunchedEffect(Unit) {
+            delay(2000)
+            makeLateWindow()
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             window = windowStyles()
@@ -46,3 +54,21 @@ private fun windowStyles(): String = buildList {
         }
     }
 }.joinToString(",")
+
+/** The UI tests' later window, kept so it stays on screen. */
+private var lateWindowKept: UIWindow? = null
+
+/**
+ * A second window on the app's scene, 1 by 1 point at the top left, taking no touch: what a window made after launch looks
+ * like to Night Mode (a test-only stand-in; the app makes none of its own).
+ */
+@OptIn(ExperimentalForeignApi::class)
+private fun makeLateWindow() {
+    val scene = UIApplication.sharedApplication.connectedScenes.firstOrNull { it is UIWindowScene } as? UIWindowScene ?: return
+    val window = UIWindow(windowScene = scene)
+    window.setFrame(CGRectMake(0.0, 0.0, 1.0, 1.0))
+    window.userInteractionEnabled = false
+    window.setHidden(false)
+    lateWindowKept = window
+    println("NIGHT: the UI tests' later window made")
+}
