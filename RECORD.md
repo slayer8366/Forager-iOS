@@ -9937,3 +9937,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The owner's words, 2026-12-06, verbatim:** "Approved as written".
 **The wordings, exactly as approved:** rename (both apps, -338 Q7): the action **"Rename"**, the prompt's title **"Rename track"**, the field showing the track's start time until typed in, buttons **"Cancel"** and **"Save"**; the file could not be written (iPhone): **"Couldn't create the GPX file to share. Check that your iPhone has free space, then try again."**; the long-press menu's items: **"Share"**, **"Rename"**, **"Delete"**. Still open: N5 (the set-aside note), only if it can occur on iPhone.
 **Notes:** Written by the planner session by hand. Next free ID -340.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-340
+**Timestamp:** 2026-12-07T03:37:20Z
+**Continues:** 2026-10-28-331
+**Title:** The map frame merged into `app` after S1 to S5
+**Done:** e9051c7 plan; S1 `FrameProcess` (the holder, placement store and platform with its one location manager once per process); S2 a stated tab-sample rule (no private API); S3 a flick of 700 dp/s closes the sheet, the grabber keeps drag and its VoiceOver Close, the scrim labelled Close, everything under a sheet hidden from VoiceOver, `FrameSheetSemanticsTest`; S4 plant 840c0b3 (the Swift `init()` call removed) app 47661029993 red at exactly the launch gate; S5 a message posted under a sheet waits until it closes; the Swift UI test points synthetic near 0,0 (0,0 itself gave no fix, run 47648390517). 58435b3 report.
+**Verified by the planner:** 440bec2 (with `app` 52e3d2a merged in) green on app 47733303110, shared 47733303128, brouter 47733303047; 17/17 UI tests. Disclosed: S1, S2, S3 and S5 not run red first; `IosRecordingTest`'s barometer line read empty once more (app 47661022118), the second time; with G's gate, for the owner's flaky-tests item.
+**The merge:** b347bb1 on `app`. Unblocked: J's drawn screen, step 2's screen, the Journal (step 4), night mode, the landscape L and MGRS's display. Still: the frame appears only behind the `map-frame` launch argument (F1); making it the default is owed before any release.
+**Notes:** Written by the planner session by hand. Next free ID -341.
