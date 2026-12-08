@@ -391,7 +391,8 @@ jobs:
             com.zynergylabs.forager.app.frame.ClusterSideTest \
             com.zynergylabs.forager.app.frame.MapFrameSlotsTest \
             com.zynergylabs.forager.app.frame.ReadoutsFitBesideTest \
-            com.zynergylabs.forager.app.frame.CornerStripWidthTest
+            com.zynergylabs.forager.app.frame.CornerStripWidthTest \
+            com.zynergylabs.forager.app.frame.FollowKeeperTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
