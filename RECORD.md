@@ -10163,3 +10163,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Found:** a docs-only merge into `app` (b209336) moves `app`'s head, so every full check dispatched before it will fail its last step ("the head still carries app's head"); the verdict should not count a docs-only move, or docs merges wait until no check is in flight.
 **Blocked:** the planner's bulk cancel of the queued runs was refused by the session's permission check; the owner is asked to run it.
 **Notes:** Written by the planner session by hand. Next free ID -359.
+
+---
+
+**Kind:** status
+**ID:** 2026-10-28-359
+**Timestamp:** 2026-12-08T10:40:00Z
+**Continues:** 2026-10-28-358
+**Title:** The queue drains unaided (27 runs waiting at 09:49Z, 21 unfinished at 10:28Z); four independent reviews started while the Macs catch up
+**Observed by the planner, `gh run list`, 10:28Z:** 21 runs not completed, two in progress (brouter on `app-ellipsoid-height-plant`, the full check 48014702029 on `app-frame-part2`). The bulk cancel is still not run: the owner has not answered, and the planner did not work around the refusal.
+**Final checks that timed out at 360 minutes waiting for a Mac (not red, not green):** `app-ellipsoid-height` 47975512693 (its plant 8a67b78 was red in exactly the four predicted tests); `app-journal` 47974963870 at c83f1d6 (shared 47974990673 green; app and brouter runs still queued). Each needs a fresh dispatch in its turn.
+**Reported, not yet verified by the planner:** J's coder: the way-back line draws on `app-record-screen` 673f608, 22 of 22 UI tests; the cause of the earlier failure is asked for. The Journal's coder: head c83f1d6, 184 of 184 simulator tests at 07fad11, the plant cc4d6e1 red as predicted (run 47965368073).
+**Sent to independent review (a different model, read-only), heads as fetched 10:30Z:** `ci-trim-2` 7d1042e; `app-journal` c83f1d6; `app-mgrs` 3e6dc4b; `app-step2-screen` 7cd81ab. Held from review until they stop moving: `app-frame-part2` (47f5e06), `ci-flaky` (aef221c).
+**Notes:** Written by the planner session by hand. Next free ID -360.
