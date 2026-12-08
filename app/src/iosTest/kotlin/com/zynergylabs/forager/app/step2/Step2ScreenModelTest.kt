@@ -1,17 +1,9 @@
 package com.zynergylabs.forager.app.step2
 
-import com.zynergylabs.forager.app.alert.IosAlerts
-import com.zynergylabs.forager.app.alert.IosOffTrackReminder
-import com.zynergylabs.forager.app.alert.NotificationAuthorization
-import com.zynergylabs.forager.app.alert.NotificationFacts
 import com.zynergylabs.forager.app.alert.NotificationPermission
-import com.zynergylabs.forager.app.alert.NotificationSettingState
 import com.zynergylabs.forager.app.alert.OFF_TRACK_NOTIFICATION_IDENTIFIER
-import com.zynergylabs.forager.app.alert.RecordingNotificationCenter
 import com.zynergylabs.forager.app.domain.BackByChoice
-import com.zynergylabs.forager.app.domain.CurrentTimeProvider
 import com.zynergylabs.forager.app.domain.FixProvider
-import com.zynergylabs.forager.app.domain.SundownPreferencesRepository
 import com.zynergylabs.forager.app.domain.model.TrackPoint
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import kotlin.test.Test
@@ -20,8 +12,6 @@ import kotlin.test.assertNull
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import platform.Foundation.NSUUID
-import platform.Foundation.NSUserDefaults
 
 /**
  * Step 2's screen apart from its drawing (report `docs/audits/2026-12-07-step2-screen-ios.md`, 1.4, 1.5): Back by's
@@ -31,34 +21,7 @@ import platform.Foundation.NSUserDefaults
  */
 class Step2ScreenModelTest {
 
-    private class MemoryPreferences : SundownPreferencesRepository {
-        var enabled = true
-        var margin = 60
-        override suspend fun getDarknessMarginMinutes() = Result.success(margin)
-        override suspend fun setDarknessMarginMinutes(minutes: Int) = Result.success(Unit).also { margin = minutes }
-        override suspend fun getAlertsEnabled() = Result.success(enabled)
-        override suspend fun setAlertsEnabled(enabled: Boolean) = Result.success(Unit).also { this.enabled = enabled }
-    }
-
-    private class Facts(var permission: NotificationPermission) : NotificationAuthorization {
-        override suspend fun request() = true
-        override suspend fun current() = NotificationFacts(permission, NotificationSettingState.ENABLED, NotificationSettingState.ENABLED, NotificationSettingState.ENABLED)
-    }
-
-    private class Rig(scope: TestScope, permission: NotificationPermission = NotificationPermission.ALLOWED) {
-        val center = RecordingNotificationCenter()
-        val preferences = MemoryPreferences()
-        val reminder = IosOffTrackReminder(checkNotNull(NSUserDefaults(suiteName = "forager.test.${NSUUID().UUIDString}")))
-        val alerts = IosAlerts(center, clock = CurrentTimeProvider { NOW }, preferences = preferences, offTrackReminder = reminder)
-        val facts = Facts(permission)
-        val model = Step2ScreenModel(alerts, preferences, facts, CurrentTimeProvider { NOW }, scope.backgroundScope, backByAt = { choice, now ->
-            when (choice) {
-                is BackByChoice.HoursFromNow -> now + choice.hours * HOUR
-                is BackByChoice.AtTime -> PICKED
-            }
-        })
-        fun record() = alerts.watches.begin(TRACK, TrackRecordingMode.HIGH_ACCURACY)
-    }
+    private fun Rig(scope: TestScope, permission: NotificationPermission = NotificationPermission.ALLOWED) = Step2Rig(scope.backgroundScope, permission)
 
     @Test
     fun notRecordingBackByIsNotSet() = runTest {
@@ -152,7 +115,51 @@ class Step2ScreenModelTest {
         }
     }
 
-    private fun Rig.walkOff() {
+    /** The review's S8: the notification facts are not read until the panel opens (nor in a process with no app). */
+    @Test
+    fun theNotificationFactsAreNotReadUntilThePanelOpens() = runTest {
+        val rig = Rig(this)
+        rig.record()
+        rig.model.refresh()
+        runCurrent()
+        assertEquals(0, rig.facts.reads, "read before the panel opened")
+        rig.model.panelOpened()
+        runCurrent()
+        assertEquals(1, rig.facts.reads)
+    }
+
+    /** The review's S2: back from Settings, N3 follows what was changed there, the panel open or not. */
+    @Test
+    fun n3FollowsATripToSettings() = runTest {
+        val rig = Rig(this, NotificationPermission.DENIED)
+        rig.record()
+        rig.model.chooseBackBy(BackByChoice.HoursFromNow(1))
+        runCurrent()
+        assertEquals(true, rig.model.notificationsOff.value)
+        rig.facts.permission = NotificationPermission.ALLOWED
+        rig.model.appBecameActive()
+        runCurrent()
+        assertEquals(false, rig.model.notificationsOff.value, "N3 stale after Settings turned notifications on")
+    }
+
+    /** The review's S4: a write that fails leaves the stored value shown and tells the controls to show it again. */
+    @Test
+    fun aFailedWriteShowsTheStoredValueAgain() = runTest {
+        val rig = Rig(this)
+        rig.model.refresh()
+        runCurrent()
+        rig.preferences.failWrites = true
+        rig.model.setAlertsEnabled(false)
+        runCurrent()
+        assertEquals(true, rig.model.alertsEnabled.value)
+        assertEquals(1, rig.model.controlsResync.value, "the switch was not told to show the stored value")
+        rig.model.setDarknessMargin(30)
+        runCurrent()
+        assertEquals(60, rig.model.darknessMarginMinutes.value)
+        assertEquals(2, rig.model.controlsResync.value, "the margin was not told to show the stored value")
+    }
+
+    private fun Step2Rig.walkOff() {
         alerts.watches.begin(TRACK, TrackRecordingMode.HIGH_ACCURACY)
         alerts.returnWatch.setStartPoint(TRACK, point(0, 0.0, 0.0))
         for (i in 0..10) point(i, i * 0.001, 0.0).let { alerts.watches.returnOnFix(it, FixProvider.CORE_LOCATION); alerts.watches.returnOnKeptPoint(it) }
@@ -161,10 +168,10 @@ class Step2ScreenModelTest {
     }
 
     private companion object {
-        const val TRACK = "track-1"
-        const val NOW = 1_790_000_000_000L
-        const val HOUR = 60L * 60L * 1_000L
-        const val PICKED = NOW + 5 * HOUR
+        const val TRACK = RIG_TRACK
+        const val NOW = RIG_NOW
+        const val HOUR = RIG_HOUR
+        const val PICKED = RIG_PICKED
 
         fun point(i: Int, lat: Double, lng: Double) =
             TrackPoint(lat = lat, lng = lng, altitude = 100.0, accuracyMeters = 4f, timestampEpochMillis = NOW + i * 10_000L)

@@ -117,3 +117,94 @@ small changes in my own files (the flow on `IosRecordingWatches`; the reminder p
   both. With it the UI tests run against the real install, under the frame's `frame-ui-test` probe.
 - Tests added for each, red first: the polar-night words; Android's `NavigationCardEveningTextTest` cases on the iPhone's
   copies; the strip's lines hidden while returning (the model's `stripLinesShown`).
+
+## 2. Built, and the evidence so far (written while the last runs wait for macOS runners)
+
+### 2.1 What is on the branch
+
+- `step2/EveningLineText.kt`: the sundown line's words (Android's, with polar night's "Sun stays down today", -346 A) and
+  Back by's line; the iPhone's clock (`SystemEveningClock`: short time style; "h:mm" for the later times in 12-hour).
+- `step2/NavigationCardEvening.kt`: the card's form for J (-346 B): `cardSundownLineText`, `eveningPieces`,
+  `cardEveningWidths`, `eveningBreaks`, `nextTurnReservePx`, and the composable `NavigationCardEvening(model, clock, style,
+  breakAtSquare)`.
+- `step2/Step2ScreenModel.kt`: recording state, the watches' lines, `stripLinesShown` (recording and not returning), the
+  three settings, N3's facts, Back by's choices, Clear and "Pick a time…"'s start.
+- `step2/Step2Views.kt`, `step2/NativeControls.kt`: the lines, the panel in Android's order (Back by with N3 and
+  **Settings**; Sundown alerts switch; Dark under trees segmented; Off-track reminder switch; W6 at the foot), the time
+  wheels' sheet, and Back by's answer sheet; the switch, the segmented control and the wheels are UIKit's own, in
+  VoiceOver as iOS's.
+- `step2/Step2Install.kt`: `installStep2Screen`, and the UI tests' arguments (under the frame's probe only). It leaves the
+  slots alone when the frame's own seam tests fill them (`frame-test-slots`).
+- `alert/IosOffTrackReminder.kt` and `IosAlerts`: the "Off-track reminder" persisted and read by the return watch.
+- `IosRecordingWatches.recordingTrack`: the running track as state.
+- **The frame coder's file:** one line in `FrameProcess`'s `init` (`MapFrameLaunch.kt`), `installStep2Screen(state, slots,
+  IosAlerts.shared, arguments)` (-346 C). Whoever merges second keeps both.
+- Tests: `EveningLineTextTest` (12), `NavigationCardEveningTest` (5), `Step2ScreenModelTest` (7), and
+  `Step2ScreenUITests` (8, one of them the dark screenshots, run in the dark pass).
+
+### 2.2 Runs so far
+
+- **T 5ad825b** (the words and the model stubbed): app 47792613343 app-framework, 165 tests, 12 failed as predicted (8
+  line-word tests, 4 model tests). I cancelled that run's remaining jobs after reading this, against -344's "test-first
+  runs never cancelled"; its framework job had already reported.
+- **T2 f0463fc** (A, B and C's tests; their code stubbed; no install line): app 47798460871 app-framework, 171 tests, 21
+  failed: the line words (9, polar night now among them), the card (5 of 5), and all 7 model tests. The model tests did
+  **not** fail for the predicted reasons: `stripLinesShown`'s `stateIn` ran in the test's scope and every model test ended
+  in `UncompletedCoroutinesError`, a fault in my test, fixed in 9089923 (the model's collectors in `backgroundScope`). Its
+  UI job (app-ui) was cancelled while queued, not by me; so the UI tests were not seen red without the install line.
+- **Plant 4e4b65a** (Back by's section as if not recording), app 47800324262 app-ui: the five predicted UI tests red
+  ("no step2.qs.backBy.1h", "no step2.qs.backBy.pick"), and two more that were real faults: the native switch not found
+  (Compose leaves an interop view out of accessibility unless asked; fixed in def2911) and the not-recording test reading
+  the button's label while the panel's outside closer hid it (fixed in 905724c). The Back by tap's sheet passed.
+- **Plant 1f43247**, app 47838013744 app-ui: the switch test now passed; the five predicted failures again, and the
+  label read (fixed after).
+- **Waiting, with the macOS queue at about 26 runs:** C at 905724c, app 47890759706; the plant at fa73b07, app
+  47890760492 (predicted: exactly the five Back-by-from-the-panel UI tests red, every Kotlin test green). shared: the
+  branch's app.yml change ran it on 5ad825b (47792613715) and f0463fc (47798460810).
+- **Plant fa73b07, read:** app 47890760492 app-ui red in exactly the five predicted tests. app-framework red, which was
+  **not** predicted: 92 tests completed, then the process ended in `NSInternalInconsistencyException`
+  ("bundleProxyForCurrentProcess is nil") during `FrameSheetSemanticsTest.theGrabbersCloseActionClosesTheSheet`, the 31
+  classes after it never run. The cause is mine: the frame's `FrameProcessTest` makes the frame's process in the test
+  executable, so the install line ran, and the model's first read of the notification facts reached
+  `UNUserNotificationCenter`, which ends a process with no app bundle; the crash lands on whichever test runs then. The
+  same crash is in the plant's earlier framework jobs (47820269312, 47838013744). First fixed by a bundle-path guard
+  (86d17ac), then replaced under the review's S8 (section 3).
+
+## 3. The independent review's S2 to S5 and S8 (local commits, not pushed)
+
+- **Tests first, at stubs (3482045):** `Step2ScreenModelTest` +3 (`theNotificationFactsAreNotReadUntilThePanelOpens`,
+  `n3FollowsATripToSettings`, `aFailedWriteShowsTheStoredValueAgain`); `Step2RefreshesTest` (2:
+  `backInFrontReadsTheNotificationFactsAgain`, `theClocksChangesRedraw`, posted on a centre of the test's own);
+  `EveningLineTextTest.theClockFollowsAZoneSwitchedMidRun` (UTC then America/Denver on one clock); and
+  `Step2PanelAccessibilityTest` (4: a hidden label, Back by's row at 3.2 times the text size in 296 pt, an evening line at
+  that size in 200 pt, the panel's escape and Close actions). Predicted red at the stubs: all but
+  `anEveningLineWrapsInTheStripAtTheLargestSize`, which is a guard (the line already wraps; the strip bounds its width
+  and not its height). The fakes moved to `Step2TestRig.kt`. Not run: the iOS test link needs macOS, and no run is to be
+  dispatched yet; they compile here (`compileTestKotlinIosSimulatorArm64`, the macOS-only strip step skipped).
+- **The fixes (1495b62):**
+  - S8: the install reads the settings only. The notification facts are read when the panel opens, when Back by is set,
+    and, once read, on coming back to the front. A process with no app never reaches `UNUserNotificationCenter` through
+    step 2, so the `.app` guard is gone. Whether that ends the framework crash is for the next framework run to show
+    (`FrameSheetSemanticsTest` and the 31 classes after it running).
+  - S2: `observeStep2Refreshes` hears `UIApplicationDidBecomeActiveNotification`, panel open or closed.
+  - S3: `CalendarEveningClock` sets the formatter's zone from its calendar at each call; `SystemEveningClock` is it on
+    the autoupdating calendar and locale, the calendar `iosBackByAtFor` reads. Zone, locale and significant time
+    changes bump `clockRevision`, which the lines and Back by's section read.
+  - S4: a failed write reads the stored value back and bumps `controlsResync`; the switch and the segmented control put
+    the stored value back on the native control when it changes. The model half is tested. The control half (a
+    `LaunchedEffect` on the native view) is not, since a UIKit view needs a window.
+  - S5: the label beside each switch and above the segmented control is hidden from VoiceOver (the control carries it);
+    Back by's buttons are a `FlowRow`; the panel's content takes `dismiss` (the escape gesture) and a "Close" custom
+    action. Whether Compose 1.12.2 hands VoiceOver's escape gesture to `dismiss` is not shown by the Kotlin test, only that
+    the actions are there and close the panel.
+- **The gate (b7fe600):** the two new classes are in app.yml's simulator list.
+
+### 3.1 The plant on the fixed head, predicted before it is built
+
+The plant is unchanged: Back by's section as if not recording. Predicted, on a framework job and a UI job:
+
+- app-framework: every test green except `Step2PanelAccessibilityTest.backBysRowWrapsInsideThePanelAtTheLargestSize`
+  (it finds no `step2.qs.backBy.1h`); `FrameSheetSemanticsTest` and every class after it run (S8).
+- app-ui: red in the same five tests as before, `testPlusOneHourSetsBackByWithTheDotAndClearClearsIt`,
+  `testBackBysLineShowsInTheStripUnderThePosition`, `testPickATimeOpensTheWheelsAndSetSetsBackBy`,
+  `testN3ShowsWhenBackByIsSetWithNotificationsOff` and `testStep2ScreenshotsInDark`; the other three green.

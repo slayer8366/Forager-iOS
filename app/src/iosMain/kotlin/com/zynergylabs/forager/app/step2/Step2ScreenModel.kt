@@ -26,9 +26,12 @@ import kotlinx.coroutines.launch
  *   for that track; Back by's section offers the choices.
  * - **The settings:** "Sundown alerts" and "Dark under trees" through [preferences] (the margin also told to the sundown
  *   watch, so the line moves at once, as Android's), "Off-track reminder" through the alerts' own store.
- * - **N3:** [notificationsOff], read when the panel opens and when Back by is set.
+ * - **N3:** [notificationsOff], read when the panel opens, when Back by is set, and on coming back to the front once read
+ *   (the review's S2: a trip to Settings). Not read before (S8): the notification centre is touched only once the person
+ *   is using the panel, never by the install alone.
  *
- * Every write that fails is logged and the shown value left as it was; nothing is guessed.
+ * Every write that fails is logged, the stored value read back and shown, and [controlsResync] told so a native control
+ * moved to the failed value shows the stored one again (S4); nothing is guessed.
  */
 class Step2ScreenModel(
     private val alerts: IosAlerts,
@@ -62,17 +65,49 @@ class Step2ScreenModel(
     val offTrackReminder: StateFlow<Boolean> = reminderFlow.asStateFlow()
     val notificationsOff: StateFlow<Boolean> = notificationsOffFlow.asStateFlow()
 
-    /** Reads the stored settings and the notification facts: at install, and each time the panel opens. */
-    fun refresh() {
+    private val clockRevisionFlow = MutableStateFlow(0)
+    private val controlsResyncFlow = MutableStateFlow(0)
+
+    /** Counts the iPhone's clock changes (time zone, locale, a significant time change): the lines and panel redraw on it. */
+    val clockRevision: StateFlow<Int> = clockRevisionFlow.asStateFlow()
+
+    /** Counts the writes that failed: a native control redraws on it and shows the stored value again, not the one it was moved to. */
+    val controlsResync: StateFlow<Int> = controlsResyncFlow.asStateFlow()
+
+    /** The panel opened: the settings and the notification facts read again. */
+    fun panelOpened() {
         scope.launch {
-            preferences.getAlertsEnabled().onSuccess { alertsEnabledFlow.value = it }.onFailure { log("WARN the sundown alerts setting could not be read: $it") }
-            preferences.getDarknessMarginMinutes().onSuccess { marginFlow.value = it }.onFailure { log("WARN the darkness margin could not be read: $it") }
-            reminderFlow.value = alerts.offTrackReminder.enabledNow()
+            readSettings()
             refreshNotifications()
         }
     }
 
+    /** Forager came back to the front (perhaps from Settings): the notification facts read again. */
+    fun appBecameActive() {
+        if (notificationsRead) scope.launch { refreshNotifications() }
+    }
+
+    /** The iPhone's time zone, locale or clock changed. */
+    fun clockChanged() {
+        clockRevisionFlow.value++
+    }
+
+    /** Reads the stored settings, not the notification facts: at install, and each time the panel opens. */
+    fun refresh() {
+        scope.launch { readSettings() }
+    }
+
+    private suspend fun readSettings() {
+        preferences.getAlertsEnabled().onSuccess { alertsEnabledFlow.value = it }.onFailure { log("WARN the sundown alerts setting could not be read: $it") }
+        preferences.getDarknessMarginMinutes().onSuccess { marginFlow.value = it }.onFailure { log("WARN the darkness margin could not be read: $it") }
+        reminderFlow.value = alerts.offTrackReminder.enabledNow()
+    }
+
+    /** Whether the notification facts have been read: after that, coming back to the front reads them again. */
+    private var notificationsRead = false
+
     private suspend fun refreshNotifications() {
+        notificationsRead = true
         val facts = authorization.current()
         if (facts == null) log("WARN the notification settings could not be read; N3 is not shown on a guess.")
         notificationsOffFlow.value = facts?.notificationsOff == true
@@ -97,8 +132,17 @@ class Step2ScreenModel(
         scope.launch {
             preferences.setAlertsEnabled(enabled)
                 .onSuccess { alertsEnabledFlow.value = enabled }
-                .onFailure { log("WARN the sundown alerts setting could not be written: $it") }
+                .onFailure {
+                    log("WARN the sundown alerts setting could not be written: $it")
+                    showStoredAgain()
+                }
         }
+    }
+
+    /** After a failed write: the stored values read back, and the controls told to show them (S4). */
+    private suspend fun showStoredAgain() {
+        readSettings()
+        controlsResyncFlow.value++
     }
 
     fun setDarknessMargin(minutes: Int) {
@@ -109,13 +153,21 @@ class Step2ScreenModel(
                     // As Android's: the line's start-back time moves at once (SundownWatch.onMarginChanged).
                     alerts.sundown.onMarginChanged(minutes)
                 }
-                .onFailure { log("WARN the darkness margin could not be written: $it") }
+                .onFailure {
+                    log("WARN the darkness margin could not be written: $it")
+                    showStoredAgain()
+                }
         }
     }
 
     fun setOffTrackReminder(enabled: Boolean) {
         alerts.offTrackReminder.setEnabled(enabled)
-        reminderFlow.value = alerts.offTrackReminder.enabledNow()
+        val stored = alerts.offTrackReminder.enabledNow()
+        reminderFlow.value = stored
+        if (stored != enabled) {
+            log("WARN the off-track reminder setting did not take; showing the stored value.")
+            controlsResyncFlow.value++
+        }
     }
 
     /** Where "Pick a time…" starts: the time set, or an hour from now, as Android's dialog. */

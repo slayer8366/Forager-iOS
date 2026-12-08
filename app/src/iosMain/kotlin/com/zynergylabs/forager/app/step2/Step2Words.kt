@@ -32,3 +32,6 @@ const val W1_SETTINGS = "Settings"
 
 // Back by's alert title and its two answers, for the sheet a tap opens (-321 Q9), are the alert's own:
 // `com.zynergylabs.forager.app.alert.backByTitle`, `BACK_BY_ACTION_IM_BACK_TITLE`, `BACK_BY_ACTION_LATER_TITLE`.
+
+/** The panel's VoiceOver way out, the word the frame's own closers use. */
+const val CLOSE_LABEL = "Close"

@@ -6,6 +6,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import platform.Foundation.NSCalendar
+import platform.Foundation.NSCalendarIdentifierGregorian
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSLocale
@@ -120,5 +122,23 @@ class EveningLineTextTest {
         println("STEP2SCREEN the simulator's clock: full=$full short=$short")
         assertTrue(full.any { it.isDigit() } && short.any { it.isDigit() })
         assertTrue(!short.contains("AM") && !short.contains("PM"), "no AM/PM in the short form: $short")
+    }
+
+    /**
+     * The review's S3: the clock writes on its calendar's time zone, read at each call, so a zone switched mid-run (as the
+     * iPhone's autoupdating calendar does on a trip) moves the times at once, as Back by's rule (`iosBackByAtFor`) does.
+     */
+    @Test
+    fun theClockFollowsAZoneSwitchedMidRun() {
+        val calendar = checkNotNull(NSCalendar(calendarIdentifier = NSCalendarIdentifierGregorian))
+        calendar.timeZone = checkNotNull(NSTimeZone.timeZoneWithName("UTC"))
+        val clock = CalendarEveningClock({ calendar }, { NSLocale.localeWithLocaleIdentifier("en_US") })
+        fun spaced(s: String) = s.replace('\u202F', ' ')
+        assertEquals("6:42 PM", spaced(clock.full(sunset)))
+        assertEquals("6:42", clock.short(sunset))
+        calendar.timeZone = checkNotNull(NSTimeZone.timeZoneWithName("America/Denver"))
+        assertEquals("12:42 PM", spaced(clock.full(sunset)), "the zone switched mid-run was not followed")
+        assertEquals("12:42", clock.short(sunset))
+        println("STEP2SCREEN zone switch: UTC 6:42 PM, Denver ${clock.full(sunset)}")
     }
 }

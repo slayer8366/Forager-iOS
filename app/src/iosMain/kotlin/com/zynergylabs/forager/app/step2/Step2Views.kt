@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -28,7 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -57,6 +62,8 @@ private val TEXT_BUTTON_MIN = 44.dp
 @Composable
 fun EveningLines(model: Step2ScreenModel, clock: EveningClock) {
     val colors = frameColors()
+    // Read so a time zone, locale or clock change writes the lines again (the review's S3).
+    model.clockRevision.collectAsState().value
     val recording by model.recording.collectAsState()
     val shown by model.stripLinesShown.collectAsState()
     val sundown by model.sundown.collectAsState()
@@ -71,7 +78,7 @@ fun EveningLines(model: Step2ScreenModel, clock: EveningClock) {
 }
 
 @Composable
-private fun EveningLine(text: String?, style: TextStyle, tag: String) {
+internal fun EveningLine(text: String?, style: TextStyle, tag: String) {
     val reduceMotion = UIAccessibilityIsReduceMotionEnabled()
     // The words last shown, kept while the line fades out (Android's rememberLastShown).
     var last by remember { mutableStateOf(text) }
@@ -101,28 +108,30 @@ fun QuickSettingsContent(
     val body = TextStyle(color = colors.onChrome, fontSize = 15.sp)
     val title = body.copy(fontWeight = FontWeight.SemiBold)
     val small = TextStyle(color = colors.onChromeVariant, fontSize = 13.sp)
-    Column(Modifier.width(296.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val resync by model.controlsResync.collectAsState()
+    Column(Modifier.width(296.dp).panelWayOut(panel), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         BackBySection(model, clock, colors, title, body, small, onPickTime, onOpenNotificationSettings)
         Divider(colors)
-        SwitchRow(SUNDOWN_ALERTS_LABEL, model.alertsEnabled.collectAsState().value, body, "step2.qs.sundownAlerts", model::setAlertsEnabled)
-        BasicText(DARK_UNDER_TREES_LABEL, style = body)
+        SwitchRow(SUNDOWN_ALERTS_LABEL, model.alertsEnabled.collectAsState().value, resync, body, "step2.qs.sundownAlerts", model::setAlertsEnabled)
+        HiddenLabel(DARK_UNDER_TREES_LABEL, body)
         val margin by model.darknessMarginMinutes.collectAsState()
         IosSegmented(
             labels = DARKNESS_MARGIN_CHOICES.map { it.second },
             selected = DARKNESS_MARGIN_CHOICES.indexOfFirst { it.first == margin },
             label = DARK_UNDER_TREES_LABEL,
+            resync = resync,
             onSelect = { i -> model.setDarknessMargin(DARKNESS_MARGIN_CHOICES[i].first) },
             modifier = Modifier.fillMaxWidth().height(32.dp).testTag("step2.qs.margin"),
         )
         Divider(colors)
-        SwitchRow(OFF_TRACK_REMINDER_LABEL, model.offTrackReminder.collectAsState().value, body, "step2.qs.offTrack", model::setOffTrackReminder)
+        SwitchRow(OFF_TRACK_REMINDER_LABEL, model.offTrackReminder.collectAsState().value, resync, body, "step2.qs.offTrack", model::setOffTrackReminder)
         Divider(colors)
         BasicText(W6_STANDING_LINE, Modifier.testTag("step2.qs.w6"), style = small)
     }
 }
 
 @Composable
-private fun BackBySection(
+internal fun BackBySection(
     model: Step2ScreenModel,
     clock: EveningClock,
     colors: FrameColors,
@@ -132,6 +141,8 @@ private fun BackBySection(
     onPickTime: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
 ) {
+    // Read so a time zone, locale or clock change writes "Back by 3:30 PM" again (the review's S3).
+    model.clockRevision.collectAsState().value
     val recording by model.recording.collectAsState()
     val backBy by model.backBy.collectAsState()
     val notificationsOff by model.notificationsOff.collectAsState()
@@ -153,7 +164,8 @@ private fun BackBySection(
             TextButton(W1_SETTINGS, colors, "step2.qs.n3.settings", onOpenNotificationSettings)
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    // Wraps onto further lines at the larger Dynamic Type sizes rather than squeezing the last buttons (the review's S5).
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         BACK_BY_QUICK_HOURS.forEach { hours ->
             TextButton(backByQuickLabel(hours), colors, "step2.qs.backBy.${hours}h") { model.chooseBackBy(BackByChoice.HoursFromNow(hours)) }
         }
@@ -162,10 +174,10 @@ private fun BackBySection(
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, style: TextStyle, tag: String, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(label: String, checked: Boolean, resync: Int, style: TextStyle, tag: String, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = TEXT_BUTTON_MIN), verticalAlignment = Alignment.CenterVertically) {
-        BasicText(label, Modifier.weight(1f), style = style)
-        IosSwitch(checked, label, onChange, Modifier.testTag(tag))
+        HiddenLabel(label, style, Modifier.weight(1f))
+        IosSwitch(checked, label, onChange, Modifier.testTag(tag), resync = resync)
     }
 }
 
@@ -181,6 +193,18 @@ private fun TextButton(text: String, colors: FrameColors, tag: String, onClick: 
     ) {
         BasicText(text, style = TextStyle(color = colors.primary, fontSize = 15.sp, fontWeight = FontWeight.Medium))
     }
+}
+
+/** A label VoiceOver does not read: the native control beside it carries the same words as its own label. */
+@Composable
+internal fun HiddenLabel(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    BasicText(text, modifier.clearAndSetSemantics {}, style = style)
+}
+
+/** The panel's way out for VoiceOver: the escape gesture and a "Close" action, as the outside closer hides the strip. */
+internal fun Modifier.panelWayOut(panel: FrameQuickSettingsScope): Modifier = semantics {
+    dismiss(CLOSE_LABEL) { panel.close(); true }
+    customActions = listOf(CustomAccessibilityAction(CLOSE_LABEL) { panel.close(); true })
 }
 
 @Composable

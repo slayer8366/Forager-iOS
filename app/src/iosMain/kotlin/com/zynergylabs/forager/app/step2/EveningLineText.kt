@@ -3,12 +3,13 @@ package com.zynergylabs.forager.app.step2
 import com.zynergylabs.forager.app.domain.BackByShown
 import com.zynergylabs.forager.app.domain.SundownLine
 import com.zynergylabs.forager.app.domain.isShown
+import platform.Foundation.NSCalendar
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSDateFormatterNoStyle
 import platform.Foundation.NSDateFormatterShortStyle
 import platform.Foundation.NSLocale
-import platform.Foundation.currentLocale
+import platform.Foundation.autoupdatingCurrentLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
 
 /**
@@ -20,10 +21,15 @@ interface EveningClock {
     fun short(epochMillis: Long): String
 }
 
-/** The iPhone's own: its short time style for [full]; for [short] the same in 24-hour, and "h:mm" in 12-hour. */
-object SystemEveningClock : EveningClock {
+/**
+ * A clock on [calendar]'s time zone and [locale]: its short time style for [full]; for [short] the same in 24-hour, and
+ * "h:mm" in 12-hour. Both read at each call.
+ */
+class CalendarEveningClock(private val calendar: () -> NSCalendar, private val locale: () -> NSLocale) : EveningClock {
     private fun formatter(pattern: String?) = NSDateFormatter().apply {
-        locale = NSLocale.currentLocale
+        locale = this@CalendarEveningClock.locale()
+        // The review's S3: the zone Back by's rule reads (`iosBackByAtFor`, the autoupdating calendar), not the formatter's own.
+        timeZone = calendar().timeZone
         if (pattern == null) {
             dateStyle = NSDateFormatterNoStyle
             timeStyle = NSDateFormatterShortStyle
@@ -35,13 +41,16 @@ object SystemEveningClock : EveningClock {
     private fun date(epochMillis: Long) = NSDate.dateWithTimeIntervalSince1970(epochMillis / 1_000.0)
 
     /** 12-hour when the locale's short time style carries a day-period marker ("a"). */
-    private fun twelveHour(): Boolean = NSDateFormatter.dateFormatFromTemplate("j", 0u, NSLocale.currentLocale)?.contains('a') == true
+    private fun twelveHour(): Boolean = NSDateFormatter.dateFormatFromTemplate("j", 0u, locale())?.contains('a') == true
 
     override fun full(epochMillis: Long): String = formatter(null).stringFromDate(date(epochMillis))
 
     override fun short(epochMillis: Long): String =
         if (twelveHour()) formatter("h:mm").stringFromDate(date(epochMillis)) else full(epochMillis)
 }
+
+/** The iPhone's own: its calendar and locale, following their changes. */
+val SystemEveningClock: EveningClock = CalendarEveningClock({ NSCalendar.autoupdatingCurrentCalendar }, { NSLocale.autoupdatingCurrentLocale })
 
 /**
  * The sundown line's words, Android's exactly (`SundownLineText.kt:62` to `:86`, the owner's, RECORD -592, -593), or `null`
