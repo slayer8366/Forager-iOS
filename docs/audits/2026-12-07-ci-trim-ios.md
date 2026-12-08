@@ -609,3 +609,36 @@ Test first, in `tools/full-verdict-test.py` (made-up runs; the API and the rerun
 - an unplaced job in one run and a genuine failure in another: red at once;
 - an unplaced job and `--once`: exit 3, no rerun.
 `tools/msun-ref/` is not touched. Pushed once; no full check dispatched.
+
+### 8.1 What was built, and the controls
+
+`tools/full-verdict.py` only (no workflow file and nothing under `tools/msun-ref/` changed):
+- `unplaced(job)`: true only for a job that concluded `cancelled` and whose check run's annotations include exactly
+  "The job was not acquired by Runner of type hosted even after multiple attempts" at level `failure`.
+- `check()`: an unplaced job does not fail the run; a run whose only jobs not `success` (or allowed skipped) are unplaced is
+  "going" until it completes, then "rerun". A job unplaced on its third attempt (`run_attempt` 3) fails.
+- `main()`: on "rerun", unless a genuine FAIL is anywhere in this pass (then no rerun is requested), runs
+  `gh run rerun <run> --failed -R <repo>` and prints "rerun <n> of 2: <run> (attempt <k>) complete; not placed on a runner, to be
+  rerun: <jobs>"; a third is a FAIL ("already rerun 2 times"). It does not rerun an attempt it has already rerun while the API
+  still lists that attempt (it waits for the new one). `--once` never reruns: "a rerun is due", exit 3.
+
+Test first. The eight cases of 8 were added to `tools/full-verdict-test.py` and run against the verdict as it was: four red
+as predicted for the reason predicted (unplaced then success; unplaced three times; unplaced while running; unplaced with
+`--once`: each "FAIL: app run 1: job app-ui concluded cancelled", no rerun), and the four that must stay red were red. After
+the change, all 19 cases as predicted (9 earlier, 10 new):
+
+| Case (made-up runs, API and rerun stubbed) | Predicted | Seen |
+|---|---|---|
+| unplaced, then success after one rerun | green, 1 rerun | exit 0, 1 rerun |
+| unplaced on three attempts | red, 2 reruns | exit 1, 2 reruns, "job app-ui was not placed on a runner on its attempt 3 either" |
+| cancelled without the annotation | red at once, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| the annotation on a failed job | red at once, no rerun | exit 1, 0, "job app-ui concluded failure" |
+| the text at `notice` level only | red at once, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| unplaced while the run is still in progress | no rerun until done, then 1, green | exit 0, 1 rerun |
+| unplaced in one run, a genuine failure in another | red at once, no rerun | exit 1, 0, "shared run 2: job shared-ios concluded failure" (one rerun before this case's fix) |
+| unplaced, `--once` | exit 3, no rerun | exit 3, 0, "a rerun is due (--once never reruns)" |
+| unplaced, the API listing the old attempt twice more after the rerun | green, 1 rerun | exit 0, 1 rerun; with the wait removed, red after 2 reruns (checked, then restored) |
+
+On the real API, `unplaced()` reads: app-release-device of 48095088657 and ios-memory of 48094905511, true (both carry the
+annotation); app-framework of 48081754800 (cancelled by hand on 2026-12-08), false.
+Pushed once; no full check dispatched.
