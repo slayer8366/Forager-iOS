@@ -10150,3 +10150,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Verified by the planner:** `full` 47931203812 on 96d2176 concluded success, so every job of app 47931231188, shared 47931235355 and brouter 47931239820 concluded success on macOS 15, and `app` had not moved (b347bb1). The comparison with the last green macOS 26 runs is owed in the report's part 5.
 **The merge:** 24b866d on `app`. From now: no app.yml branch-list edits and no brouter.yml touch lines; a piece's final check is `gh workflow run full.yml --ref <branch>` on its head with `app` merged in, merged only when green.
 **Notes:** Written by the planner session by hand. Next free ID -358.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-358
+**Timestamp:** 2026-12-08T05:29:03Z
+**Continues:** 2026-10-28-357
+**Title:** About two macOS jobs run at a time; the owner: dedupe and one piece at a time; the final check skips brouter's iPhone jobs when a branch did not change brouter
+**Measured by the planner, 2026-12-08 ~05:00Z:** the repository is public; over five hours the completed macOS jobs overlap about two at a time across both pools (macos-15 and macos-26); 51 runs queued, all on macos-15, many duplicated (a push run and a full-check run on one commit; shared and brouter runs started only by the merge of `app`); a full check costs about 150 macOS minutes, about 80 of them brouter's ios-smoke and ios-memory.
+**The owner's words, 2026-12-08, verbatim choice:** **"Dedupe + one piece at a time (Recommended)"** (duplicate and superseded runs cancelled, never a test-first or planted-fault run; pieces through their final check one at a time: the frame's part 2, the height fix, step 2's screen, night mode, MGRS, the Journal, J; the final check skips brouter's iPhone jobs when a branch did not change brouter, brouter still fully checked on `app`; rejected: "Dedupe, keep brouter in every check", "Leave the queue alone", "Add capacity instead").
+**Found:** a docs-only merge into `app` (b209336) moves `app`'s head, so every full check dispatched before it will fail its last step ("the head still carries app's head"); the verdict should not count a docs-only move, or docs merges wait until no check is in flight.
+**Blocked:** the planner's bulk cancel of the queued runs was refused by the session's permission check; the owner is asked to run it.
+**Notes:** Written by the planner session by hand. Next free ID -359.
