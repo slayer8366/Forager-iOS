@@ -163,3 +163,121 @@ gates see the frame: predicted red at "A1: first frame drawn".
 
 The share sheet's targets on a real iPhone (AirDrop, Messages, Files with iCloud) and whether a GPX file opens in them; a
 thumb on the 36 pt button; the two-height sheet's feel under a finger.
+
+---
+
+# Post-build (RECORD -341, -346)
+
+Every iOS result is **simulator-checked**.
+
+## 5. What landed
+
+| Commit | What |
+|---|---|
+| b8fe8a2, 55c6340, 9d89068 | This pre-build: section 1 (the seams), then 2 (the L) and 3 (the default launch), each before its code |
+| 93fb972 | Seams, T: `FrameSheetRestTest`, `FrameShareTest`, five UI tests in `MapFrameSeamsUITests` |
+| 78055a1 | Seams, C: the settable `MapFrameSlots` (old three kept by name and order) with `eveningLines`, `quickSettings`, `journal`; `mapFrameSlots()`; the 36 pt three-dot button and its panel host; the Journal content slot; `FrameSheetHeights`, `sheetRestAfterDrag`, `expand()`/`collapse()`; `FrameShare`/`IosFrameShare`, `MapScreenState.share`; `FrameTestMode.kt` |
+| 1d38890 | The L, T: `ClusterSideTest`, four UI tests in `MapFrameLandscapeUITests` |
+| 806b33b | The L, C: `LandscapeL` in `FrameCluster.kt`, the `landscapeClusterPill` slot, the side kept as "on the island side", `FramePlatform.islandOnLeft` |
+| 2d12218 | The default launch, T: A1's launch with `a1`; a gate and a UI test that a no-argument launch shows the frame |
+| a4b4f36 | The default launch, C: `MainViewController()` |
+| f19d174 | `FrameMessage.onEnded` (RECORD -346), with two `FrameMessagesTest` cases, code and tests together |
+| 88ab03b, a9d52a4, 2a10b51 | Workflow comments, and the north test's turn tried up to three times |
+| f36bbaf, 47f5e06, aad01c5 | Merges of `origin/app` (the CI trim, docs, MGRS and ci-trim-2); the brouter.yml touch lines dropped (RECORD -357) |
+| c8ccea7, 691e832 | Two UI test timing fixes (section 6) |
+
+## 6. Evidence
+
+The merge-time check (`full.yml`) on the head with `origin/app` merged in: FULL-CHECK. Earlier full checks found two
+timing failures in the UI tests on the macOS 15 runners, each fixed in the test, not in what it checks: a short message's
+four seconds outlasted by a slow launch (full 47970048734, app 47970072403; c8ccea7 posts it five seconds after launch),
+and the dot's ring looked for in one screenshot before the map drew it (full 48014702029, app 48014720360; 691e832 looks
+for up to 10 s). On the macOS 26 runners before the trim, the north test's synthesized turn once moved the map a degree
+(app 47812071020; 2a10b51 tries the turn up to three times).
+
+**Red first.**
+- Seams, T 93fb972, app 47744001711: the five new UI tests red ("no three-dot button", "no evening line", "no Journal
+  content", "no sheet", "the share sheet was not presented"), 17 others passed; Kotlin red on the missing names. As predicted.
+- The L, T 1d38890, app 47772969572: its first attempt was cancelled in the queue (not by this coder); its rerun
+  (attempt 2) was red in exactly the four new landscape UI tests ("no island side in landscape") and in Kotlin on
+  `clusterScreenLeft`/`clusterStoredSide` (unresolved), as predicted.
+- The default launch, T 2d12218, app 47773105636: red in exactly `testALaunchWithNoFrameArgumentShowsTheFrame` ("a launch
+  without map-frame did not show the frame"; 26 others passed, the L's four among them) and app-bundle's new gate ("no
+  'FRAME: launched' line", and the screenshot passed A1's colour check); A1's gates green with `a1`. As predicted.
+
+**The plants** (`app-frame-part2-plant`, never to be merged).
+- 1, a5d50f0 (a4b4f36 plus: a tap outside the quick-settings panel does not close it), app 47773197865: app-ui 26 of 27,
+  red in exactly the predicted test at "a tap on the map did not close the panel"; every other job green.
+- 2 and 3 in one run, f2952fd (a4b4f36 plus: the landscape side kept as screen-left; app.yml's A1 launch without `a1`), app
+  47812009914:
+  - 3: app-bundle red at exactly the A1 launch step ("no line 'A1: first frame drawn'"); its one error. The privacy
+    manifest's FAIL lines in that log are its controls' expected ones.
+  - 2: app-framework red in `ClusterSideTest.onTheIslandSideFollowsTheIslandAcrossATurn` and app-ui in
+    `testTheLStartsOnTheIslandSideInBothLandscapes` ("landscape right: not on the island side"), as predicted.
+  - **Not predicted, in the same run:** app-ui's `testALongPressDragMovesTheClusterDownAndPastNinetySixPointsToTheLeft`
+    (the portrait cluster did not follow a drag: 0 against 60) and app-framework's
+    `IosRecordingAlertTest.theHolderBeginsFeedsAndEndsTheWatch...` (K's). Neither touches the planted code (the plant
+    changes the side only in landscape); both passed on every other run here. Not diagnosed; reported as unexplained.
+
+**Screenshots** (the run's `frame-ui` artifact): the quick-settings panel, the Journal's content, the two-height sheet at half
+and full, the share sheet, the L in both landscapes (captures are unrotated: read the layout from the tests).
+
+## 7. Notes for the planner
+
+- **The landscape strip.** In landscape the strip still spans the window's top, three lines tall with an evening line, which
+  leaves the map little height on an iPhone in landscape (seen in the L's screenshot). Android's landscape strip sits in a
+  top corner beside the search pill; that layout was not in this dispatch.
+- **Compose's 48 pt touch minimum** widens the 36 pt three-dot button's touch area beyond its square, as it did the 20 pt
+  handle; the tests check the 36 pt square from the probe's layout. Android's button meets the same rule (Compose there too).
+- **The L's pill slot is J's**: `landscapeClusterPill(onLeftSide)`, Record outer, Return inboard.
+- **The share seam** presents from the key window's top view controller; on an iPad (not a target) it sets a popover source.
+- **Not done here:** Android's slide of the L under the navigation display and its fixed-left side while navigating (they
+  follow J's display); the landscape strip's corner layout.
+
+## 8. What a simulator cannot show
+
+As section 4, and: the L under a thumb in both landscapes; the share sheet's real targets (AirDrop, Messages, Files).
+
+## 9. The independent review's fixes (S1 to S8.1)
+
+Tests and code in one commit, pushed once with the full check after; not run red first in CI, except S2's gate, which has
+its own plant.
+
+- **S1, one installer per slot.** What the four dependents install (read on their branches): step 2's screen
+  (`app-step2-screen`) sets `eveningLines` and `quickSettings`; the Journal (`app-journal`) sets `journal`; night mode
+  (`app-night-mode`) builds its own `MapFrameSlots(toolsPage = ...)`; J (`app-record-screen`) builds its own
+  `MapFrameSlots(clusterPill, topCard, mapLayers)` on each composition and passes it to `MapFrame`, not the process's.
+  Two slots now hold keyed sections in a stable order, because more than one piece will fill them: the quick-settings panel
+  (step 2's sections now; Android's panel also holds the off-track reminder and the battery saver, other pieces' settings)
+  and the map layers (J's way back now; Records and offline areas later). `addQuickSettings(key, order, section)`,
+  `removeQuickSettings(key)`, `addMapLayers(key, order, layers)`, `removeMapLayers(key)`. Every other slot
+  (`clusterPill`, `landscapeClusterPill`, `topCard`, `eveningLines`, `journal`, `toolsPage`) takes one installer: a second,
+  different install is refused, logged ("FRAME SLOT: ...") and kept in `refusals`, the first kept; null empties it. The old
+  `quickSettings` and `mapLayers` setters still compile, as one installer's section under their own key. `toolsPage` is
+  added here (night mode's slot) so the two branches meet on one shape. An emptied panel slot resets the open flag.
+  `MapFrameSlotsTest` (five cases).
+- **S2, test arguments in a Release build.** `frame-ui-test` (and with it every test argument, `IosFrameShare.onPresented`,
+  and `frame-reset-placement`) acts only in a debug binary (`kotlin.native.Platform.isDebugBinary`); a Release launch prints
+  "FRAME: launched (a Release build: the UI test argument ignored)". The UI tests run on Debug, as before. app-release-device
+  gains a Release build for the simulator and a gate that launches it with `frame-ui-test frame-test-slots`. Not changed, as
+  asked: `a1`, `g-location`, `g-cancel` and `a2-local` are live in a Release build (`MainViewController()` reads them
+  whatever the build); `map-frame` too, which only names the default.
+- **S3, documented** in `FrameMessages`' comment: `onEnded` is called for a waiting message dismissed before it was shown;
+  an `UNTIL_DISMISSED` message holds the queue; the bar waits under a sheet, its time not running; nothing is called on
+  process death.
+- **S5.** A two-height sheet's grabber carries "Expand" and "Collapse" custom actions for VoiceOver and Switch Control; a
+  one-height sheet's carries none. `FrameSheetSemanticsTest` drives both.
+- **S6, reported.** Across a turn: an open quick-settings panel stays open (its flag is the holder's) and hangs from the
+  button's new place, laid out again; a two-height sheet keeps its rest (half or full; the host's), its height worked out
+  again from the new window. Neither is tested. A turn from landscape left to landscape right flips `islandOnLeft` and the L
+  moves to the island's side: tested (`testTheLStartsOnTheIslandSideInBothLandscapes`). **For the owner, the landscape
+  strip:** on an iPhone 17 in landscape (402 by 874 points, as an iPhone 17 Pro [inferred, same logical size]), with one
+  evening line the strip ends at 108.7 pt and the tab bar starts at 318 pt, so the map shows in 209 pt of the window's 402
+  (the probe of app run 47812009914's landscape test). The screenshot: app run 47773197865's `frame-ui` artifact,
+  `frame-landscape-l-light`.
+- **S7.** The three-dot button draws and lays out its 36 pt square as before, and takes touches across a 44 pt square over
+  it (a `requiredSize(44)` box centred on it, nothing drawn). The UI test taps 20 pt from its centre on each side and reads
+  the hit square's 44 from the probe. Compose's own widening of small controls would also reach those points; the 44 is now
+  the frame's, not left to it.
+- **S8.1.** The long-press drag test waits for the cluster's frame to settle before it drags. Its hold is left as it is
+  here; `ci-flaky`'s 3 s hold touches other lines of the same file.
