@@ -39,6 +39,14 @@ permissions:
   contents: read
   actions: write
 
+# RECORD -358, the review's S2: one full run at a time per branch, so two cannot take each other's dispatched runs (each
+# picks the oldest dispatched run of a workflow on the branch since its start). A second dispatch waits; GitHub keeps one
+# waiting run per group, so a third replaces the waiting second. A push to app has a group of its own (its run ID): a
+# waiting push run replaced by a later one would leave that app commit without its full run.
+concurrency:
+  group: full-${{ github.ref }}-${{ github.event_name == 'push' && github.run_id || 'dispatch' }}
+  cancel-in-progress: false
+
 jobs:
   dispatch:
     runs-on: ubuntu-24.04
@@ -112,7 +120,7 @@ jobs:
             # RECORD -358 (1): brouter's iPhone jobs only if this branch changed a file brouter.yml does not ignore.
             case " $todo " in
               *" brouter.yml "*)
-                plan=$(python3 -I tools/full-plan.py brouter-ios origin/app "$SHA" .github/workflows/brouter.yml)
+                plan=$(python3 -I tools/full-plan.py brouter-ios origin/app "$SHA")
                 printf '%s\n' "$plan"
                 case "$(printf '%s\n' "$plan" | tail -n 1)" in skip:*) ios=false ;; esac ;;
             esac

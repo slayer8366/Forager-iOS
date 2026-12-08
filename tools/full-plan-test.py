@@ -13,6 +13,7 @@ root = os.getcwd()
 plan = os.path.join(root, "tools", "full-plan.py")
 yml = os.path.join(root, ".github", "workflows", "brouter.yml")
 work = tempfile.mkdtemp(prefix="full-plan-test-")
+side = tempfile.mkdtemp(prefix="full-plan-test-side-")
 bad = 0
 
 
@@ -53,7 +54,22 @@ shutil.copy(yml, os.path.join(work, ".github", "workflows", "brouter.yml"))
 base = commit("README", "base\n")
 by = os.path.join(work, ".github", "workflows", "brouter.yml")
 
-print("== brouter-ios: skip only when every changed file is on brouter.yml's ignore list")
+import re
+BI = ["brouter-ios", "app", "HEAD"]
+text = open(yml, encoding="utf-8").read()
+
+
+def on_app(content, msg):
+    """Commit a brouter.yml to the app branch; return the commit."""
+    git("checkout", "-q", "-f", "app")
+    os.makedirs(os.path.dirname(by), exist_ok=True)
+    open(by, "w", encoding="utf-8").write(content)
+    git("add", "-A")
+    git("commit", "-q", "--allow-empty", "-m", msg)
+    return git("rev-parse", "HEAD")
+
+
+print("== brouter-ios: skip only when every changed file is on app's brouter.yml ignore list")
 for name, paths, want in [
     ("app/src only", ["app/src/iosMain/kotlin/A.kt"], "skip"),
     ("docs only", ["docs/audits/x.md"], "skip"),
@@ -65,31 +81,68 @@ for name, paths, want in [
     ("a tool not on the list", ["tools/fetch-tiles.sh"], "run"),
     ("app/src and one brouter file", ["app/src/x.kt", "brouter/build.gradle.kts"], "run"),
 ]:
-    git("checkout", "-q", "-B", "b", base)
+    git("checkout", "-q", "-f", "-B", "b", base)
     for p in paths:
         commit(p)
-    expect(name, ["brouter-ios", "app", "HEAD", by], 0, want)
-git("checkout", "-q", "-B", "b", base)
-expect("an empty diff", ["brouter-ios", "app", "HEAD", by], 0, "run")
-git("checkout", "-q", "-B", "b", base)
+    expect(name, BI, 0, want)
+git("checkout", "-q", "-f", "-B", "b", base)
+expect("an empty diff", BI, 0, "run")
+git("checkout", "-q", "-f", "-B", "b", base)
 with open(by, "a", encoding="utf-8") as f:
     f.write("# touched\n")
 git("add", "-A")
 git("commit", "-q", "-m", "brouter.yml")
-expect("brouter.yml itself changed", ["brouter-ios", "app", "HEAD", by], 0, "run")
-flow = os.path.join(work, "flow.yml")
-text = open(yml, encoding="utf-8").read()
-import re
-with open(flow, "w", encoding="utf-8") as f:
-    f.write(re.sub(r"(?ms)^    paths-ignore:\n.*?(?=^  pull_request:)", "    paths-ignore: ['docs/**', 'app/src/**']\n", text))
-git("checkout", "-q", "-B", "b", base)
-commit("app/src/x.kt")
-expect("the list in flow form (cannot tell)", ["brouter-ios", "app", "HEAD", flow], 0, "run")
-neg = os.path.join(work, "neg.yml")
-with open(neg, "w", encoding="utf-8") as f:
-    f.write(text.replace("      - 'docs/**'\n", "      - 'docs/**'\n      - '!docs/keep/**'\n", 1))
-expect("a '!' entry (cannot tell)", ["brouter-ios", "app", "HEAD", neg], 0, "run")
-expect("no such file", ["brouter-ios", "app", "HEAD", os.path.join(work, "none.yml")], 0, "run")
+expect("brouter.yml itself changed", BI, 0, "run")
+
+print("== test first (RECORD -358, review S1, S4): a self-ignoring brouter.yml, and a quoted non-ASCII path")
+git("checkout", "-q", "-f", "-B", "b", base)
+t = text.replace("      - 'docs/**'\n", "      - 'docs/**'\n      - 'brouter/**'\n      - '.github/workflows/brouter.yml'\n", 1)
+open(by, "w", encoding="utf-8").write(t)
+git("add", "-A")
+git("commit", "-q", "-m", "brouter.yml ignores brouter/ and itself")
+commit("brouter/src/commonMain/kotlin/B.kt")
+expect("S1 plant: the branch's brouter.yml ignores brouter/ and itself, and it changes brouter/", BI, 0, "run")
+git("checkout", "-q", "-f", "-B", "b", base)
+commit("app/src/iosMain/kotlin/caf\u00e9.kt")
+expect("S4: a non-ASCII path under app/src/", BI, 0, "skip")
+
+print("== S4: renames, a branch that merged app, a bad ref, a failed git")
+git("checkout", "-q", "-f", "app")
+commit("brouter/src/R.kt")
+with_files = commit("docs/moved.md")
+git("checkout", "-q", "-f", "-B", "b", with_files)
+git("mv", "brouter/src/R.kt", "docs/R.kt")
+git("commit", "-q", "-m", "rename brouter/ into docs/")
+expect("a rename from brouter/ into docs/", BI, 0, "run")
+git("checkout", "-q", "-f", "-B", "b", with_files)
+git("mv", "docs/moved.md", "brouter/moved.md")
+git("commit", "-q", "-m", "rename docs/ into brouter/")
+expect("a rename from docs/ into brouter/", BI, 0, "run")
+git("checkout", "-q", "-f", "-B", "b", with_files)
+commit("app/src/merged.kt")
+git("checkout", "-q", "-f", "app")
+commit("brouter/src/AppMoved.kt")
+git("checkout", "-q", "-f", "b")
+git("merge", "-q", "--no-edit", "app")
+expect("a branch (app/src only) that merged app after app changed brouter/", BI, 0, "skip")
+expect("a bad app ref", ["brouter-ios", "no-such-ref", "HEAD"], 0, "run")
+expect("a bad head", ["brouter-ios", "app", "no-such-head"], 0, "run")
+
+print("== app's own brouter.yml in a shape the reader refuses, or missing: run")
+flowed = re.sub(r"(?ms)^    paths-ignore:\n.*?(?=^  pull_request:)", "    paths-ignore: ['docs/**', 'app/src/**']\n", text)
+for name, content in [("the list in flow form (cannot tell)", flowed),
+                      ("a '!' entry (cannot tell)", text.replace("      - 'docs/**'\n", "      - 'docs/**'\n      - '!docs/k/**'\n", 1))]:
+    tip = on_app(content, name)
+    git("checkout", "-q", "-f", "-B", "b", tip)
+    commit("app/src/z.kt")
+    expect(name, BI, 0, "run")
+git("checkout", "-q", "-f", "app")
+git("rm", "-q", by)
+git("commit", "-q", "-m", "no brouter.yml")
+git("checkout", "-q", "-f", "-B", "b", "app")
+commit("app/src/z2.kt")
+expect("no brouter.yml on app", BI, 0, "run")
+on_app(text, "brouter.yml back")
 
 print("== app-moved: pass only when app moved by docs/ only and the head has the start")
 git("checkout", "-q", "app")
@@ -108,6 +161,22 @@ expect("app rewritten (start not an ancestor of now)", ["app-moved", start, othe
 git("checkout", "-q", "-B", "stale", base)
 stale = commit("feature2.kt")
 expect("a head without the start", ["app-moved", start, docs_now, stale], 1, "FAIL")
+
+print("== S4: app moved by several docs commits, and by code and its revert between docs commits")
+git("checkout", "-q", "-f", "app")
+s0 = commit("app-code-2.kt")
+git("checkout", "-q", "-f", "-B", "head2", s0)
+h2 = commit("feature-2.kt")
+git("checkout", "-q", "-f", "app")
+commit("docs/a.md")
+commit("docs/b.md")
+many = commit("docs/c.md")
+expect("app moved by three docs commits", ["app-moved", s0, many, h2], 0, "OK: app moved")
+code = commit("app/src/temp.kt")
+git("rm", "-q", "app/src/temp.kt")
+git("commit", "-q", "-m", "revert temp")
+reverted = commit("docs/d.md")
+expect("app moved by docs, a code commit and its revert (net docs only)", ["app-moved", s0, reverted, h2], 0, "OK: app moved")
 
 print("== push-run: reuse shared/brouter, replace a live app run, else dispatch")
 def runs(*rs):
@@ -131,5 +200,6 @@ for name, wf, rs, want in [
     expect(name, ["push-run", wf, runs(*rs)], 0, want)
 
 shutil.rmtree(work, ignore_errors=True)
+shutil.rmtree(side, ignore_errors=True)
 print("OK: every full-plan case as predicted" if not bad else f"FAIL: {bad} case(s) not as predicted")
 raise SystemExit(1 if bad else 0)

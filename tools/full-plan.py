@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """full.yml's three decisions (RECORD -358; docs/audits/2026-12-07-ci-trim-ios.md, part 6). Standard library only.
 
-    full-plan.py brouter-ios <app-ref> <head> <brouter.yml>
-        Prints "skip: ..." only if `git diff --name-only <app-ref>...<head>` is not empty and every file in it is on
-        brouter.yml's push paths-ignore list, read from the given file in the one block shape; else "run: ...". When
-        unsure (no list, another shape, an entry with '!', '[', or '{'), "run". Every file is printed. Exit 0.
+    full-plan.py brouter-ios <app-ref> <head>
+        Prints "skip: ..." only if `git diff --name-only <app-ref>...<head>` is not empty, does not include brouter.yml,
+        and every file in it is on brouter.yml's push paths-ignore list as <app-ref> has it (`git show`, never the
+        branch's own copy: the review's S1), read in the one block shape; else "run: ...". When unsure (a failed git, no
+        list, another shape, an entry with '!', '[', or '{'), "run". Paths are read with -z, so none is quoted. Every file
+        is printed. Exit 0.
     full-plan.py app-moved <app-at-start> <app-now> <head>
         Exit 0 if <head> contains <app-now>; or if <head> contains <app-at-start>, <app-at-start> is an ancestor of <app-now>,
         and every file changed between them is under docs/. Exit 1 otherwise. Prints why.
@@ -25,12 +27,14 @@ def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True)
 
 
-def ignore_list(path):
+BROUTER_YML = ".github/workflows/brouter.yml"
+
+
+def ignore_list(text):
     """brouter.yml's on.push.paths-ignore entries, or None if it cannot be read in the block shape."""
-    try:
-        lines = open(path, encoding="utf-8").read().splitlines()
-    except OSError:
+    if text is None:
         return None
+    lines = text.splitlines()
     top, in_push, key, entries, found = None, False, None, [], False
     for line in lines:
         s = line.strip()
@@ -72,18 +76,32 @@ def glob_re(pat):
     return re.compile(out + r"\Z")
 
 
-def brouter_ios(app_ref, head, yml):
-    entries = ignore_list(yml)
-    if entries is None:
-        print(f"run: cannot read brouter.yml's push paths-ignore list in {yml} in the block shape, so the iPhone jobs run")
-        return 0
-    d = git("diff", "--name-only", "--no-renames", f"{app_ref}...{head}")
+def names(*args):
+    """The paths git prints with -z (never quoted), or None if git fails."""
+    d = git(*args, "-z")
     if d.returncode != 0:
-        print(f"run: git diff {app_ref}...{head} failed ({d.stderr.strip()}), so the iPhone jobs run")
+        return None
+    return [f for f in d.stdout.split("\0") if f]
+
+
+def brouter_ios(app_ref, head):
+    shown = git("show", f"{app_ref}:{BROUTER_YML}")
+    entries = ignore_list(shown.stdout if shown.returncode == 0 else None)
+    if entries is None:
+        print(f"run: cannot read brouter.yml's push paths-ignore list from {app_ref}:{BROUTER_YML} in the block shape, so "
+              f"the iPhone jobs run")
         return 0
-    files = [f for f in d.stdout.splitlines() if f]
+    files = names("diff", "--name-only", "--no-renames", f"{app_ref}...{head}")
+    if files is None:
+        print(f"run: git diff {app_ref}...{head} failed, so the iPhone jobs run")
+        return 0
     if not files:
         print(f"run: git diff {app_ref}...{head} lists no file, so the iPhone jobs run")
+        return 0
+    if BROUTER_YML in files:
+        for f in files:
+            print(f"  {f}")
+        print(f"run: the branch changes {BROUTER_YML} itself, so the iPhone jobs run whatever its list says")
         return 0
     rx = [(e, glob_re(e)) for e in entries]
     feeding = []
@@ -93,9 +111,10 @@ def brouter_ios(app_ref, head, yml):
         if not hit:
             feeding.append(f)
     if feeding:
-        print(f"run: {len(feeding)} of {len(files)} changed files are not on brouter.yml's ignore list (first: {feeding[0]})")
+        print(f"run: {len(feeding)} of {len(files)} changed files are not on {app_ref}'s brouter.yml ignore list "
+              f"(first: {feeding[0]})")
     else:
-        print(f"skip: every one of the {len(files)} changed files is on brouter.yml's ignore list")
+        print(f"skip: every one of the {len(files)} changed files is on {app_ref}'s brouter.yml ignore list")
     return 0
 
 
@@ -111,10 +130,9 @@ def app_moved(start, now, head):
     if not anc(start, now):
         print(f"FAIL: app's head at the start {start} is not an ancestor of app's head now {now} (app was rewritten)")
         return 1
-    d = git("diff", "--name-only", "--no-renames", start, now)
-    files = [f for f in d.stdout.splitlines() if f] if d.returncode == 0 else None
+    files = names("diff", "--name-only", "--no-renames", start, now)
     if files is None:
-        print(f"FAIL: git diff {start} {now} failed: {d.stderr.strip()}")
+        print(f"FAIL: git diff {start} {now} failed")
         return 1
     for f in files:
         print(f"  app changed {f}")
@@ -145,7 +163,7 @@ def push_run(wf, runs_file):
 
 
 def main(argv):
-    if len(argv) == 4 and argv[0] == "brouter-ios":
+    if len(argv) == 3 and argv[0] == "brouter-ios":
         return brouter_ios(*argv[1:])
     if len(argv) == 4 and argv[0] == "app-moved":
         return app_moved(*argv[1:])
