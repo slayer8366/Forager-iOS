@@ -313,23 +313,6 @@ class JournalStateTest {
         assertEquals(listOf("write", "share:no bar", "remove:/tmp/t.gpx"), rig.events)
     }
 
-    // The review's S6: leaving the app writes every pending delete, as Android writes its pending one when its screen goes.
-    @Test
-    fun leavingTheAppWritesEveryPendingDelete() = runTest {
-        val rig = Rig(this, listOf(track("a", 1), track("b", 2), track("c", 3)))
-        rig.state.load(); advanceUntilIdle()
-        rig.state.delete("a")
-        val error = rig.messages.post(FrameMessage("an error", withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
-        rig.state.delete("b")
-        rig.state.commitPendingDeletes()
-        advanceUntilIdle()
-        assertEquals(listOf("a", "b"), rig.deleted)
-        assertEquals(listOf("c"), rig.state.tracks?.map { it.id })
-        assertEquals("an error", rig.messages.current?.message?.text, "the other bar is left as it was")
-        error.dismiss()
-        assertNull(rig.messages.current, "a written delete's bar is still waiting")
-    }
-
     @Test
     fun anActionWithNoImplementationIsNotOffered() = runTest {
         val state = JournalState(

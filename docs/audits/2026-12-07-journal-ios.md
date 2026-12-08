@@ -322,3 +322,12 @@ golden comparison green on the JVM and, if the printer is exact on Kotlin/Native
 - The iPhone's file today: no `<ele>` (RECORD -348, "No heights for now"), and `forager:point ele` the stored height. Until the
   ellipsoid fix (`app-ellipsoid-height`, -345) is in `app`, the iPhone stores `CLLocation.altitude`, above mean sea level, so
   that attribute holds a sea-level height where Android's holds an ellipsoid one (read: `CoreLocationReading.kt:88` here).
+
+**The owner's rulings on the review, 2026-12-08** (local commits after 6f6c6f4):
+- S6: **"As Android: keep it pending"**. The write on going to the background (`JournalLeaveWatch`, `commitPendingDeletes`) is
+  removed. A pending delete stays pending through resigning active and the background, its Undo bar still there on return;
+  if iOS ends the app meanwhile the delete is lost and the track stays saved, as on Android. `JournalLifecycleTest` posts
+  the system's notifications and checks nothing is written and Undo still works on return.
+- S3: **"Same as Android, height fix first (Recommended)"**. The file stays as built: no `<ele>` in `<trkpt>` or `<wpt>`,
+  the stored height in `forager:point ele`; `app-ellipsoid-height` merges before the Journal, so that attribute holds the
+  ellipsoid height, as Android's does. No code change here.

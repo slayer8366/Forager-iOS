@@ -7,10 +7,6 @@ import com.zynergylabs.forager.app.frame.MapFrameSlots
 import com.zynergylabs.forager.app.frame.MapScreenState
 import com.zynergylabs.forager.app.frame.PROBE_ARGUMENT
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.joinAll
-import kotlinx.coroutines.launch
-import platform.UIKit.UIApplication
-import platform.UIKit.UIBackgroundTaskInvalid
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 
@@ -70,18 +66,6 @@ fun installJournal(arguments: List<String>, frame: MapScreenState, slots: MapFra
         )
     }
     installed = state
-    // The review's S6: pending deletes written when the app goes to the background, inside a background task so the
-    // write can finish; the task ends when the writes have.
-    JournalLeaveWatch.start {
-        val app = UIApplication.sharedApplication
-        var task = UIBackgroundTaskInvalid
-        task = app.beginBackgroundTaskWithExpirationHandler { app.endBackgroundTask(task) }
-        val writes = state.commitPendingDeletes()
-        scope.launch {
-            writes.joinAll()
-            app.endBackgroundTask(task)
-        }
-    }
     slots.journal = journalSlot(state, frame, if (testing) ::journalTestProbe else null)
 }
 

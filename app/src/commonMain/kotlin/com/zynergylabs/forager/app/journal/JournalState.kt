@@ -131,8 +131,6 @@ class JournalState(
         pending = pending - trackId
     }
 
-    private val writes = mutableListOf<Job>()
-
     private fun commit(trackId: String, writer: TrackDelete): Job? {
         if (trackId !in pending) return null
         pending = pending - trackId
@@ -150,19 +148,7 @@ class JournalState(
                 }
             committing = committing - trackId
         }
-        writes += job
-        job.invokeOnCompletion { writes.remove(job) }
         return job
-    }
-
-    /**
-     * Writes every pending delete now (the review's S6), for when the app leaves the screen: Android writes its pending
-     * delete when its screen is cleared (`TrackRecordingPendingDeletes.commitOnCleared`). Each one's bar is ended. Returns
-     * the writes, to be waited on while the system still lets the app run.
-     */
-    fun commitPendingDeletes(): List<Job> {
-        pending.values.toList().forEach { it.dismiss() }
-        return writes.toList()
     }
 
     fun rename(trackId: String) {
