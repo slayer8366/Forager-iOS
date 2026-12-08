@@ -574,3 +574,38 @@ while using about five macOS jobs. (b) (a skipped png-region turns the verdict r
 47820168230 (RECORD -349) and is covered by `full-verdict-test.py`; started alone, it would also leave its dispatched macOS
 runs going after the red. Both are left for the planner: run (a) and (b) on branches cut from `app` once this branch is
 merged, where an `app/src/`-only change gives "skip".
+
+## Part 8. A macOS job GitHub never placed: rerun, not red (pre-build)
+
+Branch `ci-trim-3`, from `app` at `94ca14f`. Seen on 2026-12-08: GitHub cancels a macOS job it could not place, with the
+annotation "The job was not acquired by Runner of type hosted even after multiple attempts" (level `failure`, beside a
+`notice` about macOS arm64 capacity), and `tools/full-verdict.py` then fails at once on "job … concluded cancelled" while the
+other jobs still run: `full` 48095028791 (ci-msun-retry: app-release-device in 48095088657, and ios-memory in the reused
+brouter run 48094905511), `full` 48098200095 (app-frame-part2), app run 48077495489 (the skip control; app-release-device and
+app-ui), and app-mgrs's app-ui. The job's annotations are read with `GET /repos/{repo}/check-runs/{job id}/annotations` (a
+job's ID is its check run's ID; checked on 48094905511's ios-memory and 48095088657's app-release-device, both carrying that
+text at level `failure`).
+
+The change, in `tools/full-verdict.py` only (`full.yml` already grants `actions: write`, which a rerun needs):
+- A job counts as **unplaced** only if it concluded `cancelled` and one of its annotations has exactly that message at level
+  `failure`. A cancelled job without it (cancelled by a person, or by a concurrency group), a job that failed or was skipped
+  (unless `--skip-ok` names it), and a failed job carrying the same text all stay an immediate FAIL, as today.
+- An unplaced job does not fail the verdict. The verdict keeps waiting for that run to complete (its other jobs may still be
+  running, and a rerun is only possible then), then reruns its failed jobs with `gh run rerun <run> --failed`, printing
+  "rerun <n> of 2: run <id> (unplaced: <jobs>)", and keeps waiting on the run's new attempt. Every other rule is unchanged: a
+  genuine failure anywhere is still an immediate FAIL, and the verdict still requires every job `success` (or allowed
+  skipped) on the same SHA.
+- Limits: at most two reruns per run, and a job unplaced on its third attempt (`run_attempt` 3) is a FAIL; so a run gets
+  its first attempt and two reruns, and the review's "unplaced three times" is red.
+- `--once` (a check by hand) never reruns: an unplaced job there reads "waiting: … a rerun is due", exit 3.
+
+Test first, in `tools/full-verdict-test.py` (made-up runs; the API and the rerun stubbed), each predicted:
+- unplaced, then success after one rerun: green, one rerun;
+- unplaced on three attempts: red after two reruns, naming the third;
+- cancelled without the annotation: red at once, no rerun;
+- the annotation on a failed (not cancelled) job: red at once, no rerun;
+- the annotation text at another level (`notice` only): red at once, no rerun;
+- an unplaced job while its run is still in progress: no rerun yet (with `--once`, exit 3);
+- an unplaced job in one run and a genuine failure in another: red at once;
+- an unplaced job and `--once`: exit 3, no rerun.
+`tools/msun-ref/` is not touched. Pushed once; no full check dispatched.
