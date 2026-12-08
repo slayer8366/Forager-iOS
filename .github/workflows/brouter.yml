@@ -48,10 +48,22 @@ on:
       # full.yml builds nothing; it starts the three workflows (RECORD -343, -344), and its verdict's reader (RECORD -349).
       - '.github/workflows/full.yml'
       - 'tools/full-verdict.py'
+      # RECORD -358: full.yml's plan and the controls of the plan and the verdict, read only by full.yml.
+      - 'tools/full-plan.py'
+      - 'tools/full-plan-test.py'
+      - 'tools/full-verdict-test.py'
   pull_request:
   # RECORD -343, -344: a manual dispatch, and full.yml's merge-time run and its runs on app, run every job, with no path
   # filter.
   workflow_dispatch:
+    inputs:
+      # RECORD -358 (the owner: "The final check skips the brouter iPhone jobs when a branch didn't change brouter (brouter is
+      # still fully checked on app)"): full.yml sets it false on a branch whose changes are all on the ignore list above. Every
+      # other run (a push, a pull request, a manual dispatch, a dispatch on app) runs ios-smoke and ios-memory as before.
+      ios:
+        description: Run the iPhone simulator jobs (ios-smoke, ios-memory)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -149,6 +161,8 @@ jobs:
   # It grew from Amendment 2's smoke job and keeps that job's id, so earlier runs read the same: all of commonTest on the
   # iOS simulator, H step 4's platform-invariants test among it. Tiles are fetched from the step that first reads one.
   ios-smoke:
+    # RECORD -358: skipped only on a dispatch with ios=false (full.yml, a branch that did not change brouter's inputs).
+    if: github.event_name != 'workflow_dispatch' || inputs.ios
     # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
     # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
     runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
@@ -333,6 +347,8 @@ jobs:
   # brouter/build/step10/, outside test-results/ (the only folder uploaded; E1). The tests print ids, counts, digests,
   # depths and the test thread's stack size only. Every result here is "simulator-checked".
   ios-memory:
+    # RECORD -358: skipped only on a dispatch with ios=false (full.yml, a branch that did not change brouter's inputs).
+    if: github.event_name != 'workflow_dispatch' || inputs.ios
     # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
     # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
     runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
