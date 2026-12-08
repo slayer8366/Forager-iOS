@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
@@ -48,7 +49,9 @@ class FrameClusterLongPressTest {
 
     private fun ComposeUiTest.pressHoldThenDrag(holdMillis: Long): Outcome {
         val state = MapScreenState(MemoryClusterPlacementStore(), { 0L }, 0L)
+        var composeDensity = 0f
         setContent {
+            composeDensity = LocalDensity.current.density
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 FrameCluster(
                     state, MapFrameSlots(), frameColors(),
@@ -69,16 +72,24 @@ class FrameClusterLongPressTest {
         }
         waitForIdle()
         val before = state.cluster.placement(landscape = false)
+        // The moves in the composition's own pixels (LocalDensity), which the cluster divides by: run 47912020938 moved the
+        // cluster 30 dp of 60 on every one of its runs, the 0.3 s control 0, as a density twice the injection's would.
+        val stepPx = 10f * composeDensity
+        var injectionDensity = 0f
         mainClock.autoAdvance = false
-        onNodeWithTag("frame.cluster.minimise").performTouchInput { down(center) }
+        onNodeWithTag("frame.cluster.minimise").performTouchInput {
+            injectionDensity = density
+            down(center)
+        }
         mainClock.advanceTimeBy(holdMillis, ignoreFrameDuration = true)
         onNodeWithTag("frame.cluster.minimise").performTouchInput {
-            repeat(6) { moveBy(Offset(0f, 10.dp.toPx())) }
+            repeat(6) { moveBy(Offset(0f, stepPx)) }
             up()
         }
         mainClock.autoAdvance = true
         waitForIdle()
         val after = state.cluster.placement(landscape = false)
+        println("CLUSTER densities: composition $composeDensity, touch injection $injectionDensity")
         println("CLUSTER press held $holdMillis ms then 60 dp down: offset ${before.offsetDp} -> ${after.offsetDp} dp, minimised=${state.cluster.isMinimised}")
         return Outcome(before, after, state.cluster.isMinimised)
     }
