@@ -22,7 +22,8 @@ enum class FrameTab(val label: String, val icon: FrameIcon, val tag: String) {
  */
 class ClusterState(private val store: ClusterPlacementStore) {
     private var portrait by mutableStateOf(store.read(landscape = false) ?: ClusterPlacement())
-    private var landscape by mutableStateOf(store.read(landscape = true) ?: ClusterPlacement())
+    // In landscape the side is "on the island side" (see `clusterScreenLeft`); it starts there, as Android's on the punch-hole side.
+    private var landscape by mutableStateOf(store.read(landscape = true) ?: ClusterPlacement(onLeft = true))
     var isMinimised by mutableStateOf(false)
 
     fun placement(landscape: Boolean): ClusterPlacement = if (landscape) this.landscape else portrait
@@ -48,6 +49,8 @@ class MapScreenState(
      * ruling): J's abandoned-track sweep reads it, so a track left open by an earlier process is told from this one's.
      */
     val processStartEpochMillis: Long,
+    /** The share seam (part 2's pre-build 1.5): step 4 shares a GPX file through it. */
+    val share: FrameShare = NoFrameShare,
 ) {
     val messages = FrameMessages()
     val sheet = FrameSheetHost()
@@ -63,6 +66,12 @@ class MapScreenState(
     /** Whether the camera follows the dot (Android's TRACKING): from the first fix until the person moves the map. */
     var isFollowing by mutableStateOf(true)
         internal set
+
+    /** Whether the three-dot button's panel is open (part 2's pre-build 1.2). */
+    var isQuickSettingsOpen by mutableStateOf(false)
+
+    /** Layout edges the UI tests' probe reads, in px; written by the frame as it lays out. */
+    internal val readout = FrameLayoutReadout()
 
     /** Android zooms in once, at the first position (`LiveLocationPuck.kt`); kept for the process. */
     internal var zoomedToPosition = false
@@ -92,4 +101,15 @@ class MapScreenState(
 
     internal fun millisUntilPositionChanges(): Long? =
         millisUntilFramePositionChanges(fixes.precise, fixes.approximate, nowEpochMillis())
+}
+
+/** Where things were laid out, in px, for the UI tests' probe only. */
+internal class FrameLayoutReadout {
+    var sheetTopPx by mutableStateOf(-1f)
+    var quickSettingsWidthPx by mutableStateOf(-1f)
+    var quickSettingsHitWidthPx by mutableStateOf(-1f)
+    var quickSettingsHeightPx by mutableStateOf(-1f)
+    var quickSettingsBottomPx by mutableStateOf(-1f)
+    var quickSettingsRightPx by mutableStateOf(-1f)
+    var journalContentBottomPx by mutableStateOf(-1f)
 }

@@ -1,9 +1,5 @@
 package com.zynergylabs.forager.app.frame
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
@@ -14,56 +10,54 @@ import platform.UIKit.UIViewController
 import androidx.compose.foundation.layout.Box
 import com.zynergylabs.forager.app.night.NightModeRoot
 import com.zynergylabs.forager.app.night.NightProbe
-import com.zynergylabs.forager.app.night.ToolsPage
 import com.zynergylabs.forager.app.night.applyNightModeToWindows
 import com.zynergylabs.forager.app.night.nightProcess
 
-/** The launch argument that shows the frame (pre-build F1); the default launch keeps A1's screen. */
+/** The frame's launch argument (the map frame's F1); since part 2 the frame is also the default launch, and this does the same. */
 const val MAP_FRAME_ARGUMENT = "map-frame"
 
-/** The UI tests' arguments (pre-build section 6): the probe, a clean placement, a message or a sheet at launch. */
-private const val PROBE_ARGUMENT = "frame-ui-test"
+/** The UI tests' arguments: the probe, and a clean cluster placement (the rest in `FrameTestMode.kt`). */
+internal const val PROBE_ARGUMENT = "frame-ui-test"
 private const val RESET_PLACEMENT_ARGUMENT = "frame-reset-placement"
-private const val POST_STICKY_ARGUMENT = "frame-post-sticky"
-private const val POST_SHORT_ARGUMENT = "frame-post-short"
-private const val SHOW_SHEET_ARGUMENT = "frame-show-sheet"
 
 /**
- * The frame's process-level parts (the review's S1): the screen-state holder, its cluster store and the platform with
- * its one `CLLocationManager`, made at the first [frameProcess] call and handed back at every later one. SwiftUI may build
- * the view controller again (`ForagerApp.swift`'s `makeUIViewController`); each build gets this same holder, so the tab,
- * the sheet, the messages and the minimised cluster survive it and no second location manager is made. The launch's test
- * arguments act only at the first call. Main thread only.
+ * The frame's process-level parts (the review's S1): the screen-state holder, its cluster store, the platform with its
+ * one `CLLocationManager`, the share seam, and the process's slots ([mapFrameSlots]), made at the first [frameProcess]
+ * call and handed back at every later one. SwiftUI may build the view controller again (`ForagerApp.swift`'s
+ * `makeUIViewController`); each build gets these same ones, so the tab, the sheet, the messages and the minimised cluster
+ * survive it and no second location manager is made. The launch's test arguments act only at the first call. Main thread
+ * only.
  */
 internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Long) {
     val store = UserDefaultsClusterPlacementStore()
+    val share = IosFrameShare()
     val state: MapScreenState
     val platform = IosFramePlatform()
+    val slots = mapFrameSlots()
     val probe: (() -> String)?
-    private var sheetDismissals by mutableIntStateOf(0)
 
     init {
-        if (RESET_PLACEMENT_ARGUMENT in arguments) store.clear()
-        state = MapScreenState(store, ::nowEpochMillis, processStartEpochMillis)
-        val testing = PROBE_ARGUMENT in arguments
-        if (testing) {
-            // Test words only, shown only under the UI tests' arguments.
-            if (POST_STICKY_ARGUMENT in arguments) {
-                state.messages.post(FrameMessage("UI test: a message until dismissed", withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
-            }
-            if (SHOW_SHEET_ARGUMENT in arguments) {
-                state.sheet.show(FrameSheet(onDismissed = { sheetDismissals++ }) { BasicText("UI test: a sheet") })
-            }
-            if (POST_SHORT_ARGUMENT in arguments) state.messages.post(FrameMessage("UI test: a short message"))
-        }
-        println("FRAME: launched${if (testing) " with the UI test probe" else ""}")
-        probe = if (testing) {
-            { safeAreaText() + ";sheetDismissed=$sheetDismissals" }
-        } else {
-            null
-        }
+        // The UI tests' arguments act in a debug build only (the review's S2): a Release build ignores them, so no launch
+        // argument can put test words in the Journal or the panel, or clear a person's cluster placement.
+        val testsAllowed = frameTestArgumentsAllowed()
+        if (testsAllowed && RESET_PLACEMENT_ARGUMENT in arguments) store.clear()
+        state = MapScreenState(store, ::nowEpochMillis, processStartEpochMillis, share)
+        val asked = PROBE_ARGUMENT in arguments
+        val testing = asked && testsAllowed
+        println(
+            "FRAME: launched" + when {
+                testing -> " with the UI test probe"
+                asked -> " (a Release build: the UI test argument ignored)"
+                else -> ""
+            },
+        )
+        probe = if (testing) frameTestMode(arguments, state, slots) else null
     }
 }
+
+/** Whether the UI tests' launch arguments may act: in a debug binary only (Kotlin/Native's own flag for the link). */
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+internal fun frameTestArgumentsAllowed(): Boolean = kotlin.native.Platform.isDebugBinary
 
 private var process: FrameProcess? = null
 
@@ -71,19 +65,28 @@ private var process: FrameProcess? = null
 internal fun frameProcess(arguments: List<String>, processStartEpochMillis: Long): FrameProcess =
     process ?: FrameProcess(arguments, processStartEpochMillis).also { process = it }
 
+private val processSlots by lazy { MapFrameSlots() }
+
+/**
+ * The slots every build of the frame draws (part 2's pre-build 1.1): J, step 2, step 4 and night mode fill theirs here, at
+ * launch or later, on the main thread.
+ */
+fun mapFrameSlots(): MapFrameSlots = processSlots
+
 /**
  * The frame's view controller. Every call shares the one [FrameProcess]; [processStartEpochMillis] is the launch time
  * `MainViewController()` captured (RECORD -319), read at the first call.
  */
 fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Long): UIViewController {
     val p = frameProcess(arguments, processStartEpochMillis)
-    // Night Mode (RECORD -331, -336): its root around the frame, and Tools' page with Settings in the frame's slot.
+    // Night Mode (RECORD -331, -336): its root around the frame, and Tools' page with Settings in part 2's toolsPage slot,
+    // installed once per process (the same lambda each build, so the slot's one-installer rule keeps it).
     val n = nightProcess(arguments)
-    val slots = MapFrameSlots(toolsPage = { ToolsPage(n.tools, n.state, n.reduceMotion.value) })
+    p.slots.toolsPage = n.toolsPage
     return ComposeUIViewController {
         NightModeRoot(n.state, n.reduceMotion.value, ::applyNightModeToWindows) {
             Box {
-                MapFrame(p.state, slots, p.platform, p.probe)
+                MapFrame(p.state, p.slots, p.platform, p.probe)
                 if (p.probe != null) NightProbe(n.state.mode, n.tools, n.lateWindow)
             }
         }
@@ -96,7 +99,7 @@ fun nowEpochMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
 /** The key window's safe-area insets in points, as UIKit reports them: what the UI tests check the frame against. */
 @OptIn(ExperimentalForeignApi::class)
 @Suppress("DEPRECATION")
-private fun safeAreaText(): String {
+internal fun safeAreaText(): String {
     val window = UIApplication.sharedApplication.keyWindow ?: return "safeTop=-1;safeLeft=-1;safeBottom=-1;safeRight=-1"
     val style = window.traitCollection.userInterfaceStyle
     val insets = window.safeAreaInsets.useContents { "safeTop=$top;safeLeft=$left;safeBottom=$bottom;safeRight=$right" }
