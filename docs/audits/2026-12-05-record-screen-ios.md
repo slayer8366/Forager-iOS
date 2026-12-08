@@ -499,3 +499,21 @@ Predicted red: Kotlin `stopRaisesTheSheetAndOnlyStopRecordingStops`; UI `testRec
 
 **Waiting:** the full check on the cleaned head and the plant's run (the planner dispatches, one piece at a time); moving the
 binding onto the Journal's database holder (-346) and the evening lines in the card (-348), when those pieces merge.
+
+### 13.3 On the frame's part 2 (151bf34, not yet in `app`), locally
+
+Merged locally (5decc62: app.yml's two test lists, both sides kept; `MapFrameLaunch.kt` taken from part 2). J then installs
+once at launch in the process's slots (cf6324e): `clusterPill` the pill, `topCard` the card (drawing nothing while the
+display is not up; the slot is not swapped), `addMapLayers("record", 0, …)` the way back; `MapFrameLaunch.kt` gains one call,
+`installRecordScreen(p.state, p.slots)`. No `MapFrameSlots` is made per composition any more, so step 2's and the Journal's
+slots are kept. New: `RecordFrameSlotsTest` (J beside another piece's map layers, nothing refused). The plant rebuilt on
+cf6324e (9d9efe4), its predictions unchanged.
+
+**Seen, not changed:** the strip draws its 1 dp line and the card's box whenever `topCard` is set, so with the card always
+installed a divider shows under the position even when no navigation runs. Either the frame hides the divider when the card
+draws nothing, or J sets `topCard` to null outside navigation and back (the same instance, which the slot allows); the
+planner's instruction was "no slot swapping", so neither is done here.
+
+**Not done, proposed:** part 2 adds `landscapeClusterPill` (the landscape L). J's pill can lay itself sideways
+(`RecordPill(horizontal = true)`); not installed, since the instruction named three installs and the frame's own landscape
+tests install test content there.
