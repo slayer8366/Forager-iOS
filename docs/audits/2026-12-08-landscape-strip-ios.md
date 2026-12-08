@@ -187,3 +187,22 @@ rail-side test, the strip test, the both-landscapes L test and the landscape saf
 asserts); the readout rule dropping the coordinates (predicted red: the six mirrored Kotlin cases where coordinates must stay,
 and the portrait one-line test at "no coordinates"); the message bar not padded for the rail (predicted red: the landscape
 message test at "over the rail" only).
+
+## 8. The planted controls, exactly as planted, and their predictions (written before they run)
+
+Each plant is one change on the built code (head dd86091), on its own branch, run once; the UI ones by a manual app.yml
+dispatch (a feature push skips app-ui).
+
+- **P1, the rail on the left** (`app-landscape-strip-plant-rail`): `FrameRail` aligned to the start, nothing else. Predicted
+  red: `testTheRailIsOnTheRightWithToolsJournalMapsFromTheTopInBothLandscapes` at "the rail is not on the screen's right";
+  `testTheStripSitsTopRightBesideTheRailAtTheWidthItsReadoutsNeed` at "the strip reaches under the rail";
+  `testTheLStartsOnTheLeftAndBothLandscapesLookTheSame` at the first rail item outside the safe area;
+  `testEveryElementIsInsideTheSafeAreaInLandscape` at `frame.rail.content` outside the safe area;
+  `testTheMessageBarStaysClearOfTheRailInLandscape` at "over the rail". Possibly red, not predicted either way:
+  `testTheMapTakesADragBesideTheBarAboveReturn` (its touch falls on the left rail's edge). Every other test green.
+- **P2, the readout rule letting the coordinates go** (`app-landscape-strip-plant-readout`): `readoutsFitBeside` measures
+  without the coordinates. Push run only (the Kotlin tests). Predicted red: `onePxShortDropsBothLabelsFirstAndBothValuesStayWhole`,
+  `shortOfBothValuesWithoutLabelsDropsFacingAndAltitudeStays`, `shortOfAltitudeAloneDropsItTooAndTheCoordinatesStay`;
+  predicted green: the other three of Android's six (room for everything, no coordinates, no label) and `CornerStripWidthTest`.
+- **P3, the message bar not padded for the rail** (`app-landscape-strip-plant-message`): `MapFrame` gives the message bar the
+  side inset alone. Predicted red: `testTheMessageBarStaysClearOfTheRailInLandscape` at "over the rail", and nothing else.
