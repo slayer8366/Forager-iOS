@@ -663,3 +663,34 @@ The review of `ci-trim-3` at `618d848` found no way to turn a red or a cancellat
   red, naming the run.
 Test first: the new cases are added and run against `618d848`'s verdict before the change. Then `origin/app` (`2a9a840`) is
 merged in, the branch pushed once, and `full.yml` dispatched on it.
+
+### 8.3 The review's fixes: what was built, and the controls
+
+`tools/full-verdict.py`: `gh_api()` is one call; `api()` tries it up to five times, 5, 10, 20 and 40 s apart, printing each
+failure, then raises `ApiError`, which the wait loop turns into "FAIL: run <id>: the GitHub API could not be read, so nothing
+can be shown green: gh api <path> failed 5 times: <error>" (the annotations read uses the same `api()`). `--deadline-minutes N`
+fails once N minutes have passed with runs pending, printing "still pending: …" for each, and cancels nothing; `full.yml`
+passes `--deadline-minutes 340`.
+
+Test first: the eleven new cases (8.2) were run against `618d848`'s verdict before the change. Six were red for the predicted
+reason: the four API-fault cases ended in an uncaught "RuntimeError: gh api …: gh: HTTP 502: Bad Gateway" (a crash, not a
+verdict), the annotations-retry case likewise, and the deadline case did not know the option; the five that must stay red were
+red. The faults are injected at the `gh` command, below `api()`, so the retry itself is what is tested. After the change, all
+29 cases as predicted (9 --skip-ok, 9 rerun, 11 fault and deadline):
+
+| New case | Predicted | Seen |
+|---|---|---|
+| the jobs API fails twice, then answers | green | exit 0 |
+| the jobs API fails every time | red, "failed 5 times" | exit 1, "the GitHub API could not be read … failed 5 times: gh: HTTP 502" |
+| the jobs API fails once right after a rerun | keeps waiting, green, 1 rerun | exit 0, 1 rerun |
+| an unplaced job and a failed job in one run | red, no rerun | exit 1, 0, "job app-bundle concluded failure" |
+| an unplaced job and a plainly cancelled job in one run | red, no rerun | exit 1, 0, "job app-bundle concluded cancelled" |
+| `gh run rerun` fails | red | exit 1, "the rerun failed: gh run rerun 1 --failed: gh: HTTP 502" |
+| the annotations API fails twice, then answers | rerun goes ahead, green | exit 0, 1 rerun |
+| the annotations API fails every time | red, "failed 5 times" | exit 1, "… check-runs/…/annotations failed 5 times" |
+| the exact text with a prefix | red, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| the exact text with a suffix | red, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| a deadline of 0 minutes, a run still going | red, naming the run | exit 1, "still pending: app run 1: in_progress, 0 of 1 jobs done" |
+
+Then `origin/app` (`2a9a840`, frame part 2) was merged in (no conflict; none of these files changed there) and `full.yml`
+dispatched on the merged head; its run IDs are in the hand-back.
