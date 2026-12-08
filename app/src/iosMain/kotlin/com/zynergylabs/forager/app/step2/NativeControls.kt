@@ -1,7 +1,10 @@
 package com.zynergylabs.forager.app.step2
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
@@ -43,8 +46,11 @@ private class ValueChanged(private val onChange: () -> Unit) : NSObject() {
 /** A `UISwitch` (51 by 31 pt), [label] its VoiceOver label. */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-fun IosSwitch(checked: Boolean, label: String, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun IosSwitch(checked: Boolean, label: String, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, resync: Int = 0) {
     val box = remember { arrayOfNulls<UISwitch>(1) }
+    val shown by rememberUpdatedState(checked)
+    // A write that failed (the review's S4): the switch moved by the person shows the stored value again.
+    LaunchedEffect(resync) { box[0]?.let { if (it.isOn() != shown) it.setOn(shown, animated = true) } }
     val target = remember { ValueChanged { box[0]?.let { onChange(it.isOn()) } } }
     UIKitView(
         factory = {
@@ -63,8 +69,11 @@ fun IosSwitch(checked: Boolean, label: String, onChange: (Boolean) -> Unit, modi
 /** A `UISegmentedControl` of [labels], [selected] the index shown chosen. */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-fun IosSegmented(labels: List<String>, selected: Int, label: String, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun IosSegmented(labels: List<String>, selected: Int, label: String, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, resync: Int = 0) {
     val box = remember { arrayOfNulls<UISegmentedControl>(1) }
+    val shown by rememberUpdatedState(selected)
+    // A write that failed (the review's S4): the segment the person chose gives way to the stored one.
+    LaunchedEffect(resync) { box[0]?.let { if (it.selectedSegmentIndex.toInt() != shown) it.selectedSegmentIndex = shown.toLong() } }
     val target = remember { ValueChanged { box[0]?.let { onSelect(it.selectedSegmentIndex.toInt()) } } }
     UIKitView(
         factory = {

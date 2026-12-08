@@ -28,6 +28,8 @@ interface EveningClock {
 class CalendarEveningClock(private val calendar: () -> NSCalendar, private val locale: () -> NSLocale) : EveningClock {
     private fun formatter(pattern: String?) = NSDateFormatter().apply {
         locale = this@CalendarEveningClock.locale()
+        // The review's S3: the zone Back by's rule reads (`iosBackByAtFor`, the autoupdating calendar), not the formatter's own.
+        timeZone = calendar().timeZone
         if (pattern == null) {
             dateStyle = NSDateFormatterNoStyle
             timeStyle = NSDateFormatterShortStyle

@@ -19,7 +19,6 @@ import com.zynergylabs.forager.app.frame.MapFrameSlots
 import com.zynergylabs.forager.app.frame.MapScreenState
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
-import platform.Foundation.NSBundle
 import platform.Foundation.NSCalendar
 import platform.Foundation.NSCalendarUnitHour
 import platform.Foundation.NSCalendarUnitMinute
@@ -47,15 +46,15 @@ internal const val TEST_TRACK_ID = "step2-ui-test-track"
 fun installStep2Screen(state: MapScreenState, slots: MapFrameSlots, alerts: IosAlerts, arguments: List<String> = emptyList()) {
     // The frame's own seam tests fill these slots with test content; they keep them.
     if (FRAME_TEST_SLOTS_ARGUMENT in arguments) return
-    // A test executable is no app bundle, and UNUserNotificationCenter ends such a process (the frame's FrameProcessTest
-    // makes the frame's process there; plant run 47890760492's app-framework crash). No screen outside an app.
-    if (!NSBundle.mainBundle.bundlePath.endsWith(".app")) return
     val testing = FRAME_PROBE_ARGUMENT in arguments
     val clock = CurrentTimeProvider { (NSDate().timeIntervalSince1970 * 1_000.0).toLong() }
     val authorization = if (testing && TEST_NOTIFICATIONS_OFF_ARGUMENT in arguments) NotificationsOffForTests else alerts.authorization
     val scope = MainScope()
     val model = Step2ScreenModel(alerts, IosSundownPreferences(), authorization, clock, scope)
+    // The settings only: the notification facts wait for the panel (the review's S8), so a process with no app, as the
+    // frame's FrameProcessTest makes, never reaches UNUserNotificationCenter, which ends such a process.
     model.refresh()
+    observeStep2Refreshes(model)
 
     // The button's label and dot follow Back by, as Compose state the frame's composition reads.
     var backBySet by mutableStateOf(false)
@@ -68,7 +67,7 @@ fun installStep2Screen(state: MapScreenState, slots: MapFrameSlots, alerts: IosA
         label = { if (backBySet) QUICK_SETTINGS_LABEL_BACK_BY_SET else QUICK_SETTINGS_LABEL },
         marked = { backBySet },
     ) {
-        LaunchedEffect(Unit) { model.refresh() }
+        LaunchedEffect(Unit) { model.panelOpened() }
         QuickSettingsContent(
             model = model,
             clock = eveningClock,
