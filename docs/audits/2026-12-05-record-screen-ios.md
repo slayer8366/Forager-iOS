@@ -460,3 +460,42 @@ the anchor (MapLibre Compose's default is `Top`). MapLibre Compose 0.20.0's iOS 
 "added and not drawn". Each try waits hours for a macOS runner.
 
 Not done yet: the planted control on a green head (its run on c386ab2 was cancelled before it ran).
+
+### 13.2 The way back's line: drawn on macos-15, never on macos-26; cause not proven
+
+**What was tried, each after a run with no line** (every one of these ran its UI tests on a `macos-26` runner):
+
+| Head | Change | app run | Line |
+|---|---|---|---|
+| 4386fa4 / c386ab2 | first build; test fixes | 47758641218, 47784663821 | none |
+| 791fd70 | the slots' lambdas in place from the frame's first frame (the map composed with J's layers from its start) | 47807919464 | none; the probe: layers given 6 and 5 points |
+| e72d8bb | each line's source and layer made together, again when its points change | 47848937554 | none |
+| fb0f234 | lines composed only with two points; the line ahead as a geometry (`GeoJsonData.Features`), the line at Return as text | 47897837228 | none, in either form |
+
+**The diagnosis run** (the planner's, with the researcher's reading of MapLibre Compose 0.20.0's FFI runtime: GeoJSON data
+installed asynchronously, a failed install leaving an empty source): head 673f608, `full.yml` 47973184102, app 47974137663,
+its `app-ui` job 147167253042 on a **`macos-15`** runner (RECORD -355). 22 of 22 UI tests passed. The line ahead's blue
+4,284 pixels, the passed grey 408; two fixed diagnosis lines (one with synchronous tiling) drawn from launch;
+`queryRenderedFeatures` found features in every J layer (`qAll=7`); the style `Ready`; no `SourceDataFailed` or
+`StyleLoadFailed`; no MapLibre line in the simulator's log filtered for "Could not" or "GeoJSON" (only `apsd` noise).
+
+**What it shows, and what it does not.** The drawing code did not change between fb0f234 (no line) and 673f608 (line); the
+difference is the runner: every failing `app-ui` ran on `macos-26` (e.g. job 146905104570), the passing one on `macos-15`.
+The diagnostics never ran on `macos-26`, so the runner image (its GPU or Metal stack) is the likely cause and is **not
+proven**; a race that this run happened to win is not ruled out by one run. **A real iPhone must show the line at the phone
+check** (walk out, Return: the bright line ahead to the start over the grey line at Return).
+
+**Afterwards (889b884):** the diagnostics removed (RecordMapDiagnostics.kt; the fixed lines; the rendered-features text; the
+line in `MapFrame.kt`, the frame's file, which is now as in `app`; app.yml's log step; the test's diagnosis argument, colour
+counts and prints); the probe's points readout kept under the test argument. The line test is strict on every runner: after
+Return more than 100 pixels of the line ahead's blue and more than 50 of the passed grey around the dot, fewer than 20 of
+either before.
+
+**The plant, rebuilt locally on 889b884** (`app-record-screen-plant` 33cdf66, not pushed): Stop stops at once with no sheet.
+Predicted red: Kotlin `stopRaisesTheSheetAndOnlyStopRecordingStops`; UI `testRecordStartsAndTheStopSheetStopsOrKeeps`,
+`testDuringAReturnTheLitReturnAndTheXAskBeforeExiting`, `testTheWayBackLineAndTheDistanceAreDrawn` and
+`testRecordScreenshotsInDark`, each where it stops through the sheet. Predicted green: everything else,
+`testW5AfterForagerIsClosedDuringARecording` among them.
+
+**Waiting:** the full check on the cleaned head and the plant's run (the planner dispatches, one piece at a time); moving the
+binding onto the Journal's database holder (-346) and the evening lines in the card (-348), when those pieces merge.
