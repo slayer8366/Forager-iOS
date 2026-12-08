@@ -350,3 +350,60 @@ so values the iOS runtime supplies may differ in recorded lines, for example the
    classes run, mapped tests, the comparisons) against the macos-26 runs above, line by line where the text should be equal,
    and each difference named. If a difference changes what a gate asserts (rather than a recorded value such as a version),
    I stop and ask before going further.
+
+### 5.3 What was built (RECORD -355, -356)
+
+- `4177227`: every macOS job, and `app-diagnose.yml`, runs on `${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}` (the repository
+  variable is not set; setting it, for example to `macos-26`, moves every job without a commit). Before each build,
+  `tools/ios-sim-check.sh` fails unless the pinned Xcode (26.2 or 26.0.1) is the one selected and an iOS 26.2 simulator runtime
+  is available, and records the host macOS and image. No existing step or assertion changed.
+- Read before any run, from kotlin-gradle-plugin 2.4.21 (`XcodeDefaultTestDevicesValueSource`): with no device set, the
+  simulator tests take the first device of the first iOS runtime `xcrun simctl list devices available` lists. On macos-26
+  that is iPhone 17 Pro on iOS 26.2; on macos-15 it is iOS 18.5. The planner's ruling (RECORD -356): the tests stay on iOS
+  26.2. No runner was spent showing the red; the first macos-15 verdict run (`full` 47930640779) was cancelled before any
+  macOS job started.
+- `96d2176`: the build files (`app/`, `shared/`, `brouter/build.gradle.kts`) set every `KotlinNativeSimulatorTest`'s `device`
+  from `IOS_TEST_SIMULATOR` when it is set (a local build keeps the plugin's choice). In the four jobs with Gradle simulator
+  tests (app-framework, shared-ios, ios-smoke, ios-memory), `ios-sim-check.sh --gradle-device` finds the image's own iPhone 17
+  Pro under iOS 26.2 (the model macos-26's default took), fails if there is none, exports its UDID as `IOS_TEST_SIMULATOR`,
+  and records the device the plugin would have taken. A recorded step after each Gradle simulator run (`--after`, never
+  failing) prints that device's runtime and state. This replaces 5.2 (3)'s recorded line. `tools/shared-reach.py` needed no
+  change (the new lines name no project); shared-linux ran it and its controls green on `96d2176`.
+
+### 5.4 The comparison: macos-15 against the last green macos-26 runs
+
+`full` 47931203812 on `96d2176`, green: app 47931231188, shared 47931235355, brouter 47931239820, every job `success`, image
+`macos-15-arm64` 20261130.0572.1 (macOS 15.8.2). Against app 47798826443 and shared 47798830797 (`e266aec`) and brouter
+47760916409 (`b31b44b`), image `macos-26-arm64` 20261130.0538.1. Every job log read in full; lines compared after removing
+timestamps, durations, UDIDs, runner temporary paths, JUnit `timestamp`/`hostname`/`time` attributes and nanosecond clocks.
+
+| Job | Test suites / tests / skipped / failed (macos-26 → macos-15) | Gate and recorded lines |
+|---|---|---|
+| app-framework | 25 / 134 / 0 / 0 → the same 25 suites, 134 / 0 / 0 | equal, apart from the new check lines and the archive hash below |
+| app-release-device | (no JUnit) | equal, apart from the new check lines and the archive hash |
+| app-bundle | (no JUnit) | equal (67 OK and the 14 controls' expected FAIL texts), apart from the new check lines and the archive hash |
+| app-ui | (XCUITest) | equal (every planned UI test ran, light and dark), apart from the new check lines and the archive hash |
+| shared-ios | 49 / 384 / 0 / 0 → the same | equal, apart from the new check lines and the fetch controls' throwaway commit IDs |
+| ios-smoke | 32 / 68 / 0 / 0 → the same; "all 25 classes ran" | equal, apart from the new check lines |
+| ios-memory | the same counts (61, 7, 3, 1 tests by step); "all 3 classes", "all 1 classes" | equal, the stack ladder's lines included (MP64-0002, deepest 3378, every thread size) |
+
+The device: every simulator job printed "OK: the simulator tests run on iPhone 17 Pro, iOS 26.2, 7A2652BF-…", and "the
+device the Kotlin Gradle plugin would take with none set: -- iOS 18.5 -- | iPhone 16 Pro", the drift the pin prevents. In
+app-framework the holder's FILES lines name the standalone folder `com.apple.CoreSimulator.SimDevice.7A2652BF-….Standalone`,
+the pinned device, read from the test itself. iOS's own SQLite in the simulator tests: `sqlite_version=3.51.0` in all six
+lines on both pools (the JVM's bundled 3.50.1 in twelve on both), as iOS 26.2's.
+
+What differs, all recorded, none gating:
+- the new lines: the host ("macOS 15.8.2 (24H232), arm64, ImageOS=macos15"), the selected Xcode, the iOS 26.2 runtime, the
+  pinned device, and the plugin's default device on iOS 18.5;
+- the stripped framework archives' `after` SHA-256 in strip-maplibre-sqlite's OK lines (the `before` hash, the member removed
+  and the member counts are equal). It is not stable on macos-26 either: app-framework, app-bundle and app-ui on the same
+  commit there printed three different `after` hashes;
+- shared-ios's fetch-control commit IDs (throwaway repositories made in the job; the tree IDs are equal);
+- the `--after` step's "newest file under the device's data": a file in app-framework (the frame placement test's
+  preferences), none in the Kotlin-only jobs, whose standalone runs write to a temporary folder instead.
+Job minutes, macos-26 → macos-15: app-framework 6 → 8, app-release-device 9 → 13, app-bundle 20 → 27, app-ui 28 → 13,
+shared-ios 11 → 13, ios-smoke 21 → 21, ios-memory 61 → 57 (one run each; not a benchmark).
+
+No gate's meaning changed. Not shown: a run on macos-26 since the device pin (no macos-26 capacity; it would take
+`IOS_MACOS_RUNNER=macos-26` around one dispatch); there the pin names the same model and runtime the plugin's default took.
