@@ -286,3 +286,11 @@ tasks.withType<com.google.devtools.ksp.gradle.KspAATask>().configureEach {
     val out = roomSchemas.map { it.dir(name).asFile.path }
     kspConfig.processorOptions.put("room.schemaLocation", out)
 }
+
+// RECORD -355, -356 (the tests stay on iOS 26.2): the simulator tests run on the device named by IOS_TEST_SIMULATOR, which CI
+// sets to the runner image's iPhone 17 Pro on iOS 26.2 (tools/ios-sim-check.sh). Without it the Kotlin Gradle plugin takes the
+// first device of the first iOS runtime listed: iPhone 17 Pro on iOS 26.2 on the macos-26 image, a device on iOS 18.5 on
+// macos-15. Unset (a local build), the plugin's own choice stands.
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+    providers.environmentVariable("IOS_TEST_SIMULATOR").orNull?.let { device.set(it) }
+}
