@@ -13,6 +13,9 @@ enum FrameLaunch {
     static let postSticky = "frame-post-sticky"
     static let postShort = "frame-post-short"
     static let showSheet = "frame-show-sheet"
+    static let testSlots = "frame-test-slots"
+    static let showTallSheet = "frame-show-tall-sheet"
+    static let shareFile = "frame-share-file"
 }
 
 extension XCTestCase {
