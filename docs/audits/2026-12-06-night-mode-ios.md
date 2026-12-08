@@ -283,3 +283,55 @@ runs.
 ## 17. Not done here
 
 Night Maps (with the real tiles, -336); the move of `AppThemeMode` to `:shared` (the planner's, if wanted); any merge.
+
+---
+
+# The review's fixes (RECORD -350): S2, S4, and S3 recorded
+
+The review: `docs/audits/2026-12-07-night-mode-ios-review.md` on `review-night-mode` (f0b127f); nothing blocking. The owner,
+verbatim: "Fix them, then merge (Recommended)" for S1, S2 and S4; the launch screen, "Follow the phone". S1, the merge
+with the frame's part 2, waits for part 2 to merge into `app`.
+
+## 18. What changed
+
+- **S4, the push probe.** The review read it right: the offset was written by a `SideEffect` in the Tools page, and
+  `open || offset.value < widthPx` never read the offset in composition while Settings was open, so the effect ran once,
+  at 1.0, and never while the spring or a drag moved the page. It is now collected live from the `Animatable`
+  (`snapshotFlow`, `ToolsPage.kt`). The UI tests gate on it again: Settings settles at 0, a short slow edge drag returns to
+  0 with Settings still open, and after the back button it reads 1 (the positive control). New `ToolsPagePushTest`
+  (Kotlin, coordinate touches): 0 once open and 1 once closed; a short slow drag springs back to 0, with a positive
+  control that the page followed the finger.
+- **S2, every window.** `applyToWindowsWithin` (`NightWindows.kt`) tries the style each frame until a window takes it,
+  and logs once, naming the mode, if none has within 60 frames. On iOS a window takes the style as it becomes visible
+  (`UIWindowDidBecomeVisibleNotification`), and every window takes it again whenever the app becomes active
+  (`NightModeLaunch.kt`), so the first window that took it is not the only one trusted. New `NightWindowsTest` (a window
+  there at once; one after 5 frames; none within 60, logged once). New UI test: with Dark chosen, a launch with
+  `night-late-window` makes a 1 by 1 point window that takes no touch 2 s after launch; every window, that one included,
+  must resolve to Dark.
+- **S3, the launch screen: "Follow the phone", no change.** The launch screen (`UILaunchScreen: {}`) follows the phone,
+  not the app's choice, so a Dark user on a light phone sees a light launch screen, and the status bar is the phone's until
+  the override is applied after the first composition. Pre-build section 3's "no light first frame for a Dark user" holds
+  for Compose's first frame only; this corrects it. A device item.
+
+## 19. Evidence (simulator-checked)
+
+| Run | Head | Result |
+|---|---|---|
+| app 47834530511 | T 95489f4 (test-first) | Red as predicted: Kotlin 152 tests, 4 failed, all predicted (`NightWindowsTest`'s retry and log cases, both `ToolsPagePushTest` cases); all six Night Mode UI tests at "did not settle in place: 1.0" (so the later-window test stopped before its own check at T). Also red, not this work and green at C: `MapFrameClusterUITests.testADragStopsAtTheStripAndAtTheTabBar` (517 vs 772) and app-bundle's A2-2 colour check; not investigated |
+| app 47834624029 | C 1c20adf | UI green: "all 23 named tests ran and passed", the six Night Mode tests among them (settled at 0, 1 after back, sprung back to 0, the later window Dark). Kotlin 152, 2 failed: `ToolsPagePushTest.aShortSlowDragFromTheEdgeSpringsBackToZero` (the test's fault, below) and `IosRecordingAlertTest.theHolderBegins…` (a time-of-day flake from the sundown watch, the planner's, fixed on `ci-flaky`) |
+| app 47834634569 | S4 plant a8f5cf7 | UI red only where predicted: "a short slow drag did not spring back: 0.05804312"; every other UI test passed. Its Kotlin job was cancelled, not shown |
+| app 47911989813 | d51c3bd | Green, every job: Kotlin 152 tests in 30 files, 0 failures (`NightWindowsTest` 3 of 3, `ToolsPagePushTest` 2 of 2); UI "all 23 named tests ran and passed" |
+
+**The failing Kotlin case at C was the test, not the product:** the UI test of the same drag passed at C (the probe back
+at 0 on the simulator) and the plant's went red at 0.058. The Kotlin test split its gesture over two touch inputs with an
+idle wait between; which step broke it is not established (it reported nothing on failure). d51c3bd makes it one gesture,
+as a finger's, and a failure now reports the offset, whether Settings is open and how far the page followed.
+
+The S4 plant with the test fix and the CI trim merged in (`app-night-mode-plant-s4` 24d0b12, app run 47975476510) is the
+run that shows the plant's Kotlin half; its result is reported when read.
+
+## 20. Still open
+
+S1 (the merge with the frame's part 2: the slot read with `?.` once it is a delegated `var`, `NightModeRoot` moved into
+part 2's launch, every gate run again); the final check with `full.yml` before the merge; the device items of sections 16
+and 18 (the launch screen and status bar for a Dark user on a light phone added).
