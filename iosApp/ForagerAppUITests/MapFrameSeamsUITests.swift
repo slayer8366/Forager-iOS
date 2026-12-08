@@ -30,6 +30,16 @@ final class MapFrameSeamsUITests: XCTestCase {
             tap(app, at: CGPoint(x: window.midX - 60, y: window.midY + 40))
             XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "a tap on the map did not close the panel")
         }
+        // The review's S7: the button takes touches across a 44 pt square around the 36 pt one it draws; a touch 20 pt from
+        // its centre on each side (inside 44, outside 36) opens the panel.
+        XCTAssertEqual(probeDouble(app, "quickSettingsHit") ?? -1, 44, accuracy: 0.5, "the hit square is not 44 pt")
+        for (dx, dy) in [(20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0)] {
+            let p = CGPoint(x: square.midX + CGFloat(dx), y: square.midY + CGFloat(dy))
+            tap(app, at: p)
+            XCTAssertTrue(element(app, "frame.quickSettings.panel").waitForExistence(timeout: 5), "no panel after a touch at \(p), at the 44 pt square's edge")
+            tap(app, at: CGPoint(x: window.midX - 60, y: window.midY + 40))
+            XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "a tap on the map did not close the panel")
+        }
         tap(app, at: CGPoint(x: square.midX, y: square.midY))
         let panel = element(app, "frame.quickSettings.panel")
         XCTAssertTrue(panel.waitForExistence(timeout: 5))

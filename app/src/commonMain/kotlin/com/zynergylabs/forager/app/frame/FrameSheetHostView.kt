@@ -32,7 +32,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
@@ -159,6 +161,13 @@ internal fun BoxScope.FrameSheetView(
                             contentDescription = "Close"
                             role = Role.Button
                             onClick { state.sheet.dismiss(); true }
+                            // The review's S5: VoiceOver and Switch Control reach a two-height sheet's rests here.
+                            if (twoHeights) {
+                                customActions = listOf(
+                                    CustomAccessibilityAction("Expand") { state.sheet.expand(); true },
+                                    CustomAccessibilityAction("Collapse") { state.sheet.collapse(); true },
+                                )
+                            }
                         }
                         .testTag("frame.sheet.grabber"),
                     contentAlignment = Alignment.Center,

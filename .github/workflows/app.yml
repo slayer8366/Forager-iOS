@@ -395,7 +395,8 @@ jobs:
             com.zynergylabs.forager.app.journal.IosTrackActionsTest \
             com.zynergylabs.forager.app.journal.JournalLifecycleTest \
             com.zynergylabs.forager.app.journal.TrackRowSemanticsTest \
-            com.zynergylabs.forager.app.data.ForagerDatabaseHolderTest
+            com.zynergylabs.forager.app.data.ForagerDatabaseHolderTest \
+            com.zynergylabs.forager.app.frame.MapFrameSlotsTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
@@ -619,6 +620,36 @@ jobs:
           echo "Recorded: _sqlite3_ exports in the device tbd only: $(comm -23 build/release-scan/tbd.txt build/release-scan/tbd-sim.txt | tr '\n' ' '); in the simulator tbd only: $(comm -13 build/release-scan/tbd.txt build/release-scan/tbd-sim.txt | tr '\n' ' ')"
           echo "Recorded: the Release device executable, in bytes: $(stat -f%z "$BIN")"
           [ "$fail" = 0 ] && echo "OK: the Release device app carries the manifest, declares every required-reason category its executable references, calls no disk-space API, passes the network tripwire, and runs iOS's SQLite only"
+          exit "$fail"
+      # The review's S2 (frame part 2): a Release build ignores the UI tests' argument. The same Release configuration built for
+      # the simulator (the device build cannot run here) and launched with frame-ui-test and frame-test-slots: its launch line
+      # must say the argument was ignored, and must not say the probe is on.
+      - name: Build the app for the simulator, Release, unsigned
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/xcode-release-sim \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/release-scan/xcodebuild-release-sim.log | tail -5
+          grep -qE '^> Task :app:linkReleaseFrameworkIosSimulatorArm64$' build/release-scan/xcodebuild-release-sim.log || { echo "FAIL: no Release simulator framework link in the log"; exit 1; }
+      - name: A Release build ignores the UI tests' launch argument (frame part 2, the review's S2, gating)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          APP=build/xcode-release-sim/Build/Products/Release-iphonesimulator/ForagerApp.app
+          ID=com.zynergylabs.forager.ios.dev
+          OUT="$PWD/build/release-scan/release-test-arg-stdout.txt"
+          UDID=$(xcrun simctl create release-sim "iPhone 17" com.apple.CoreSimulator.SimRuntime.iOS-26-2)
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$OUT.err" "$UDID" "$ID" frame-ui-test frame-test-slots
+          for i in $(seq 1 120); do grep -q '^FRAME: launched' "$OUT" 2>/dev/null && break; sleep 1; done
+          grep '^FRAME: launched' "$OUT" || true
+          fail=0
+          grep -q '^FRAME: launched (a Release build: the UI test argument ignored)$' "$OUT" || { echo "FAIL: the Release launch did not say it ignored frame-ui-test"; fail=1; }
+          if grep -q '^FRAME: launched with the UI test probe' "$OUT"; then echo "FAIL: the Release build turned the UI test probe on"; fail=1; fi
+          xcrun simctl shutdown "$UDID" || true
+          [ "$fail" = 0 ] && echo "OK: the Release build ignored frame-ui-test (and frame-test-slots with it)"
           exit "$fail"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -1420,6 +1451,7 @@ jobs:
   # granted to the app before the run so the tests can inject fixes (XCUIDevice.location); the screenshots, light and dark,
   # are exported from the result bundle. Its own job, so the gates above are untouched. Simulator-checked only.
   # Light and dark are two passes (RECORD -319's head): see their steps.
+  # Part 2 (RECORD -341) adds the seams', the landscape L's and the default launch's UI tests to the gate below.
   app-ui:
     # RECORD -347 (the owner: "Yes, final check only"): not on a feature-branch push; on a manual dispatch, full.yml's
     # merge-time run and every push to app. Its steps are unchanged.

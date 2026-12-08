@@ -14,6 +14,9 @@
 # Step 2 (RECORD -326): Forager pre-main 5ab4ed49f, the merge of shared-sundown-backby (PR #532, Forager RECORD -2304): the
 # sundown and Back-by watches and the eleven files beside them added to shared/, tree e0cb1086; the schemas, fixture and
 # replay folders unchanged (c16a3d47, a12bf027, 412378c1).
+# MGRS (RECORD -342): Forager pre-main 959cb67b3, the merge of shared-mgrs (PR #533, Forager RECORD -2312): MgrsConverter and
+# MgrsCoordinate moved into shared/ and MgrsGrid added, tree 236cfc2a; the schemas, fixture and replay folders unchanged
+# (c16a3d47, a12bf027, 412378c1); the MGRS golden vectors pinned beside them (forager-mgrs.pin, tree 2f213903).
 # The Journal (RECORD -348, the planner's pin): Forager pre-main 8790d51581, the merge of shared-gpx-delete (PR #534, Forager
 # RECORD -2317), which holds MGRS's merge (959cb67b3) before it: MgrsConverter, MgrsCoordinate and MgrsGrid, and the GPX
 # writer and delete-track (GpxEncoder, JavaNumberText, IsoInstantText, ExactNatural, GpxExportFileName, GpxSeaLevel,

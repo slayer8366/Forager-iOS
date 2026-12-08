@@ -167,6 +167,12 @@ val fetchForagerReplay = registerPinnedFixture("fetchForagerReplay", replayPin, 
 val gpxPin = layout.projectDirectory.file("forager-gpx.pin")
 val fetchedGpx = fetchedParent.map { it.dir("gpx-golden") }
 val fetchForagerGpx = registerPinnedFixture("fetchForagerGpx", gpxPin, fetchedGpx, "Forager's GPX golden files")
+// MGRS on iOS (dispatch 2026-12-07-mgrs-ios; RECORD -342; Forager RECORD -2311): Android's MGRS strings for 5,737 synthetic
+// points, Forager's app/src/test/resources/fixtures/mgrs-golden at forager.pin's commit, compared byte for byte with the
+// strings computed here (MgrsGoldenVectorsComparisonTest). Checked as the fixture databases are.
+val mgrsPin = layout.projectDirectory.file("forager-mgrs.pin")
+val fetchedMgrs = fetchedParent.map { it.dir("mgrs-golden") }
+val fetchForagerMgrs = registerPinnedFixture("fetchForagerMgrs", mgrsPin, fetchedMgrs, "Forager's MGRS golden vectors")
 
 // The tests find the schemas by absolute path: the iOS simulator's test process reads the host's file system (probe B2).
 // The fixture's path is written here too, without fetching it, so the test compiles never wait on the fixture's fetch.
@@ -181,6 +187,8 @@ val generateSchemaPaths by tasks.registering {
     val replayName = provider { pinValue(replayPin.asFile, "file") }
     val replay = fetchedReplay.map { it.asFile.absolutePath }
     val gpx = fetchedGpx.map { it.asFile.absolutePath }
+    val mgrsName = provider { pinValue(mgrsPin.asFile, "file") }
+    val mgrs = fetchedMgrs.map { it.asFile.absolutePath }
     outputs.dir(out)
     inputs.property("schemas", dir)
     inputs.property("fixture", fixture)
@@ -188,6 +196,8 @@ val generateSchemaPaths by tasks.registering {
     inputs.property("replay", replay)
     inputs.property("replayName", replayName)
     inputs.property("gpx", gpx)
+    inputs.property("mgrs", mgrs)
+    inputs.property("mgrsName", mgrsName)
     doLast {
         val f = out.get().file("SchemaPaths.kt").asFile
         f.parentFile.mkdirs()
@@ -200,7 +210,9 @@ val generateSchemaPaths by tasks.registering {
                 "/** Written by :shared:generateSchemaPaths: Android's replayed-walk rows, fetched at the pin by :shared:fetchForagerReplay. */\n" +
                 "const val FORAGER_REPLAY_PATH = \"${replay.get()}/${replayName.get()}\"\n\n" +
                 "/** Written by :shared:generateSchemaPaths: Android's GPX golden files' folder, fetched at the pin by :shared:fetchForagerGpx. */\n" +
-                "const val FORAGER_GPX_GOLDEN_DIR = \"${gpx.get()}\"\n",
+                "const val FORAGER_GPX_GOLDEN_DIR = \"${gpx.get()}\"\n\n" +
+                "/** Written by :shared:generateSchemaPaths: Android's MGRS golden vectors, fetched at the pin by :shared:fetchForagerMgrs. */\n" +
+                "const val FORAGER_MGRS_GOLDEN_PATH = \"${mgrs.get()}/${mgrsName.get()}\"\n",
         )
     }
 }
@@ -210,6 +222,7 @@ tasks.matching { it.name == "jvmTest" || it.name == "iosSimulatorArm64Test" }.co
     dependsOn(fetchForagerFixture)
     dependsOn(fetchForagerReplay)
     dependsOn(fetchForagerGpx)
+    dependsOn(fetchForagerMgrs)
 }
 
 // RECORD -291: Forager's AndroidMadeDatabase.kt (copied byte for byte) names java.io.File from pre-main 163efcecd, which
