@@ -595,3 +595,24 @@ library and needs no network), each predicted:
 - a test first: the old command (`curl -sS --fail`, no retry) against the twice-503 source fails on the first request.
 The control is not added to a workflow (that would change brouter.yml); the branch's own brouter runs build the real
 sources through the new helper. Pushed once; no full check dispatched (the planner slots it).
+
+### 7.1 What was built, and the control
+
+- `tools/msun-ref/fetch-source.sh <url> <out>`: `curl -sS --fail --retry 3 --retry-all-errors --retry-delay 10 -o <out> <url>`.
+- `tools/msun-ref/build-ref.sh`: its one `curl -sS --fail -o "$work/dl/$name.b64" "$base/$path?format=TEXT"` line is now
+  `bash "$here/fetch-source.sh" "$base/$path?format=TEXT" "$work/dl/$name.b64"`, and its comment says so. Nothing else changed:
+  the decode, `fetch-pinned.sh` and `sources.tsv` are as they were.
+- `tools/msun-ref/fetch-source-test.sh`: the control, run locally (about 50 s, from the ten-second retry delays). It was written
+  and run before `fetch-source.sh` existed: the old command's case passed and the three helper cases were red ("No such file
+  or directory"). After the helper, all four as predicted:
+
+      OK: the old command on a twice-503 source fails: curl: (22) The requested URL returned error: 503, after 1 request(s)
+      OK: a twice-503 source is fetched and accepted: 3 requests; stub.c: fetched from file:///…/new.c, matches its pins (35 bytes, SHA-256 155b3449…2c3a)
+      OK: a wrong SHA-256 pin is refused: REFUSED stub.c from file:///…/new.c: stub.c has SHA-256 155b3449…2c3a, pinned 266c455a…3d4b
+      OK: an always-503 source fails: after 4 requests (predicted 4): curl: (22) The requested URL returned error: 503
+      OK: every fetch-source case as predicted
+
+- The real source, fetched locally through the helper: `s_cos.c` from android.googlesource.com at bionic `06356e41`, decoded,
+  "matches its pins (2167 bytes, SHA-256 b9ebcab1…d818)".
+The branch changes `tools/msun-ref/`, which brouter.yml does not ignore, so its push runs brouter in full; the full check is the
+planner's to slot.
