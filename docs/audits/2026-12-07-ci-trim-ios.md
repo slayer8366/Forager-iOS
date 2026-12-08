@@ -574,3 +574,24 @@ while using about five macOS jobs. (b) (a skipped png-region turns the verdict r
 47820168230 (RECORD -349) and is covered by `full-verdict-test.py`; started alone, it would also leave its dispatched macOS
 runs going after the red. Both are left for the planner: run (a) and (b) on branches cut from `app` once this branch is
 merged, where an `app/src/`-only change gives "skip".
+
+## Part 7. msunReference's download, retried (pre-build)
+
+Branch `ci-msun-retry`, from `app` at `94ca14f`. The planner accepted the proposal in 6.7: `tools/msun-ref/build-ref.sh` fetches
+each of bionic's msun sources from android.googlesource.com with `curl -sS --fail` and no retry, and that download returned
+HTTP 503 in five brouter jobs on 2026-12-08 (6.7 lists them).
+
+The change: that one `curl` gains `--retry 3 --retry-all-errors --retry-delay 10`. To test that exact command without the
+rest of the build (Java, clang, gcc), it moves into `tools/msun-ref/fetch-source.sh <url> <out>`, which `build-ref.sh` calls in
+its place; nothing else in `build-ref.sh` changes. The decoding, `tools/fetch-pinned.sh`'s size and SHA-256 checks and
+`sources.tsv` are unchanged: a retry can only fetch again, never let a file through that does not match its pins.
+
+The control, `tools/msun-ref/fetch-source-test.sh`, run locally (it serves a stub on 127.0.0.1 with Python's standard
+library and needs no network), each predicted:
+- a source that answers 503 twice and then the base64 file: fetched on the third try, decoded, and accepted by
+  `fetch-pinned.sh` against its true size and SHA-256 (three requests seen by the stub);
+- the same with a wrong SHA-256 pin: fetched, and refused by `fetch-pinned.sh` (exit non-zero, the file not written);
+- a source that answers 503 every time: `fetch-source.sh` fails after four requests (one and three retries);
+- a test first: the old command (`curl -sS --fail`, no retry) against the twice-503 source fails on the first request.
+The control is not added to a workflow (that would change brouter.yml); the branch's own brouter runs build the real
+sources through the new helper. Pushed once; no full check dispatched (the planner slots it).
