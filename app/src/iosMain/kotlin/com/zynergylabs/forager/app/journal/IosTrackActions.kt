@@ -82,7 +82,8 @@ class IosGpxFileWriter(
         val recordRead = (fullRecord ?: { id -> repositories.tracks.getFullRecord(id) })(track.id)
             .onFailure { println("JOURNAL: couldn't load track ${track.id}'s full record; exporting without it ($it)") }
         val waypoints = repositories.waypoints.getForTrack(track.id).getOrElse { return GpxFile.NotWritten(it) }
-        val (shownTrack, shownWaypoints) = gpxHeightsAboveSeaLevel(track, waypoints, NoSeaLevelConverter)
+        // PLANT 2 (app-journal-plant only): the heights not converted, so raw heights reach <ele>.
+        val (shownTrack, shownWaypoints) = track to waypoints
         val text = GpxEncoder.encode(
             GpxDocument(
                 track = shownTrack,

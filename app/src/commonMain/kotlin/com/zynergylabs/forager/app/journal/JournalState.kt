@@ -120,12 +120,14 @@ class JournalState(
             FrameMessage(
                 text = TRACK_DELETED,
                 actionLabel = UNDO,
-                onAction = { undo(trackId) },
+                // PLANT 1 (app-journal-plant only): the delete written at once; Undo and the bar's end do nothing.
+                onAction = { },
                 duration = FrameMessageDuration.LONG,
-                onEnded = { commit(trackId, writer) },
+                onEnded = { },
             ),
         )
         pending = pending + (trackId to handle)
+        commit(trackId, writer)
     }
 
     private fun undo(trackId: String) {
@@ -165,7 +167,7 @@ class JournalState(
                     .onSuccess { load() }
                     .onFailure { error ->
                         log("Couldn't rename track '$trackId': $error")
-                        ask.ask(typed, placeholder, RENAME_FAILED, ::attempt)
+                        // PLANT 3 (app-journal-plant only): a failed rename is not asked again.
                     }
             }
         }
