@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The full check's verdict (RECORD -349; the review's S1, docs/audits/2026-12-07-ci-trim-ios-review.md).
 
-    full-verdict.py [--once] [--poll SECONDS] [--skip-ok <run-id>:<job>[,<job>]]... <repo> <sha> <run-id>...
+    full-verdict.py [--once] [--poll SECONDS] [--deadline-minutes N] [--skip-ok <run-id>:<job>[,<job>]]... <repo> <sha>
+                    <run-id>...
 
 Waits until every run is done, and exits 0 only if each run is on <sha>, concluded success, and every one of its jobs
 concluded success. A skipped job is a FAIL: under a dispatch or on app no job may be skipped (app-release-device and app-ui
@@ -17,6 +18,8 @@ unplaced only if it concluded cancelled and carries the annotation UNPLACED (lev
 annotations API). The verdict then waits for its run to complete, reruns the run's failed jobs (`gh run rerun <run>
 --failed`, logged), and waits on the new attempt: at most two reruns per run, and a job unplaced on its third attempt fails.
 Any other cancelled job, and a failed job with that text, fail at once as before. --once never reruns: exit 3.
+The review's S1, S4: every API read is tried up to five times before the verdict fails closed on it, and
+--deadline-minutes N fails, naming the runs still pending (cancelling nothing), once N minutes have passed.
 """
 import json
 import subprocess
@@ -28,11 +31,34 @@ MAX_RERUNS = 2
 ATTEMPT = {}  # run ID -> the run_attempt check() last read
 
 
-def api(path):
+class ApiError(Exception):
+    pass
+
+
+API_TRIES = 5
+
+
+def gh_api(path):
+    """One `gh api` call: (ok, stdout or the error)."""
     out = subprocess.run(["gh", "api", "--paginate", path], capture_output=True, text=True)
     if out.returncode != 0:
-        raise RuntimeError(f"gh api {path}: {out.stderr.strip()}")
-    return out.stdout
+        return False, (out.stderr.strip() or f"exit {out.returncode}")
+    return True, out.stdout
+
+
+def api(path):
+    """gh_api() tried up to API_TRIES times, 5, 10, 20 and 40 s apart, on any failure (a 5xx, a rate limit, a network
+    error); then ApiError, which the verdict turns into a FAIL (the review's S1: fail closed, never crash)."""
+    err = ""
+    for k in range(API_TRIES):
+        ok, text = gh_api(path)
+        if ok:
+            return text
+        err = text
+        print(f"(gh api {path} failed, try {k + 1} of {API_TRIES}: {err})", flush=True)
+        if k + 1 < API_TRIES:
+            time.sleep(5 * 2 ** k)
+    raise ApiError(f"gh api {path} failed {API_TRIES} times: {err}")
 
 
 def jobs_of(repo, run_id):
@@ -110,12 +136,14 @@ def check(repo, sha, run_id, skip_ok=()):
 
 
 def main(argv):
-    once, poll, skip_ok = False, 60, {}
+    once, poll, skip_ok, deadline = False, 60, {}, None
     while argv and argv[0].startswith("--"):
         if argv[0] == "--once":
             once, argv = True, argv[1:]
         elif argv[0] == "--poll" and len(argv) > 1:
             poll, argv = int(argv[1]), argv[2:]
+        elif argv[0] == "--deadline-minutes" and len(argv) > 1:
+            deadline, argv = float(argv[1]), argv[2:]
         elif argv[0] == "--skip-ok" and len(argv) > 1 and ":" in argv[1]:
             rid, names = argv[1].split(":", 1)
             skip_ok.setdefault(rid, set()).update(n for n in names.split(",") if n)
@@ -132,8 +160,14 @@ def main(argv):
             return 1
         print(f"Allowed to conclude skipped (RECORD -358): run {rid}'s {', '.join(sorted(names))}")
     last, reruns, rerun_of = {}, {i: 0 for i in ids}, {}
+    started = time.monotonic()
     while True:
-        results = {i: check(repo, sha, i, skip_ok.get(i, ())) for i in ids}
+        results = {}
+        for i in ids:
+            try:
+                results[i] = check(repo, sha, i, skip_ok.get(i, ()))
+            except ApiError as e:
+                results[i] = ("fail", f"run {i}: the GitHub API could not be read, so nothing can be shown green: {e}")
         # A genuine failure anywhere ends the verdict before any rerun is requested.
         for i, (state, what) in list(results.items()):
             if state != "rerun" or any(s == "fail" for s, _ in results.values()):
@@ -166,6 +200,11 @@ def main(argv):
             return 0
         if once:
             return 3
+        if deadline is not None and time.monotonic() - started >= deadline * 60:
+            pending = "; ".join(what for s, what in results.values() if s != "ok")
+            print(f"FAIL: the deadline of {deadline:g} minutes passed with runs still pending (none cancelled): still pending: "
+                  f"{pending}", flush=True)
+            return 1
         time.sleep(poll)
 
 
