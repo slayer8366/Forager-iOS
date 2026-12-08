@@ -26,15 +26,19 @@ interface EveningClock {
  * "h:mm" in 12-hour. Both read at each call.
  */
 class CalendarEveningClock(private val calendar: () -> NSCalendar, private val locale: () -> NSLocale) : EveningClock {
-    private fun formatter(pattern: String?) = NSDateFormatter().apply {
-        locale = this@CalendarEveningClock.locale()
-        // The review's S3: the zone Back by's rule reads (`iosBackByAtFor`, the autoupdating calendar), not the formatter's own.
-        timeZone = calendar().timeZone
-        if (pattern == null) {
-            dateStyle = NSDateFormatterNoStyle
-            timeStyle = NSDateFormatterShortStyle
-        } else {
-            dateFormat = pattern
+    private fun formatter(pattern: String?): NSDateFormatter {
+        val zone = calendar().timeZone
+        return NSDateFormatter().apply {
+            locale = this@CalendarEveningClock.locale()
+            if (pattern == null) {
+                dateStyle = NSDateFormatterNoStyle
+                timeStyle = NSDateFormatterShortStyle
+            } else {
+                dateFormat = pattern
+            }
+            // The review's S3: the zone Back by's rule reads (`iosBackByAtFor`, the autoupdating calendar), not the
+            // formatter's own; set last, after the locale and the style.
+            timeZone = zone
         }
     }
 
