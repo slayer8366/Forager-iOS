@@ -155,3 +155,35 @@ of the strip's column, at the strip's width, above the bottom inset; in portrait
 **Planned controls (predictions written before they run):** the rail on the island's side (predicted red: the rail-side
 test only); the readout rule dropping the coordinates (predicted red: the mirrored Kotlin tests); the message bar not padded
 for the rail (predicted red: the landscape message test only).
+
+## 7. The side, ruled (RECORD -363), and the tests as written, before code
+
+**The owner, verbatim choice:** **"As Android today: same in both rotations"**. The rail on the screen's right, the strip in the
+top-right corner beside it, the L starting on the screen's left and keeping a fixed screen side; the two landscapes look the
+same. The planner's "away from the island" call is withdrawn. Part 2's island-side rule for the L goes: the stored landscape
+side is now the screen's side, as portrait's is (`clusterScreenLeft`), and the L starts on the left. The probe keeps
+reporting the island's side, as a fact about the turn, not as a rule. The standing rule with it (the owner, 2026-12-08): "The
+Android version is the model version to go after"; so every remaining detail below is Android's today, cited where built.
+
+**Tests (all before code; the Kotlin ones fail to compile until the code lands, predicted red):**
+
+- Kotlin: `ReadoutsFitBesideTest` (Android's six cases, named as Android names them: `roomForEverythingKeepsTheLabelsAndBothReadouts`,
+  `onePxShortDropsBothLabelsFirstAndBothValuesStayWhole`, `shortOfBothValuesWithoutLabelsDropsFacingAndAltitudeStays`,
+  `shortOfAltitudeAloneDropsItTooAndTheCoordinatesStay`, `withNoCoordinatesASeparatorSitsOnlyBetweenReadouts`,
+  `aReadoutWithNoLabelCostsNothingForIt`); `CornerStripWidthTest` (the planner's Q7 cap); `ClusterSideTest` rewritten for the
+  screen side.
+- UI, new `MapFrameRailUITests`: the rail on the right with Tools, Journal, Maps from the top, each at least 44 pt, Maps
+  selected, a touch anywhere on Journal switching, the rail gone in fullscreen, in both landscapes; the strip top-right beside
+  the rail, clear of the L's column, in the pill's shade; the navigation card (a test `topCard`) at the bottom of the strip's
+  column at its width in both landscapes and inside the strip in portrait; the message bar clear of the rail; a turn keeping
+  the panel, a sheet (and the sheet at most 640 pt, centred) and a minimised cluster; portrait's readouts on one line.
+- UI, rewritten: `testTheLStartsOnTheIslandSideInBothLandscapes` becomes `testTheLStartsOnTheLeftAndBothLandscapesLookTheSame`
+  (the L on the left, every control inside the safe area, so clear of the island, and the same frames in both rotations);
+  `testEveryElementIsInsideTheSafeAreaInLandscape` now turns to both landscapes and checks the rail in place of the tab bar;
+  new `testOnTheLeftTheLStopsAtTheSafeTopAndAtTheSafeBottom` (the planner's Q3).
+
+**Planned controls, restated for the ruled side (predictions before they run):** the rail on the left (predicted red: the
+rail-side test, the strip test, the both-landscapes L test and the landscape safe-area test, at their rail or strip side
+asserts); the readout rule dropping the coordinates (predicted red: the six mirrored Kotlin cases where coordinates must stay,
+and the portrait one-line test at "no coordinates"); the message bar not padded for the rail (predicted red: the landscape
+message test at "over the rail" only).
