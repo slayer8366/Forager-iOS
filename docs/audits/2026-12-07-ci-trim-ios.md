@@ -590,3 +590,20 @@ throwaway branches from `94ca14f`, each `full.yml` dispatched by hand; (b) only 
   ignores both files. Predicted for `full`: the app push run cancelled and replaced, the shared push run reused, brouter
   dispatched with `ios=false` and the same allowance; red, first FAIL "app run <id>: job png-region concluded skipped".
   Then (b)'s still-running runs, and only those, are cancelled by hand.
+
+### 6.7 S3, what the two runs showed
+
+- **(a) `ci-trim-skip-control` at `b935bb1`:** `full` 48077454290. As predicted up to the verdict: the app push run 48077454502
+  cancelled and replaced; shared dispatched (48077501332); "skip: every one of the 1 changed files is on origin/app's
+  brouter.yml ignore list"; app dispatched (48077495489); brouter dispatched with `ios=false` (48077506491), whose ios-smoke and
+  ios-memory concluded `skipped` at once; the verdict printed "Allowed to conclude skipped (RECORD -358): run 48077506491's
+  ios-memory, ios-smoke". **Not as predicted: red**, "FAIL: brouter run 48077506491: job jvm-production concluded failure".
+  The cause is outside this change: jvm-production's `:brouter:msunReference` fetch got HTTP 503 ("curl: (22) The requested URL
+  returned error: 503"), so no test ran and its class gate failed. A network failure, not a gate or the skip. (a)'s app and
+  shared runs were still queued or running on macOS when this was written; they are not cancelled.
+- **(b) `ci-trim-stray-control` at `c575425`:** `full` 48081708660, **red as predicted**, "FAIL: app run 48081754800: job
+  png-region concluded skipped". The app push run 48081709577 cancelled and replaced; the shared push run 48081709540
+  reused ("queued, running or green, is reused"); "skip: every one of the 2 changed files is on origin/app's brouter.yml
+  ignore list"; brouter dispatched with `ios=false` (48081760048) and its two iPhone jobs allowed; the red came from
+  png-region, the one job not named. Then (b)'s still-running runs, and only those, were cancelled by hand: 48081760048,
+  48081754800, 48081709540.
