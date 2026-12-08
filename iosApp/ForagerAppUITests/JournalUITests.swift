@@ -240,6 +240,44 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(waitUntil(5) { journal(app)["part"] == "OFFLINE_MAPS" }, "the part was not kept (journal: \(journal(app)))")
     }
 
+    /// The review's S13: VoiceOver reads a row as one element, its title and its second line. Its custom actions (Share,
+    /// Rename, Delete) are not readable from XCUITest; TrackRowSemanticsTest checks them by semantics.
+    func testARowReadsItsTitleAndItsLineToVoiceOver() {
+        let app = openJournal()
+        let j = journal(app)
+        let label = row(app, JournalLaunch.longWalk).label
+        XCTAssertTrue(label.contains(j["title.\(JournalLaunch.longWalk)"] ?? "?"), "the row's label '\(label)' lacks its title (journal: \(j))")
+        XCTAssertTrue(label.contains(j["line.\(JournalLaunch.longWalk)"] ?? "?"), "the row's label '\(label)' lacks its second line (journal: \(j))")
+    }
+
+    /// The review's S13: at the largest accessibility text size the two-part control grows with its words and the sheet's
+    /// tiles stay inside the screen. Simulator-checked; whether Compose takes the launch's size is shown by the screenshot.
+    func testLargestTextKeepsTheControlAndTheTilesWhole() {
+        let app = openJournal(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let window = app.windows.firstMatch.frame
+        for part in ["tracks", "offline_maps"] {
+            let f = element(app, "journal.part.\(part)").frame
+            // 14 pt words at the largest size need more than the 48 pt the control has at the default size.
+            XCTAssertGreaterThan(f.height, 56, "the \(part) segment did not grow with its words (\(f.height) pt)")
+            assertInside(f, window, "the \(part) segment")
+        }
+        keepScreenshot("journal-list-largest-text-light")
+        let r = row(app, JournalLaunch.shortWalk).frame
+        tap(app, at: CGPoint(x: r.minX + 80, y: r.midY))
+        XCTAssertTrue(element(app, "journal.sheet.map").waitForExistence(timeout: 5), "no sheet")
+        let top = CGFloat(probeDouble(app, "sheetTop") ?? Double(window.height / 2))
+        point(app, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(app, window.midX, top - 300),
+                                                withVelocity: .slow, thenHoldForDuration: 0.3)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        for label in ["Distance", "Time", "Climb", "Descent", "Moving speed"] {
+            let t = element(app, "journal.sheet.tile.\(label)")
+            XCTAssertTrue(t.exists, "no \(label) tile")
+            XCTAssertLessThanOrEqual(t.frame.maxX, window.maxX + 0.5, "the \(label) tile runs off the screen")
+            XCTAssertGreaterThanOrEqual(t.frame.minX, window.minX - 0.5, "the \(label) tile runs off the screen")
+        }
+        keepScreenshot("journal-sheet-largest-text-light")
+    }
+
     /// Run alone in the dark pass (app.yml), as the frame's own dark test.
     func testJournalScreenshotsInDark() {
         let app = openJournal()

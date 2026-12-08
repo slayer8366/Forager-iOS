@@ -393,6 +393,8 @@ jobs:
             com.zynergylabs.forager.app.journal.JournalStateTest \
             com.zynergylabs.forager.app.journal.TrackDrawingTest \
             com.zynergylabs.forager.app.journal.IosTrackActionsTest \
+            com.zynergylabs.forager.app.journal.JournalLifecycleTest \
+            com.zynergylabs.forager.app.journal.TrackRowSemanticsTest \
             com.zynergylabs.forager.app.data.ForagerDatabaseHolderTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
@@ -1245,6 +1247,14 @@ jobs:
           cp "$B" build/privacy/c-binary-utf16
           python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + "https://tiles.example.org/{z}/{x}/{y}.pbf".encode("utf-16-le") + b"\x00\x00")' build/privacy/c-binary-utf16
           tripwire_control binary-utf16-url --binary build/privacy/c-binary-utf16
+          # The review's S11: an allowance not seen in the binary scan fails, so a stale one cannot stay on the list.
+          printf 'no strings of note here\n' > build/privacy/c-binary-no-namespaces
+          tripwire_control gpx-namespace-unseen --binary build/privacy/c-binary-no-namespaces
+          if grep -qF "is allowed (RECORD -351) but not seen in the binary scan" build/privacy/tripwire-control-gpx-namespace-unseen.txt; then
+            echo "OK: the tripwire control 'gpx-namespace-unseen' was refused for its unseen allowance"
+          else
+            echo "FAIL: the tripwire control 'gpx-namespace-unseen' did not name an unseen allowance"; fail=1
+          fi
           # The control counts only if it was refused for the planted URL itself, found as UTF-16LE.
           if grep -qF "the binary carries the URL 'https://tiles.example.org/{z}/{x}/{y}.pbf'" build/privacy/tripwire-control-binary-utf16-url.txt; then
             echo "OK: the tripwire control 'binary-utf16-url' was refused for its planted UTF-16LE URL"
@@ -1553,6 +1563,8 @@ jobs:
             JournalUITests/testAPartialFileSaysSoInTheBarAroundTheShareSheet \
             JournalUITests/testAFileThatCannotBeWrittenSaysSoAndNoShareSheetOpens \
             JournalUITests/testOfflineMapsShowsItsEmptyLineAndThePartIsKeptAcrossATabChange \
+            JournalUITests/testARowReadsItsTitleAndItsLineToVoiceOver \
+            JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
             JournalUITests/testJournalScreenshotsInDark
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}

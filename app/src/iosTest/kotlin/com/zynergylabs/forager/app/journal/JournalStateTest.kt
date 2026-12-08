@@ -7,6 +7,9 @@ import com.zynergylabs.forager.app.frame.FrameShare
 import com.zynergylabs.forager.app.frame.FrameShareResult
 import com.zynergylabs.forager.app.frame.FrameMessage
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -46,6 +49,7 @@ class JournalStateTest {
         val events = mutableListOf<String>()
         var file: GpxFile = GpxFile.Written("/tmp/t.gpx", fullRecordMissing = false)
         var shareResult = FrameShareResult.CANCELLED
+        var writtenIn: String? = null
         val state = JournalState(
             source = JournalTrackSource { Result.success(slowRead?.let { slowRead = null; it.await() } ?: stored) },
             actions = JournalActions(
@@ -63,7 +67,7 @@ class JournalStateTest {
                         Result.success(Unit)
                     }
                 },
-                gpx = GpxFileWriter { events += "write"; file },
+                gpx = GpxFileWriter { events += "write"; writtenIn = currentCoroutineContext()[CoroutineName]?.name; file },
             ),
             messages = messages,
             share = object : FrameShare {
@@ -80,6 +84,7 @@ class JournalStateTest {
             texts = Texts,
             scope = scope,
             log = {},
+            writeContext = CoroutineName("journal-file-test") + StandardTestDispatcher(scope.testScheduler),
         )
     }
 
@@ -295,6 +300,34 @@ class JournalStateTest {
         advanceUntilIdle()
         assertEquals(listOf("b"), rig.state.shown?.map { it.id }, "the stale read put the deleted track back")
         assertEquals(listOf("b"), rig.state.tracks?.map { it.id })
+    }
+
+    // The review's S4: the file is written in the work context, never on the caller's (the main thread's).
+    @Test
+    fun theFileIsWrittenInTheWorkContext() = runTest {
+        val rig = Rig(this, listOf(track("a", 1)))
+        rig.state.load(); advanceUntilIdle()
+        rig.state.share("a")
+        advanceUntilIdle()
+        assertEquals("journal-file-test", rig.writtenIn)
+        assertEquals(listOf("write", "share:no bar", "remove:/tmp/t.gpx"), rig.events)
+    }
+
+    // The review's S6: leaving the app writes every pending delete, as Android writes its pending one when its screen goes.
+    @Test
+    fun leavingTheAppWritesEveryPendingDelete() = runTest {
+        val rig = Rig(this, listOf(track("a", 1), track("b", 2), track("c", 3)))
+        rig.state.load(); advanceUntilIdle()
+        rig.state.delete("a")
+        val error = rig.messages.post(FrameMessage("an error", withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
+        rig.state.delete("b")
+        rig.state.commitPendingDeletes()
+        advanceUntilIdle()
+        assertEquals(listOf("a", "b"), rig.deleted)
+        assertEquals(listOf("c"), rig.state.tracks?.map { it.id })
+        assertEquals("an error", rig.messages.current?.message?.text, "the other bar is left as it was")
+        error.dismiss()
+        assertNull(rig.messages.current, "a written delete's bar is still waiting")
     }
 
     @Test

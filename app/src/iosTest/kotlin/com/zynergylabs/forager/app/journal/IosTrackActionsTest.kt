@@ -102,6 +102,34 @@ class IosTrackActionsTest {
         }
     }
 
+    // The review's S10: the shared file and its folder take the database folder's protection class (C), set explicitly.
+    @Test
+    fun theFileAndItsFolderTakeTheDatabasesProtectionClass() = runTest {
+        val (holder, repositories) = seeded("protect")
+        try {
+            val out = folder("protect-out")
+            val writer = IosGpxFileWriter(holder, folder = { out })
+            val file = writer.write(checkNotNull(repositories.tracks.getById("t1").getOrThrow())) as GpxFile.Written
+            assertEquals(setOf(out, file.path), writer.protectionSetOn, "class C set on the folder and the file")
+        } finally {
+            repositories.close()
+        }
+    }
+
+    @Test
+    fun aFileWhoseProtectionCannotBeSetIsNotWrittenAndNotLeft() = runTest {
+        val (holder, repositories) = seeded("protect-fails")
+        try {
+            val out = folder("protect-fails-out")
+            val writer = IosGpxFileWriter(holder, folder = { out }, protect = { path, _ -> if (path.endsWith(".gpx")) error("test: no protection") })
+            val file = writer.write(checkNotNull(repositories.tracks.getById("t1").getOrThrow()))
+            assertTrue(file is GpxFile.NotWritten, "a file without its protection class was offered for sharing")
+            assertTrue(NSFileManager.defaultManager.contentsOfDirectoryAtPath(out, null).orEmpty().isEmpty(), "the unprotected file was left")
+        } finally {
+            repositories.close()
+        }
+    }
+
     @Test
     fun deleteDetachesTheTracksWaypointsAndRemovesIt() = runTest {
         val (holder, repositories) = seeded("delete")
