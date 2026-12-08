@@ -607,3 +607,31 @@ throwaway branches from `94ca14f`, each `full.yml` dispatched by hand; (b) only 
   ignore list"; brouter dispatched with `ios=false` (48081760048) and its two iPhone jobs allowed; the red came from
   png-region, the one job not named. Then (b)'s still-running runs, and only those, were cancelled by hand: 48081760048,
   48081754800, 48081709540.
+
+**(a), the verdict re-read (option (1), the planner's word).** jvm-production's failed attempt was re-run alone
+(`gh run rerun 48077506491 --failed`, Linux only); it passed. When (a)'s three runs had all finished, the verdict script was
+run **locally, by hand, not by `full.yml`** (the same `tools/full-verdict.py` the full check runs), at 15:30Z:
+
+    $ python3 -I tools/full-verdict.py --once --skip-ok 48077506491:ios-smoke,ios-memory slayer8366/Forager-iOS \
+        b935bb186f50f357345fbdf3ba526c19eaf8241e 48077495489 48077501332 48077506491
+    Allowed to conclude skipped (RECORD -358): run 48077506491's ios-memory, ios-smoke
+    FAIL: app run 48077495489: job app-release-device concluded cancelled
+    OK: shared run 48077501332 on b935bb186f50f357345fbdf3ba526c19eaf8241e: success, every job success (shared-ios, shared-linux)
+    OK: brouter run 48077506491 on b935bb186f50f357345fbdf3ba526c19eaf8241e: success, every job success (jvm-production, jvm); skipped as allowed (--skip-ok): ios-smoke, ios-memory
+    exit 1
+
+Red, and not on the skip: app run 48077495489's app-release-device and app-ui ended `cancelled` after 1 h 14 min and 1 h 23 min
+queued, each with GitHub's annotation "The job was not acquired by Runner of type hosted even after multiple attempts" (no
+runner was ever assigned; nobody cancelled them). Its other four jobs passed (app-framework, app-bundle, app-klibs,
+png-region). What (a) did show: brouter dispatched with `ios=false`, its two iPhone jobs `skipped` and accepted, every other
+job of brouter and shared `success`, and the verdict naming the app run's two unplaced jobs as the only failures. A green
+end to end still needs app-release-device and app-ui placed on a macOS runner on `b935bb1`.
+
+**A recurring flake: `msunReference`'s download.** `tools/msun-ref/build-ref.sh` fetches bionic's msun sources from
+android.googlesource.com with `curl -sS --fail` and no retry. It returned HTTP 503 ("curl: (22) The requested URL returned
+error: 503") in five brouter jobs on 2026-12-08: jvm in 47975504339 (app-ellipsoid-height-plant), 47975697226 (ci-flaky-t) and
+47975894816 (app-step2-screen), jvm-production in 47975483349 (app-ellipsoid-height), and jvm-production in 48077506491 here.
+Proposal only, not made: give that one `curl` the retry `tools/fetch-pinned.sh` already uses for every pinned download
+(`--retry 3`), with `--retry-all-errors --retry-delay 10` so a 503 is retried after a pause; the decoded file is still refused
+unless its size and SHA-256 match `sources.tsv`, so a retry cannot let a different file through. It would change
+brouter.yml's input `tools/msun-ref/`, so it runs brouter in full on its branch.
