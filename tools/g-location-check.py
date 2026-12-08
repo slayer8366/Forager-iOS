@@ -145,6 +145,9 @@ def check_route(lines, min_span_s=150.0, max_gap_s=10.0, out=print):
         values = sorted({f[col] for f in fixes})
         shown = values if len(values) <= 6 else values[:3] + ["..."] + values[-2:]
         out(f"{col}: {len(values)} distinct: {', '.join(shown)}")
+    # Printed, not gating (the ellipsoid-height pre-build, section 3): the raw heights of the process's latest fix.
+    heights = sorted({line[len("G: heights"):].strip() for kind, line in other if kind == "heights"})
+    out(f"heights lines (altitude, ellipsoidalAltitude, verticalAccuracy): {len(heights)} distinct: {'; '.join(heights) or 'none'}")
     for message in fail:
         out(f"FAIL: {message}")
     return not fail

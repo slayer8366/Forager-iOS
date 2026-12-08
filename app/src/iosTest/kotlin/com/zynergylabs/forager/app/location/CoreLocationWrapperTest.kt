@@ -47,7 +47,7 @@ class CoreLocationWrapperTest {
 
     @Test
     fun mappingKeepsMillisecondsAndEveryReportedField() {
-        val fix = location(1_796_256_008.987, verticalAccuracy = 3.0, altitude = 41.5, speedAccuracy = 0.5,
+        val fix = location(1_796_256_008.987, verticalAccuracy = 3.0, altitude = 63.1, ellipsoidalAltitude = 41.5, speedAccuracy = 0.5,
             courseAccuracy = 10.0).toCoreLocationReading()!!
         assertEquals(1_796_256_008_987L, fix.timestampEpochMillis)
         assertEquals(40.78, fix.lat)
