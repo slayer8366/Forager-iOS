@@ -14,31 +14,9 @@ name: app
 
 on:
   push:
-    # app-kotlin added for the Kotlin move's branch (RECORD -214: "Both on branches, one merge word"), session 89.
-    # app-a2-1 added for A2-1, stacked on app-kotlin (RECORD -225, dispatch 2026-11-30-a2-1-map-dependency).
-    # app-a2-2 added for A2-2, stacked on app-a2-1 (RECORD -231, dispatch 2026-11-30-a2-2-local-style).
-    # app-shared-1 added for the first shared piece, stacked on app-a2-2 (RECORD -234, dispatch 2026-12-01-shared-first-piece-ios).
-    # app-shared-2 added for the first piece's should-fix items and the second shared piece (RECORD -238, dispatch
-    # 2026-12-01-shared-second-piece-ios).
-    # app-shared-3 added for the third shared piece, so the app runs on its pin move (RECORD -255, the review's should-fix 1,
-    # docs/audits/2026-12-02-shared-third-piece-review.md).
-    # ci-cache added for the dependency cache (RECORD -263, -264; dispatch 2026-12-03-ci-dependency-cache).
-    # ci-cache-app-only added for the save-only-on-app change (RECORD -266), so the app runs on that branch.
-    # app-shared-db added for the shared database (RECORD -269, dispatch 2026-12-03-shared-database-ios).
-    # app-shared-leaves added for step 1's leaves (RECORD -275, dispatch 2026-12-03-shared-leaves-ios).
-    # app-location added for step 1's G, the Core Location adapter (RECORD -281, dispatch 2026-12-03-location-adapter-ios).
-    # app-repositories added for step 1's H, the shared repositories (RECORD -291, dispatch 2026-12-04-repositories-ios-build).
-    # app-return-watch added for step 1's E, ReturnWatch on the pin (RECORD -294, dispatch 2026-12-04-return-watch-ios).
-    # app-way-back added for step 1's F, the way back on the pin (RECORD -303, dispatch 2026-12-04-way-back-ios).
-    # app-recording-session added for step 1's I, the recording session and its iOS holder (RECORD -310).
-    # app-barometer and its planted control app-barometer-plant added for the barometer on iOS (RECORD -311, -312).
-    # app-off-track-alert and its plant added for step 1's K, the off-track alert (RECORD -312, dispatch 2026-12-05-off-track-alert-ios).
-    # app-privacy-manifest and its planted control app-privacy-manifest-plant added for iOS's SQLite and the privacy manifest
-    # (RECORD -320, -322).
-    # app-step2-alerts and its plant added for step 2's alerts (RECORD -326, dispatch 2026-12-05-step2-alerts-ios).
-    # app-map-frame and its planted control app-map-frame-plant added for the map screen's frame (RECORD -313).
-    # ci-flaky and its planted control ci-flaky-plant added for the three flaky tests (RECORD -352).
-    branches: [app, app-kotlin, app-a2-1, app-a2-2, app-shared-1, app-shared-2, app-shared-3, ci-cache, ci-cache-app-only, app-shared-db, app-shared-leaves, app-location, app-repositories, app-return-watch, app-way-back, app-recording-session, app-barometer, app-barometer-plant, app-off-track-alert, app-off-track-alert-plant, app-step2-alerts, app-step2-alerts-plant, app-privacy-manifest, app-privacy-manifest-plant, app-map-frame, app-map-frame-plant, ci-flaky, ci-flaky-plant]
+    # Patterns, not a hand-kept list (RECORD -343, docs/audits/2026-12-07-ci-trim-ios.md): every branch the list named from
+    # RECORD -214 to -313 matches one, and a new piece needs no entry here.
+    branches: [app, 'app-*', 'ci-*']
     paths:
       - 'app/**'
       - 'build.gradle.kts'
@@ -64,9 +42,25 @@ on:
       - 'tools/network-tripwire.py'
       # RECORD -313: the map frame's UI test result reader.
       - 'tools/xcresult-tests.py'
+      # RECORD -355: the Xcode and simulator check before each macOS job's build.
+      - 'tools/ios-sim-check.sh'
+
+  # RECORD -343, -344: a manual dispatch, and full.yml's merge-time run and its runs on app, run every job, with no path
+  # filter.
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# RECORD -343, -344 (docs/audits/2026-12-07-ci-trim-ios.md): a newer push to the same feature branch cancels this workflow's
+# older run there. A run that must finish gets a group of its own (its run ID), so nothing can cancel it: any run not
+# started by a push (a manual dispatch, full.yml's merge-time run, a pull request), a push to app, a branch whose name holds
+# -plant, -revert, -control or probe, and a push any of whose commits has a message holding "predicted red",
+# "predicted-red", "plant", "test-first", "test first", "red-first", "red first" or "[keep-run]" (contains() ignores case;
+# RECORD -349, the review's N2: every commit of the push is read, not only its last).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name != 'push' || github.ref == 'refs/heads/app' || contains(github.ref, '-plant') || contains(github.ref, '-revert') || contains(github.ref, '-control') || contains(github.ref, 'probe') || contains(join(github.event.commits.*.message, ' | '), 'predicted red') || contains(join(github.event.commits.*.message, ' | '), 'predicted-red') || contains(join(github.event.commits.*.message, ' | '), 'plant') || contains(join(github.event.commits.*.message, ' | '), 'test-first') || contains(join(github.event.commits.*.message, ' | '), 'test first') || contains(join(github.event.commits.*.message, ' | '), 'red-first') || contains(join(github.event.commits.*.message, ' | '), 'red first') || contains(join(github.event.commits.*.message, ' | '), '[keep-run]') || contains(github.event.head_commit.message, 'predicted red') || contains(github.event.head_commit.message, 'predicted-red') || contains(github.event.head_commit.message, 'plant') || contains(github.event.head_commit.message, 'test-first') || contains(github.event.head_commit.message, 'test first') || contains(github.event.head_commit.message, 'red-first') || contains(github.event.head_commit.message, 'red first') || contains(github.event.head_commit.message, '[keep-run]')) && github.run_id || 'push' }}
+  cancel-in-progress: true
 
 env:
   # RECORD -272, -273: the source ids embedded in the two SQLite builds that could reach the app (read from their static
@@ -163,7 +157,9 @@ jobs:
 
   # The framework link, which runs only on macOS. The listing step after it is the check.
   app-framework:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -212,6 +208,10 @@ jobs:
           got=$(head -n 1 build/xcodebuild-version.txt)
           if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
           echo "OK: the selected Xcode is $WANT"
+      # RECORD -355, -356: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build; and the
+      # device Gradle's simulator tests run on, iPhone 17 Pro on iOS 26.2, handed to the build as IOS_TEST_SIMULATOR.
+      - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.2 --gradle-device
       # --info was added (A1-1, brief item 6) expecting the Kotlin Gradle plugin to print the native link's arguments. It
       # does not (a1-1-app-module.md section 6; review 6 N8), so the recorded step after the next one finds nothing on
       # the stdlib; --info is kept for the dependency fetches it lists. The timing lines bracket the Gradle run only.
@@ -345,12 +345,15 @@ jobs:
           [ "$fail" = 0 ] && echo "OK: the framework's header declares ReturnWatch"
           exit "$fail"
       # G (RECORD -281; docs/audits/2026-12-03-location-adapter-ios.md, section 3): the Core Location wrapper's tests on
-      # the simulator, after the framework's gates so those run first and unchanged. Gradle picks the simulator device.
+      # the simulator, after the framework's gates so those run first and unchanged. The device: IOS_TEST_SIMULATOR (RECORD -356).
       - name: The Core Location wrapper's and the shared LocationTracker adapter's tests on the iOS simulator (G, gating)
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
           ./gradlew --no-daemon --console=plain :app:iosSimulatorArm64Test 2>&1 | tee build/app-ios-tests.log
+      - name: Recorded, not gating - the simulator device the tests ran on (RECORD -356)
+        if: always()
+        run: bash tools/ios-sim-check.sh --after
       - name: Gating - the wrapper's, the adapter's (G) and the holder's (H) test classes ran on the iOS simulator, and their XML
         if: ${{ !cancelled() }}
         run: |
@@ -481,7 +484,12 @@ jobs:
   # every undefined _sqlite3_ name exported by the device SDK's libsqlite3.tbd. Not an archive, not signed: "built for
   # devices on a macOS runner", never run.
   app-release-device:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -347 (the owner: "Yes, final check only"): not on a feature-branch push; on a manual dispatch, full.yml's
+    # merge-time run and every push to app. Its steps are unchanged.
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -521,6 +529,9 @@ jobs:
           got=$(head -n 1 build/xcodebuild-version.txt)
           if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
           echo "OK: the selected Xcode is $WANT"
+      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build.
+      - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.2
       - name: XcodeGen 2.46.0, pinned
         run: |
           bash tools/fetch-pinned.sh build/xcodegen/xcodegen-2.46.0.zip \
@@ -608,7 +619,9 @@ jobs:
             build/release-scan/
             build/xcodebuild-release.log
   app-bundle:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -657,6 +670,9 @@ jobs:
           got=$(head -n 1 build/xcodebuild-version.txt)
           if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
           echo "OK: the selected Xcode is $WANT"
+      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build.
+      - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.2
       # Refused unless the size and SHA-256 match (tools/fetch-pinned.sh). Not brew: brew cannot pin a version.
       - name: XcodeGen 2.46.0, pinned
         run: |
@@ -1340,7 +1356,12 @@ jobs:
   # are exported from the result bundle. Its own job, so the gates above are untouched. Simulator-checked only.
   # Light and dark are two passes (RECORD -319's head): see their steps.
   app-ui:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -347 (the owner: "Yes, final check only"): not on a feature-branch push; on a manual dispatch, full.yml's
+    # merge-time run and every push to app. Its steps are unchanged.
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1380,6 +1401,9 @@ jobs:
           got=$(head -n 1 build/xcodebuild-version.txt)
           if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
           echo "OK: the selected Xcode is $WANT"
+      # RECORD -355: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build.
+      - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.2
       - name: XcodeGen 2.46.0, pinned
         run: |
           bash tools/fetch-pinned.sh build/xcodegen/xcodegen-2.46.0.zip \
