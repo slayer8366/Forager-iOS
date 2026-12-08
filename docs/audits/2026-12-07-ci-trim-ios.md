@@ -543,3 +543,34 @@ The review of `ci-trim-2` at `7d1042e` asked, before the branch is checked: S1, 
   if still queued, cancelled and replaced by the dispatch. (b) the same plus app.yml's png-region given
   `if: github.event_name == 'push'`, dispatched once (a) has its macOS jobs: predicted red on "job png-region concluded
   skipped". `full` 48040425810 on `7d1042e` and its three runs are cancelled when the fix is pushed; no other run.
+
+### 6.5 The review's fixes: what was built, and the controls
+
+`deec15f` (code; 6.4 was committed before it as `d5c584a`):
+- **S1.** `full-plan.py brouter-ios <app-ref> <head>` reads the ignore list with `git show <app-ref>:.github/workflows/brouter.yml`
+  (a failed read, or a list it cannot read, is "run"), and answers "run" whenever the diff includes
+  `.github/workflows/brouter.yml`. `full.yml` calls it as `brouter-ios origin/app "$SHA"`.
+- **S4.** Paths are read with `git diff -z` in both `brouter-ios` and `app-moved`, so git never quotes one.
+- **S2.** `full.yml`: `concurrency: {group: full-<ref>-dispatch, cancel-in-progress: false}` for a dispatch; a push to `app`
+  has the group `full-<ref>-<run ID>` (6.4 says why).
+
+Test first. The two new cases were added to `tools/full-plan-test.py` against the code at `7d1042e` and run before the fix:
+- the S1 plant (a branch whose brouter.yml ignores `brouter/**` and itself, and which changes `brouter/`), predicted "run":
+  red, "skip: every one of the 2 changed files is on brouter.yml's ignore list";
+- a new file `app/src/iosMain/kotlin/café.kt`, predicted "skip": red, "run: … (first: "app/src/iosMain/kotlin/caf\303\251.kt")",
+  the quoted path.
+After the fix both are green, and the whole script is 40 cases, all as predicted, including the review's S4 cases: a rename
+from `brouter/` into `docs/` and one from `docs/` into `brouter/` (both run); a branch of `app/src/` changes that merged `app`
+after `app` changed `brouter/` (skip: only the branch's own changes count); a bad app ref and a bad head (both run); app's own
+brouter.yml in flow form, with a `!` entry, or missing (all run); app moved by three docs commits (pass), and by docs, a code
+commit and its revert (pass: the net change is docs only). `tools/full-verdict-test.py`: 9 of 9 as before. On the real
+history with `origin/app`'s list: app-record-screen and app-frame-part2 skip; app-night-mode runs ("the branch changes
+.github/workflows/brouter.yml itself"); app-mgrs and app-ellipsoid-height run.
+
+**S3, not run: its prediction (a) cannot hold before this branch is merged.** A throwaway branch cut from this head carries
+this branch's own change to `.github/workflows/brouter.yml` (the `ios` input) in `git diff app...<head>`, so after S1 every
+such branch answers "run": (a) would be green with both iPhone jobs run, not skipped, and would show nothing about the skip
+while using about five macOS jobs. (b) (a skipped png-region turns the verdict red) was shown on macOS 26 by `full`
+47820168230 (RECORD -349) and is covered by `full-verdict-test.py`; started alone, it would also leave its dispatched macOS
+runs going after the red. Both are left for the planner: run (a) and (b) on branches cut from `app` once this branch is
+merged, where an `app/src/`-only change gives "skip".
