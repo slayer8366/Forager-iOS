@@ -29,7 +29,7 @@ class MapFrameSlots(
     private val refused = mutableStateListOf<String>()
 
     /** Every refused second install, in order, by slot name: what the log said. */
-    val refusals: List<String> get() = refused
+    val refusals: List<String> get() = refused.toList()
 
     private inner class Single<T : Any>(private val name: String, first: T?) {
         var value: T? by mutableStateOf(first)
