@@ -512,3 +512,34 @@ Controls, each predicted and seen (run locally with this tree; the same two scri
   `24b866d` to `b209336` (docs only), pass; `b347bb1` to `24b866d` (code), fail.
 Not shown in CI: a real `full` run in each mode; it is the planner's to slot. What it should show: on this branch (which
 changes brouter.yml), "run" and both iPhone jobs.
+
+### 6.4 The independent review's fixes: pre-build (before any code change)
+
+The review of `ci-trim-2` at `7d1042e` asked, before the branch is checked: S1, S2, S4 below, then S3's two end-to-end runs.
+- **S1, the ignore list came from the branch.** `full-plan.py brouter-ios` read brouter.yml's ignore list from the head, so a
+  branch that adds its own files (or brouter.yml itself) to that list would get "skip". Fix: the list is read from `app`
+  (`git show <app-ref>:.github/workflows/brouter.yml`; a failed read is "run"), and any diff that includes
+  `.github/workflows/brouter.yml` is "run" whatever the list says. The command becomes `brouter-ios <app-ref> <head>` (the
+  file argument goes). Test first: a planted control, a branch whose brouter.yml ignores `brouter/**` and which changes a
+  file under `brouter/`, predicted "run"; it is added to `tools/full-plan-test.py` and run against the current code, where
+  it must be red, before the fix.
+- **S2, two full runs on one branch could take each other's dispatched runs** (each picks the oldest dispatched run of a
+  workflow on the branch since its own start). Choice: a `concurrency` group on `full.yml`, not an unambiguous match. Why: an
+  unambiguous match needs a marker carried by each dispatched run (an input on app.yml, shared.yml and brouter.yml, or a
+  run name), which changes the three gate workflows and their triggers' files for a bookkeeping need; one full run at a time
+  per branch removes the overlap at its source. The group is `full-<ref>` for a dispatch, `cancel-in-progress: false`, so a
+  second dispatch on the same branch waits for the first to finish; GitHub keeps at most one waiting run per group, so a
+  third dispatch replaces the waiting second (the newest is the one that matters). A push to `app` keeps a group of its own
+  (its run ID): a push run waiting behind another, then replaced, would leave that `app` commit without its full run.
+- **S4, more cases in `tools/full-plan-test.py`:** a rename from `brouter/` into `docs/` and from `docs/` into `brouter/`
+  (both "run": the old or new path feeds brouter); a branch that merged `app` after `app` changed `brouter/` (only the
+  branch's own changes count, "skip" when they are all on the list); a bad app ref and a failed git (both "run"); a quoted
+  non-ASCII path under `app/src/` (predicted "skip": today git quotes it, so it reads as unlisted and gives "run" — test
+  first, then read paths with `-z`); app moved by several docs-only commits, and by a code commit and its revert between docs
+  commits (net change docs only: pass).
+- **S3, end to end**, from the fixed head, on throwaway branches whose names end `-control`, the only two macOS runs to start:
+  (a) a comment in one `app/src/` Kotlin file (outside `app/src/iosDatabase/`), then `full.yml` dispatched: predicted green,
+  brouter dispatched with `ios=false`, the verdict allowing exactly ios-smoke and ios-memory; the branch's own app push run,
+  if still queued, cancelled and replaced by the dispatch. (b) the same plus app.yml's png-region given
+  `if: github.event_name == 'push'`, dispatched once (a) has its macOS jobs: predicted red on "job png-region concluded
+  skipped". `full` 48040425810 on `7d1042e` and its three runs are cancelled when the fix is pushed; no other run.
