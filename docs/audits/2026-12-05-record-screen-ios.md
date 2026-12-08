@@ -517,3 +517,16 @@ planner's instruction was "no slot swapping", so neither is done here.
 **Not done, proposed:** part 2 adds `landscapeClusterPill` (the landscape L). J's pill can lay itself sideways
 (`RecordPill(horizontal = true)`); not installed, since the instruction named three installs and the frame's own landscape
 tests install test content there.
+
+### 13.4 The planner's two decisions after part 2 (5f5861e), locally
+
+- **The divider:** J puts its one card instance in `topCard` only while the display is up and takes it out otherwise
+  (`syncTopCard`, on the main thread), so the strip draws no divider or empty box when nothing navigates; the frame's branch
+  is untouched. Tests: `RecordFrameSlotsTest` (no card outside navigation; the same card put back three times, never
+  refused); the exit UI test asserts no `frame.topCard` before Return and after Exit.
+- **Landscape:** `landscapeClusterPill` holds the pill sideways (`RecordPill(horizontal = true)`: Record outer, Return
+  inboard, as Android's `landscapePill`). Under the frame's own test-slots argument the frame's test content is installed
+  first and J's is refused, so the frame's landscape tests are not changed. New UI test:
+  `testRecordStartsAndStopsInLandscape`.
+- **The plant** rebuilt on 5f5861e (24f9e6d): predicted red now also in `testRecordStartsAndStopsInLandscape` (it stops
+  through the sheet); the rest of the predictions as before.
