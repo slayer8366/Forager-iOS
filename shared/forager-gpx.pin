@@ -4,9 +4,9 @@
 # (documents/<name>.xml), and the number, time and file-name vectors. Fetched by tools/fetch-shared.sh, as forager.pin is,
 # and refused unless the files on disk are the pinned tree, which names every file's blob; :shared:fetchForagerGpx refuses
 # it unless commit is forager.pin's, and refuses the file named by file= unless its SHA-256 is sha256= (computed here from
-# Forager's blob c988d69fc5f6a44611f7ae6c7d982d00c04b0573 at that commit).
+# Forager's blob c988d69fc5f6a44611f7ae6c7d982d00c04b0573, the same at 8790d51 and c38f2f5e2).
 repository=https://github.com/slayer8366/Forager.git
-commit=8790d51581b5db12fe6971d3e3e9b3b4b2d2e77a
+commit=c38f2f5e28902af7c1812a4b237148261b4b9aa4
 path=app/src/test/resources/fixtures/gpx-golden
 tree=20199cd352d1ce7ff35f26d9b24cec8088d31ccb
 file=gpx-golden-documents.tsv

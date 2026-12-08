@@ -104,6 +104,7 @@ env:
     com.zynergylabs.forager.app.domain.RecordingSessionFixOrderTest
     com.zynergylabs.forager.app.domain.RecordingSessionFlushTest
     com.zynergylabs.forager.app.domain.GpxGoldenComparisonTest
+    com.zynergylabs.forager.app.domain.RenameTrackUseCaseCommonTest
   # RECORD -275: JVM-only classes. The tie-order copy compares the moved search with java.util.PriorityQueue, which only the
   # JVM has; the stand-ins' check compares JdkRandom and jdkToRadians with java.util.Random and Math.toRadians.
   JVM_ONLY_CLASSES: >-

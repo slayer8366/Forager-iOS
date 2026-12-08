@@ -273,6 +273,9 @@ kotlin {
         }
         commonTest {
             kotlin.srcDir(files(generatedTestPaths).builtBy(generateSchemaPaths))
+            // Forager's own common tests, fetched with shared/ at the pin (from c38f2f5e2: RenameTrackUseCaseCommonTest), so
+            // the rules both phones apply run here on the JVM and the iOS simulator as Forager runs them.
+            kotlin.srcDir(files(fetchedShared.map { it.dir("src/commonTest/kotlin") }).builtBy(fetchForagerShared))
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.room.testing)
