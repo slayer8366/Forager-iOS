@@ -28,6 +28,12 @@ import kotlin.math.roundToLong
  * raised to sea level a second time by the shared conversion, and a database restored across phones (-245) would mix
  * the two. Apple's one validity rule covers both heights: a vertical accuracy at or under zero makes it `null` (an
  * invalid ellipsoidal altitude reads 0.0, which is no height).
+ *
+ * **The rule this rests on: only Core Location's own fixes reach [toCoreLocationReading]; the app never builds a
+ * `CLLocation`.** No Apple initializer sets `ellipsoidalAltitude`, so a location the app built reads 0.0 there even with a
+ * valid vertical accuracy (shown on the simulator, docs/audits/2026-12-06-ellipsoid-height-ios.md, section 6), and this
+ * mapping would store 0.0 as a real height. `tools/clocation-guard.py` (app.yml, gating) fails if `app/src/iosMain` builds
+ * one; a need to (a last-known cache, a replay) goes to the planner first (RECORD -345, the review's S2).
  */
 data class CoreLocationReading(
     val lat: Double,

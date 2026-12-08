@@ -1,0 +1,409 @@
+# Less macOS CI per feature-branch push, nothing loosened at merge
+
+Dispatch `docs/dispatches/2026-12-07-ci-trim-ios.md` (on `records-after-236`), RECORD -343 (the owner's word), -344 (the
+owner's confirmation). Branch `ci-trim`, cut from `origin/app` at `b347bb1`. Every iOS result here is "simulator-checked",
+never "checked".
+
+The owner's words:
+- RECORD -343: **"Trim CI per push (Recommended)"**: "cut macOS work on feature-branch pushes, for example running the slow
+  brouter iOS jobs only when brouter code changes, plus cancelling superseded runs. Full checks still run before every merge.
+  Free; nothing loosened at merge time."
+- The framing, 2026-12-07, relayed by the planner verbatim: "Would it be easier to test only what needs to be tested, like
+  what was changed, and then have the merge be the final full check?" The planner's reading: on feature-branch pushes run only
+  the jobs whose inputs changed (path-based, per workflow and where practical per job), with test-first and plant runs never
+  cancelled; then exactly one full run of every gate on the branch's final head with `origin/app` already merged in,
+  triggered by the planner, before the merge, so `app` never goes red; plus the full run on every push to `app`.
+- RECORD -344: "Yes if we can keep it safe while trimming it, would be the best of both worlds." Safety is the bar: the path
+  filters err on the side of running (when unsure whether a file feeds a job, it runs), and no gate is lost from the final
+  full run.
+
+## Part 1. The pre-build section (committed before any workflow change)
+
+### 1.1 What runs today, on what, and for how long (read)
+
+Durations are the medians of every completed job attempt in the last 200 runs (2026-12-05 05:37Z to 2026-12-07 05:45Z),
+read with `gh api repos/<repo>/actions/runs/<id>/jobs`, success and failure counted separately (failures are similar or
+shorter). No job in any of the three workflows has a job-level `if:` or `needs:`: when a workflow runs, every job in it runs,
+so a workflow's trigger is each of its jobs' trigger.
+
+| Workflow | Job | Runner | What it checks (its gating steps, in short) | Median minutes (n) |
+|---|---|---|---|---|
+| app | png-region | Linux | `tools/png-region.py`'s self-test | 0.1 (82) |
+| app | app-klibs | Linux | both iOS klibs of `:app` compile; error counts | 1.9 (79) |
+| app | app-framework | macOS | the debug framework links; MapLibre, the shared database and Room, ReturnWatch in it; the G/H wrapper, adapter and holder tests on the simulator and their XML; one SQLite (iOS's) in the test executable | 6.0 (36) |
+| app | app-release-device | macOS | the unsigned Release device build; its executable scanned: manifest, required-reason APIs, no disk-space API, network tripwire, one SQLite, the device tbd | 12.9 (8) |
+| app | app-bundle | macOS | the simulator app bundle; launch and the colour check, with its control; IosAlerts' two launch calls; MapLibre and one SQLite in the app's code; a2-local launch and its checks; Info.plist location and motion keys with controls; the privacy manifest with six controls; the G route, cancel and denial gates | 18.3 (64) |
+| app | app-ui | macOS | the map frame's XCUITests, light and dark; every planned UI test ran | 22.2 (6) |
+| shared | shared-linux | Linux | the fetch's controls and mutations; S1/SF2 (`tools/shared-reach.py`); S5; compiles and JVM tests; KSP schemas; S2/S3 and the pins' controls; byte-for-byte copies; the gates' controls | 8.0 (48) |
+| shared | shared-ios | macOS | the fetch's controls; the three compiles; commonTest on the simulator and the JVM; every class ran on each; KSP schemas; mapped tests; the cross-platform and leaves comparisons with their controls | 11.4 (44) |
+| brouter | jvm | Linux | the engine's JVM tests against the oracle; iOS klibs | 41.0 (36) |
+| brouter | ios-smoke | macOS | commonTest on the simulator; every SIMULATOR_CLASSES class ran; the arm64 JVM step | 21.1 (36) |
+| brouter | ios-memory | macOS | the memory groups, R's fallback and the stack ladder on the simulator; they ran | 58.9 (35) |
+| brouter | jvm-production | Linux | the production run; both classes ran | 30.2 (36) |
+
+macOS minutes when a workflow runs: app 59.4, shared 11.4, brouter 80.0; all three 150.8.
+
+Triggers today (read from the three files at `b347bb1`):
+- **app.yml**: `push` only, on a hand-kept list of 26 branches (`app` and 25 feature, plant and CI branches), with a
+  `paths` allowlist (`app/**`, the root build files, `gradle/**`, `iosApp/**`, `shared/**`, its tools, itself). No
+  `workflow_dispatch`. Every new piece adds its branches to the list, which is why every piece conflicts here at merge.
+- **shared.yml**: `push` on every branch, with a `paths` allowlist (`shared/**`, its tools, `app/src/iosDatabase/**`, every
+  `*.kts`/`*.gradle`/`*.toml`, the root build files, and app.yml, brouter.yml and itself, which `tools/shared-reach.py`
+  reads). No `workflow_dispatch`.
+- **brouter.yml**: `push` on every branch with a `paths-ignore` list (`docs/**`, `app/src/**`, `iosApp/**`, app.yml,
+  shared.yml): it runs unless every changed file is ignored. Also `pull_request` (unfiltered). No `workflow_dispatch`.
+- No workflow has a `concurrency` key: a superseded run always runs to the end.
+- GitHub's path filter is a two-dot diff of a push's `before` and `after`; for a new branch, against "the parent of the ancestor
+  of the deepest commit pushed" (GitHub's workflow syntax, "Git diff comparisons"; a push of more than 1,000 commits always
+  runs). A push to `app` is filtered the same way, so today a merge whose changes are all under `app/src/` does not run brouter on `app`.
+
+What actually ran: 96 head commits in those 200 runs, 91 of them on feature branches. Per head: all three workflows 46,
+app only 38, app and shared 10, brouter and shared 2. What started brouter on its 46 heads (files changed against the
+parent, not ignored by brouter.yml): a `.github/workflows/brouter.yml` comment line 16 times (the "touch" lines coders add
+so the engine runs on a head), a file under `shared/` 12 or more, `app/build.gradle.kts` 7, `gradle/libs.versions.toml` 4,
+and app-only tools (`tools/xcresult-tests.py` 3, `tools/network-tripwire.py` 2, `tools/privacy-manifest-check.py` 2,
+`tools/g-location-check.py` 1). shared ran on most app.yml edits, because each feature's first push adds its branch to
+app.yml's list and app.yml is in shared.yml's `paths`.
+
+**Before, per typical feature push** (91 feature heads that started a run, each workflow at its median above): mean
+**103.4** macOS minutes, median 70.8. Superseded runs: 23 runs on feature branches with no test-first or plant marker were
+still running or queued when the next push to the same branch started a run of the same workflow; they used 885 of the
+5,591 feature-branch macOS minutes in the window (another 563 were superseded runs that carried a marker and must finish).
+
+### 1.2 The proposal
+
+1. **Feature-branch pushes keep GitHub's own path filters, as they are.** The `paths` and `paths-ignore` lists stay where
+   they are and in the shape `tools/shared-reach.py` reads (S1, SF2, SF-3 unchanged): they already run a workflow only when
+   one of its inputs changed, and they err on running (brouter.yml is an ignore list: any file it does not name runs it).
+   What made feature pushes run more than their inputs was not the filters but two habits the merge-time full run makes
+   unnecessary: the branch-list edits to app.yml (which also start shared.yml) and the touch lines in brouter.yml.
+   - app.yml's branch list becomes patterns: `app`, `app-*`, `ci-*`. Every branch in today's list matches one. A branch
+     matching `app-*` that is not in today's list (the old `-revert` and `-control` branches) will run app.yml on its next
+     push: more running, never less. No piece needs to edit app.yml to be built any more.
+   - No touch lines: brouter.yml's header says a head no longer needs one, because the full run (3) covers every head that
+     is merged.
+   - brouter.yml's ignore list gains six app-only tools, each read only by app.yml (`git grep` finds no other reader outside
+     `docs/`: not brouter.yml, not shared.yml, not any build script, not another tool): `tools/png-region.py`,
+     `tools/png-region-test.py`, `tools/g-location-check.py`, `tools/privacy-manifest-check.py`,
+     `tools/network-tripwire.py`, `tools/xcresult-tests.py`. Their first path segment is `tools`, so `tools/shared-reach.py`'s
+     shared/ coverage rule is not touched. Nothing else is narrowed.
+   - Per job: not done. All four macOS jobs in app.yml build the app from `:app`, `:shared` and `iosApp/`; brouter's two iOS
+     jobs build the engine from the same Gradle build. No file under their inputs can be shown to feed one job and not the
+     others, so a per-job filter would be a guess, and the rule is that a guess runs. Splitting a job so a cheap failure
+     stops an expensive one: not done either. app-klibs (Linux, 2 min) failed 2 times in the window; app-framework failed 37
+     times, and on those runs app-bundle passed 29 times: its failures are its own gates (often a test-first red), not a
+     broken build, and making the others wait on it would hide their results on a red-first run.
+2. **Superseded feature pushes are cancelled; test-first, plant and every non-feature run are not.** Each of the three
+   workflows gets a `concurrency` group with `cancel-in-progress: true`. Cancellation only happens inside one group, and a run
+   that must finish is given a group of its own (its run ID), so no later push can cancel it. A run gets its own group when
+   any of these holds: the event is not a push (a manual dispatch, the full run, a pull request); the branch is `app`; the
+   branch name contains `-plant`, `-revert`, `-control` or `probe`; or the head commit's message contains `predicted red`,
+   `plant`, `test-first`, `red-first` or `[keep-run]` (GitHub's `contains` ignores case). Every test-first commit in `app`'s
+   history read for this says "(predicted red ...)", so today's habit is already the marker; `[keep-run]` is for any other
+   run a coder needs to finish. Every other push to a feature branch shares the group `<workflow>-<branch>-push`, so a newer
+   push cancels the older run of the same workflow on the same branch, never another branch's. Runs started from workflow
+   files without this key (every branch until it merges `app`) are untouched.
+3. **The merge-time full run.** A new workflow `full.yml` with `workflow_dispatch`. The planner, on the branch's final head
+   with `origin/app` already merged in, runs `gh workflow run full.yml --ref <branch>`. It refuses unless the head contains
+   `app`'s head, then dispatches app.yml, shared.yml and brouter.yml on that ref (each gains `workflow_dispatch:`; a
+   dispatched run has no path filter and every job of it runs), and prints the three run IDs, refusing if a dispatched run
+   is not on the same commit (the branch moved). Those three runs green is the merge condition. The planner may also dispatch
+   any one workflow directly (`gh workflow run <file> --ref <branch>`): that is a full run of it too.
+4. **Every push to `app` runs every gate.** `full.yml` also runs on every push to `app`: it waits a minute, asks the API which
+   of the three workflows already has a push run for that commit (their path filter matched), and dispatches the others on
+   `app`. So each workflow runs once in full on every `app` commit, whatever it changed. A race (the API slow to show a run)
+   can only start a second run, never none.
+
+What this does not change: no step, check, control or `if:` inside any job; no runner, Xcode, timeout or cache key; the
+cache saves stay on a green push to `app` (a dispatched run on `app` does not save, as the push run there does).
+
+Where each gate runs, after:
+
+| Gate (job) | Feature-branch push | Final full run (planner, before merge) | Push to `app` |
+|---|---|---|---|
+| png-region, app-klibs, app-framework, app-release-device, app-bundle, app-ui | when the push changes a file in app.yml's `paths` (unchanged list) | always | always (push run, or dispatched) |
+| shared-linux, shared-ios | when the push changes a file in shared.yml's `paths` (unchanged list) | always | always |
+| jvm, ios-smoke, ios-memory, jvm-production | unless every changed file is in brouter.yml's ignore list (today's list plus six app-only tools) | always | always |
+
+None is lost from the final full run: a `workflow_dispatch` run has no path filter and no job in the three workflows has a
+condition, so every job of every workflow runs on that commit.
+
+The estimate, after (the same 91 heads, each push re-read with the branch-list edit and the brouter touch lines removed and
+the six tools ignored): mean **78.3** macOS minutes per feature push (median 59.4: a typical push runs app only), and the
+superseded-run cancellations remove up to 885 more of the window's 5,591 (up to about 9.7 per push), so about **69-78**
+against 103.4. Added: one full run per merged branch (150.8) and, per merge to `app`, the workflows its diff did not start.
+Not estimated: the queue wait, which falls with the minutes but depends on how many coders push at once.
+
+The test-first plan (part 2 reports each):
+- **A skip and a run, planted.** A throwaway branch `ci-trim-plant` from `ci-trim`: one commit changing only a comment in
+  `tools/xcresult-tests.py`, predicted: app.yml runs (its `paths`), shared.yml and brouter.yml do not start (not in shared's
+  `paths`; in brouter's new ignore list). This is the planted control that a change which should trigger a job does: the
+  same push run on today's files would also have run brouter.
+- **A docs-only push** on `ci-trim-plant`: predicted no run of any of the three.
+- **Concurrency**, on a throwaway branch `ci-trim-conc` (no `-plant`, so the rule is the commit marker's): three pushes each
+  changing a comment in `tools/png-region-test.py` (app.yml only), the first with `predicted red` in its message, the next
+  two without. Predicted: the first run is not cancelled by either later push; the second is cancelled by the third. The
+  test runs are cancelled by hand afterwards if still queued (this branch's runs only).
+- **The full run:** `full.yml` dispatched on `ci-trim` itself (it carries `app`'s head): predicted three dispatched runs on
+  the head, every job of each run, green. And a refusal control: `full.yml` dispatched on a branch that does not contain
+  `app`'s head, predicted refused before any dispatch.
+- **Every existing gate unchanged:** the pushes of the workflow changes run all three workflows (each file is in its own
+  workflow's inputs), green, with the S1/SF2/SF-3 gate and its controls in shared-linux green on the new files.
+
+Coordination: after this merges, a new piece needs no edit to app.yml to be built, and no touch line in brouter.yml; a
+branch's runs follow the new rules once it has merged `app`.
+
+## Part 2. What was built, and what the runs showed
+
+Commits on `ci-trim`: `6ab3192` (part 1), `85267c3` (the workflows and `full.yml`), `b31b44b` (brouter.yml ignores
+`full.yml`, which builds nothing: added after part 1, the one change to its proposal; without it a change to `full.yml`
+alone would start the engine), and this part.
+
+What changed, file by file:
+- `app.yml`: `branches: [app, 'app-*', 'ci-*']` in place of the list and its 23 comment lines; `workflow_dispatch:`; the
+  `concurrency` key. Its `paths` list is as it was.
+- `shared.yml`: `workflow_dispatch:`; the `concurrency` key. Its `paths` list is as it was.
+- `brouter.yml`: seven ignore entries (the six app-only tools, `full.yml`), each after the existing five; `workflow_dispatch:`
+  after `pull_request:` (so `pull_request:` still follows the push block, as `tools/shared-gate-controls.sh`'s SF-3 copies
+  expect); the `concurrency` key; a header line saying a head needs no touch line.
+- `full.yml`: new, as part 1, 1.2 (3) and (4).
+No step, check, control or condition inside any job changed. `tools/shared-reach.py` passes on the new files, and its
+S1, SF2 and SF-3 controls in `tools/shared-gate-controls.sh` were each refused as before, run locally on this tree (the
+later S5 to S7 controls need the build's outputs and run in shared-linux).
+
+### 2.1 The controls (each run ID read from `gh run list`)
+
+| Control | Push or dispatch | Predicted | Seen |
+|---|---|---|---|
+| Plant 1, a run and two skips (`ci-trim-plant` at `aed58ec`): a comment in `tools/xcresult-tests.py`, and `full.yml`'s push trigger set to this branch so it stands in for `app` | push | app.yml starts; shared.yml and brouter.yml do not (today's brouter.yml would have started: the file was not ignored); `full.yml` dispatches the two the push did not start | app push run 47760657952 started; no push run of shared or brouter on `aed58ec`; `full` run 47760658350 printed "app.yml: the push started it", dispatched shared 47760798079 and brouter 47760801413, each checked on `aed58ec`. As predicted |
+| Plant 2, a docs-only push (`ci-trim-plant` at `14fc1a4`), `full.yml` back to `app` alone | push | no run of any workflow | `gh run list --commit 14fc1a4…` lists none. As predicted |
+| Concurrency (`ci-trim-conc`): three pushes, each a comment in `tools/png-region-test.py` (app.yml only); the first's message holds "predicted red", the others none of the markers | push x3 | the first run is not cancelled by either later push; the second is cancelled by the third | run 47760918891 (`6b82e73`, marked) still queued after both later pushes; run 47760942833 (`5e40304`) cancelled when run 47760958416 (`0a773f2`) started. As predicted |
+| Refusal (`ci-trim-stale-control` at `ca8bd57`: `app`'s first parent before `b347bb1`, plus `full.yml`) | `gh workflow run full.yml --ref ci-trim-stale-control` | `full.yml` refuses before any dispatch | run 47761125513 failed: "FAIL: ci-trim-stale-control at ca8bd57… does not contain app's head b347bb1…"; nothing dispatched. As predicted |
+| The full run on this branch (`ci-trim` at `b31b44b`) | `gh workflow run full.yml --ref ci-trim` | `full.yml` dispatches all three on `b31b44b`; every job runs; green | `full` run 47760890247: "OK: ci-trim at b31b44b… contains app's head b347bb1…", app 47760909478, shared 47760912565, brouter 47760916409, each on `b31b44b`. At 09:58Z: shared and brouter green (all six jobs); app's app-klibs, png-region, app-framework and app-ui green, app-release-device and app-bundle still queued for a macOS runner since 06:04Z |
+
+The superseded-run rule also showed itself unasked: `85267c3`'s message names "test-first" and "plant" (it describes the
+rule), so its runs took a group of their own and `b31b44b`'s did not cancel them. The marker words are broad on purpose
+(when unsure, a run finishes); the cost is that a commit describing a plant is kept too.
+
+Cancelled by hand, this branch's and its throwaway branches' own runs only, once each had shown what it was for: the
+push runs of `85267c3` (47760445252, 47760445306, 47760445309) and `b31b44b` (47760607052, 47760607070), which the full run
+on `b31b44b` replaces; plant 1's three runs (its trigger was the evidence; the full run covers the same gates on a tree
+that differs by one comment); the two surviving concurrency runs; and the refusal branch's brouter push run 47761098172
+(that base's brouter.yml does not ignore `full.yml`). No other coder's run was touched.
+
+### 2.2 Minutes, before and after
+
+Per typical feature push, macOS job-minutes at each job's median (part 1): before, mean 103.4 (median 70.8) over the 91
+feature heads read; after, by the same heads re-read under the new rules, mean 78.3 (median 59.4), less up to about 9.7
+more from cancelled superseded runs: about 69 to 78. Plant 1 is one such push: 59.4 now against 139.4 under today's files
+(app and brouter). Per merged branch, one full run is added: 150.8. Per push to `app`, every workflow its diff did not start
+now runs, up to 150.8 (a docs-only merge included).
+
+### 2.3 For the planner
+
+The merge-time full run: on the branch's final head, with `origin/app` merged in and pushed,
+`gh workflow run full.yml --ref <branch>`; its log lists the three run IDs (`gh run list --branch <branch> --event
+workflow_dispatch` lists them too). Merge when all three are green on that head. The dispatch runs the branch's own copy of the
+four files, which it carries once it has merged `app`. (GitHub found `full.yml` by name only after it had run once, which
+plant 1's run did; until then `gh workflow run full.yml` answered 404.)
+
+Decisions left to the planner: whether a docs-only push to `app` should start the full run (it does now, as "every push to
+`app`" reads); and whether app-release-device and app-ui, the two app jobs no file can be shown to feed alone, should run on
+feature pushes at all or only in the full run (35.1 of app's 59.4 minutes; not done, since it is not path-based).
+
+## Part 3. The owner's two answers (RECORD -347)
+
+The owner, verbatim: **"Yes, final check only"**: app-release-device and app-ui run only in the full check (full.yml's
+dispatches and pushes to `app`), not on feature-branch pushes; and **"Skip for docs-only (Recommended)"**: a push to `app`
+that changes only `docs/` does not run the full check. Both answered the two questions part 2, 2.3 left to the planner.
+
+Built in `95d81c9`:
+- app.yml: app-release-device and app-ui each gain one job-level line,
+  `if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'`. Their steps are unchanged. app.yml has
+  no other trigger, so they run on a manual dispatch, on `full.yml`'s dispatches and on every push to `app`, and are skipped on
+  any other push.
+- full.yml: its push trigger gains `paths-ignore: ['docs/**']`, so a push to `app` whose every file is under `docs/` starts
+  nothing (app.yml's and shared.yml's `paths` never named `docs/`, and brouter.yml ignores it, so none of the three starts on
+  such a push either). Any other push to `app` runs it as before.
+
+Where each gate runs, from `95d81c9` (part 1's table, with the two jobs moved):
+
+| Gate (job) | Feature-branch push | Final full run | Push to `app` outside docs/ | Docs-only push to `app` |
+|---|---|---|---|---|
+| png-region, app-klibs, app-framework, app-bundle | when app.yml's `paths` match | always | always | none |
+| app-release-device, app-ui | never | always | always | none |
+| shared-linux, shared-ios | when shared.yml's `paths` match | always | always | none |
+| jvm, ios-smoke, ios-memory, jvm-production | unless every changed file is ignored | always | always | none |
+
+The final full run still runs every job of every workflow: a dispatched run has no path filter, and the only two job
+conditions admit `workflow_dispatch`.
+
+### 3.1 The controls
+
+| Control | Predicted | Seen |
+|---|---|---|
+| A feature push: `95d81c9` itself on `ci-trim` (it changes app.yml, so app.yml and shared.yml start) | app.yml's app-release-device and app-ui skipped, the other four queued or run | app run 47798351156: app-release-device and app-ui "completed skipped" at once, app-framework and app-bundle queued, png-region green. As predicted |
+| A docs-only push to a stand-in for `app`: `ci-trim-docs-stage` at `92ab6b1` sets `full.yml`'s push branches to `[app, ci-trim-docs-plant]` (pushed under the stage's name, so its own push matches nothing), then `ci-trim-docs-plant` at `cc4d977` adds one file under `docs/` | no run of full, app, shared or brouter on either commit | `gh run list --commit` lists none for `92ab6b1` and none for `cc4d977`. As predicted |
+| Its positive: `bd6dcca` on `ci-trim-docs-plant`, a comment in `full.yml` (outside `docs/`) | full runs and dispatches all three (no push run of any) | full run 47798472815 green: dispatched app 47798662086, shared 47798666391, brouter 47798670237, each checked on `bd6dcca`. As predicted |
+| The full run on this branch's head | every job of the three runs, app-release-device and app-ui included; green | `full` 47798807442 dispatched app 47798826443, shared 47798830797 and brouter 47798836582 on `e266aec`; app and shared green, every job `success` (app-release-device and app-ui included); brouter's ios-smoke still queued at hand-back. Superseded by part 4's run |
+
+Cancelled by hand, my own runs only: the feature push's app and shared runs (47798351156, 47798351194; the skip was the
+evidence, the full run replaces them) and the positive control's three dispatched runs (their dispatch was the evidence).
+
+### 3.2 Minutes, after RECORD -347
+
+Per typical feature push, the same 91 heads re-read: app now costs 24.3 macOS minutes when it runs (app-framework and
+app-bundle), so mean **44.7** (median 24.3), less up to about 9.7 from cancelled superseded runs: about **35 to 45**, against
+103.4 before. Per merged branch, the full run (150.8) is unchanged; per docs-only push to `app`, nothing.
+
+## Part 4. The review's fixes (RECORD -349)
+
+The review: `docs/audits/2026-12-07-ci-trim-ios-review.md` on `review-ci-trim` (nothing blocking; S1, S2 should-fix; N1 to
+N7 notes). The owner, verbatim (RECORD -349): **"Wait and give the verdict (Recommended)"**. Built in `6e2138c`:
+
+- **S1, the verdict.** `full.yml` no longer goes green on dispatching. After finding the three runs it runs
+  `tools/full-verdict.py`, which polls them every minute and passes only if each is on the dispatched commit, concluded
+  `success`, and every job in it concluded `success`; a `skipped`, `cancelled` or `failure` job fails it as soon as that job
+  completes, without waiting for the rest. Then, for a dispatch on a branch, it fetches `app` again and fails if the head no
+  longer contains `app`'s head (`app` moved). The job's timeout is 360 minutes, a hosted runner's limit; a run still queued
+  then is red, never green. So `full` green is the merge condition by itself.
+- **S2, the push-to-`app` count.** The "did the push start it" query now asks for push runs on `branch=app` at the commit, and
+  counts only runs not `cancelled`, `failure` or `startup_failure`; it takes the latest such run's ID, and the verdict waits
+  on it as on a dispatch. A cancelled, failed or refused push run is replaced by a dispatch.
+- **N2, the concurrency markers.** The exemption reads every commit message of the push
+  (`join(github.event.commits.*.message, ' | ')`) as well as the head commit's, and the markers are now `predicted red`,
+  `predicted-red`, `plant`, `test-first`, `test first`, `red-first`, `red first` and `[keep-run]`.
+- `tools/full-verdict.py` is read only by `full.yml`, so brouter.yml ignores it as it ignores `full.yml`.
+- The report's "see 3.2" slip (3.1, the full-run row) is replaced by that run's IDs and state.
+Not changed: N1 (the oldest-first pick of a dispatched run; the SHA check still holds, and the verdict then reads the run it
+names), N3 to N7 (notes, no change asked).
+
+Local checks of `tools/full-verdict.py --once` against existing runs: app 47798826443 and shared 47798830797 on `e266aec`,
+exit 0, "every job success"; app 47798351156 (a feature push, jobs cancelled and skipped) exit 1; app 47798826443 against
+another commit, exit 1 ("is on e266aec…, not b31b44b…"); a failed app run, exit 1 ("job app-ui concluded failure"); brouter
+47798836582 while queued, exit 3 ("queued, 3 of 4 jobs done").
+
+### 4.1 The controls
+
+| Control | Predicted | Seen |
+|---|---|---|
+| A failed job: `ci-trim-red-plant` at `0ee0f84`, `tools/png-region-test.py` exits 1 before any case; `full.yml` dispatched on it | `full` red on png-region's failure, without waiting for the macOS jobs | `full` 47820163851 failure: "FAIL: app run 47820209320: job png-region concluded failure", shared and brouter still queued. As predicted |
+| A skipped job: `ci-trim-skip-plant` at `8e19014`, app.yml's png-region given `if: github.event_name == 'push'`; `full.yml` dispatched on it | `full` red on the skipped job | `full` 47820168230 failure: "FAIL: app run 47820196749: job png-region concluded skipped". As predicted |
+| S2: `ci-trim-s2-stage` at `b586b20` names `ci-trim-s2-plant` in `full.yml`'s push trigger (pushed under the stage's name); `ci-trim-s2-plant` at `e6258b4` changes a comment in `tools/png-region-test.py`, and its app push run 47820355893 is cancelled by hand within ten seconds | `full` does not count the cancelled run and dispatches app (and shared and brouter, which the push did not start) | `full` 47820355717: "app.yml: dispatched on ci-trim-s2-plant", then shared and brouter; runs 47820570688, 47820575763, 47820580017 on `e6258b4`. I then cancelled those three, and the verdict failed on the cancelled jobs ("job app-ui concluded cancelled"), as a cancelled run must |
+| N2: `ci-trim-conc2`, one push of `9b45dc7` (message holds "red first") then `74aefc0` (unmarked, the push's last), then two unmarked pushes `0287968` and `2180f32` | the first push's run is not cancelled by either later push (the marker is on a commit that is not the last); the third push's run is cancelled by the fourth | run 47820408867 (`74aefc0`) still queued after both later pushes; run 47820444257 (`0287968`) cancelled when 47820470387 (`2180f32`) started. As predicted |
+| The full run on this branch's head | green: every run on the head, every job `success`, `app` not moved | the run ID is in the hand-back (this file is part of the head it runs on) |
+
+Cancelled by hand, my own runs only: the push runs of `6e2138c` (47819991298, 47819991359, 47819991437) and of the plants
+(47820142425, 47820146982, 47820147061), the plants' dispatched runs once their verdict was in (47820196749, 47820201557,
+47820207297, 47820209320, 47820214094, 47820218448), the S2 plant's (above), the N2 runs 47820408867 and 47820470387, the
+superseded full-run brouter 47798836582 on `e266aec`, and the full run dispatched on `6e2138c` (`full` 47820061655, app
+47820082899, shared 47820086818, brouter 47820090475), replaced by the run on the head that carries this part.
+
+## Part 5. macOS 15 runners (RECORD -355): the pre-build section
+
+The second full check on `19f508f` (`full` 47859609021) timed out red with nothing failed: GitHub's macOS 26 arm64 pool
+could not place its jobs ("not acquired by Runner… capacity constraints"). The owner, verbatim (RECORD -355): **"Try macOS 15
+runners (Recommended)"**.
+
+### 5.1 What the macOS jobs depend on (read)
+
+Seven jobs run on `macos-26` (arm64): app-framework, app-release-device, app-bundle, app-ui (app.yml), shared-ios
+(shared.yml), ios-smoke and ios-memory (brouter.yml); `app-diagnose.yml` (manual, diagnostic only) is an eighth. Their last
+green runs were on image `macos-26-arm64` 20261130.0538.1 (app 47798826443, shared 47798830797 on `e266aec`; brouter
+47760916409 on `b31b44b`). What each one selects and needs:
+- **The four app jobs** select Xcode 26.2 (`sudo xcode-select -s /Applications/Xcode_26.2.app`) and fail unless
+  `xcodebuild -version` says "Xcode 26.2". app-bundle gates on a device type "iPhone 17" and the runtime
+  `com.apple.CoreSimulator.SimRuntime.iOS-26-2`, and creates `a1-sim` from them; app-ui creates `ui-sim` from the same pair.
+  app-framework's simulator tests (`:app:iosSimulatorArm64Test`) run on the device Gradle picks. app-release-device builds
+  for devices with the iOS 26.2 SDK and its `libsqlite3.tbd`.
+- **shared-ios, ios-smoke, ios-memory** select Xcode 26.0.1 (the path only; the step prints `xcodebuild -version` and the
+  runtimes but does not compare them) and run `iosSimulatorArm64Test` on the device Gradle picks.
+
+GitHub's image READMEs (read 2026-12-07 from `actions/runner-images`, `images/macos/`):
+
+| | macos-26-arm64 20261130.0538 | macos-15-arm64 20261130.0572 (macOS 15.8.2) |
+|---|---|---|
+| Xcode 26.2 at `/Applications/Xcode_26.2.app` | yes (17C52) | yes (17C52) |
+| Xcode 26.0.1 at `/Applications/Xcode_26.0.1.app` | yes (17A400) | yes (17A400) |
+| iOS simulator runtimes | 26.2, 26.4, 26.5 | 18.5, 18.6, 26.0, 26.1, 26.2 |
+| iPhone 17 on iOS 26.2 | yes | yes |
+| iOS 26.2 SDK (device and simulator) | yes | yes |
+
+So every Xcode path, SDK and named simulator the gates use exists on macos-15, and the default Xcode is not used. What can
+differ: the runtime Gradle's own simulator tests land on (on macos-26 the newest runtime is 26.5; on macos-15 it is 26.2),
+so values the iOS runtime supplies may differ in recorded lines, for example the database tests' `sqlite_version`
+(3.51.0 on macos-26), which is iOS's own libsqlite3; and the host macOS (15.8.2 against 26.x) under the simulator.
+
+### 5.2 The proposal
+
+1. The seven jobs, and `app-diagnose.yml`, take their label from one place:
+   `runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}`. The default in the files is `macos-15`; setting the repository
+   variable `IOS_MACOS_RUNNER` (for example back to `macos-26`) switches every job without a commit. Nothing else in any job
+   changes.
+2. Loud checks before the build, one per job, added after each Xcode selection: fail unless `xcodebuild -version`'s first line
+   is the Xcode the job pins (26.2 or 26.0.1; the app jobs already do this), and unless `xcrun simctl list runtimes` lists an
+   available iOS 26.2 runtime (the one runtime both images share, and the one app-bundle and app-ui create their simulators
+   from); each prints the runner image and the runtimes. These add checks; they change no existing one.
+3. A recorded, not gating, line after each Gradle simulator test task: the booted simulator devices and their runtime, so the
+   runtime the tests ran on is in the log.
+4. The comparison, after a full run on macos-15: for every macOS job, its gating OK/FAIL lines and test counts (JUnit totals,
+   classes run, mapped tests, the comparisons) against the macos-26 runs above, line by line where the text should be equal,
+   and each difference named. If a difference changes what a gate asserts (rather than a recorded value such as a version),
+   I stop and ask before going further.
+
+### 5.3 What was built (RECORD -355, -356)
+
+- `4177227`: every macOS job, and `app-diagnose.yml`, runs on `${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}` (the repository
+  variable is not set; setting it, for example to `macos-26`, moves every job without a commit). Before each build,
+  `tools/ios-sim-check.sh` fails unless the pinned Xcode (26.2 or 26.0.1) is the one selected and an iOS 26.2 simulator runtime
+  is available, and records the host macOS and image. No existing step or assertion changed.
+- Read before any run, from kotlin-gradle-plugin 2.4.21 (`XcodeDefaultTestDevicesValueSource`): with no device set, the
+  simulator tests take the first device of the first iOS runtime `xcrun simctl list devices available` lists. On macos-26
+  that is iPhone 17 Pro on iOS 26.2; on macos-15 it is iOS 18.5. The planner's ruling (RECORD -356): the tests stay on iOS
+  26.2. No runner was spent showing the red; the first macos-15 verdict run (`full` 47930640779) was cancelled before any
+  macOS job started.
+- `96d2176`: the build files (`app/`, `shared/`, `brouter/build.gradle.kts`) set every `KotlinNativeSimulatorTest`'s `device`
+  from `IOS_TEST_SIMULATOR` when it is set (a local build keeps the plugin's choice). In the four jobs with Gradle simulator
+  tests (app-framework, shared-ios, ios-smoke, ios-memory), `ios-sim-check.sh --gradle-device` finds the image's own iPhone 17
+  Pro under iOS 26.2 (the model macos-26's default took), fails if there is none, exports its UDID as `IOS_TEST_SIMULATOR`,
+  and records the device the plugin would have taken. A recorded step after each Gradle simulator run (`--after`, never
+  failing) prints that device's runtime and state. This replaces 5.2 (3)'s recorded line. `tools/shared-reach.py` needed no
+  change (the new lines name no project); shared-linux ran it and its controls green on `96d2176`.
+
+### 5.4 The comparison: macos-15 against the last green macos-26 runs
+
+`full` 47931203812 on `96d2176`, green: app 47931231188, shared 47931235355, brouter 47931239820, every job `success`, image
+`macos-15-arm64` 20261130.0572.1 (macOS 15.8.2). Against app 47798826443 and shared 47798830797 (`e266aec`) and brouter
+47760916409 (`b31b44b`), image `macos-26-arm64` 20261130.0538.1. Every job log read in full; lines compared after removing
+timestamps, durations, UDIDs, runner temporary paths, JUnit `timestamp`/`hostname`/`time` attributes and nanosecond clocks.
+
+| Job | Test suites / tests / skipped / failed (macos-26 → macos-15) | Gate and recorded lines |
+|---|---|---|
+| app-framework | 25 / 134 / 0 / 0 → the same 25 suites, 134 / 0 / 0 | equal, apart from the new check lines and the archive hash below |
+| app-release-device | (no JUnit) | equal, apart from the new check lines and the archive hash |
+| app-bundle | (no JUnit) | equal (67 OK and the 14 controls' expected FAIL texts), apart from the new check lines and the archive hash |
+| app-ui | (XCUITest) | equal (every planned UI test ran, light and dark), apart from the new check lines and the archive hash |
+| shared-ios | 49 / 384 / 0 / 0 → the same | equal, apart from the new check lines and the fetch controls' throwaway commit IDs |
+| ios-smoke | 32 / 68 / 0 / 0 → the same; "all 25 classes ran" | equal, apart from the new check lines |
+| ios-memory | the same counts (61, 7, 3, 1 tests by step); "all 3 classes", "all 1 classes" | equal, the stack ladder's lines included (MP64-0002, deepest 3378, every thread size) |
+
+The device: every simulator job printed "OK: the simulator tests run on iPhone 17 Pro, iOS 26.2, 7A2652BF-…", and "the
+device the Kotlin Gradle plugin would take with none set: -- iOS 18.5 -- | iPhone 16 Pro", the drift the pin prevents. In
+app-framework the holder's FILES lines name the standalone folder `com.apple.CoreSimulator.SimDevice.7A2652BF-….Standalone`,
+the pinned device, read from the test itself. iOS's own SQLite in the simulator tests: `sqlite_version=3.51.0` in all six
+lines on both pools (the JVM's bundled 3.50.1 in twelve on both), as iOS 26.2's.
+
+What differs, all recorded, none gating:
+- the new lines: the host ("macOS 15.8.2 (24H232), arm64, ImageOS=macos15"), the selected Xcode, the iOS 26.2 runtime, the
+  pinned device, and the plugin's default device on iOS 18.5;
+- the stripped framework archives' `after` SHA-256 in strip-maplibre-sqlite's OK lines (the `before` hash, the member removed
+  and the member counts are equal). It is not stable on macos-26 either: app-framework, app-bundle and app-ui on the same
+  commit there printed three different `after` hashes;
+- shared-ios's fetch-control commit IDs (throwaway repositories made in the job; the tree IDs are equal);
+- the `--after` step's "newest file under the device's data": a file in app-framework (the frame placement test's
+  preferences), none in the Kotlin-only jobs, whose standalone runs write to a temporary folder instead.
+Job minutes, macos-26 → macos-15: app-framework 6 → 8, app-release-device 9 → 13, app-bundle 20 → 27, app-ui 28 → 13,
+shared-ios 11 → 13, ios-smoke 21 → 21, ios-memory 61 → 57 (one run each; not a benchmark).
+
+No gate's meaning changed. Not shown: a run on macos-26 since the device pin (no macos-26 capacity; it would take
+`IOS_MACOS_RUNNER=macos-26` around one dispatch); there the pin names the same model and runtime the plugin's default took.

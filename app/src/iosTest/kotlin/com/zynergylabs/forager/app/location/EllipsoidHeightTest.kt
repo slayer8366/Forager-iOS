@@ -76,30 +76,27 @@ class EllipsoidHeightTest {
     }
 
     /**
-     * Android at the same place reports the raw height [ellipsoidMeters]; its shown height and its GPX `<ele>` are that
-     * height converted once. The iPhone's stored height must give the same two. The shown height goes through the shared
-     * [LiveHeight] (no barometer: each fix shown as converted); `<ele>` is what Android's `gpxHeightsAboveSeaLevel`
-     * (Forager `app/.../domain/GpxSeaLevel.kt`, not in `shared/`; iOS has no GPX writer yet) writes for a recorded point:
-     * the converter's `Known.meters` for the stored height.
+     * A stored iPhone height, converted to sea level once with a known geoid offset (a converter with Android's
+     * contract, `AndroidSeaLevelConverter`: sea level = raw + offset), equals Core Location's own sea-level height
+     * (`altitude`) at that place: through the shared [LiveHeight] (no barometer: each fix shown as converted) and as the
+     * converted value itself. With `altitude` stored instead, both would be the offset too high (141.6: the double raise).
+     *
+     * What this does not show (the review's S1, RECORD -345): Android's own code at work. The converter is a stand-in
+     * with a fixed offset, and the GPX value is the conversion Android's `gpxHeightsAboveSeaLevel` makes per point
+     * (Forager `app/.../domain/GpxSeaLevel.kt`, not in `shared/`), not a GPX writer's output. **Follow-up:** when iOS has
+     * a GPX writer, test its `<ele>` by calling that writer's conversion, not this stand-in.
      */
     @Test
-    fun theShownHeightAndGpxEleEqualAndroidsForTheSameRawInput() {
+    fun aStoredHeightConvertedOnceIsCoreLocationsSeaLevelHeight() {
         val stored = updatesFor(fixAt(1_000.0)).single().toTrackPoint()
-        runTest { assertSameAsAndroid(stored) }
+        runTest { assertConvertedOnce(stored) }
     }
 
-    private suspend fun assertSameAsAndroid(stored: TrackPoint) {
-        val androidRaw = ellipsoidMeters
-        val androidSeaLevel = (androidConverter.seaLevel(0.0, 0.0, androidRaw) as SeaLevelHeight.Known).meters
-        val android = LiveHeight().apply { onNoBarometer() }.onFix(androidConverter.seaLevel(0.0, 0.0, androidRaw), 1_000_000L)
-
+    private suspend fun assertConvertedOnce(stored: TrackPoint) {
         val seaLevel = androidConverter.seaLevel(stored.lat, stored.lng, stored.altitude)
         val shown = LiveHeight().apply { onNoBarometer() }.onFix(seaLevel, stored.timestampEpochMillis)
-
-        assertEquals(androidSeaLevel, (shown as ShownHeight.Known).meters, 1e-9, "the shown height")
-        assertEquals((android as ShownHeight.Known).meters, shown.meters, 1e-9, "the shown height, Android's LiveHeight")
-        assertEquals(androidSeaLevel, (seaLevel as SeaLevelHeight.Known).meters, 1e-9, "GPX <ele>")
-        assertEquals(seaLevelMeters, shown.meters, 1e-9, "and that is Core Location's own sea-level height here")
+        assertEquals(seaLevelMeters, (shown as ShownHeight.Known).meters, 1e-9, "the shown height")
+        assertEquals(seaLevelMeters, (seaLevel as SeaLevelHeight.Known).meters, 1e-9, "the converted value (GPX's, per point)")
     }
 
     /**
