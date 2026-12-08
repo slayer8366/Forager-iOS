@@ -71,12 +71,16 @@ final class MapFramePositionUITests: XCTestCase {
                       "no dot drawn where the probe puts it after the pan")
         keepScreenshot("frame-dot-panned-light")
 
-        // Center on my location brings the follow back.
+        // Center on my location brings the follow back. Polled for up to 10 s, well past the camera's ease (run 48118892518
+        // polled 10.5 s and never saw it); on a miss the probe and a screenshot say which part failed: the follow flag, the
+        // camera, or the dot's screen point.
         tapCentre(app, "frame.cluster.locate")
-        XCTAssertTrue(waitUntil(10) {
+        let recentred = waitUntil(10) {
             let p = dotPoint(app)
             return probe(app)["follow"] == "1" && abs(p.x - centre.x) < 3 && abs(p.y - centre.y) < 3
-        }, "Center on my location did not bring the dot back to the centre")
+        }
+        if !recentred { keepScreenshot("frame-dot-locate-missed-light") }
+        XCTAssertTrue(recentred, "Center on my location did not bring the dot back to the centre \(centre) (probe: \(probe(app)))")
         XCTAssertTrue(element(app, "frame.strip.position").label.contains("0.00400"), "the strip does not show the dot's position")
     }
 
