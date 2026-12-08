@@ -1,0 +1,177 @@
+# Every gate, in full (RECORD -343, -344; docs/audits/2026-12-07-ci-trim-ios.md). The owner: "Would it be easier to test only
+# what needs to be tested, like what was changed, and then have the merge be the final full check?" and "Yes if we can keep
+# it safe while trimming it, would be the best of both worlds."
+#
+# Feature-branch pushes run only the workflows whose path filters match, and app.yml's app-release-device and app-ui
+# not at all (RECORD -347: "Yes, final check only"); they run on a dispatch and on app. Two things here make up the rest:
+# - The merge-time run. The planner, on a branch's final head with origin/app already merged in, runs
+#     gh workflow run full.yml --ref <branch>
+#   This refuses unless the head contains app's head, then dispatches app.yml, shared.yml and brouter.yml on that ref (a
+#   dispatched run has no path filter, and the only job conditions, app-release-device's and app-ui's, admit a dispatch,
+#   so every gate runs) and prints their run IDs. RECORD -349 (the owner: "Wait and give the verdict (Recommended)"; the
+#   review's S1): it then waits for the three and is green only if each is on this commit, concluded success, and every
+#   job in it concluded success (a skipped job is a FAIL; tools/full-verdict.py), and if the branch still contains app's
+#   head at the end (app did not move). This run green is the merge condition.
+#   RECORD -358 (the owner: "Dedupe + one piece at a time (Recommended)"): (1) brouter.yml is dispatched with ios=false,
+#   skipping ios-smoke and ios-memory, when every file of `git diff app...<head>` is on brouter.yml's own push ignore list
+#   (tools/full-plan.py brouter-ios; when unsure, they run); the verdict then allows exactly those two jobs of that run to
+#   be skipped (--skip-ok). (2) The end check passes when app moved only by docs/ (tools/full-plan.py app-moved). (3) A
+#   shared.yml or brouter.yml push run on this branch at this commit, queued, in progress or green, is reused instead of
+#   dispatching a copy; a queued or in-progress app.yml push run there is cancelled and replaced (a feature push run of
+#   app.yml skips app-release-device and app-ui, so it is never the full check). docs/audits/2026-12-07-ci-trim-ios.md,
+#   part 6.
+# - Every push to app that changes a file outside docs/ (RECORD -347): each of the three that its push did not start (its
+#   path filter did not match) is dispatched on app, so every gate runs on every such app commit. A slow API can only make
+#   a second run, never none. The review's S2: only app's own push runs count, and only those not cancelled, failed or
+#   refused at startup; any other is replaced by a dispatch. The verdict covers the push runs and the dispatches alike.
+# Nothing here builds or tests; it starts the three workflows and reads their results. Actions are pinned as in brouter.yml.
+name: full
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [app]
+    # RECORD -347 (the owner: "Skip for docs-only (Recommended)"): a push to app that changes only docs/ starts nothing.
+    paths-ignore:
+      - 'docs/**'
+
+permissions:
+  contents: read
+  actions: write
+
+# RECORD -358, the review's S2: one full run at a time per branch, so two cannot take each other's dispatched runs (each
+# picks the oldest dispatched run of a workflow on the branch since its start). A second dispatch waits; GitHub keeps one
+# waiting run per group, so a third replaces the waiting second. A push to app has a group of its own (its run ID): a
+# waiting push run replaced by a later one would leave that app commit without its full run.
+concurrency:
+  group: full-${{ github.ref }}-${{ github.event_name == 'push' && github.run_id || 'dispatch' }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    # Longer than the macOS queue (hours on 2026-12-07); 360 is a hosted runner's limit. A timeout is red, never green.
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      REF: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: The head carries app's head (a dispatch on a branch other than app)
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/app'
+        run: |
+          app=$(git rev-parse origin/app)
+          echo "APP_AT_START=$app" >> "$GITHUB_ENV"
+          if git merge-base --is-ancestor "$app" "$SHA"; then
+            echo "OK: $REF at $SHA contains app's head $app"
+          else
+            echo "FAIL: $REF at $SHA does not contain app's head $app; merge origin/app into the branch, push, and dispatch again"
+            exit 1
+          fi
+      # RECORD -358: the plan's and the verdict's controls, before anything is dispatched; a FAIL stops this run.
+      - name: Gating - the controls of tools/full-plan.py and tools/full-verdict.py (RECORD -358)
+        run: |
+          python3 -I tools/full-plan-test.py
+          python3 -I tools/full-verdict-test.py
+      - name: Dispatch app.yml, shared.yml and brouter.yml on this ref
+        run: |
+          start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          todo="app.yml shared.yml brouter.yml"
+          ids=""
+          ios=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # Give the push's own runs time to be listed, then dispatch the workflows with no live push run on this commit.
+            sleep 60
+            todo=""
+            live='[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "failure"
+              and .conclusion != "startup_failure")] | sort_by(.created_at) | last | .id // empty'
+            for wf in app.yml shared.yml brouter.yml; do
+              id=$(gh api -X GET "repos/$REPO/actions/workflows/$wf/runs" -f head_sha="$SHA" -f event=push -f branch="$REF" \
+                --jq "$live")
+              if [ -z "$id" ]; then
+                todo="$todo $wf"
+              else
+                echo "$wf: the push started it, run $id on $SHA"; ids="$ids $id"
+              fi
+            done
+          else
+            # RECORD -358 (3): this branch's own push runs at this commit.
+            todo=""
+            for wf in app.yml shared.yml brouter.yml; do
+              gh api -X GET "repos/$REPO/actions/workflows/$wf/runs" -f head_sha="$SHA" -f event=push -f branch="$REF" \
+                --jq '.workflow_runs' > "$RUNNER_TEMP/push-runs-$wf.json"
+              act=$(python3 -I tools/full-plan.py push-run "$wf" "$RUNNER_TEMP/push-runs-$wf.json")
+              case "$act" in
+                reuse\ *)
+                  echo "$wf: push run ${act#reuse } on $REF at $SHA, queued, running or green, is reused (it runs every job)"
+                  ids="$ids ${act#reuse }" ;;
+                replace\ *)
+                  gh run cancel "${act#replace }" -R "$REPO"
+                  echo "$wf: push run ${act#replace } on $REF at $SHA cancelled and replaced by a dispatch" \
+                    "(a feature push run of app.yml skips app-release-device and app-ui)"
+                  todo="$todo $wf" ;;
+                *) todo="$todo $wf" ;;
+              esac
+            done
+            # RECORD -358 (1): brouter's iPhone jobs only if this branch changed a file brouter.yml does not ignore.
+            case " $todo " in
+              *" brouter.yml "*)
+                plan=$(python3 -I tools/full-plan.py brouter-ios origin/app "$SHA")
+                printf '%s\n' "$plan"
+                case "$(printf '%s\n' "$plan" | tail -n 1)" in skip:*) ios=false ;; esac ;;
+            esac
+          fi
+          for wf in $todo; do
+            if [ "$wf" = brouter.yml ] && [ "$ios" = false ]; then
+              gh workflow run "$wf" --ref "$REF" -f ios=false
+              echo "$wf: dispatched on $REF with ios=false: ios-smoke and ios-memory are skipped (RECORD -358)"
+            else
+              gh workflow run "$wf" --ref "$REF"
+              echo "$wf: dispatched on $REF"
+            fi
+          done
+          echo "ios=$ios" >> "$GITHUB_ENV"
+          echo "todo=$todo" >> "$GITHUB_ENV"
+          echo "ids=$ids" >> "$GITHUB_ENV"
+          echo "start=$start" >> "$GITHUB_ENV"
+      - name: The dispatched runs, each on this commit
+        run: |
+          fail=0
+          for wf in $todo; do
+            id=""
+            for i in $(seq 1 30); do
+              id=$(gh api -X GET "repos/$REPO/actions/workflows/$wf/runs" -f event=workflow_dispatch -f branch="$REF" \
+                -f created=">=$start" --jq '.workflow_runs | sort_by(.created_at) | .[0] // empty | "\(.id) \(.head_sha)"')
+              [ -n "$id" ] && break
+              id=""
+              sleep 10
+            done
+            if [ -z "$id" ]; then
+              echo "FAIL: $wf: no dispatched run found on $REF since $start"; fail=1; continue
+            fi
+            set -- $id
+            if [ "$2" = "$SHA" ]; then
+              echo "OK: $wf: run $1 on $SHA, https://github.com/$REPO/actions/runs/$1"
+              ids="$ids $1"
+              if [ "$wf" = brouter.yml ] && [ "$ios" = false ]; then
+                echo "skipok=$1:ios-smoke,ios-memory" >> "$GITHUB_ENV"
+                echo "brouter.yml: run $1's ios-smoke and ios-memory may conclude skipped (dispatched with ios=false)"
+              fi
+            else
+              echo "FAIL: $wf: run $1 is on $2, not $SHA (the branch moved); dispatch again on a still head"; fail=1
+            fi
+          done
+          echo "ids=$ids" >> "$GITHUB_ENV"
+          exit "$fail"
+      - name: The verdict - every run on this commit, concluded success, every job success (RECORD -349, the review's S1)
+        run: python3 -I tools/full-verdict.py ${skipok:+--skip-ok "$skipok"} "$REPO" "$SHA" $ids
+      # RECORD -358 (2): app may have moved by docs/ only; anything else that the head lacks fails.
+      - name: The head still carries app's head, or app moved by docs only (a branch dispatch; RECORD -349, -358)
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/app'
+        run: |
+          git fetch -q origin app
+          python3 -I tools/full-plan.py app-moved "$APP_AT_START" "$(git rev-parse origin/app)" "$SHA"

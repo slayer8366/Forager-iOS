@@ -68,7 +68,8 @@ internal fun BoxScope.FrameStrip(
             // The three-dot button, when step 2 sets it, at the first line's right end (Android's, at the strip's right).
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(STRIP_NO_COMPASS_TEXT, Modifier.weight(1f).testTag("frame.strip.heading"), style = style)
-                slots.quickSettings?.let { qs -> QuickSettingsButton(state, qs, colors) }
+                val sections = slots.quickSettingsSections
+                if (sections.isNotEmpty()) QuickSettingsButton(state, sections, colors)
             }
             val shown = state.position.value
             val dim = shown?.look == FramePositionLook.STALE || shown?.look == FramePositionLook.LAST_KNOWN

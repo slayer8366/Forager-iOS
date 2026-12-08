@@ -32,7 +32,7 @@ private const val FIRST_POSITION_ZOOM = 16.0
 @Composable
 internal fun rememberFrameMapState(state: MapScreenState, slots: MapFrameSlots): MapState =
     rememberMapState(baseStyle = BaseStyle.Json(A2_LOCAL_STYLE_JSON)) {
-        slots.mapLayers?.invoke()
+        slots.mapLayerSections.forEach { it() }
         FramePositionLayer(state)
     }
 
