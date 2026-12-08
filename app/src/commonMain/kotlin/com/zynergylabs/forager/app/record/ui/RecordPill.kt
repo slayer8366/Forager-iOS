@@ -33,20 +33,22 @@ import com.zynergylabs.forager.app.record.RecordScreenState
  * Android's `TrailheadControls`: icons only, each button a full 48 by 48 touch square, Record a round badge whose shape does
  * not change under the finger (a red dot; filled red with a stop square while recording), Return a directions mark, dimmed
  * and taking no tap before a recording, an X in a circle while returning, in the primary colour or, off track, red.
- * [horizontal] lays them side by side (the landscape cluster).
+ * [horizontal] lays them side by side (the landscape L): Record outer, under the bar's column, Return inboard, as Android's
+ * `landscapePill` does; [onLeftSide] is the cluster's side, so outer is the left on the left and the right on the right.
  */
 @Composable
 fun RecordPill(
     state: RecordScreenState,
     colors: FrameColors,
     horizontal: Boolean,
+    onLeftSide: Boolean = false,
     onRecord: () -> Unit,
     onReturn: () -> Unit,
 ) {
     val record: @Composable () -> Unit = { RecordButton(state, colors, onRecord) }
     val back: @Composable () -> Unit = { ReturnButton(state, colors, onReturn) }
     if (horizontal) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { record(); back() }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { if (onLeftSide) { record(); back() } else { back(); record() } }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { record(); back() }
     }

@@ -1583,6 +1583,7 @@ jobs:
             RecordScreenUITests/testDuringAReturnTheLitReturnAndTheXAskBeforeExiting \
             RecordScreenUITests/testTheWayBackLineAndTheDistanceAreDrawn \
             RecordScreenUITests/testW5AfterForagerIsClosedDuringARecording \
+            RecordScreenUITests/testRecordStartsAndStopsInLandscape \
             RecordScreenUITests/testRecordScreenshotsInDark
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}

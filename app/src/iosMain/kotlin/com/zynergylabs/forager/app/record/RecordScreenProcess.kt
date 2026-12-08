@@ -11,6 +11,9 @@ import com.zynergylabs.forager.app.frame.frameColors
 import com.zynergylabs.forager.app.record.ui.ExitNavigationContent
 import com.zynergylabs.forager.app.record.ui.StopSheetContent
 import com.zynergylabs.forager.app.record.ui.installRecordSlots
+import com.zynergylabs.forager.app.record.ui.syncTopCard
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import com.zynergylabs.forager.app.recording.IosRecording
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -159,7 +162,11 @@ fun installRecordScreen(frame: MapScreenState, slots: MapFrameSlots) {
     if (installed) return
     installed = true
     val process = RecordScreenProcess.of(frame)
-    installRecordSlots(slots, process.controller, process.actions, process.probe)
+    val card = installRecordSlots(slots, process.controller, process.actions, process.probe)
+    // The card follows the display, on the main thread: in `topCard` only while it is up (the planner, after part 2).
+    process.actions.launch {
+        process.controller.filterNotNull().first().navigationShownFlow().collect { shown -> syncTopCard(slots, card, shown) }
+    }
 }
 
 private var installed = false

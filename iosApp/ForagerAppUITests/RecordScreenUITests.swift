@@ -109,8 +109,10 @@ final class RecordScreenUITests: XCTestCase {
         let app = launchFrame()
         XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
         startRecording(app)
+        XCTAssertFalse(element(app, "frame.topCard").exists, "a card box in the strip while nothing navigates")
         tapCentre(app, "record.return")
         XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5), "Return showed no navigation display")
+        XCTAssertTrue(element(app, "frame.topCard").exists, "the card is not in the strip's card slot")
         XCTAssertTrue(waitUntil(5) { label(app, "record.return") == "Stop navigating" }, "Return is not the X while returning")
 
         tapCentre(app, "record.return")
@@ -125,7 +127,22 @@ final class RecordScreenUITests: XCTestCase {
         keepScreenshot("record-exit-prompt-light")
         tapCentre(app, "record.exit.confirm")
         XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "Exit did not end navigation")
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.topCard").exists }, "the strip keeps a card box after navigation ended")
         XCTAssertEqual(label(app, "record.record"), "Stop recording track", "Exit ended the recording")
+        stopRecording(app)
+    }
+
+    /// Landscape (the planner): the pill sideways in the L; Record starts a recording there, and Stop asks and stops.
+    func testRecordStartsAndStopsInLandscape() {
+        inject(place(0))
+        let app = launchFrame()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCTAssertTrue(waitUntil(10) { app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height }, "not in landscape")
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30), "no Record in the landscape L")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        startRecording(app)
+        keepScreenshot("record-landscape-recording-light")
         stopRecording(app)
     }
 

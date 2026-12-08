@@ -33,17 +33,29 @@ const val RECORD_MAP_LAYERS_KEY = "record"
 
 /**
  * Installs J's parts in the frame's process slots, once, at launch (RECORD -340; the frame's part 2: one installer per slot,
- * map layers in keyed sections): the pill in `clusterPill`, the navigation card in `topCard` (it draws nothing while the
- * display is not up; the slot is never swapped), the way back under [RECORD_MAP_LAYERS_KEY]. Each reads [controller] and its
- * state itself and draws nothing until the controller exists. Taps run in [scope]. [probe], under the UI tests' argument
- * only, carries the points the way back's layers were last given, under the card.
+ * map layers in keyed sections): the pill in `clusterPill`, the same pill sideways in `landscapeClusterPill` (the planner:
+ * Record reachable in landscape), the way back under [RECORD_MAP_LAYERS_KEY]. The navigation card is returned, not
+ * installed: [syncTopCard] puts it in `topCard` while the display is up and takes it out otherwise (the planner: the strip
+ * then draws no divider and no empty box), always the same instance, which the slot never refuses. Each part reads
+ * [controller] and its state itself and draws nothing until the controller exists. Taps run in [scope]. [probe], under the
+ * UI tests' argument only, carries the points the way back's layers were last given, under the card.
  */
 fun installRecordSlots(
     slots: MapFrameSlots,
     controller: StateFlow<RecordScreenController?>,
     scope: CoroutineScope,
     probe: MutableStateFlow<String>?,
-) {
+): @Composable () -> Unit {
+    slots.landscapeClusterPill = { onLeft ->
+        val (c, state) = screenState(controller)
+        if (c != null) {
+            RecordPill(
+                state.value, frameColors(), horizontal = true, onLeftSide = onLeft,
+                onRecord = { scope.launch { c.tapRecord() } },
+                onReturn = { c.tapReturn() },
+            )
+        }
+    }
     slots.clusterPill = { _ ->
         val (c, state) = screenState(controller)
         if (c != null) {
@@ -54,7 +66,7 @@ fun installRecordSlots(
             )
         }
     }
-    slots.topCard = {
+    val card: @Composable () -> Unit = {
         val (c, state) = screenState(controller)
         if (c != null && state.value.navigationShown) {
             Column {
@@ -72,6 +84,12 @@ fun installRecordSlots(
             probe?.value = "atReturn=$atReturn;ahead=$ahead"
         }
     }
+    return card
+}
+
+/** The card in `topCard` while [navigationShown], out of it otherwise; always [card] itself. Main thread only. */
+fun syncTopCard(slots: MapFrameSlots, card: @Composable () -> Unit, navigationShown: Boolean) {
+    slots.topCard = if (navigationShown) card else null
 }
 
 /** The UI tests' readout of the way back's layers (under `frame-ui-test` only). */
