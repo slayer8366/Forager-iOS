@@ -19,6 +19,7 @@ import com.zynergylabs.forager.app.frame.MapFrameSlots
 import com.zynergylabs.forager.app.frame.MapScreenState
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import platform.Foundation.NSBundle
 import platform.Foundation.NSCalendar
 import platform.Foundation.NSCalendarUnitHour
 import platform.Foundation.NSCalendarUnitMinute
@@ -46,6 +47,9 @@ internal const val TEST_TRACK_ID = "step2-ui-test-track"
 fun installStep2Screen(state: MapScreenState, slots: MapFrameSlots, alerts: IosAlerts, arguments: List<String> = emptyList()) {
     // The frame's own seam tests fill these slots with test content; they keep them.
     if (FRAME_TEST_SLOTS_ARGUMENT in arguments) return
+    // A test executable is no app bundle, and UNUserNotificationCenter ends such a process (the frame's FrameProcessTest
+    // makes the frame's process there; plant run 47890760492's app-framework crash). No screen outside an app.
+    if (!NSBundle.mainBundle.bundlePath.endsWith(".app")) return
     val testing = FRAME_PROBE_ARGUMENT in arguments
     val clock = CurrentTimeProvider { (NSDate().timeIntervalSince1970 * 1_000.0).toLong() }
     val authorization = if (testing && TEST_NOTIFICATIONS_OFF_ARGUMENT in arguments) NotificationsOffForTests else alerts.authorization
