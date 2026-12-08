@@ -407,3 +407,170 @@ shared-ios 11 → 13, ios-smoke 21 → 21, ios-memory 61 → 57 (one run each; n
 
 No gate's meaning changed. Not shown: a run on macos-26 since the device pin (no macos-26 capacity; it would take
 `IOS_MACOS_RUNNER=macos-26` around one dispatch); there the pin names the same model and runtime the plugin's default took.
+
+## Part 6. Less macOS demand: the final check's brouter iPhone jobs, docs-only moves of app, no duplicate runs (RECORD -358)
+
+The planner measured about two macOS jobs running at a time across both pools, so demand has to fall. The owner, verbatim
+(RECORD -358): **"Dedupe + one piece at a time (Recommended)"**, which includes: "The final check skips the brouter iPhone jobs
+when a branch didn't change brouter (brouter is still fully checked on app)." Branch `ci-trim-2`, from `origin/app` at
+`b209336`. Pre-build section, committed before any workflow change.
+
+### 6.1 What is there now (read)
+
+- `full.yml`, on a dispatch on a branch: checks the head contains `app`'s head, dispatches app.yml, shared.yml and brouter.yml
+  on the branch, finds the three runs, waits for the verdict (`tools/full-verdict.py`: every run on the commit, `success`,
+  every job `success`, a skipped job a FAIL), then fetches `app` again and fails unless the head still contains `app`'s head.
+- brouter.yml's macOS jobs, ios-smoke (21 min) and ios-memory (57 to 61 min), are about 80 of the full check's 150 macOS
+  minutes. Its trigger on a push is a `paths-ignore` list: it runs unless every changed file is on the list (docs, the app's
+  sources and iosApp, app.yml, shared.yml, the app-only tools, full.yml and its verdict reader).
+- The end check fails whenever `app` moved past the head, even by a docs-only merge: `b209336` (docs only) would have failed
+  every check in flight at the time.
+- A branch's own push of its final head starts its push runs (by their path filters); a full check dispatched on that head
+  while they are queued starts a second copy of each. A feature push of app.yml skips app-release-device and app-ui (RECORD
+  -347), so its app run is never a full check; shared.yml's and brouter.yml's push runs run every job.
+
+### 6.2 The proposal
+
+1. **brouter's iPhone jobs in the final check.** brouter.yml's `workflow_dispatch` gains a boolean input `ios`, default
+   `true`; ios-smoke and ios-memory gain `if: github.event_name != 'workflow_dispatch' || inputs.ios`. So a push, a pull
+   request, a manual dispatch and every dispatch on `app` run them as now. On a dispatch on a branch, `full.yml` runs a new
+   `tools/full-plan.py brouter-ios`, which lists the files of `git diff app...<head>` and reads brouter.yml's own push
+   `paths-ignore` list from the head; it answers "skip" only if the diff is not empty and every file is on that list, and
+   "run" otherwise, including when the list cannot be read in the one block shape (any other shape, a `!` entry, or a
+   character class or brace in an entry is "cannot tell", so "run"). On "skip", brouter.yml is dispatched with `ios=false`;
+   its Linux jobs (jvm, jvm-production) still run. `full.yml` prints the decision and every file it read.
+   The verdict: `tools/full-verdict.py` gains `--skip-ok <run-id>:<job>[,<job>]`. A job named there, in that run only, may
+   conclude `skipped`; concluding anything else (failure, cancelled) still fails, and every other job of every run must be
+   `success` as before. `full.yml` passes `--skip-ok <brouter run>:ios-smoke,ios-memory` only when it dispatched brouter with
+   `ios=false`, and prints that it did. On a push to `app` nothing changes: no input, every job, no `--skip-ok`.
+   `tools/full-plan.py` is read only by `full.yml`, so brouter.yml ignores it, as it ignores `full.yml`.
+2. **`app` moved only by docs.** The first check records `app`'s head (`APP_AT_START`). At the end, if the head no longer
+   contains `app`'s current head, `tools/full-plan.py app-moved` passes only if the head contains `APP_AT_START`, that commit is
+   an ancestor of the new `app` head, and every file changed between them (`git diff --name-only`) is under `docs/`; it prints
+   the files. Anything else fails as now.
+3. **No duplicate runs: reuse for shared and brouter, cancel-and-replace for app, same branch and commit only.** Before
+   dispatching on a branch, `full.yml` lists each workflow's push runs on that branch at that commit (`tools/full-plan.py
+   push-run` decides from the API's list):
+   - shared.yml and brouter.yml: a push run that is queued, in progress or concluded `success` runs every job, so it is the
+     same check: it is reused (its ID goes to the verdict, nothing is dispatched). A run that failed or was cancelled is not
+     reused, and a fresh dispatch replaces it. A reused brouter push run includes its iPhone jobs, so no `--skip-ok` applies.
+   - app.yml: a feature push run skips app-release-device and app-ui, so it can never stand for the full check; reusing it
+     and adding the two jobs would need a partial dispatch mode and a second kind of allowed skip in the verdict. Instead,
+     a queued or in-progress app push run on the same branch and commit is cancelled and replaced by the dispatch (the
+     dispatch runs the same four jobs and the two more). A completed one is left alone.
+   Why not reuse everywhere: an app push run is not a full check. Why not cancel everywhere: a shared or brouter push run is
+   one, and cancelling it would throw away minutes already spent. Only runs of the same workflow, on the same branch, at the
+   same commit are touched.
+
+The controls (run locally; no full check is dispatched, the planner slots it):
+- `tools/full-plan-test.py`, also run by `full.yml` before it dispatches anything (a FAIL stops it): in a throwaway git
+  repository with this tree's brouter.yml, `brouter-ios` answers skip for a change under `app/src/` and one under `docs/`,
+  and run for a change under `brouter/`, `shared/`, `gradle/`, to brouter.yml itself, an empty diff, and a brouter.yml whose
+  list is in flow form; `app-moved` passes a docs-only move and fails a move touching code, a non-ancestor and a head that
+  lacks the start; `push-run` answers reuse, replace and dispatch for each status and workflow.
+- `tools/full-verdict-test.py`: the verdict on made-up runs: two skipped iPhone jobs allowed by `--skip-ok` pass; the same
+  without `--skip-ok` fail; a skipped job not named, or in another run, fails; a named job that failed or was cancelled
+  fails.
+- On the real history: `brouter-ios` on recent merged branches (each against its merge base with `app`), and `app-moved` on
+  `24b866d..b209336` (docs only, pass) and on a code merge (fail).
+
+### 6.3 What was built, and the controls (local; no full check dispatched, the planner slots it)
+
+Built as 6.2, with these details:
+- brouter.yml: `workflow_dispatch.inputs.ios` (boolean, default `true`); ios-smoke and ios-memory each
+  `if: github.event_name != 'workflow_dispatch' || inputs.ios`. Its push ignore list gains `tools/full-plan.py`,
+  `tools/full-plan-test.py` and `tools/full-verdict-test.py`, read only by `full.yml`. No step changed.
+- `full.yml`, on a branch dispatch: records `APP_AT_START`; runs both control scripts before anything is dispatched (a FAIL
+  stops it); for each workflow asks the API for its push runs on the branch at the commit and lets `full-plan.py push-run`
+  decide (reuse a shared or brouter run that is queued, running or green; cancel and replace a queued or running app run;
+  else dispatch); if brouter is to be dispatched, prints `full-plan.py brouter-ios`'s per-file reading and dispatches with
+  `-f ios=false` only on "skip"; passes `--skip-ok <that run>:ios-smoke,ios-memory` to the verdict only then; at the end runs
+  `full-plan.py app-moved`. A push to `app` takes none of these branches: as before, every job, no input, no `--skip-ok`.
+- How the verdict treats the two jobs: they are dispatched, and conclude `skipped` by their `if:`. The verdict passes a
+  skipped job only if its run ID and job name were given in `--skip-ok`; any other skipped job, in that run or another, is a
+  FAIL as before, and a named job that fails or is cancelled is a FAIL. `full.yml` prints the allowance before waiting.
+
+Controls, each predicted and seen (run locally with this tree; the same two scripts run in `full.yml`):
+- `python3 -I tools/full-plan-test.py`, 30 cases, all as predicted. brouter-ios: skip for `app/src/` only, `docs/` only, and
+  `app/src/` + `iosApp/` + app.yml; run for `brouter/`, `shared/forager.pin`, `gradle/libs.versions.toml`,
+  `app/build.gradle.kts`, a tool not on the list, a mix of `app/src/` and one brouter file, an empty diff, brouter.yml itself,
+  the list in flow form, a `!` entry, and a missing file. app-moved: pass when the head contains app, and when app moved by
+  docs only; fail for docs and code, for a rewritten app, and for a head without the start. push-run: reuse for queued,
+  in-progress and green shared or brouter runs (the newest live one when an older one failed); dispatch for a cancelled or
+  failed one and for none; replace for a queued or in-progress app run; dispatch for a finished app run and for none.
+- `python3 -I tools/full-verdict-test.py`, 9 cases on made-up runs, all as predicted: both iPhone jobs skipped and allowed,
+  green; the same without `--skip-ok`, red; `--skip-ok` naming another run, red; only one of the two allowed, red; an app job
+  skipped while brouter's are allowed, red; an allowed job that failed or was cancelled, red; allowed jobs that ran and passed,
+  green; `--skip-ok` for a run not given, red.
+- `full.yml`'s dispatch step, run with `gh` stubbed: on `app-record-screen`'s changes (33 files, all on the list) with an app
+  push run queued and a shared push run running, it cancels the app run, reuses the shared one, dispatches app and dispatches
+  brouter with `ios=false`; on `app-mgrs` (shared/ build files) with no push runs, it dispatches all three with the iPhone jobs;
+  with a green brouter push run and a finished app run, it reuses brouter and dispatches app and shared.
+- On the real history, brouter-ios against `origin/app`: app-record-screen and app-frame-part2, skip (every file on the
+  list); app-night-mode, run (it touched brouter.yml); app-mgrs, run (shared/ build files); app-ellipsoid-height, run
+  (`tools/clocation-guard.py`, an app-only tool not yet on brouter's list: it runs, as it should when unsure). app-moved on
+  `24b866d` to `b209336` (docs only), pass; `b347bb1` to `24b866d` (code), fail.
+Not shown in CI: a real `full` run in each mode; it is the planner's to slot. What it should show: on this branch (which
+changes brouter.yml), "run" and both iPhone jobs.
+
+### 6.4 The independent review's fixes: pre-build (before any code change)
+
+The review of `ci-trim-2` at `7d1042e` asked, before the branch is checked: S1, S2, S4 below, then S3's two end-to-end runs.
+- **S1, the ignore list came from the branch.** `full-plan.py brouter-ios` read brouter.yml's ignore list from the head, so a
+  branch that adds its own files (or brouter.yml itself) to that list would get "skip". Fix: the list is read from `app`
+  (`git show <app-ref>:.github/workflows/brouter.yml`; a failed read is "run"), and any diff that includes
+  `.github/workflows/brouter.yml` is "run" whatever the list says. The command becomes `brouter-ios <app-ref> <head>` (the
+  file argument goes). Test first: a planted control, a branch whose brouter.yml ignores `brouter/**` and which changes a
+  file under `brouter/`, predicted "run"; it is added to `tools/full-plan-test.py` and run against the current code, where
+  it must be red, before the fix.
+- **S2, two full runs on one branch could take each other's dispatched runs** (each picks the oldest dispatched run of a
+  workflow on the branch since its own start). Choice: a `concurrency` group on `full.yml`, not an unambiguous match. Why: an
+  unambiguous match needs a marker carried by each dispatched run (an input on app.yml, shared.yml and brouter.yml, or a
+  run name), which changes the three gate workflows and their triggers' files for a bookkeeping need; one full run at a time
+  per branch removes the overlap at its source. The group is `full-<ref>` for a dispatch, `cancel-in-progress: false`, so a
+  second dispatch on the same branch waits for the first to finish; GitHub keeps at most one waiting run per group, so a
+  third dispatch replaces the waiting second (the newest is the one that matters). A push to `app` keeps a group of its own
+  (its run ID): a push run waiting behind another, then replaced, would leave that `app` commit without its full run.
+- **S4, more cases in `tools/full-plan-test.py`:** a rename from `brouter/` into `docs/` and from `docs/` into `brouter/`
+  (both "run": the old or new path feeds brouter); a branch that merged `app` after `app` changed `brouter/` (only the
+  branch's own changes count, "skip" when they are all on the list); a bad app ref and a failed git (both "run"); a quoted
+  non-ASCII path under `app/src/` (predicted "skip": today git quotes it, so it reads as unlisted and gives "run" — test
+  first, then read paths with `-z`); app moved by several docs-only commits, and by a code commit and its revert between docs
+  commits (net change docs only: pass).
+- **S3, end to end**, from the fixed head, on throwaway branches whose names end `-control`, the only two macOS runs to start:
+  (a) a comment in one `app/src/` Kotlin file (outside `app/src/iosDatabase/`), then `full.yml` dispatched: predicted green,
+  brouter dispatched with `ios=false`, the verdict allowing exactly ios-smoke and ios-memory; the branch's own app push run,
+  if still queued, cancelled and replaced by the dispatch. (b) the same plus app.yml's png-region given
+  `if: github.event_name == 'push'`, dispatched once (a) has its macOS jobs: predicted red on "job png-region concluded
+  skipped". `full` 48040425810 on `7d1042e` and its three runs are cancelled when the fix is pushed; no other run.
+
+### 6.5 The review's fixes: what was built, and the controls
+
+`deec15f` (code; 6.4 was committed before it as `d5c584a`):
+- **S1.** `full-plan.py brouter-ios <app-ref> <head>` reads the ignore list with `git show <app-ref>:.github/workflows/brouter.yml`
+  (a failed read, or a list it cannot read, is "run"), and answers "run" whenever the diff includes
+  `.github/workflows/brouter.yml`. `full.yml` calls it as `brouter-ios origin/app "$SHA"`.
+- **S4.** Paths are read with `git diff -z` in both `brouter-ios` and `app-moved`, so git never quotes one.
+- **S2.** `full.yml`: `concurrency: {group: full-<ref>-dispatch, cancel-in-progress: false}` for a dispatch; a push to `app`
+  has the group `full-<ref>-<run ID>` (6.4 says why).
+
+Test first. The two new cases were added to `tools/full-plan-test.py` against the code at `7d1042e` and run before the fix:
+- the S1 plant (a branch whose brouter.yml ignores `brouter/**` and itself, and which changes `brouter/`), predicted "run":
+  red, "skip: every one of the 2 changed files is on brouter.yml's ignore list";
+- a new file `app/src/iosMain/kotlin/café.kt`, predicted "skip": red, "run: … (first: "app/src/iosMain/kotlin/caf\303\251.kt")",
+  the quoted path.
+After the fix both are green, and the whole script is 40 cases, all as predicted, including the review's S4 cases: a rename
+from `brouter/` into `docs/` and one from `docs/` into `brouter/` (both run); a branch of `app/src/` changes that merged `app`
+after `app` changed `brouter/` (skip: only the branch's own changes count); a bad app ref and a bad head (both run); app's own
+brouter.yml in flow form, with a `!` entry, or missing (all run); app moved by three docs commits (pass), and by docs, a code
+commit and its revert (pass: the net change is docs only). `tools/full-verdict-test.py`: 9 of 9 as before. On the real
+history with `origin/app`'s list: app-record-screen and app-frame-part2 skip; app-night-mode runs ("the branch changes
+.github/workflows/brouter.yml itself"); app-mgrs and app-ellipsoid-height run.
+
+**S3, not run: its prediction (a) cannot hold before this branch is merged.** A throwaway branch cut from this head carries
+this branch's own change to `.github/workflows/brouter.yml` (the `ios` input) in `git diff app...<head>`, so after S1 every
+such branch answers "run": (a) would be green with both iPhone jobs run, not skipped, and would show nothing about the skip
+while using about five macOS jobs. (b) (a skipped png-region turns the verdict red) was shown on macOS 26 by `full`
+47820168230 (RECORD -349) and is covered by `full-verdict-test.py`; started alone, it would also leave its dispatched macOS
+runs going after the red. Both are left for the planner: run (a) and (b) on branches cut from `app` once this branch is
+merged, where an `app/src/`-only change gives "skip".

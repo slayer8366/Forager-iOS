@@ -46,4 +46,32 @@ class FrameSheetSemanticsTest {
 
     @Test
     fun theScrimsCloseActionClosesTheSheet() = closesBy("frame.sheet.scrim")
+
+    /** The review's S5: a two-height sheet's grabber offers "Expand" and "Collapse" to VoiceOver and Switch Control. */
+    @Test
+    fun theGrabbersExpandAndCollapseActionsMoveATwoHeightSheet() = runComposeUiTest {
+        val state = state()
+        state.sheet.show(FrameSheet(heights = FrameSheetHeights.HALF_AND_FULL) { BasicText("a tall sheet") })
+        setContent { Box(Modifier.fillMaxSize()) { FrameSheetView(state, frameColors(), 0.dp, 0.dp, 0.dp, 800f, 40f) } }
+        fun act(label: String) {
+            val actions = onNodeWithTag("frame.sheet.grabber").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            actions.first { it.label == label }.action()
+            waitForIdle()
+        }
+        assertEquals(FrameSheetRest.HALF, state.sheet.rest)
+        act("Expand")
+        assertEquals(FrameSheetRest.FULL, state.sheet.rest, "Expand")
+        act("Collapse")
+        assertEquals(FrameSheetRest.HALF, state.sheet.rest, "Collapse")
+        println("SHEET Expand and Collapse moved the two-height sheet")
+    }
+
+    @Test
+    fun aOneHeightSheetsGrabberOffersNoRests() = runComposeUiTest {
+        val state = state()
+        state.sheet.show(FrameSheet { BasicText("a sheet") })
+        setContent { Box(Modifier.fillMaxSize()) { FrameSheetView(state, frameColors(), 0.dp, 0.dp, 0.dp) } }
+        val config = onNodeWithTag("frame.sheet.grabber").fetchSemanticsNode().config
+        assertNull(config.getOrElseNullable(SemanticsActions.CustomActions) { null })
+    }
 }

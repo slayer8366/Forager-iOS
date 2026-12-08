@@ -1,5 +1,6 @@
 package com.zynergylabs.forager.app.night
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -31,6 +32,9 @@ internal class NightProcess(arguments: List<String>) {
     val tools = ToolsState()
     val reduceMotion: State<Boolean> = reduceMotionState()
     val lateWindow = NIGHT_LATE_WINDOW_ARGUMENT in arguments
+
+    /** Tools' page with Settings, one lambda for the process, so every build installs the same one in the frame's slot. */
+    val toolsPage: @Composable () -> Unit = { ToolsPage(tools, state, reduceMotion.value) }
 
     init {
         if (NIGHT_MODE_RESET_ARGUMENT in arguments) preferences.clear()

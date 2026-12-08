@@ -2,7 +2,6 @@ package com.zynergylabs.forager.app
 
 import androidx.compose.ui.window.ComposeUIViewController
 import com.zynergylabs.forager.app.alert.IosAlerts
-import com.zynergylabs.forager.app.frame.MAP_FRAME_ARGUMENT
 import com.zynergylabs.forager.app.frame.mapFrameViewController
 import com.zynergylabs.forager.app.frame.nowEpochMillis
 import com.zynergylabs.forager.app.location.G_CANCEL_ARGUMENT
@@ -15,12 +14,17 @@ import platform.UIKit.UIViewController
 /** The launch argument that shows A2-2's map instead of A1's screen (`simctl launch ... <bundle id> a2-local`). */
 const val A2_LOCAL_ARGUMENT = "a2-local"
 
+/** The launch argument that shows A1's single-colour screen, which A1's gates in app.yml launch (RECORD -340, -341). */
+const val A1_ARGUMENT = "a1"
+
 /**
- * The iOS entry: the Xcode side (A1-2) hosts this view controller. With no argument it shows A1's screen exactly as
- * before; with `a2-local` it shows A2-2's map (A2LocalMap.kt). The process arguments include the executable's path
- * first, which never equals the argument. With `g-location` (dispatch 2026-12-03-location-adapter-ios) it shows A1's screen
- * and starts [LocationRun], the Core Location wrapper's simulator harness; with `g-cancel`, [LocationCancelRun] (the review's
- * S2); without either no location manager is created.
+ * The iOS entry: the Xcode side (A1-2) hosts this view controller. With no argument it shows the map screen's frame
+ * (RECORD -340, -341: the frame is the default launch; `map-frame` is still accepted and does the same). With `a1` it shows
+ * A1's single-colour screen, which A1's gates launch; with `a2-local`, A2-2's map (A2LocalMap.kt). With `g-location`
+ * (dispatch 2026-12-03-location-adapter-ios) it shows A1's screen and starts [LocationRun], the Core Location wrapper's
+ * simulator harness; with `g-cancel`, [LocationCancelRun] (the review's S2): A1's screen, so the frame's own location
+ * collection never runs beside the harness. The process arguments include the executable's path first, which never equals
+ * an argument.
  */
 fun MainViewController(): UIViewController {
     // RECORD -319 (the planner's launch ruling): the alerts installed first (K's; it acts once per process), then the
@@ -30,10 +34,11 @@ fun MainViewController(): UIViewController {
     val arguments = NSProcessInfo.processInfo.arguments
     if (arguments.any { it == G_LOCATION_ARGUMENT }) LocationRun.start()
     if (arguments.any { it == G_CANCEL_ARGUMENT }) LocationCancelRun.start()
-    // The map screen's frame (dispatch 2026-12-05-map-frame-ios; RECORD -313), behind its own argument (pre-build F1).
-    if (arguments.any { it == MAP_FRAME_ARGUMENT }) return mapFrameViewController(arguments.map { it.toString() }, processStartEpochMillis)
     val local = arguments.any { it == A2_LOCAL_ARGUMENT }
-    if (!local) return ComposeUIViewController { App() }
+    val a1Screen = arguments.any { it == A1_ARGUMENT || it == G_LOCATION_ARGUMENT || it == G_CANCEL_ARGUMENT }
+    if (!local && a1Screen) return ComposeUIViewController { App() }
+    // The map screen's frame, the default launch (part 2's pre-build section 3); `map-frame` names it as before.
+    if (!local) return mapFrameViewController(arguments.map { it.toString() }, processStartEpochMillis)
     println("A2: launched with $A2_LOCAL_ARGUMENT")
     configureA2LocalRuntime()
     return ComposeUIViewController { A2LocalMap() }
