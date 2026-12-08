@@ -255,7 +255,9 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(element(app, "journal.sheet.map").waitForExistence(timeout: 5))
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         keepScreenshot("journal-sheet-half-dark")
-        tap(app, at: CGPoint(x: app.windows.firstMatch.frame.midX, y: safeRect(app).minY + 40))
+        // From the window's frame: under a sheet the frame's probe is hidden from the accessibility tree (S3).
+        let window = app.windows.firstMatch.frame
+        tap(app, at: CGPoint(x: window.midX, y: window.minY + 120))
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "the scrim did not close the sheet")
         tapCentre(app, "journal.part.offline_maps")
         keepScreenshot("journal-offline-maps-dark")
