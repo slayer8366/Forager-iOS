@@ -182,17 +182,25 @@ Every iOS result is **simulator-checked**.
 | 2d12218 | The default launch, T: A1's launch with `a1`; a gate and a UI test that a no-argument launch shows the frame |
 | a4b4f36 | The default launch, C: `MainViewController()` |
 | f19d174 | `FrameMessage.onEnded` (RECORD -346), with two `FrameMessagesTest` cases, code and tests together |
-| 88ab03b, a9d52a4 | Workflow comments only, so all three workflows run on one head |
+| 88ab03b, a9d52a4, 2a10b51 | Workflow comments, and the north test's turn tried up to three times |
+| f36bbaf, 47f5e06, aad01c5 | Merges of `origin/app` (the CI trim, docs, MGRS and ci-trim-2); the brouter.yml touch lines dropped (RECORD -357) |
+| c8ccea7, 691e832 | Two UI test timing fixes (section 6) |
 
 ## 6. Evidence
 
-FINAL-EVIDENCE
+The merge-time check (`full.yml`) on the head with `origin/app` merged in: FULL-CHECK. Earlier full checks found two
+timing failures in the UI tests on the macOS 15 runners, each fixed in the test, not in what it checks: a short message's
+four seconds outlasted by a slow launch (full 47970048734, app 47970072403; c8ccea7 posts it five seconds after launch),
+and the dot's ring looked for in one screenshot before the map drew it (full 48014702029, app 48014720360; 691e832 looks
+for up to 10 s). On the macOS 26 runners before the trim, the north test's synthesized turn once moved the map a degree
+(app 47812071020; 2a10b51 tries the turn up to three times).
 
 **Red first.**
 - Seams, T 93fb972, app 47744001711: the five new UI tests red ("no three-dot button", "no evening line", "no Journal
   content", "no sheet", "the share sheet was not presented"), 17 others passed; Kotlin red on the missing names. As predicted.
-- The L, T 1d38890, app 47772969572: its first attempt was cancelled in the queue (not by this coder); its rerun is
-  LT-EVIDENCE.
+- The L, T 1d38890, app 47772969572: its first attempt was cancelled in the queue (not by this coder); its rerun
+  (attempt 2) was red in exactly the four new landscape UI tests ("no island side in landscape") and in Kotlin on
+  `clusterScreenLeft`/`clusterStoredSide` (unresolved), as predicted.
 - The default launch, T 2d12218, app 47773105636: red in exactly `testALaunchWithNoFrameArgumentShowsTheFrame` ("a launch
   without map-frame did not show the frame"; 26 others passed, the L's four among them) and app-bundle's new gate ("no
   'FRAME: launched' line", and the screenshot passed A1's colour check); A1's gates green with `a1`. As predicted.
