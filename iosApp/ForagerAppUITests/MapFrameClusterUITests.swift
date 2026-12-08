@@ -18,6 +18,7 @@ final class MapFrameClusterUITests: XCTestCase {
     func testALongPressDragMovesTheClusterDownAndPastNinetySixPointsToTheLeft() {
         let app = launchFrame()
         let window = app.windows.firstMatch.frame
+        waitForAStillCluster(app)
         let before = element(app, "frame.cluster").frame
         XCTAssertGreaterThan(before.midX, window.midX, "the cluster does not start on the right, as on Android")
         dragHandle(app, dx: 0, dy: 60)
@@ -94,5 +95,18 @@ final class MapFrameClusterUITests: XCTestCase {
             let b = probeDouble(app, "bearing") ?? 99
             return b < 0.5 || b > 359.5
         }, "Reset orientation to north left the bearing at \(probe(app)["bearing"] ?? "none")")
+    }
+
+    /// The review's S8.1: as the first test of a run (plant run 47812009914) the drag read a 0.0 shift, the cluster's frame
+    /// read before its first layout settled. Waits until two reads half a second apart agree, up to 10 s.
+    private func waitForAStillCluster(_ app: XCUIApplication) {
+        var last = element(app, "frame.cluster").frame
+        let settled = waitUntil(10) {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            let now = element(app, "frame.cluster").frame
+            defer { last = now }
+            return now == last && now.height > 0
+        }
+        XCTAssertTrue(settled, "the cluster's frame did not settle (last \(last))")
     }
 }

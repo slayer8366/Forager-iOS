@@ -237,3 +237,47 @@ and full, the share sheet, the L in both landscapes (captures are unrotated: rea
 ## 8. What a simulator cannot show
 
 As section 4, and: the L under a thumb in both landscapes; the share sheet's real targets (AirDrop, Messages, Files).
+
+## 9. The independent review's fixes (S1 to S8.1)
+
+Tests and code in one commit, pushed once with the full check after; not run red first in CI, except S2's gate, which has
+its own plant.
+
+- **S1, one installer per slot.** What the four dependents install (read on their branches): step 2's screen
+  (`app-step2-screen`) sets `eveningLines` and `quickSettings`; the Journal (`app-journal`) sets `journal`; night mode
+  (`app-night-mode`) builds its own `MapFrameSlots(toolsPage = ...)`; J (`app-record-screen`) builds its own
+  `MapFrameSlots(clusterPill, topCard, mapLayers)` on each composition and passes it to `MapFrame`, not the process's.
+  Two slots now hold keyed sections in a stable order, because more than one piece will fill them: the quick-settings panel
+  (step 2's sections now; Android's panel also holds the off-track reminder and the battery saver, other pieces' settings)
+  and the map layers (J's way back now; Records and offline areas later). `addQuickSettings(key, order, section)`,
+  `removeQuickSettings(key)`, `addMapLayers(key, order, layers)`, `removeMapLayers(key)`. Every other slot
+  (`clusterPill`, `landscapeClusterPill`, `topCard`, `eveningLines`, `journal`, `toolsPage`) takes one installer: a second,
+  different install is refused, logged ("FRAME SLOT: ...") and kept in `refusals`, the first kept; null empties it. The old
+  `quickSettings` and `mapLayers` setters still compile, as one installer's section under their own key. `toolsPage` is
+  added here (night mode's slot) so the two branches meet on one shape. An emptied panel slot resets the open flag.
+  `MapFrameSlotsTest` (five cases).
+- **S2, test arguments in a Release build.** `frame-ui-test` (and with it every test argument, `IosFrameShare.onPresented`,
+  and `frame-reset-placement`) acts only in a debug binary (`kotlin.native.Platform.isDebugBinary`); a Release launch prints
+  "FRAME: launched (a Release build: the UI test argument ignored)". The UI tests run on Debug, as before. app-release-device
+  gains a Release build for the simulator and a gate that launches it with `frame-ui-test frame-test-slots`. Not changed, as
+  asked: `a1`, `g-location`, `g-cancel` and `a2-local` are live in a Release build (`MainViewController()` reads them
+  whatever the build); `map-frame` too, which only names the default.
+- **S3, documented** in `FrameMessages`' comment: `onEnded` is called for a waiting message dismissed before it was shown;
+  an `UNTIL_DISMISSED` message holds the queue; the bar waits under a sheet, its time not running; nothing is called on
+  process death.
+- **S5.** A two-height sheet's grabber carries "Expand" and "Collapse" custom actions for VoiceOver and Switch Control; a
+  one-height sheet's carries none. `FrameSheetSemanticsTest` drives both.
+- **S6, reported.** Across a turn: an open quick-settings panel stays open (its flag is the holder's) and hangs from the
+  button's new place, laid out again; a two-height sheet keeps its rest (half or full; the host's), its height worked out
+  again from the new window. Neither is tested. A turn from landscape left to landscape right flips `islandOnLeft` and the L
+  moves to the island's side: tested (`testTheLStartsOnTheIslandSideInBothLandscapes`). **For the owner, the landscape
+  strip:** on an iPhone 17 in landscape (402 by 874 points, as an iPhone 17 Pro [inferred, same logical size]), with one
+  evening line the strip ends at 108.7 pt and the tab bar starts at 318 pt, so the map shows in 209 pt of the window's 402
+  (the probe of app run 47812009914's landscape test). The screenshot: app run 47773197865's `frame-ui` artifact,
+  `frame-landscape-l-light`.
+- **S7.** The three-dot button draws and lays out its 36 pt square as before, and takes touches across a 44 pt square over
+  it (a `requiredSize(44)` box centred on it, nothing drawn). The UI test taps 20 pt from its centre on each side and reads
+  the hit square's 44 from the probe. Compose's own widening of small controls would also reach those points; the 44 is now
+  the frame's, not left to it.
+- **S8.1.** The long-press drag test waits for the cluster's frame to settle before it drags. Its hold is left as it is
+  here; `ci-flaky`'s 3 s hold touches other lines of the same file.

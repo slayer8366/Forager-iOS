@@ -36,7 +36,18 @@ class FrameMessageHandle internal constructor(private val owner: FrameMessages) 
 /** A message being shown, with its handle. */
 class FrameShownMessage internal constructor(val message: FrameMessage, val handle: FrameMessageHandle)
 
-/** The message bar's queue: one at a time, in posting order, as Material's `SnackbarHostState`. Main thread only. */
+/**
+ * The message bar's queue: one at a time, in posting order, as Material's `SnackbarHostState`. Main thread only.
+ *
+ * What a caller should know (the review's S3):
+ * - [FrameMessage.onEnded] is called for a waiting message dismissed before it was ever shown, as for one shown.
+ * - An [FrameMessageDuration.UNTIL_DISMISSED] message holds the queue: nothing posted after it shows until it is dismissed
+ *   or acted on.
+ * - The bar waits while a sheet is up: the shown message is not drawn and its time does not run (`FrameMessageBar`'s
+ *   `paused`), so nothing ends then.
+ * - Nothing is called when the process ends: a message showing or waiting then is neither acted on nor ended, so a pending
+ *   delete waiting on [FrameMessage.onEnded] must be settled at the next launch by its owner.
+ */
 class FrameMessages {
     private val waiting = ArrayDeque<FrameShownMessage>()
 

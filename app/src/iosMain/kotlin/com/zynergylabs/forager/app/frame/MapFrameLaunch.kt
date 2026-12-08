@@ -32,13 +32,27 @@ internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Lo
     val probe: (() -> String)?
 
     init {
-        if (RESET_PLACEMENT_ARGUMENT in arguments) store.clear()
+        // The UI tests' arguments act in a debug build only (the review's S2): a Release build ignores them, so no launch
+        // argument can put test words in the Journal or the panel, or clear a person's cluster placement.
+        val testsAllowed = frameTestArgumentsAllowed()
+        if (testsAllowed && RESET_PLACEMENT_ARGUMENT in arguments) store.clear()
         state = MapScreenState(store, ::nowEpochMillis, processStartEpochMillis, share)
-        val testing = PROBE_ARGUMENT in arguments
-        println("FRAME: launched${if (testing) " with the UI test probe" else ""}")
+        val asked = PROBE_ARGUMENT in arguments
+        val testing = asked && testsAllowed
+        println(
+            "FRAME: launched" + when {
+                testing -> " with the UI test probe"
+                asked -> " (a Release build: the UI test argument ignored)"
+                else -> ""
+            },
+        )
         probe = if (testing) frameTestMode(arguments, state, slots) else null
     }
 }
+
+/** Whether the UI tests' launch arguments may act: in a debug binary only (Kotlin/Native's own flag for the link). */
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+internal fun frameTestArgumentsAllowed(): Boolean = kotlin.native.Platform.isDebugBinary
 
 private var process: FrameProcess? = null
 
