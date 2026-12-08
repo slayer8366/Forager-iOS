@@ -26,6 +26,8 @@ on:
     # app-frame-part2 (RECORD -341): this line is its touch, so the engine and shared run on its heads; touched again for the
     # default launch's head.
     # And this one Part B's change's, whose other files are all ignored below, so the engine's counts are compared on it too.
+    # From RECORD -343, -344 a head needs no touch line here: full.yml runs every gate on a branch's final head before it is
+    # merged, and on every push to app.
     paths-ignore:
       - 'docs/**'
       - 'app/src/**'
@@ -37,10 +39,34 @@ on:
       # lines went, and a pin move now runs the engine too. tools/shared-gate-controls.sh puts them back in its copies to
       # show the gate still refuses that.
       - '.github/workflows/shared.yml'
+      # RECORD -343, -344: tools read only by app.yml (no reader in brouter.yml, shared.yml, any build script or another
+      # tool; docs/audits/2026-12-07-ci-trim-ios.md, 1.2).
+      - 'tools/png-region.py'
+      - 'tools/png-region-test.py'
+      - 'tools/g-location-check.py'
+      - 'tools/privacy-manifest-check.py'
+      - 'tools/network-tripwire.py'
+      - 'tools/xcresult-tests.py'
+      # full.yml builds nothing; it starts the three workflows (RECORD -343, -344), and its verdict's reader (RECORD -349).
+      - '.github/workflows/full.yml'
+      - 'tools/full-verdict.py'
   pull_request:
+  # RECORD -343, -344: a manual dispatch, and full.yml's merge-time run and its runs on app, run every job, with no path
+  # filter.
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# RECORD -343, -344 (docs/audits/2026-12-07-ci-trim-ios.md): a newer push to the same feature branch cancels this workflow's
+# older run there. A run that must finish gets a group of its own (its run ID), so nothing can cancel it: any run not
+# started by a push (a manual dispatch, full.yml's merge-time run, a pull request), a push to app, a branch whose name holds
+# -plant, -revert, -control or probe, and a push any of whose commits has a message holding "predicted red",
+# "predicted-red", "plant", "test-first", "test first", "red-first", "red first" or "[keep-run]" (contains() ignores case;
+# RECORD -349, the review's N2: every commit of the push is read, not only its last).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name != 'push' || github.ref == 'refs/heads/app' || contains(github.ref, '-plant') || contains(github.ref, '-revert') || contains(github.ref, '-control') || contains(github.ref, 'probe') || contains(join(github.event.commits.*.message, ' | '), 'predicted red') || contains(join(github.event.commits.*.message, ' | '), 'predicted-red') || contains(join(github.event.commits.*.message, ' | '), 'plant') || contains(join(github.event.commits.*.message, ' | '), 'test-first') || contains(join(github.event.commits.*.message, ' | '), 'test first') || contains(join(github.event.commits.*.message, ' | '), 'red-first') || contains(join(github.event.commits.*.message, ' | '), 'red first') || contains(join(github.event.commits.*.message, ' | '), '[keep-run]') || contains(github.event.head_commit.message, 'predicted red') || contains(github.event.head_commit.message, 'predicted-red') || contains(github.event.head_commit.message, 'plant') || contains(github.event.head_commit.message, 'test-first') || contains(github.event.head_commit.message, 'test first') || contains(github.event.head_commit.message, 'red-first') || contains(github.event.head_commit.message, 'red first') || contains(github.event.head_commit.message, '[keep-run]')) && github.run_id || 'push' }}
+  cancel-in-progress: true
 
 jobs:
   # From Phase 2's first commit: the JVM tests (the differential tests against the oracle, item D) and both iOS klib
@@ -125,7 +151,9 @@ jobs:
   # It grew from Amendment 2's smoke job and keeps that job's id, so earlier runs read the same: all of commonTest on the
   # iOS simulator, H step 4's platform-invariants test among it. Tiles are fetched from the step that first reads one.
   ios-smoke:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     env:
       # The arm64 JVM step's classes, read by the step and by the check after it, so the two cannot drift (RECORD -36).
@@ -210,6 +238,10 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
           xcrun simctl list devices available
+      # RECORD -355, -356: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build; and the
+      # device Gradle's simulator tests run on, iPhone 17 Pro on iOS 26.2, handed to the build as IOS_TEST_SIMULATOR.
+      - name: The selected Xcode 26.0.1 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-device
       # Step 10 (RECORD -137, decision 4): the pinned tiles for the simulator's tests, fetched by the build's own fetchTiles
       # (tools/fetch-tiles.sh, the same pins and release as the JVM; each file refused unless its size and SHA-256 match),
       # and the oracle's profiles2/ (with lookups.dat) by fetchOracle (tools/fetch-oracle.sh, pinned), for F0's routes.
@@ -234,6 +266,9 @@ jobs:
           SIMCTL_CHILD_BROUTER_ORACLE_DIR: ${{ github.workspace }}/brouter/build/oracle
           SIMCTL_CHILD_BROUTER_STEP10_NT_CASES: ${{ github.workspace }}/brouter/build/step10/nt-cases.tsv
         run: ./gradlew --no-daemon :brouter:iosSimulatorArm64Test
+      - name: Recorded, not gating - the simulator device the tests ran on (RECORD -356)
+        if: always()
+        run: bash tools/ios-sim-check.sh --after
       - name: Counts from the JUnit XML, and the XML itself
         if: always()
         run: |
@@ -300,7 +335,9 @@ jobs:
   # brouter/build/step10/, outside test-results/ (the only folder uploaded; E1). The tests print ids, counts, digests,
   # depths and the test thread's stack size only. Every result here is "simulator-checked".
   ios-memory:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 95 # 75 until session 51, which adds R's fallback (about 10 minutes) and the ladder
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -344,6 +381,10 @@ jobs:
           xcodebuild -version
           xcrun simctl list runtimes
           xcrun simctl list devices available
+      # RECORD -355, -356: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build; and the
+      # device Gradle's simulator tests run on, iPhone 17 Pro on iOS 26.2, handed to the build as IOS_TEST_SIMULATOR.
+      - name: The selected Xcode 26.0.1 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-device
       - name: Step 10 - the pinned tiles and profiles for the simulator (fetchTiles, fetchOracle; fetchCosTiles, session 75)
         run: ./gradlew --no-daemon :brouter:fetchTiles :brouter:fetchOracle :brouter:fetchCosTiles
       - name: Step 10 - the generated groups' cases for the simulator, drawn on this runner's JVM
@@ -397,6 +438,9 @@ jobs:
         run: |
           cp -R brouter/build/test-results/iosSimulatorArm64Test brouter/build/test-results/ios-r-fallback
           ./gradlew --no-daemon :brouter:iosSimulatorArm64Test --tests com.zynergylabs.forager.brouter.tiles.StackLadderIosTest
+      - name: Recorded, not gating - the simulator device the tests ran on (RECORD -356)
+        if: always()
+        run: bash tools/ios-sim-check.sh --after
       - name: The ladder's lines, its counts from the JUnit XML, and the XML itself
         if: always()
         run: |
