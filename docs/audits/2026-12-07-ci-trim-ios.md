@@ -622,10 +622,11 @@ Test first, in `tools/full-verdict-test.py` (made-up runs; the API and the rerun
   rerun: <jobs>"; a third is a FAIL ("already rerun 2 times"). It does not rerun an attempt it has already rerun while the API
   still lists that attempt (it waits for the new one). `--once` never reruns: "a rerun is due", exit 3.
 
-Test first. The eight cases of 8 were added to `tools/full-verdict-test.py` and run against the verdict as it was: four red
-as predicted for the reason predicted (unplaced then success; unplaced three times; unplaced while running; unplaced with
-`--once`: each "FAIL: app run 1: job app-ui concluded cancelled", no rerun), and the four that must stay red were red. After
-the change, all 19 cases as predicted (9 earlier, 10 new):
+Test first. The eight cases listed in part 8 were added to `tools/full-verdict-test.py` and run against the verdict as it
+was: four red as predicted for the reason predicted (unplaced then success; unplaced three times; unplaced while running;
+unplaced with `--once`: each "FAIL: app run 1: job app-ui concluded cancelled", no rerun), and the four that must stay red
+were red. A ninth case (the API listing the old attempt after a rerun) was added with the change. After the change, all 18
+cases as predicted (9 earlier, 9 new; corrected from "19 … 10 new", the review's S2):
 
 | Case (made-up runs, API and rerun stubbed) | Predicted | Seen |
 |---|---|---|
@@ -642,3 +643,23 @@ the change, all 19 cases as predicted (9 earlier, 10 new):
 On the real API, `unplaced()` reads: app-release-device of 48095088657 and ios-memory of 48094905511, true (both carry the
 annotation); app-framework of 48081754800 (cancelled by hand on 2026-12-08), false.
 Pushed once; no full check dispatched.
+
+### 8.2 The independent review's fixes: pre-build
+
+The review of `ci-trim-3` at `618d848` found no way to turn a red or a cancellation green, and asked for S1 to S4 before merge.
+- **S1, a transient API error ends the verdict.** `api()` raised on any non-zero `gh api` exit, and nothing caught it: a 502
+  from the jobs API ended frame part 2's verdict after hours. Fix: `api()` becomes one call (`gh_api()`) wrapped in up to five
+  tries, 5, 10, 20 and 40 seconds apart, on any non-zero exit (a 5xx, a rate limit, a network error alike); if the fifth fails,
+  the verdict is a FAIL naming the path and the error (fail closed). The annotations read goes through the same `api()`.
+- **S2.** 8.1's counts corrected (above); the new count is given in 8.3.
+- **S3, more cases**, each predicted: one run with an unplaced job and a failed job, red, no rerun; the same with a plainly
+  cancelled job, red, no rerun; `gh run rerun` failing, red; the annotations API failing twice then answering, the rerun goes
+  ahead; the annotations API failing every time, red with the message; the exact text with a prefix or a suffix, red, no rerun.
+  For S1: the jobs API failing twice then answering, continues to green; failing every time, red with the message; failing
+  once right after a successful rerun, keeps waiting and ends green.
+- **S4, a deadline.** `full-verdict.py --deadline-minutes N`: when N minutes have passed and runs are still pending, it prints
+  each pending run (what it is waiting for) and fails; it cancels nothing. `full.yml` passes 340, before its 360-minute job
+  timeout, so a slow queue ends in a readable FAIL rather than a bare timeout. Case: a run still going with a deadline of 0,
+  red, naming the run.
+Test first: the new cases are added and run against `618d848`'s verdict before the change. Then `origin/app` (`2a9a840`) is
+merged in, the branch pushed once, and `full.yml` dispatched on it.
