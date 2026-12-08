@@ -694,3 +694,30 @@ red. The faults are injected at the `gh` command, below `api()`, so the retry it
 
 Then `origin/app` (`2a9a840`, frame part 2) was merged in (no conflict; none of these files changed there) and `full.yml`
 dispatched on the merged head; its run IDs are in the hand-back.
+
+### 8.4 The first live run of the rerun: `full` 48118523464 on `5538979`
+
+Dispatched on the merged head (8.3). shared 48118899025 green; brouter 48118904196 green with its iPhone jobs skipped and
+allowed; app 48118892518 waited for runners for hours. The verdict step's own lines, verbatim (timestamps kept):
+
+    2026-12-08T17:29:47.9901743Z Allowed to conclude skipped (RECORD -358): run 48118904196's ios-memory, ios-smoke
+    2026-12-08T17:50:33.4430462Z OK: shared run 48118899025 on 55389796e25abc0d137384edf1baa25978bb094b: success, every job success (shared-linux, shared-ios)
+    2026-12-08T18:14:28.6535030Z OK: brouter run 48118904196 on 55389796e25abc0d137384edf1baa25978bb094b: success, every job success (jvm-production, jvm); skipped as allowed (--skip-ok): ios-smoke, ios-memory
+    2026-12-08T20:38:01.3068457Z waiting: app run 48118892518: queued, 3 of 6 jobs done; not placed on a runner, to be rerun: app-bundle
+    2026-12-08T20:42:13.2215338Z waiting: app run 48118892518: queued, 4 of 6 jobs done; not placed on a runner, to be rerun: app-bundle, app-release-device
+    2026-12-08T20:45:23.5173928Z waiting: app run 48118892518: queued, 5 of 6 jobs done; not placed on a runner, to be rerun: app-bundle, app-release-device, app-framework
+    2026-12-08T21:16:09.2149393Z rerun 1 of 2: app run 48118892518 (attempt 1) complete; not placed on a runner, to be rerun: app-bundle, app-release-device, app-framework, app-ui
+    2026-12-08T21:16:09.2150129Z waiting: app run 48118892518 (attempt 1) complete; not placed on a runner, to be rerun: app-bundle, app-release-device, app-framework, app-ui; rerun 1 requested
+    2026-12-08T21:17:11.8600717Z waiting: app run 48118892518: queued, 2 of 6 jobs done
+    2026-12-08T21:44:22.0925515Z FAIL: app run 48118892518: job app-ui concluded failure
+
+So, live: all four macOS app jobs of attempt 1 were unplaced (the annotation, level `failure`), and the verdict waited for the
+run to complete rather than failing at 20:38; it reran once, as `github-actions[bot]` (the run's own token; attempt 2 began
+21:16:09Z); on attempt 2, app-bundle, app-release-device and app-framework passed and app-ui failed a real test
+(MapFramePositionUITests.testTheDotFollowsAnInjectedLocation, line 76; the frame piece's, not this change), and the verdict
+failed at once on that genuine failure. There is no "rerun 2 of 2" line: a failed job is never rerun. The end check (step 8)
+was skipped after the red, as a failed step stops the job. The rule this branch adds did what it is for, and nothing in it
+turned the red green.
+
+`app` has since moved to `65ef2ab` (the height fix); the owner kept the rule "Keep the rule: re-check on the new head". It is
+merged here locally and not pushed: the planner sequences ci-flaky-proven first, which will move `app` again.
