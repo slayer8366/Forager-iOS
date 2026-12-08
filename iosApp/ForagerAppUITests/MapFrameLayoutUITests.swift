@@ -133,7 +133,8 @@ final class MapFrameLayoutUITests: XCTestCase {
 
     func testAShortMessageGoesByItself() {
         let app = launchFrame([FrameLaunch.postShort])
-        XCTAssertTrue(element(app, "frame.message").waitForExistence(timeout: 10), "no message bar")
+        // The app posts it five seconds after launch (FrameTestMode.kt).
+        XCTAssertTrue(element(app, "frame.message").waitForExistence(timeout: 20), "no message bar")
         XCTAssertTrue(waitUntil(8) { !element(app, "frame.message").exists }, "a short message was still shown after 8 s")
     }
 
@@ -182,13 +183,23 @@ final class MapFrameLayoutUITests: XCTestCase {
     func testAMessagePostedUnderASheetWaitsUntilItCloses() {
         let app = launchFrame([FrameLaunch.showSheet, FrameLaunch.postShort])
         XCTAssertTrue(element(app, "frame.sheet").waitForExistence(timeout: 10), "no sheet")
-        RunLoop.current.run(until: Date().addingTimeInterval(6))
+        // The message is posted five seconds after launch (FrameTestMode.kt), while the sheet is up; then 6 s more.
+        RunLoop.current.run(until: Date().addingTimeInterval(11))
         XCTAssertFalse(element(app, "frame.message").exists, "the message showed under the sheet")
         tap(app, at: CGPoint(x: app.windows.firstMatch.frame.midX, y: safeRect(app).minY + 80))
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "the scrim did not close the sheet")
         XCTAssertTrue(element(app, "frame.message").waitForExistence(timeout: 5),
                       "the message did not show after the sheet closed (its 4 s may have run under the sheet)")
         XCTAssertTrue(waitUntil(8) { !element(app, "frame.message").exists }, "the short message did not go by itself")
+    }
+
+    /// Part 2's pre-build section 3: the frame is the default launch; only the probe's argument here, no map-frame.
+    func testALaunchWithNoFrameArgumentShowsTheFrame() {
+        let app = XCUIApplication()
+        app.launchArguments = [FrameLaunch.probe, FrameLaunch.resetPlacement]
+        app.launch()
+        XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "a launch without map-frame did not show the frame")
+        XCTAssertTrue(element(app, "frame.cluster").waitForExistence(timeout: 10), "no cluster on the default launch")
     }
 
     /// Run alone, after app.yml sets the simulator dark with simctl (the first run set it with XCUIDevice.appearance and the

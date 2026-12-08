@@ -27,6 +27,9 @@ import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
+import platform.UIKit.UIInterfaceOrientationLandscapeLeft
+import platform.UIKit.UIInterfaceOrientationLandscapeRight
+import platform.UIKit.UIWindowScene
 import platform.darwin.NSObject
 
 /**
@@ -56,6 +59,20 @@ class IosFramePlatform : FramePlatform {
         combine(inFront(), status) { front, s -> front && s == FrameLocationStatus.ALLOWED }
             .distinctUntilChanged()
             .flatMapLatest { collect -> if (collect) IosLocationTracker().fixes else emptyFlow() }
+
+    /**
+     * The window scene's interface orientation: in landscape right the phone's top, and its Dynamic Island, is on the
+     * screen's left; in landscape left, on the right; null otherwise.
+     */
+    override fun islandOnLeft(): Boolean? {
+        val scene = UIApplication.sharedApplication.connectedScenes.firstOrNull { it is UIWindowScene } as? UIWindowScene
+            ?: return null
+        return when (scene.interfaceOrientation) {
+            UIInterfaceOrientationLandscapeRight -> true
+            UIInterfaceOrientationLandscapeLeft -> false
+            else -> null
+        }
+    }
 
     /** Whether the app is in front: from its state now, then the background and foreground notifications. */
     private fun inFront(): Flow<Boolean> = callbackFlow {

@@ -64,6 +64,12 @@ internal class ClusterInputs(
     val safeLeft: Dp,
     val safeRight: Dp,
     val landscape: Boolean,
+    /**
+     * In landscape, whether the Dynamic Island is on the screen's left (null: not known, taken as left). The landscape side is
+     * kept as "on the island side" (Android's punch-hole side), so turning from one landscape to the other keeps the cluster
+     * on the same edge of the phone.
+     */
+    val islandOnLeft: Boolean? = null,
     val onToggleFullscreen: () -> Unit,
     val onNorth: () -> Unit,
     val onLocate: () -> Unit,
@@ -95,14 +101,17 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
     val currentBounds by rememberUpdatedState(bounds)
     val currentShownPx by rememberUpdatedState(shownOffsetPx)
     val currentPlacement by rememberUpdatedState(placement)
+    val currentIslandOnLeft by rememberUpdatedState(inputs.islandOnLeft)
     val snapPx = with(density) { CLUSTER_SIDE_SNAP_DP.dp.toPx() }
     val dragModifier = Modifier.pointerInput(landscape) {
         var draggedPx = 0f
         fun finish(commitSide: Boolean) {
             val p = currentPlacement
-            val onLeft = if (commitSide) clusterOnLeftAfterDrag(p.onLeft, horizontalDragPx, snapPx) else p.onLeft
+            val islandLeft = currentIslandOnLeft
+            val wasLeft = clusterScreenLeft(landscape, p.onLeft, islandLeft)
+            val nowLeft = if (commitSide) clusterOnLeftAfterDrag(wasLeft, horizontalDragPx, snapPx) else wasLeft
             horizontalDragPx = 0f
-            cluster.setPlacement(landscape, ClusterPlacement(onLeft, draggedPx / density.density), keep = true)
+            cluster.setPlacement(landscape, ClusterPlacement(clusterStoredSide(landscape, nowLeft, islandLeft), draggedPx / density.density), keep = true)
         }
         detectDragGesturesAfterLongPress(
             onDragStart = { draggedPx = currentShownPx },
@@ -116,7 +125,7 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
         }
     }
 
-    val onLeft = placement.onLeft
+    val onLeft = clusterScreenLeft(landscape, placement.onLeft, inputs.islandOnLeft)
     val side = if (onLeft) Alignment.CenterStart else Alignment.CenterEnd
     Box(
         Modifier
@@ -124,7 +133,15 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
             .padding(start = if (onLeft) inputs.safeLeft else 0.dp, end = if (onLeft) 0.dp else inputs.safeRight)
             .offset { IntOffset(horizontalDragPx.roundToInt(), shownOffsetPx.roundToInt()) },
     ) {
-        if (!cluster.isMinimised) {
+        if (!cluster.isMinimised && landscape) {
+            LandscapeL(state, slots, colors, inputs, onLeft, density.density,
+                onMeasured = { height, top, bottom -> clusterHeightPx = height; inputs.onBoundsMeasured(top, bottom) },
+                onBarCentreShift = { barCentreShiftPx = it })
+            MinimiseHandle(
+                onLeft, colors,
+                Modifier.align(side).offset { IntOffset(0, barCentreShiftPx.roundToInt()) }.then(dragModifier),
+            ) { cluster.isMinimised = true }
+        } else if (!cluster.isMinimised) {
             val shape = RoundedCornerShape(CORNER)
             Box(
                 Modifier
@@ -157,13 +174,7 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
                             .padding(vertical = ROW_SPACING),
                         verticalArrangement = Arrangement.spacedBy(ROW_SPACING),
                     ) {
-                        val full = state.isFullscreen
-                        ClusterButton(
-                            "frame.cluster.fullscreen", if (full) "Exit fullscreen" else "Fullscreen",
-                            if (full) FrameIcon.FULLSCREEN_EXIT else FrameIcon.FULLSCREEN, colors, inputs.onToggleFullscreen,
-                        )
-                        ClusterButton("frame.cluster.north", "Reset orientation to north", FrameIcon.NORTH, colors, inputs.onNorth)
-                        ClusterButton("frame.cluster.locate", "Center on my location", FrameIcon.LOCATE, colors, inputs.onLocate)
+                        ClusterRows(state, colors, inputs)
                     }
                     slots.clusterPill?.let { pill ->
                         Box(Modifier.semantics { isTraversalGroup = true }.testTag("frame.cluster.pill")) { pill(onLeft) }
@@ -182,6 +193,75 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
         }
     }
 }
+
+/** The bar's three rows, Android's words (`MapIconBar.kt`). */
+@Composable
+private fun ClusterRows(state: MapScreenState, colors: FrameColors, inputs: ClusterInputs) {
+    val full = state.isFullscreen
+    ClusterButton(
+        "frame.cluster.fullscreen", if (full) "Exit fullscreen" else "Fullscreen",
+        if (full) FrameIcon.FULLSCREEN_EXIT else FrameIcon.FULLSCREEN, colors, inputs.onToggleFullscreen,
+    )
+    ClusterButton("frame.cluster.north", "Reset orientation to north", FrameIcon.NORTH, colors, inputs.onNorth)
+    ClusterButton("frame.cluster.locate", "Center on my location", FrameIcon.LOCATE, colors, inputs.onLocate)
+}
+
+/**
+ * The landscape L (part 2's pre-build 2; Android's `LandscapeLCluster`): the bar on top, its rows 48 apart with no spacing,
+ * one layer at the standing 0.8 with the hairline, each row taking touches across its 48 square; an 8 pt gap; the pill
+ * turned sideways under it ([MapFrameSlots.landscapeClusterPill]), its outer end flush with the bar's outer edge. Nothing
+ * is drawn around the two shapes and nothing takes touches between them: the gap and the room beside the bar are the map's.
+ */
+@Composable
+private fun LandscapeL(
+    state: MapScreenState,
+    slots: MapFrameSlots,
+    colors: FrameColors,
+    inputs: ClusterInputs,
+    onLeft: Boolean,
+    density: Float,
+    onMeasured: (height: Float, top: Float, bottom: Float) -> Unit,
+    onBarCentreShift: (Float) -> Unit,
+) {
+    val shape = RoundedCornerShape(CORNER)
+    var heightPx by remember { mutableFloatStateOf(0f) }
+    Column(
+        Modifier
+            .padding(EDGE_INSET)
+            .onGloballyPositioned {
+                heightPx = it.size.height.toFloat()
+                val b = it.boundsInRoot()
+                onMeasured(heightPx, b.top, b.bottom)
+            }
+            .semantics { isTraversalGroup = true }
+            .testTag("frame.cluster"),
+        horizontalAlignment = if (onLeft) Alignment.Start else Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(PILL_GAP),
+    ) {
+        Column(
+            Modifier
+                .onGloballyPositioned {
+                    val rootHeight = heightPx + 2 * EDGE_INSET.value * density
+                    val centre = EDGE_INSET.value * density + it.positionInParent().y + it.size.height / 2f
+                    onBarCentreShift(centre - rootHeight / 2f)
+                }
+                .background(colors.chrome.copy(alpha = CHROME_OVER_MAP_ALPHA), shape)
+                .border(1.dp, colors.hairline, shape)
+                .keepsTouches(),
+        ) { ClusterRows(state, colors, inputs) }
+        slots.landscapeClusterPill?.let { pill ->
+            Box(Modifier.semantics { isTraversalGroup = true }.testTag("frame.cluster.pill")) { pill(onLeft) }
+        }
+    }
+}
+
+/** Which screen side the cluster is on, from its stored side: in landscape the stored side is "on the island side". */
+internal fun clusterScreenLeft(landscape: Boolean, storedOnLeft: Boolean, islandOnLeft: Boolean?): Boolean =
+    if (landscape && islandOnLeft == false) !storedOnLeft else storedOnLeft
+
+/** The side to store for a cluster on the screen's left ([screenLeft]): the inverse of [clusterScreenLeft]. */
+internal fun clusterStoredSide(landscape: Boolean, screenLeft: Boolean, islandOnLeft: Boolean?): Boolean =
+    if (landscape && islandOnLeft == false) !screenLeft else screenLeft
 
 @Composable
 private fun ClusterButton(tag: String, label: String, icon: FrameIcon, colors: FrameColors, onClick: () -> Unit) {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +74,7 @@ internal fun BoxScope.FrameTabBar(
                         .fillMaxHeight()
                         .selectable(selected = selected, role = Role.Tab) {
                             state.isFullscreen = false
+                            state.isQuickSettingsOpen = false
                             state.tab = tab
                         }
                         .testTag(tab.tag),
@@ -101,10 +103,22 @@ internal fun BoxScope.FrameTabBar(
     }
 }
 
-/** Journal and Tools, empty in this build (the dispatch: "Journal and Tools empty for now"): the page and its title. */
+/**
+ * Journal and Tools: the page and its title; under the title, the Journal's content when step 4 sets it (part 2's
+ * pre-build 1.3), with the safe area's sides and the room above the tab bar as its padding.
+ */
 @Composable
-internal fun FramePage(tab: FrameTab, colors: FrameColors, safeTop: Dp, safeLeft: Dp) {
-    Box(
+internal fun FramePage(
+    tab: FrameTab,
+    colors: FrameColors,
+    safeTop: Dp,
+    safeLeft: Dp,
+    safeRight: Dp = 0.dp,
+    aboveTabBar: Dp = 0.dp,
+    content: (@Composable (PaddingValues) -> Unit)? = null,
+    onContentBottom: (Float) -> Unit = {},
+) {
+    Column(
         Modifier
             .fillMaxSize()
             .background(colors.page)
@@ -114,8 +128,16 @@ internal fun FramePage(tab: FrameTab, colors: FrameColors, safeTop: Dp, safeLeft
     ) {
         BasicText(
             tab.label,
-            Modifier.padding(top = safeTop + 16.dp, start = safeLeft + 16.dp).semantics { heading() },
+            Modifier
+                .padding(top = safeTop + 16.dp, start = safeLeft + 16.dp, bottom = 8.dp)
+                .semantics { heading() }
+                .testTag("frame.page.${tab.name.lowercase()}.title"),
             style = TextStyle(color = colors.onPage, fontSize = 28.sp, fontWeight = FontWeight.Bold),
         )
+        if (content != null) {
+            Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { onContentBottom(it.boundsInRoot().bottom) }) {
+                content(PaddingValues(start = safeLeft, end = safeRight, bottom = aboveTabBar))
+            }
+        }
     }
 }
