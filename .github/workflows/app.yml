@@ -76,6 +76,8 @@ jobs:
   # A1-3a: the pixel check's self-test on synthetic PNGs (every row filter, the verdicts, the refusals). Standard library
   # only, so no setup step; the runner's python3 is printed.
   png-region:
+    # S3 control (b), RECORD -358: skipped under a dispatch, so full.yml must turn red.
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

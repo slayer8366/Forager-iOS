@@ -1,3 +1,4 @@
+// S3 control (b), RECORD -358: an app/src change, with png-region skipped under a dispatch.
 package com.zynergylabs.forager.app
 
 import androidx.compose.ui.window.ComposeUIViewController
