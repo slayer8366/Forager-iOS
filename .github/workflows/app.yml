@@ -395,7 +395,8 @@ jobs:
             com.zynergylabs.forager.app.record.RecordLabelsTest \
             com.zynergylabs.forager.app.record.SharedAbandonedTracksTest \
             com.zynergylabs.forager.app.record.AlertsNotificationAccessTest \
-            com.zynergylabs.forager.app.record.WayBackLayersTest
+            com.zynergylabs.forager.app.record.WayBackLayersTest \
+            com.zynergylabs.forager.app.record.RecordFrameSlotsTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol

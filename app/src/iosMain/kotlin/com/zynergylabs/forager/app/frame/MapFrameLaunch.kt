@@ -1,6 +1,7 @@
 package com.zynergylabs.forager.app.frame
 
 import androidx.compose.ui.window.ComposeUIViewController
+import com.zynergylabs.forager.app.record.installRecordScreen
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSDate
@@ -74,6 +75,8 @@ fun mapFrameSlots(): MapFrameSlots = processSlots
  */
 fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Long): UIViewController {
     val p = frameProcess(arguments, processStartEpochMillis)
+    // J (RECORD -340): the record screen's pill, card and way back, installed once in the process's slots.
+    installRecordScreen(p.state, p.slots)
     return ComposeUIViewController { MapFrame(p.state, p.slots, p.platform, p.probe) }
 }
 

@@ -1,6 +1,5 @@
 package com.zynergylabs.forager.app.record
 
-import androidx.compose.runtime.Composable
 import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.data.ForagerRepositories
 import com.zynergylabs.forager.app.frame.FrameMessage
@@ -11,7 +10,7 @@ import com.zynergylabs.forager.app.frame.MapScreenState
 import com.zynergylabs.forager.app.frame.frameColors
 import com.zynergylabs.forager.app.record.ui.ExitNavigationContent
 import com.zynergylabs.forager.app.record.ui.StopSheetContent
-import com.zynergylabs.forager.app.record.ui.rememberRecordFrameSlots
+import com.zynergylabs.forager.app.record.ui.installRecordSlots
 import com.zynergylabs.forager.app.recording.IosRecording
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -152,12 +151,18 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
     }
 }
 
-/** J's slots for the frame, over the process's controller (RECORD -340). */
-@Composable
-fun recordFrameSlots(frame: MapScreenState): MapFrameSlots {
+/**
+ * J at launch (RECORD -340; the frame's part 2): the process binding made over the frame's holder, and J's parts installed in
+ * the process's slots. A later call (SwiftUI may build the view controller again) installs nothing more.
+ */
+fun installRecordScreen(frame: MapScreenState, slots: MapFrameSlots) {
+    if (installed) return
+    installed = true
     val process = RecordScreenProcess.of(frame)
-    return rememberRecordFrameSlots(process.controller, process.actions, process.probe)
+    installRecordSlots(slots, process.controller, process.actions, process.probe)
 }
+
+private var installed = false
 
 /** The frame's UI-test argument (`MapFrameLaunch.kt`'s probe argument), read here for J's own readout. */
 private const val UI_TEST_ARGUMENT = "frame-ui-test"

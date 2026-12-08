@@ -1,12 +1,11 @@
 package com.zynergylabs.forager.app.record.ui
 
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -29,57 +28,50 @@ private fun screenState(controller: StateFlow<RecordScreenController?>): Pair<Re
     return c to (c?.state ?: NOT_READY).collectAsState()
 }
 
+/** The key of J's section among the map's layer sections (the frame's part 2: several pieces side by side). */
+const val RECORD_MAP_LAYERS_KEY = "record"
+
 /**
- * J's parts in the frame's slots (RECORD -340): the pill in `clusterPill`, the navigation card in `topCard` only while the
- * display is up (so the strip shows no empty card the rest of the time), the way back in `mapLayers`. The three slot
- * lambdas are made once and are in place from the frame's first frame (the map's content is composed with the way back's
- * layers from its start, before the database has opened); each reads [controller] and its state itself, and draws nothing
- * until the controller exists. Taps run in [scope]. [probe], under the UI tests' argument only, carries what the way back's
- * layers were last given, under the card.
+ * Installs J's parts in the frame's process slots, once, at launch (RECORD -340; the frame's part 2: one installer per slot,
+ * map layers in keyed sections): the pill in `clusterPill`, the navigation card in `topCard` (it draws nothing while the
+ * display is not up; the slot is never swapped), the way back under [RECORD_MAP_LAYERS_KEY]. Each reads [controller] and its
+ * state itself and draws nothing until the controller exists. Taps run in [scope]. [probe], under the UI tests' argument
+ * only, carries the points the way back's layers were last given, under the card.
  */
-@Composable
-fun rememberRecordFrameSlots(
+fun installRecordSlots(
+    slots: MapFrameSlots,
     controller: StateFlow<RecordScreenController?>,
     scope: CoroutineScope,
     probe: MutableStateFlow<String>?,
-): MapFrameSlots {
-    val pill: @Composable (Boolean) -> Unit = remember(controller) {
-        { _ ->
-            val (c, state) = screenState(controller)
-            if (c != null) {
-                RecordPill(
-                    state.value, frameColors(), horizontal = false,
-                    onRecord = { scope.launch { c.tapRecord() } },
-                    onReturn = { c.tapReturn() },
-                )
-            }
+) {
+    slots.clusterPill = { _ ->
+        val (c, state) = screenState(controller)
+        if (c != null) {
+            RecordPill(
+                state.value, frameColors(), horizontal = false,
+                onRecord = { scope.launch { c.tapRecord() } },
+                onReturn = { c.tapReturn() },
+            )
         }
     }
-    val card: @Composable () -> Unit = remember(controller) {
-        {
-            val (c, state) = screenState(controller)
-            if (c != null) {
-                Column {
-                    NavigationCard(state.value, frameColors()) { c.tapNavigationExit() }
-                    if (probe != null) {
-                        val text by probe.collectAsState()
-                        BasicText(text, Modifier.testTag(PROBE_TAG), style = TextStyle(color = frameColors().onChromeVariant, fontSize = 10.sp))
-                    }
+    slots.topCard = {
+        val (c, state) = screenState(controller)
+        if (c != null && state.value.navigationShown) {
+            Column {
+                NavigationCard(state.value, frameColors()) { c.tapNavigationExit() }
+                if (probe != null) {
+                    val text by probe.collectAsState()
+                    BasicText(text, Modifier.testTag(PROBE_TAG), style = TextStyle(color = frameColors().onChromeVariant, fontSize = 10.sp))
                 }
             }
         }
     }
-    val layers: @Composable () -> Unit = remember(controller) {
-        {
-            val (_, state) = screenState(controller)
-            WayBackLayers(state.value.wayBack, frameColors().dark) { atReturn, ahead ->
-                probe?.value = "atReturn=$atReturn;ahead=$ahead"
-            }
+    slots.addMapLayers(RECORD_MAP_LAYERS_KEY, 0) {
+        val (_, state) = screenState(controller)
+        WayBackLayers(state.value.wayBack, frameColors().dark) { atReturn, ahead ->
+            probe?.value = "atReturn=$atReturn;ahead=$ahead"
         }
     }
-    val (_, state) = screenState(controller)
-    val navigation = state.value.navigationShown
-    return remember(controller, navigation) { MapFrameSlots(clusterPill = pill, topCard = if (navigation) card else null, mapLayers = layers) }
 }
 
 /** The UI tests' readout of the way back's layers (under `frame-ui-test` only). */
