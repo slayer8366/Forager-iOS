@@ -63,7 +63,7 @@ fun installStep2Screen(state: MapScreenState, slots: MapFrameSlots, alerts: IosA
 
     val eveningClock = SystemEveningClock
     slots.eveningLines = { EveningLines(model, eveningClock) }
-    slots.quickSettings = FrameQuickSettings(
+    slots.addQuickSettings("step2", 0, FrameQuickSettings(
         label = { if (backBySet) QUICK_SETTINGS_LABEL_BACK_BY_SET else QUICK_SETTINGS_LABEL },
         marked = { backBySet },
     ) {
@@ -75,7 +75,7 @@ fun installStep2Screen(state: MapScreenState, slots: MapFrameSlots, alerts: IosA
             onPickTime = { state.sheet.show(FrameSheet { PickTimeSheet(model, this) }) },
             onOpenNotificationSettings = ::openNotificationSettings,
         )
-    }
+    })
 
     // Back by's tap (-321 Q9): the sheet with the title and both answers; the replayed tap of a cold launch included.
     val answers = object : BackByAnswers {

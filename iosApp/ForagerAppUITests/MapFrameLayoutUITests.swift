@@ -133,7 +133,8 @@ final class MapFrameLayoutUITests: XCTestCase {
 
     func testAShortMessageGoesByItself() {
         let app = launchFrame([FrameLaunch.postShort])
-        XCTAssertTrue(element(app, "frame.message").waitForExistence(timeout: 10), "no message bar")
+        // The app posts it five seconds after launch (FrameTestMode.kt).
+        XCTAssertTrue(element(app, "frame.message").waitForExistence(timeout: 20), "no message bar")
         XCTAssertTrue(waitUntil(8) { !element(app, "frame.message").exists }, "a short message was still shown after 8 s")
     }
 
@@ -182,7 +183,8 @@ final class MapFrameLayoutUITests: XCTestCase {
     func testAMessagePostedUnderASheetWaitsUntilItCloses() {
         let app = launchFrame([FrameLaunch.showSheet, FrameLaunch.postShort])
         XCTAssertTrue(element(app, "frame.sheet").waitForExistence(timeout: 10), "no sheet")
-        RunLoop.current.run(until: Date().addingTimeInterval(6))
+        // The message is posted five seconds after launch (FrameTestMode.kt), while the sheet is up; then 6 s more.
+        RunLoop.current.run(until: Date().addingTimeInterval(11))
         XCTAssertFalse(element(app, "frame.message").exists, "the message showed under the sheet")
         tap(app, at: CGPoint(x: app.windows.firstMatch.frame.midX, y: safeRect(app).minY + 80))
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "the scrim did not close the sheet")

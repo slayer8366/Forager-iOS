@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """The full check's verdict (RECORD -349; the review's S1, docs/audits/2026-12-07-ci-trim-ios-review.md).
 
-    full-verdict.py [--once] [--poll SECONDS] <repo> <sha> <run-id>...
+    full-verdict.py [--once] [--poll SECONDS] [--skip-ok <run-id>:<job>[,<job>]]... <repo> <sha> <run-id>...
 
 Waits until every run is done, and exits 0 only if each run is on <sha>, concluded success, and every one of its jobs
 concluded success. A skipped job is a FAIL: under a dispatch or on app no job may be skipped (app-release-device and app-ui
 are skipped only on feature-branch pushes). It fails as soon as any job or run has concluded otherwise, without waiting
-for the rest. With --once it does not wait: a run still going exits 3. Reads the runs with `gh api`; exit 2 on a usage
+for the rest. RECORD -358: --skip-ok lets the named jobs of the named run, and only those, conclude skipped (full.yml
+passes it for brouter's ios-smoke and ios-memory when it dispatched brouter with ios=false); a named job concluding
+anything else than success or skipped still fails, and a run's skipped job not named fails as before. With --once it
+does not wait: a run still going exits 3. Reads the runs with `gh api`; exit 2 on a usage
 error. Standard library only.
 """
 import json
@@ -43,8 +46,8 @@ def split(text):
     return docs
 
 
-def check(repo, sha, run_id):
-    """('fail', why) | ('going', what) | ('ok', what)."""
+def check(repo, sha, run_id, skip_ok=()):
+    """('fail', why) | ('going', what) | ('ok', what). skip_ok: job names of this run that may conclude skipped."""
     run = json.loads(api(f"repos/{repo}/actions/runs/{run_id}"))
     name = run.get("name", "?")
     if run["head_sha"] != sha:
@@ -52,6 +55,8 @@ def check(repo, sha, run_id):
     jobs = jobs_of(repo, run_id)
     for job in jobs:
         if job["status"] == "completed" and job["conclusion"] != "success":
+            if job["conclusion"] == "skipped" and job["name"] in skip_ok:
+                continue
             return "fail", f"{name} run {run_id}: job {job['name']} concluded {job['conclusion']}"
     if run["status"] != "completed":
         done = sum(1 for j in jobs if j["status"] == "completed")
@@ -60,25 +65,37 @@ def check(repo, sha, run_id):
         return "fail", f"{name} run {run_id} concluded {run['conclusion']}"
     if not jobs:
         return "fail", f"{name} run {run_id} has no jobs"
-    return "ok", f"{name} run {run_id} on {sha}: success, every job success ({', '.join(j['name'] for j in jobs)})"
+    skipped = [j["name"] for j in jobs if j["conclusion"] == "skipped"]
+    ran = [j["name"] for j in jobs if j["conclusion"] == "success"]
+    note = f"; skipped as allowed (--skip-ok): {', '.join(skipped)}" if skipped else ""
+    return "ok", f"{name} run {run_id} on {sha}: success, every job success ({', '.join(ran)}){note}"
 
 
 def main(argv):
-    once, poll = False, 60
+    once, poll, skip_ok = False, 60, {}
     while argv and argv[0].startswith("--"):
         if argv[0] == "--once":
             once, argv = True, argv[1:]
         elif argv[0] == "--poll" and len(argv) > 1:
             poll, argv = int(argv[1]), argv[2:]
+        elif argv[0] == "--skip-ok" and len(argv) > 1 and ":" in argv[1]:
+            rid, names = argv[1].split(":", 1)
+            skip_ok.setdefault(rid, set()).update(n for n in names.split(",") if n)
+            argv = argv[2:]
         else:
             break
     if len(argv) < 3:
         print(__doc__.strip().splitlines()[2].strip())
         return 2
     repo, sha, ids = argv[0], argv[1], argv[2:]
+    for rid, names in skip_ok.items():
+        if rid not in ids:
+            print(f"FAIL: --skip-ok names run {rid}, which is not one of the runs given")
+            return 1
+        print(f"Allowed to conclude skipped (RECORD -358): run {rid}'s {', '.join(sorted(names))}")
     last = {}
     while True:
-        results = {i: check(repo, sha, i) for i in ids}
+        results = {i: check(repo, sha, i, skip_ok.get(i, ())) for i in ids}
         for i, (state, what) in results.items():
             if last.get(i) != (state, what):
                 print(("FAIL: " if state == "fail" else "OK: " if state == "ok" else "waiting: ") + what, flush=True)

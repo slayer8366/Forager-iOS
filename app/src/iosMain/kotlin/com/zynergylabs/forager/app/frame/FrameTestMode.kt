@@ -55,7 +55,14 @@ internal fun frameTestMode(arguments: List<String>, state: MapScreenState, slots
     if (SHOW_TALL_SHEET_ARGUMENT in arguments) {
         state.sheet.show(FrameSheet(onDismissed = { sheetDismissals++ }, heights = FrameSheetHeights.HALF_AND_FULL) { BasicText("UI test: a tall sheet") })
     }
-    if (POST_SHORT_ARGUMENT in arguments) state.messages.post(FrameMessage("UI test: a short message"))
+    // Five seconds after launch, not at it: on a slow runner the app's first frames can take longer than a short message's
+    // four seconds, and the full check's app-ui (47970072403) found no bar (the message had come and gone).
+    if (POST_SHORT_ARGUMENT in arguments) {
+        MainScope().launch {
+            delay(5_000)
+            state.messages.post(FrameMessage("UI test: a short message"))
+        }
+    }
     if (TEST_SLOTS_ARGUMENT in arguments) {
         slots.eveningLines = { BasicText("UI test: an evening line", Modifier.testTag("frame.test.evening")) }
         slots.quickSettings = FrameQuickSettings {

@@ -107,6 +107,7 @@ class MapScreenState(
 internal class FrameLayoutReadout {
     var sheetTopPx by mutableStateOf(-1f)
     var quickSettingsWidthPx by mutableStateOf(-1f)
+    var quickSettingsHitWidthPx by mutableStateOf(-1f)
     var quickSettingsHeightPx by mutableStateOf(-1f)
     var quickSettingsBottomPx by mutableStateOf(-1f)
     var quickSettingsRightPx by mutableStateOf(-1f)
