@@ -14,8 +14,11 @@
 # Step 2 (RECORD -326): Forager pre-main 5ab4ed49f, the merge of shared-sundown-backby (PR #532, Forager RECORD -2304): the
 # sundown and Back-by watches and the eleven files beside them added to shared/, tree e0cb1086; the schemas, fixture and
 # replay folders unchanged (c16a3d47, a12bf027, 412378c1).
+# MGRS (RECORD -342): Forager pre-main 959cb67b3, the merge of shared-mgrs (PR #533, Forager RECORD -2312): MgrsConverter and
+# MgrsCoordinate moved into shared/ and MgrsGrid added, tree 236cfc2a; the schemas, fixture and replay folders unchanged
+# (c16a3d47, a12bf027, 412378c1); the MGRS golden vectors pinned beside them (forager-mgrs.pin, tree 2f213903).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=5ab4ed49f298ddb684fe87cf3bd7214410aa3bf9
+commit=959cb67b3dad26dfbab87428d96d4e7dceb09c22
 path=shared
-tree=e0cb10862d02c7c4a400659ebe3360df8557671e
+tree=236cfc2abf3ac36dfac0ec1ccff9cbea5da8f4ee
