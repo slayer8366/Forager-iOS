@@ -112,3 +112,46 @@ button inside it; portrait unchanged. A plant: the strip in the island's corner.
 
 The Dynamic Island's side on a real phone in each landscape (the simulator reports it; part 2's test reads it); glare and a
 thumb on the 36 pt button in the corner.
+
+## 6. The owner's rulings and the planner's calls (2026-12-08), before code
+
+**The owner, verbatim choices:** Q1 the tab bar in landscape: **"Side rail, as Android"** (rejected: "Keep the tab bar at the
+bottom"). Q4, Q5, Q8 in landscape: **"All three, as Android"** (one readout line "heading · altitude · coordinates", labels
+dropping before values; the crossed-out compass icon; the lighter pill shade). Q6 the navigation card in landscape: **"Bottom of
+the strip's column, as Android"** (rejected: "Inside the strip, as iPhone portrait"). Portrait's readouts: **"One line in
+portrait too, as Android"** (rejected: "Leave portrait as built for now").
+
+**The planner's technical calls (not the owner's rulings):** Q2 the island-side top corner stays map. Q3 the L's top limit there
+is the safe area's top plus the frame's usual margin. Q7 no cap beyond Android's rule (as wide as the readouts need whole), but
+never wider than the space between the safe-area edges less the L's column and its gap. The rail on the side away from the
+Dynamic Island.
+
+**A correction to section 1, found while reading the rail [read, `ui/adaptive/PortEdge.kt:35` to `:46`, RECORD -956 on
+Android].** Section 1 described the rail on the charging-port side and the strip away from the camera. That is Android's older
+rule. Since -956 (the owner there: "There should be nothing fixed between the two landscape modes. One should look exactly line
+the other") Android's main window puts its rail on the screen's **right** and its search bar on the **left** in both landscape
+rotations (`mainWindowRailEdgeFor`, `mainWindowSearchEdgeFor`), whatever side the camera is on; the L's default "punch-hole"
+side is that same left. So "as Android" today means the rail and the strip on the right, the L starting on the left, in both
+landscapes; the planner's "away from the island" call came from this report's error. Sent to the planner; the side is one
+function in the build, set by the planner's call until the answer comes.
+
+**The rail, read [read, `AvailabilityNavigationUi.kt:236` to `:345`]:** a Material navigation rail (80 dp) running the window's
+height on its side; at 0.8 over the map, opaque beside other tabs; its two inner corners rounded and outlined (RECORD -952,
+-966, -990); its surface under the cut-out to the screen's edge, its items clear of it (2026-10-18-01); the items spread evenly
+over its height (RECORD -976); top to bottom, the bottom bar's left-to-right order read from the bottom up (RECORD -1312:
+"List is on the left/bottom always"), so here Tools, Journal, Maps; the same labels, icons, colours and selection as the bar.
+On the Maps tab in fullscreen it slides away with the bar. The message bar takes the controls padding (the cut-out and the
+rail) and sits above the bottom inset (`ScaffoldSnackbarHost.kt:81`). Android's sheets are Material modal sheets over the
+whole window, rail included, at most 640 dp wide, centred: the sheet host here does the same in landscape.
+
+**The readout rule mirrored:** Android's `readoutsFitBeside` (`CompassStripMeasurement.kt:91`) as a pure function in
+commonMain, with Android's `ReadoutsFitBesideTest` (its six cases) copied into the iOS tests. The altitude readout: Android's
+"Alt unavailable" until the app has a live height (the iOS frame has none; a seam, `MapScreenState.altitudeMeters`, takes one
+when it comes); "Alt" its label when there is a value.
+
+**The navigation card in landscape:** J's `topCard` slot, unchanged in contract: in landscape the frame draws it at the bottom
+of the strip's column, at the strip's width, above the bottom inset; in portrait inside the strip as now.
+
+**Planned controls (predictions written before they run):** the rail on the island's side (predicted red: the rail-side
+test only); the readout rule dropping the coordinates (predicted red: the mirrored Kotlin tests); the message bar not padded
+for the rail (predicted red: the landscape message test only).
