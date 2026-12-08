@@ -10138,3 +10138,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Found (`ci-trim` 4177227):** the jobs take `runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}` (the variable unset), and a new `tools/ios-sim-check.sh` fails unless the pinned Xcode and an iOS 26.2 runtime are present. Read from the Kotlin Gradle plugin 2.4.21: with no device set, the simulator tests take the first device of the first iOS section of `simctl list`, which is iOS 18.5 on macos-15 (26.2 on macos-26) — a silent change of what "ran on the simulator" means.
 **The planner's ruling:** keep the tests on iOS 26.2 by setting the test device explicitly in the build (the coder's option (a)), with the `--gradle-default` check kept loud; accepting iOS 18.5 would change the gates and is not taken.
 **Notes:** Written by the planner session by hand. Next free ID -357.
+
+---
+
+**Kind:** outcome
+**ID:** 2026-10-28-357
+**Timestamp:** 2026-12-08T02:19:34Z
+**Continues:** 2026-10-28-349, 2026-10-28-353, 2026-10-28-355, 2026-10-28-356
+**Title:** The CI trim merged into `app` after one clean full check on macOS 15
+**Done since -349:** 6e2138c (`full.yml` waits and gives the verdict via `tools/full-verdict.py`; the "did the push start it" query scoped to `app` and replacing cancelled runs; concurrency markers read every commit of a push; controls for a failed and a skipped job); 4177227 (every macOS job on `${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}`; `tools/ios-sim-check.sh` requires the pinned Xcode and an iOS 26.2 runtime); 96d2176 (the simulator tests pinned to the image's iPhone 17 Pro on iOS 26.2 via `IOS_TEST_SIMULATOR`, per -356; an after-test line records the device).
+**Verified by the planner:** `full` 47931203812 on 96d2176 concluded success, so every job of app 47931231188, shared 47931235355 and brouter 47931239820 concluded success on macOS 15, and `app` had not moved (b347bb1). The comparison with the last green macOS 26 runs is owed in the report's part 5.
+**The merge:** 24b866d on `app`. From now: no app.yml branch-list edits and no brouter.yml touch lines; a piece's final check is `gh workflow run full.yml --ref <branch>` on its head with `app` merged in, merged only when green.
+**Notes:** Written by the planner session by hand. Next free ID -358.
