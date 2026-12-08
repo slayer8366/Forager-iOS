@@ -5,6 +5,8 @@ import com.zynergylabs.forager.app.frame.FrameMessageDuration
 import com.zynergylabs.forager.app.frame.FrameMessages
 import com.zynergylabs.forager.app.frame.FrameShare
 import com.zynergylabs.forager.app.frame.FrameShareResult
+import com.zynergylabs.forager.app.frame.FrameMessage
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -34,6 +36,8 @@ class JournalStateTest {
 
     private class Rig(scope: TestScope, var stored: List<Track>) {
         val messages = FrameMessages()
+        /** When set, the next read waits for it (a read that started before a delete's write, S9). */
+        var slowRead: CompletableDeferred<List<Track>>? = null
         val deleted = mutableListOf<String>()
         var deleteFails = false
         val renamed = mutableListOf<Pair<String, String?>>()
@@ -43,7 +47,7 @@ class JournalStateTest {
         var file: GpxFile = GpxFile.Written("/tmp/t.gpx", fullRecordMissing = false)
         var shareResult = FrameShareResult.CANCELLED
         val state = JournalState(
-            source = JournalTrackSource { Result.success(stored) },
+            source = JournalTrackSource { Result.success(slowRead?.let { slowRead = null; it.await() } ?: stored) },
             actions = JournalActions(
                 delete = TrackDelete { id ->
                     if (deleteFails) Result.failure(IllegalStateException("test")) else {
@@ -231,6 +235,66 @@ class JournalStateTest {
         advanceUntilIdle()
         assertEquals(listOf("write", "share:no bar", "remove:/tmp/t.gpx"), rig.events)
         assertEquals("Couldn't open sharing. Try again.", rig.messages.current?.message?.text)
+    }
+
+    // The review's S5: a delete asked while another bar shows (an error kept until dismissed) does not hide its row until its
+    // own "Track deleted" with Undo is the bar shown; its time and its write wait for that too.
+    @Test
+    fun aDeleteBehindAnotherBarKeepsItsRowUntilItsOwnBarShows() = runTest {
+        val rig = Rig(this, listOf(track("a", 1), track("b", 2)))
+        rig.state.load(); advanceUntilIdle()
+        val error = rig.messages.post(FrameMessage("an error", withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
+        rig.state.delete("a")
+        assertEquals("an error", rig.messages.current?.message?.text)
+        assertEquals(listOf("b", "a"), rig.state.shown?.map { it.id }, "the row left with no Undo to be seen")
+        error.dismiss()
+        assertEquals("Track deleted", rig.messages.current?.message?.text)
+        assertEquals(listOf("b"), rig.state.shown?.map { it.id }, "the row stayed once its Undo bar showed")
+        advanceUntilIdle()
+        assertTrue(rig.deleted.isEmpty())
+        rig.messages.performAction()
+        advanceUntilIdle()
+        assertEquals(listOf("b", "a"), rig.state.shown?.map { it.id })
+        assertTrue(rig.deleted.isEmpty())
+    }
+
+    @Test
+    fun aSecondDeleteWhileTheFirstWaitsBehindAnotherBarWritesNeither() = runTest {
+        val rig = Rig(this, listOf(track("a", 1), track("b", 2), track("c", 3)))
+        rig.state.load(); advanceUntilIdle()
+        val error = rig.messages.post(FrameMessage("an error", withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
+        rig.state.delete("a")
+        rig.state.delete("b")
+        advanceUntilIdle()
+        assertTrue(rig.deleted.isEmpty(), "a delete was written before its Undo was ever shown")
+        assertEquals(listOf("c", "b", "a"), rig.state.shown?.map { it.id })
+        error.dismiss()
+        assertEquals(listOf("c", "b"), rig.state.shown?.map { it.id }, "a's bar shows first, a alone hidden")
+        rig.messages.current?.let { rig.messages.expire(it) }
+        advanceUntilIdle()
+        assertEquals(listOf("a"), rig.deleted)
+        assertEquals("Track deleted", rig.messages.current?.message?.text)
+        assertEquals(listOf("c"), rig.state.shown?.map { it.id }, "b's bar shows next, b hidden")
+    }
+
+    // The review's S9: a read that began before a delete was written must not bring the deleted track back.
+    @Test
+    fun aReadThatStartedBeforeADeleteWasWrittenDoesNotBringTheTrackBack() = runTest {
+        val rig = Rig(this, listOf(track("a", 1), track("b", 2)))
+        rig.state.load(); advanceUntilIdle()
+        val before = rig.stored
+        val slow = CompletableDeferred<List<Track>>()
+        rig.slowRead = slow
+        rig.state.load()
+        advanceUntilIdle()
+        rig.state.delete("a")
+        rig.messages.current?.let { rig.messages.expire(it) }
+        advanceUntilIdle()
+        assertEquals(listOf("a"), rig.deleted)
+        slow.complete(before)
+        advanceUntilIdle()
+        assertEquals(listOf("b"), rig.state.shown?.map { it.id }, "the stale read put the deleted track back")
+        assertEquals(listOf("b"), rig.state.tracks?.map { it.id })
     }
 
     @Test
