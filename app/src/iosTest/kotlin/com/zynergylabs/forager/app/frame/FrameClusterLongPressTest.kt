@@ -82,10 +82,16 @@ class FrameClusterLongPressTest {
             down(center)
         }
         mainClock.advanceTimeBy(holdMillis, ignoreFrameDuration = true)
-        onNodeWithTag("frame.cluster.minimise").performTouchInput {
-            repeat(6) { moveBy(Offset(0f, stepPx)) }
-            up()
+        // One move a frame, as a finger's touches come (RECORD -352): with all six moves in one injection and no frame
+        // between them, the handle cannot follow the finger, and the cluster stopped at 30 dp, three moves in, the first
+        // past the 48 dp handle's half height (runs 47899274963, 47912020938, 47975675793; densities 1.0 and 1.0). The
+        // offset after each move is printed, so a run shows which moves the drag took.
+        repeat(6) { i ->
+            onNodeWithTag("frame.cluster.minimise", useUnmergedTree = true).performTouchInput { moveBy(Offset(0f, stepPx)) }
+            mainClock.advanceTimeByFrame()
+            println("CLUSTER hold $holdMillis ms, move ${i + 1}: offset ${state.cluster.placement(landscape = false).offsetDp} dp")
         }
+        onNodeWithTag("frame.cluster.minimise", useUnmergedTree = true).performTouchInput { up() }
         mainClock.autoAdvance = true
         waitForIdle()
         val after = state.cluster.placement(landscape = false)
