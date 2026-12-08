@@ -574,3 +574,19 @@ while using about five macOS jobs. (b) (a skipped png-region turns the verdict r
 47820168230 (RECORD -349) and is covered by `full-verdict-test.py`; started alone, it would also leave its dispatched macOS
 runs going after the red. Both are left for the planner: run (a) and (b) on branches cut from `app` once this branch is
 merged, where an `app/src/`-only change gives "skip".
+
+### 6.6 S3, end to end after the merge: predictions (written before either run)
+
+`ci-trim-2` is merged (`app` at `94ca14f`, RECORD -361; the owner: "Merge, then run the skip controls (Recommended)"). Two
+throwaway branches from `94ca14f`, each `full.yml` dispatched by hand; (b) only once (a) has its macOS jobs.
+- **(a) `ci-trim-skip-control`:** one comment in `app/src/iosMain/kotlin/com/zynergylabs/forager/app/MainViewController.kt`.
+  Its push starts app.yml only (app.yml's `paths`; brouter.yml ignores `app/src/**`; shared.yml's paths name only
+  `app/src/iosDatabase/**`). Predicted for `full`: the app push run, if still queued or running, cancelled and replaced by a
+  dispatch; shared.yml dispatched; `brouter-ios` "skip: every one of the 1 changed files is on origin/app's brouter.yml ignore
+  list"; brouter.yml dispatched with `ios=false`; the verdict allows exactly `<brouter run>:ios-smoke,ios-memory`; green, with
+  app's six jobs, shared's two, and brouter's jvm and jvm-production `success`, and ios-smoke and ios-memory `skipped`.
+- **(b) `ci-trim-stray-control`:** the same comment, and app.yml's png-region given `if: github.event_name == 'push'` (so it
+  is skipped under a dispatch). Its push starts app.yml and shared.yml (app.yml is in shared.yml's `paths`); brouter.yml
+  ignores both files. Predicted for `full`: the app push run cancelled and replaced, the shared push run reused, brouter
+  dispatched with `ios=false` and the same allowance; red, first FAIL "app run <id>: job png-region concluded skipped".
+  Then (b)'s still-running runs, and only those, are cancelled by hand.
