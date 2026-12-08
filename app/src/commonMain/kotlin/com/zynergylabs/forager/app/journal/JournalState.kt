@@ -31,7 +31,8 @@ enum class JournalPart { TRACKS, OFFLINE_MAPS }
  *   time; the delete is written when the bar ends any other way ([FrameMessage.onEnded], RECORD -346). A second delete
  *   ends the first's bar, which writes the first. A failed write brings the row back with "Couldn't delete track." above
  *   the list. Never for a track still recording.
- * - **Rename** (-339; Forager -2309): the prompt, then the trimmed name or none; a failed write shows "Couldn't rename track.".
+ * - **Rename** (-339; Forager -2309): the prompt, then the typed text to Forager's shared `RenameTrackUseCase` (trimmed; blank is
+ *   no name); a failed write asks again with the typed text kept and "Couldn't rename track." in the prompt (2026-12-08).
  * - **Share** (-338 Q8, Q9): the file written; the partial-file line in the bar before the share sheet; the file removed
  *   whatever the sheet reports; a file that could not be written, or a sheet that could not open, says so in the bar.
  */
@@ -73,7 +74,7 @@ class JournalState(
     /** Bumped by every read and every written change, so a read that began before a write cannot undo it (the review's S9). */
     private var generation = 0
 
-    /** The line above the list after a failed delete or rename. */
+    /** The line above the list after a failed delete (a failed rename says so in its prompt). */
     var errorMessage: String? by mutableStateOf(null)
         private set
 
@@ -155,19 +156,20 @@ class JournalState(
         val writer = actions.rename ?: return
         val ask = prompt ?: return
         val track = track(trackId) ?: return
-        ask.ask(track.name, texts.dateTime(track.startedAtEpochMillis)) { typed ->
+        val placeholder = texts.dateTime(track.startedAtEpochMillis)
+        // The owner, 2026-12-08: "Keep the prompt open, error inside (Recommended)". Apple's alert closes on Save, so a failed
+        // write asks again at once, the typed text kept and "Couldn't rename track." as the alert's message.
+        fun attempt(typed: String) {
             scope.launch {
-                writer.rename(trackId, renamedTo(typed))
-                    .onSuccess {
-                        errorMessage = null
-                        load()
-                    }
+                writer.rename(trackId, typed)
+                    .onSuccess { load() }
                     .onFailure { error ->
                         log("Couldn't rename track '$trackId': $error")
-                        errorMessage = RENAME_FAILED
+                        ask.ask(typed, placeholder, RENAME_FAILED, ::attempt)
                     }
             }
         }
+        ask.ask(track.name.orEmpty(), placeholder, null, ::attempt)
     }
 
     fun share(trackId: String) {

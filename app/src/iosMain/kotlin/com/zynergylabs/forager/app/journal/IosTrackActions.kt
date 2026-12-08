@@ -9,6 +9,7 @@ import com.zynergylabs.forager.app.domain.DeleteTrackUseCase
 import com.zynergylabs.forager.app.domain.GpxEncoder
 import com.zynergylabs.forager.app.domain.NETWORK_FIX_EXCLUSION_RULES
 import com.zynergylabs.forager.app.domain.NoSeaLevelConverter
+import com.zynergylabs.forager.app.domain.RenameTrackUseCase
 import com.zynergylabs.forager.app.domain.gpxExportFileName
 import com.zynergylabs.forager.app.domain.gpxHeightsAboveSeaLevel
 import com.zynergylabs.forager.app.domain.model.GpxDocument
@@ -46,6 +47,9 @@ fun sharedTrackDelete(holder: ForagerDatabaseHolder) = TrackDelete { id ->
         RoomKeptTrackPathRepository(repositories.database.cartographyEntryDao()),
     )(id)
 }
+
+/** Rename through Forager's shared rule (`RenameTrackUseCase`, c38f2f5e2): the typed text trimmed, a blank one saved as no name. */
+fun sharedTrackRename(holder: ForagerDatabaseHolder) = TrackRename { id, typed -> RenameTrackUseCase(holder.repositories().tracks)(id, typed) }
 
 /**
  * The GPX file through Forager's shared writer (RECORD -348: "Shared writer + own printer", "No heights for now"; Forager

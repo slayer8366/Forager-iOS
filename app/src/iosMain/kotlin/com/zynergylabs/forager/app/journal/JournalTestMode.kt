@@ -5,7 +5,6 @@ package com.zynergylabs.forager.app.journal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.room3.useWriterConnection
 import com.zynergylabs.forager.app.data.ForagerDatabaseHolder
 import com.zynergylabs.forager.app.domain.model.Track
 import com.zynergylabs.forager.app.domain.model.TrackPoint
@@ -25,7 +24,7 @@ import platform.Foundation.NSTemporaryDirectory
  * - the process's abandoned-track sweep over it (the seeded track left open before this launch is ended by it);
  * - the app's own delete and GPX writer (the shared ones, Forager -2317); `journal-partial` makes the full record's read fail,
  *   so the file is partial; `journal-unwritable` makes the file fail to be written;
- * - a stand-in for rename, which waits on Forager's rows/rename merge (RECORD -348, Q-J9): one SQL update.
+ * - the app's own rename (the shared `RenameTrackUseCase`); `journal-rename-fails` makes every rename fail.
  * None of these is reachable without the argument.
  */
 internal fun journalTestState(arguments: List<String>, frame: MapScreenState, texts: JournalTexts, scope: CoroutineScope): JournalState {
@@ -46,16 +45,10 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
     }
     val actions = JournalActions(
         delete = sharedTrackDelete(holder),
-        rename = TrackRename { id, name ->
-            runCatching<Unit> {
-                holder.repositories().database.useWriterConnection { connection ->
-                    connection.usePrepared("UPDATE tracks SET name = ? WHERE id = ?") { statement ->
-                        if (name == null) statement.bindNull(1) else statement.bindText(1, name)
-                        statement.bindText(2, id)
-                        statement.step()
-                    }
-                }
-            }
+        rename = if ("journal-rename-fails" in arguments) {
+            TrackRename { _, _ -> Result.failure(IllegalStateException("UI test: a rename that cannot be written")) }
+        } else {
+            sharedTrackRename(holder)
         },
         gpx = if ("journal-unwritable" in arguments) {
             GpxFileWriter { GpxFile.NotWritten(IllegalStateException("UI test: an unwritable file")) }

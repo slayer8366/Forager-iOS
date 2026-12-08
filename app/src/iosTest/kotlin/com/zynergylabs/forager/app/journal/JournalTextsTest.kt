@@ -137,12 +137,4 @@ class JournalTextsTest {
         assertEquals(DistanceUnit.KILOMETERS, IosJournalTexts(locale = { NSLocale(localeIdentifier = "fr_FR") }).unit)
         assertEquals(',', IosJournalTexts(locale = { NSLocale(localeIdentifier = "fr_FR") }).decimalSeparator)
     }
-
-    @Test
-    fun aRenamedNameIsTrimmedAndABlankOneIsNoName() {
-        assertEquals("Ridge loop", renamedTo("  Ridge loop "))
-        assertNull(renamedTo("   "))
-        assertNull(renamedTo(""))
-        assertNull(renamedTo(null))
-    }
 }
