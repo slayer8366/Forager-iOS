@@ -386,6 +386,10 @@ jobs:
             com.zynergylabs.forager.app.frame.ClusterPlacementStoreTest \
             com.zynergylabs.forager.app.frame.FrameProcessTest \
             com.zynergylabs.forager.app.frame.FrameSheetSemanticsTest \
+            com.zynergylabs.forager.app.frame.FrameSheetRestTest \
+            com.zynergylabs.forager.app.frame.FrameShareTest \
+            com.zynergylabs.forager.app.frame.ClusterSideTest \
+            com.zynergylabs.forager.app.frame.MapFrameSlotsTest \
             com.zynergylabs.forager.app.record.RecordScreenControllerTest \
             com.zynergylabs.forager.app.record.RecordPermissionFlowTest \
             com.zynergylabs.forager.app.record.RecordLabelsTest \
@@ -620,6 +624,36 @@ jobs:
           echo "Recorded: the Release device executable, in bytes: $(stat -f%z "$BIN")"
           [ "$fail" = 0 ] && echo "OK: the Release device app carries the manifest, declares every required-reason category its executable references, calls no disk-space API, passes the network tripwire, and runs iOS's SQLite only"
           exit "$fail"
+      # The review's S2 (frame part 2): a Release build ignores the UI tests' argument. The same Release configuration built for
+      # the simulator (the device build cannot run here) and launched with frame-ui-test and frame-test-slots: its launch line
+      # must say the argument was ignored, and must not say the probe is on.
+      - name: Build the app for the simulator, Release, unsigned
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/xcode-release-sim \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build/release-scan/xcodebuild-release-sim.log | tail -5
+          grep -qE '^> Task :app:linkReleaseFrameworkIosSimulatorArm64$' build/release-scan/xcodebuild-release-sim.log || { echo "FAIL: no Release simulator framework link in the log"; exit 1; }
+      - name: A Release build ignores the UI tests' launch argument (frame part 2, the review's S2, gating)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          APP=build/xcode-release-sim/Build/Products/Release-iphonesimulator/ForagerApp.app
+          ID=com.zynergylabs.forager.ios.dev
+          OUT="$PWD/build/release-scan/release-test-arg-stdout.txt"
+          UDID=$(xcrun simctl create release-sim "iPhone 17" com.apple.CoreSimulator.SimRuntime.iOS-26-2)
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$OUT.err" "$UDID" "$ID" frame-ui-test frame-test-slots
+          for i in $(seq 1 120); do grep -q '^FRAME: launched' "$OUT" 2>/dev/null && break; sleep 1; done
+          grep '^FRAME: launched' "$OUT" || true
+          fail=0
+          grep -q '^FRAME: launched (a Release build: the UI test argument ignored)$' "$OUT" || { echo "FAIL: the Release launch did not say it ignored frame-ui-test"; fail=1; }
+          if grep -q '^FRAME: launched with the UI test probe' "$OUT"; then echo "FAIL: the Release build turned the UI test probe on"; fail=1; fi
+          xcrun simctl shutdown "$UDID" || true
+          [ "$fail" = 0 ] && echo "OK: the Release build ignored frame-ui-test (and frame-test-slots with it)"
+          exit "$fail"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -797,7 +831,8 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           echo "launch at $(date -u +%H:%M:%S)"
           start=$(date +%s)
-          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" | tee build/a1-3/launch.txt
+          # RECORD -340, -341: the frame is the default launch; A1's screen is launched with the argument a1.
+          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" a1 | tee build/a1-3/launch.txt
           PID=$(sed -nE "s/^$ID: ([0-9]+)$/\1/p" build/a1-3/launch.txt)
           echo "pid=$PID"
           echo "APP_PID=$PID" >> "$GITHUB_ENV"
@@ -833,6 +868,30 @@ jobs:
           if [ "${n:-0}" -ge 1 ]; then echo "OK: $n 'installAtLaunch called again' line(s) in the launch's stdout"; exit 0; fi
           echo "FAIL: no 'IosAlerts: installAtLaunch called again' line in $OUT: one of the two launch calls did not run"
           exit 1
+      # RECORD -340, -341 (part 2's pre-build section 3): a launch with no argument shows the frame: it prints its launch line,
+      # and its screenshot fails A1's colour check (the control's own form: exit 1 exactly), so A1's screen is not what shows.
+      - name: A launch with no argument shows the frame, not A1's screen (RECORD -341, gating)
+        if: ${{ !cancelled() && env.UDID != '' }}
+        timeout-minutes: 5
+        run: |
+          ID=com.zynergylabs.forager.ios.dev
+          OUT="$PWD/build/a1-3/default-stdout.txt"
+          ERR="$PWD/build/a1-3/default-stderr.txt"
+          xcrun simctl launch --terminate-running-process --stdout="$OUT" --stderr="$ERR" "$UDID" "$ID" | tee build/a1-3/default-launch.txt
+          found=0
+          for i in $(seq 1 120); do
+            if grep -q '^FRAME: launched' "$OUT" 2>/dev/null; then found=1; break; fi
+            sleep 1
+          done
+          sleep 5
+          xcrun simctl io "$UDID" screenshot --type=png build/a1-3/default.png
+          rc=0
+          python3 -I tools/png-region.py build/a1-3/default.png --colour E0218A --tolerance 8 --threshold 0.98 || rc=$?
+          fail=0
+          if [ "$found" = 1 ]; then echo "OK: the no-argument launch printed 'FRAME: launched'"; else echo "FAIL: no 'FRAME: launched' line within 120 s of a no-argument launch"; fail=1; fi
+          if [ "$rc" = 1 ]; then echo "OK: the no-argument launch's screenshot fails A1's colour check (exit 1)"; else echo "FAIL: A1's colour check on the no-argument launch's screenshot exited $rc, expected 1"; fail=1; fi
+          echo "--- stdout"; head -20 "$OUT" 2>/dev/null || true
+          exit "$fail"
       # A2-1 (RECORD -225; docs/audits/2026-11-19-app-phase-a2/a2-1.md), after A1's gates so those run first and unchanged.
       # The app's own code must define _mln_c_version: the framework is static, so it reaches the app only through the
       # call in MapEngineLink.kt. In a Debug build Xcode may put the code in ForagerApp.debug.dylib; both files are read.
@@ -1386,6 +1445,7 @@ jobs:
   # granted to the app before the run so the tests can inject fixes (XCUIDevice.location); the screenshots, light and dark,
   # are exported from the result bundle. Its own job, so the gates above are untouched. Simulator-checked only.
   # Light and dark are two passes (RECORD -319's head): see their steps.
+  # Part 2 (RECORD -341) adds the seams', the landscape L's and the default launch's UI tests to the gate below.
   app-ui:
     # RECORD -347 (the owner: "Yes, final check only"): not on a feature-branch push; on a manual dispatch, full.yml's
     # merge-time run and every push to app. Its steps are unchanged.
@@ -1508,6 +1568,16 @@ jobs:
             MapFrameClusterUITests/testResetToNorthTurnsTheMapBackToNorth \
             MapFramePositionUITests/testTheDotFollowsAnInjectedLocation \
             MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome \
+            MapFrameSeamsUITests/testTheThreeDotButtonIs36PointsInTheStripAndOpensItsPanelAtEveryPoint \
+            MapFrameSeamsUITests/testAnEveningLineSitsUnderThePositionInTheStrip \
+            MapFrameSeamsUITests/testTheJournalsContentSitsUnderItsTitleAndAboveTheTabBar \
+            MapFrameSeamsUITests/testTheTwoHeightSheetOpensAtHalfGoesToFullAndBackAndCloses \
+            MapFrameSeamsUITests/testTheShareSheetIsShownForAFileAndItsCancelIsReported \
+            MapFrameLandscapeUITests/testTheLShapeBarAboveThePillItsOuterEndFlush \
+            MapFrameLandscapeUITests/testTheLStartsOnTheIslandSideInBothLandscapes \
+            MapFrameLandscapeUITests/testALandscapeDragIsKeptAcrossARelaunchAndApartFromPortrait \
+            MapFrameLandscapeUITests/testTheMapTakesADragBesideTheBarAboveReturn \
+            MapFrameLayoutUITests/testALaunchWithNoFrameArgumentShowsTheFrame \
             RecordScreenUITests/testRecordStartsAndTheStopSheetStopsOrKeeps \
             RecordScreenUITests/testDuringAReturnTheLitReturnAndTheXAskBeforeExiting \
             RecordScreenUITests/testTheWayBackLineAndTheDistanceAreDrawn \

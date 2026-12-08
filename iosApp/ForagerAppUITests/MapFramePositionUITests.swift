@@ -44,8 +44,10 @@ final class MapFramePositionUITests: XCTestCase {
             let p = dotPoint(app)
             return abs(p.x - centre.x) < 3 && abs(p.y - centre.y) < 3 && probe(app)["follow"] == "1"
         }, "following, the dot is not at the screen's centre (probe: \(probe(app)))")
-        XCTAssertGreaterThan(whitePixels(in: XCUIScreen.main.screenshot(), around: dotPoint(app), halfSide: 14), 20,
-                             "no dot drawn where the probe puts it")
+        // The map draws the dot a moment after the probe has it; on the macOS 15 runners that moment was longer than one
+        // screenshot's wait (full check app 48014720360), so the ring is looked for for up to 10 s.
+        XCTAssertTrue(waitUntil(10) { whitePixels(in: XCUIScreen.main.screenshot(), around: dotPoint(app), halfSide: 14) > 20 },
+                      "no dot drawn where the probe puts it")
         XCTAssertEqual(whitePixels(in: XCUIScreen.main.screenshot(), around: CGPoint(x: centre.x - 120, y: centre.y), halfSide: 14), 0,
                        "near-white on bare map: the ring check cannot tell the dot apart")
         keepScreenshot("frame-dot-following-light")
@@ -65,8 +67,8 @@ final class MapFramePositionUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         let moved = dotPoint(app)
         XCTAssertGreaterThan(hypot(moved.x - centre.x, moved.y - centre.y), 20, "after the pan the dot stayed at the centre")
-        XCTAssertGreaterThan(whitePixels(in: XCUIScreen.main.screenshot(), around: moved, halfSide: 14), 20,
-                             "no dot drawn where the probe puts it after the pan")
+        XCTAssertTrue(waitUntil(10) { whitePixels(in: XCUIScreen.main.screenshot(), around: dotPoint(app), halfSide: 14) > 20 },
+                      "no dot drawn where the probe puts it after the pan")
         keepScreenshot("frame-dot-panned-light")
 
         // Center on my location brings the follow back.

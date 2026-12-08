@@ -1,0 +1,101 @@
+package com.zynergylabs.forager.app.frame
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import platform.Foundation.NSString
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.create
+import platform.Foundation.writeToFile
+
+/** The UI tests' launch arguments beyond the probe (the map frame's pre-build section 6; part 2's 1.6). Test mode only. */
+private const val POST_STICKY_ARGUMENT = "frame-post-sticky"
+private const val POST_SHORT_ARGUMENT = "frame-post-short"
+private const val SHOW_SHEET_ARGUMENT = "frame-show-sheet"
+private const val TEST_SLOTS_ARGUMENT = "frame-test-slots"
+private const val SHOW_TALL_SHEET_ARGUMENT = "frame-show-tall-sheet"
+private const val SHARE_FILE_ARGUMENT = "frame-share-file"
+
+/**
+ * Under `frame-ui-test` only: what the tests' arguments ask for (messages, sheets, test content in the slots, a share of a
+ * small file), with test words only, and the probe's extra from UIKit and from these. Returns that extra.
+ */
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+internal fun frameTestMode(arguments: List<String>, state: MapScreenState, slots: MapFrameSlots): () -> String {
+    var sheetDismissals by mutableIntStateOf(0)
+    var shareShown by mutableStateOf(false)
+    var shareResult: FrameShareResult? by mutableStateOf(null)
+    if (POST_STICKY_ARGUMENT in arguments) {
+        state.messages.post(FrameMessage("UI test: a message until dismissed", withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
+    }
+    if (SHOW_SHEET_ARGUMENT in arguments) {
+        state.sheet.show(FrameSheet(onDismissed = { sheetDismissals++ }) { BasicText("UI test: a sheet") })
+    }
+    if (SHOW_TALL_SHEET_ARGUMENT in arguments) {
+        state.sheet.show(FrameSheet(onDismissed = { sheetDismissals++ }, heights = FrameSheetHeights.HALF_AND_FULL) { BasicText("UI test: a tall sheet") })
+    }
+    // Five seconds after launch, not at it: on a slow runner the app's first frames can take longer than a short message's
+    // four seconds, and the full check's app-ui (47970072403) found no bar (the message had come and gone).
+    if (POST_SHORT_ARGUMENT in arguments) {
+        MainScope().launch {
+            delay(5_000)
+            state.messages.post(FrameMessage("UI test: a short message"))
+        }
+    }
+    if (TEST_SLOTS_ARGUMENT in arguments) {
+        slots.eveningLines = { BasicText("UI test: an evening line", Modifier.testTag("frame.test.evening")) }
+        slots.quickSettings = FrameQuickSettings {
+            Column {
+                BasicText("UI test: a panel")
+                BasicText(
+                    "UI test: close",
+                    Modifier.padding(top = 8.dp).clickable(role = Role.Button) { close() }.padding(12.dp).testTag("frame.test.panelClose"),
+                )
+            }
+        }
+        // The landscape pill's test content: two 48 squares, Record outer (under the bar's column), Return inboard.
+        slots.landscapeClusterPill = { onLeft ->
+            Row {
+                val record = @Composable { Box(Modifier.size(48.dp).background(Color(0xFFB33B3B)).semantics { contentDescription = "UI test: record" }.testTag("frame.test.lpill.record")) }
+                val back = @Composable { Box(Modifier.size(48.dp).background(Color(0xFF3B6EA5)).semantics { contentDescription = "UI test: return" }.testTag("frame.test.lpill.return")) }
+                if (onLeft) { record(); back() } else { back(); record() }
+            }
+        }
+        slots.journal = { padding -> BasicText("UI test: Journal content", Modifier.padding(padding).testTag("frame.test.journal")) }
+    }
+    if (SHARE_FILE_ARGUMENT in arguments) {
+        val path = NSTemporaryDirectory() + "frame-share-test.gpx"
+        (NSString.create(string = "<gpx version=\"1.1\" creator=\"UI test\"/>\n") as NSString)
+            .writeToFile(path, atomically = true, encoding = NSUTF8StringEncoding, error = null)
+        IosFrameShare.onPresented = { shareShown = true }
+        MainScope().launch {
+            delay(2_000)
+            state.share.shareFile(path) { shareResult = it }
+        }
+    }
+    return {
+        safeAreaText() + ";sheetDismissed=$sheetDismissals" +
+            ";shareShown=${if (shareShown) 1 else 0};shareResult=${shareResult ?: "none"}"
+    }
+}
