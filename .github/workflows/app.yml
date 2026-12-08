@@ -383,6 +383,8 @@ jobs:
             com.zynergylabs.forager.app.step2.EveningLineTextTest \
             com.zynergylabs.forager.app.step2.Step2ScreenModelTest \
             com.zynergylabs.forager.app.step2.NavigationCardEveningTest \
+            com.zynergylabs.forager.app.step2.Step2RefreshesTest \
+            com.zynergylabs.forager.app.step2.Step2PanelAccessibilityTest \
             com.zynergylabs.forager.app.frame.ClusterBoundsTest \
             com.zynergylabs.forager.app.frame.ShownFramePositionTest \
             com.zynergylabs.forager.app.frame.FrameMessagesTest \
