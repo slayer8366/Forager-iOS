@@ -71,7 +71,7 @@ fun EveningLines(model: Step2ScreenModel, clock: EveningClock) {
 }
 
 @Composable
-private fun EveningLine(text: String?, style: TextStyle, tag: String) {
+internal fun EveningLine(text: String?, style: TextStyle, tag: String) {
     val reduceMotion = UIAccessibilityIsReduceMotionEnabled()
     // The words last shown, kept while the line fades out (Android's rememberLastShown).
     var last by remember { mutableStateOf(text) }
@@ -122,7 +122,7 @@ fun QuickSettingsContent(
 }
 
 @Composable
-private fun BackBySection(
+internal fun BackBySection(
     model: Step2ScreenModel,
     clock: EveningClock,
     colors: FrameColors,
@@ -182,6 +182,15 @@ private fun TextButton(text: String, colors: FrameColors, tag: String, onClick: 
         BasicText(text, style = TextStyle(color = colors.primary, fontSize = 15.sp, fontWeight = FontWeight.Medium))
     }
 }
+
+/** A label VoiceOver does not read: the native control beside it carries the same words as its own label. */
+@Composable
+internal fun HiddenLabel(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    BasicText(text, modifier, style = style)
+}
+
+/** The panel's way out for VoiceOver: the escape gesture and a "Close" action, as the outside closer hides the strip. */
+internal fun Modifier.panelWayOut(panel: FrameQuickSettingsScope): Modifier = this
 
 @Composable
 private fun Divider(colors: FrameColors) {

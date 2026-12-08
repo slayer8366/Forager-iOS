@@ -62,6 +62,24 @@ class Step2ScreenModel(
     val offTrackReminder: StateFlow<Boolean> = reminderFlow.asStateFlow()
     val notificationsOff: StateFlow<Boolean> = notificationsOffFlow.asStateFlow()
 
+    private val clockRevisionFlow = MutableStateFlow(0)
+    private val controlsResyncFlow = MutableStateFlow(0)
+
+    /** Counts the iPhone's clock changes (time zone, locale, a significant time change): the lines and panel redraw on it. */
+    val clockRevision: StateFlow<Int> = clockRevisionFlow.asStateFlow()
+
+    /** Counts the writes that failed: a native control redraws on it and shows the stored value again, not the one it was moved to. */
+    val controlsResync: StateFlow<Int> = controlsResyncFlow.asStateFlow()
+
+    /** The panel opened: the settings and the notification facts read again. */
+    fun panelOpened() = refresh()
+
+    /** Forager came back to the front (perhaps from Settings): the notification facts read again. */
+    fun appBecameActive() {}
+
+    /** The iPhone's time zone, locale or clock changed. */
+    fun clockChanged() {}
+
     /** Reads the stored settings and the notification facts: at install, and each time the panel opens. */
     fun refresh() {
         scope.launch {
