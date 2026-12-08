@@ -29,6 +29,8 @@ on:
       - 'tools/shared-schemas-pin-control.sh'
       # RECORD -291: the fixture pin's controls.
       - 'tools/shared-fixture-pin-control.sh'
+      # RECORD -355: the Xcode and simulator check before shared-ios's build.
+      - 'tools/ios-sim-check.sh'
       # RECORD -272: the app's database builder, compiled into :shared's iOS tests (shared/build.gradle.kts, iosTest).
       - 'app/src/iosDatabase/**'
       - '.github/workflows/app.yml'
@@ -46,8 +48,22 @@ on:
       - '**/*.toml'
       - '.github/workflows/shared.yml'
 
+  # RECORD -343, -344: a manual dispatch, and full.yml's merge-time run and its runs on app, run every job, with no path
+  # filter.
+  workflow_dispatch:
+
 permissions:
   contents: read
+
+# RECORD -343, -344 (docs/audits/2026-12-07-ci-trim-ios.md): a newer push to the same feature branch cancels this workflow's
+# older run there. A run that must finish gets a group of its own (its run ID), so nothing can cancel it: any run not
+# started by a push (a manual dispatch, full.yml's merge-time run, a pull request), a push to app, a branch whose name holds
+# -plant, -revert, -control or probe, and a push any of whose commits has a message holding "predicted red",
+# "predicted-red", "plant", "test-first", "test first", "red-first", "red first" or "[keep-run]" (contains() ignores case;
+# RECORD -349, the review's N2: every commit of the push is read, not only its last).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ (github.event_name != 'push' || github.ref == 'refs/heads/app' || contains(github.ref, '-plant') || contains(github.ref, '-revert') || contains(github.ref, '-control') || contains(github.ref, 'probe') || contains(join(github.event.commits.*.message, ' | '), 'predicted red') || contains(join(github.event.commits.*.message, ' | '), 'predicted-red') || contains(join(github.event.commits.*.message, ' | '), 'plant') || contains(join(github.event.commits.*.message, ' | '), 'test-first') || contains(join(github.event.commits.*.message, ' | '), 'test first') || contains(join(github.event.commits.*.message, ' | '), 'red-first') || contains(join(github.event.commits.*.message, ' | '), 'red first') || contains(join(github.event.commits.*.message, ' | '), '[keep-run]') || contains(github.event.head_commit.message, 'predicted red') || contains(github.event.head_commit.message, 'predicted-red') || contains(github.event.head_commit.message, 'plant') || contains(github.event.head_commit.message, 'test-first') || contains(github.event.head_commit.message, 'test first') || contains(github.event.head_commit.message, 'red-first') || contains(github.event.head_commit.message, 'red first') || contains(github.event.head_commit.message, '[keep-run]')) && github.run_id || 'push' }}
+  cancel-in-progress: true
 
 env:
   SHARED_CLASSES: >-
@@ -345,7 +361,9 @@ jobs:
   # macOS: the same, then commonTest on the iOS simulator, and the JVM and simulator results compared through the
   # mapping file. In one job, so the comparison needs no artifact from another job.
   shared-ios:
-    runs-on: macos-26 # arm64; not macos-latest, which moves
+    # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
+    # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -389,6 +407,10 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_26.0.1.app
           xcodebuild -version
           xcrun simctl list runtimes
+      # RECORD -355, -356: the Xcode and the iOS 26.2 simulator this job relies on, checked before any build; and the
+      # device Gradle's simulator tests run on, iPhone 17 Pro on iOS 26.2, handed to the build as IOS_TEST_SIMULATOR.
+      - name: The selected Xcode 26.0.1 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.0.1 --gradle-device
       - name: Gating - the fetch's six controls (wrong hash, stale folder x2, stamp only, commit only, a .git path)
         run: bash tools/fetch-shared-controls.sh shared/forager.pin "$RUNNER_TEMP/fetch-shared-controls"
       - name: The fetch, the module's three compiles, its JVM tests and commonTest on the iOS simulator
@@ -398,6 +420,9 @@ jobs:
           mkdir -p build
           ./gradlew --no-daemon --console=plain --continue :shared:compileKotlinJvm :shared:compileKotlinIosArm64 \
             :shared:compileKotlinIosSimulatorArm64 :shared:jvmTest :shared:iosSimulatorArm64Test 2>&1 | tee build/shared-ios.log
+      - name: Recorded, not gating - the simulator device the tests ran on (RECORD -356)
+        if: always()
+        run: bash tools/ios-sim-check.sh --after
       - name: Gating - no compile-error line, and every compile task ran
         if: ${{ !cancelled() }}
         run: >-
