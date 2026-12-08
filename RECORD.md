@@ -10190,3 +10190,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Open, noted:** with notification status never asked, a Back by set from the panel shows no N3 and its alert is not delivered; J's first-Record prompt (-305) precedes any Back by once J merges, so step 2's screen must not ship without J.
 **Merge order now:** `ci-trim-2`, `app-frame-part2`, `app-ellipsoid-height`, `app-mgrs`, `app-step2-screen`, `app-night-mode`, `app-journal`, `app-record-screen`.
 **Notes:** Written by the planner session by hand. Next free ID -361.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-361
+**Timestamp:** 2026-12-08T14:05:33Z
+**Continues:** 2026-10-28-360
+**Title:** MGRS and the CI trim's second part merged to `app` (5148aba, 94ca14f) on the owner's word; the skip controls run after
+**The owner's words, 2026-12-08, verbatim choices:** the CI trim: **"Merge, then run the skip controls (Recommended)"** (until both controls come back as predicted the planner also reads every piece's final check by hand; rejected: "Merge, no brouter skipping until proven", "Hold the merge"). MGRS: **"Merge MGRS, then the CI trim (Recommended)"** (rejected: "Add the digit-locale test first").
+**Observed by the planner:** `ci-trim-2` 5e79d06: full 48046796997 success; app 48046823664, shared 48046828435, brouter 48046833765 success on every job. `app-mgrs` 3e6dc4b (contains `app` b209336): app 47977563743 (app-ui on its second attempt after "not acquired by Runner"), shared 47977567186, brouter 47977570762 success on every job; its own full run 47975496601 timed out at 360 minutes in the queue, so the verdict is read from the three runs. The two branches merge together without conflict; both merges pushed in one push so `app` gets one full check at 94ca14f.
+**Owed:** the two skip controls on `-control` branches cut from `app` (a skip goes green; an unlisted skip goes red); the iPhone digit-locale test with the strip's MGRS line; NGA's credits with step 5. The cleanup script was run by the owner at about 11:20Z (nine stale runs).
+**Also read:** `testTheDotFollowsAnInjectedLocation` failed alone in app 48014720360 (`app-frame-part2` 47f5e06) and app 47981746700 (`app-ellipsoid-height` c4a15ff); the frame's fix is 691e832. `ci-flaky`: plants and test-first runs as predicted; `FrameClusterLongPressTest` still red (30 dp of 60), a fault in the test, third attempt 51a9691 with per-move logging (run 48063000753).
+**Notes:** Written by the planner session by hand. Next free ID -362.
