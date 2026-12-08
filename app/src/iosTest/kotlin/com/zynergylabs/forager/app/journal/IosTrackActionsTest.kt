@@ -130,6 +130,21 @@ class IosTrackActionsTest {
         }
     }
 
+    // Rename through Forager's shared RenameTrackUseCase (c38f2f5e2): the typed text trimmed, a blank one saved as no name.
+    @Test
+    fun renameWritesTheTrimmedNameAndABlankOneClearsIt() = runTest {
+        val (holder, repositories) = seeded("rename")
+        try {
+            val rename = sharedTrackRename(holder)
+            rename.rename("t1", "  Ridge loop ").getOrThrow()
+            assertEquals("Ridge loop", repositories.tracks.getById("t1").getOrThrow()?.name)
+            rename.rename("t1", "   ").getOrThrow()
+            assertNull(repositories.tracks.getById("t1").getOrThrow()?.name)
+        } finally {
+            repositories.close()
+        }
+    }
+
     @Test
     fun deleteDetachesTheTracksWaypointsAndRemovesIt() = runTest {
         val (holder, repositories) = seeded("delete")

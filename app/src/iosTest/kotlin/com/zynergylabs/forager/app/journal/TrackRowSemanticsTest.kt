@@ -43,7 +43,7 @@ class TrackRowSemanticsTest {
             override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) = onFinished(FrameShareResult.CANCELLED)
         },
         remover = SharedFileRemover { },
-        prompt = RenamePrompt { _, _, _ -> },
+        prompt = RenamePrompt { _, _, _, _ -> },
         texts = Texts,
         scope = CoroutineScope(Dispatchers.Unconfined),
         log = {},

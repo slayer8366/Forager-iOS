@@ -9,6 +9,7 @@ enum JournalLaunch {
     static let keepDb = "journal-keep-db"
     static let partial = "journal-partial"
     static let unwritable = "journal-unwritable"
+    static let renameFails = "journal-rename-fails"
     static let longWalk = "ui-long-walk"
     static let shortWalk = "ui-short-walk"
     static let recording = "ui-recording"
@@ -195,6 +196,24 @@ final class JournalUITests: XCTestCase {
         }
         alert.buttons["Save"].tap()
         XCTAssertTrue(waitUntil(5) { journal(app)["title.\(JournalLaunch.longWalk)"] == start }, "a blank name did not show the start time (journal: \(journal(app)))")
+    }
+
+    /// The owner, 2026-12-08: "Keep the prompt open, error inside (Recommended)". Apple's alert closes on Save, so a failed
+    /// rename brings "Rename track" back at once, the typed name kept, "Couldn't rename track." as its message.
+    func testAFailedRenameAsksAgainWithTheTypedNameAndTheLine() {
+        let app = openJournal([JournalLaunch.renameFails])
+        longPress(app, JournalLaunch.longWalk)
+        tapCentre(app, "journal.menu.rename")
+        let alert = app.alerts["Rename track"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "no Rename track prompt")
+        alert.textFields.firstMatch.typeText("Ridge")
+        alert.buttons["Save"].tap()
+        XCTAssertTrue(waitUntil(5) { app.alerts["Rename track"].staticTexts["Couldn't rename track."].exists },
+                      "the prompt did not come back with the line")
+        XCTAssertEqual(app.alerts["Rename track"].textFields.firstMatch.value as? String, "Ridge", "the typed name was not kept")
+        keepScreenshot("journal-rename-failed-light")
+        app.alerts["Rename track"].buttons["Cancel"].tap()
+        XCTAssertNotEqual(journal(app)["title.\(JournalLaunch.longWalk)"], "Ridge")
     }
 
     func testShareFromTheRowOpensTheShareSheetAndTheFileIsRemovedAfter() {

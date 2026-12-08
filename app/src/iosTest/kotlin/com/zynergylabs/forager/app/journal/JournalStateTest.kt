@@ -45,7 +45,14 @@ class JournalStateTest {
         var deleteFails = false
         val renamed = mutableListOf<Pair<String, String?>>()
         var renameFails = false
+        /** Renames that fail before the next succeeds (ignored while [renameFails]). */
+        var renameFailures = 0
         var typed = ""
+        /** What is typed into each prompt, in order; [typed] when not given. */
+        var typedEach: List<String> = emptyList()
+        var prompts = 0
+        var maxPrompts = 10
+        fun typedAt(n: Int) = typedEach.getOrNull(n - 1) ?: typed
         val events = mutableListOf<String>()
         var file: GpxFile = GpxFile.Written("/tmp/t.gpx", fullRecordMissing = false)
         var shareResult = FrameShareResult.CANCELLED
@@ -61,8 +68,11 @@ class JournalStateTest {
                     }
                 },
                 rename = TrackRename { id, name ->
-                    if (renameFails) Result.failure(IllegalStateException("test")) else {
+                    if (renameFails || renameFailures-- > 0) Result.failure(IllegalStateException("test")) else {
+                        // The shared RenameTrackUseCase gets the typed text as it is and applies the rule itself; this stand-in
+                        // stores what that rule would.
                         renamed += id to name
+                        val name = name?.trim()?.takeIf { it.isNotEmpty() }
                         stored = stored.map { if (it.id == id) it.copy(name = name) else it }
                         Result.success(Unit)
                     }
@@ -77,9 +87,9 @@ class JournalStateTest {
                 }
             },
             remover = SharedFileRemover { events += "remove:$it" },
-            prompt = RenamePrompt { current, placeholder, onSave ->
-                events += "prompt:$current:$placeholder"
-                onSave(typed)
+            prompt = RenamePrompt { text, placeholder, error, onSave ->
+                events += "prompt:$text:$placeholder:$error"
+                if (++prompts <= maxPrompts) onSave(typedAt(prompts))
             },
             texts = Texts,
             scope = scope,
@@ -168,32 +178,49 @@ class JournalStateTest {
     }
 
     @Test
-    fun renameAsksWithTheNameAndTheStartTimeThenSavesTheTrimmedNameOrNone() = runTest {
+    fun renameAsksWithTheNameAndTheStartTimeAndHandsTheTypedTextToTheSharedRule() = runTest {
         val rig = Rig(this, listOf(track("a", 7, name = "Old")))
         rig.state.load(); advanceUntilIdle()
         rig.typed = "  Ridge loop "
         rig.state.rename("a")
         advanceUntilIdle()
-        assertEquals("prompt:Old:DATE(7)", rig.events.first())
-        assertEquals("a" to "Ridge loop", rig.renamed.last())
+        assertEquals("prompt:Old:DATE(7):null", rig.events.first())
+        assertEquals("a" to "  Ridge loop ", rig.renamed.last(), "the typed text, untrimmed, for the shared RenameTrackUseCase")
         assertEquals("Ridge loop", rig.state.track("a")?.name)
         rig.typed = "   "
         rig.state.rename("a")
         advanceUntilIdle()
-        assertEquals("a" to null, rig.renamed.last())
+        assertEquals("prompt:Ridge loop:DATE(7):null", rig.events.last())
         assertNull(rig.state.track("a")?.name)
     }
 
+    // The owner, 2026-12-08: "Keep the prompt open, error inside (Recommended)". Apple's alert closes on Save, so a failed
+    // rename asks again at once, the typed name kept and "Couldn't rename track." as the alert's message; no line on the list.
     @Test
-    fun aFailedRenameShowsTheLineAndKeepsTheName() = runTest {
+    fun aFailedRenameAsksAgainWithTheTypedNameAndTheLine() = runTest {
         val rig = Rig(this, listOf(track("a", 7, name = "Old")))
         rig.state.load(); advanceUntilIdle()
         rig.renameFails = true
-        rig.typed = "New"
+        rig.typedEach = listOf("New")
+        rig.maxPrompts = 1
         rig.state.rename("a")
         advanceUntilIdle()
-        assertEquals("Couldn't rename track.", rig.state.errorMessage)
+        assertEquals(listOf("prompt:Old:DATE(7):null", "prompt:New:DATE(7):Couldn't rename track."), rig.events)
+        assertNull(rig.state.errorMessage, "a failed rename put its line above the list")
         assertEquals("Old", rig.state.track("a")?.name)
+    }
+
+    @Test
+    fun aRenameSavedFromTheSecondPromptIsWritten() = runTest {
+        val rig = Rig(this, listOf(track("a", 7, name = "Old")))
+        rig.state.load(); advanceUntilIdle()
+        rig.renameFailures = 1
+        rig.typedEach = listOf("New", "Newer")
+        rig.state.rename("a")
+        advanceUntilIdle()
+        assertEquals(listOf("prompt:Old:DATE(7):null", "prompt:New:DATE(7):Couldn't rename track."), rig.events)
+        assertEquals("Newer", rig.state.track("a")?.name)
+        assertNull(rig.state.errorMessage)
     }
 
     @Test

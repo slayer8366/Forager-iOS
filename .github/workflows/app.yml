@@ -1558,6 +1558,7 @@ jobs:
             JournalUITests/testAFullSwipeDeletesAndTheBarsEndWritesIt \
             JournalUITests/testTheLongPressMenuHasShareRenameDeleteAndNoDeleteWhileRecording \
             JournalUITests/testRenameThroughThePromptAndABlankNameShowsTheStartTime \
+            JournalUITests/testAFailedRenameAsksAgainWithTheTypedNameAndTheLine \
             JournalUITests/testShareFromTheRowOpensTheShareSheetAndTheFileIsRemovedAfter \
             JournalUITests/testAPartialFileSaysSoInTheBarAroundTheShareSheet \
             JournalUITests/testAFileThatCannotBeWrittenSaysSoAndNoShareSheetOpens \
