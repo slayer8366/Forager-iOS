@@ -36,6 +36,7 @@ private const val SHOW_SHEET_ARGUMENT = "frame-show-sheet"
 private const val TEST_SLOTS_ARGUMENT = "frame-test-slots"
 private const val SHOW_TALL_SHEET_ARGUMENT = "frame-show-tall-sheet"
 private const val SHARE_FILE_ARGUMENT = "frame-share-file"
+private const val TOP_CARD_ARGUMENT = "frame-test-top-card"
 
 /**
  * Under `frame-ui-test` only: what the tests' arguments ask for (messages, sheets, test content in the slots, a share of a
@@ -83,6 +84,10 @@ internal fun frameTestMode(arguments: List<String>, state: MapScreenState, slots
             }
         }
         slots.journal = { padding -> BasicText("UI test: Journal content", Modifier.padding(padding).testTag("frame.test.journal")) }
+    }
+    // A test top card (J's navigation card's slot): in the strip in portrait, at the bottom of its column in landscape.
+    if (TOP_CARD_ARGUMENT in arguments) {
+        slots.topCard = { BasicText("UI test: a top card", Modifier.testTag("frame.test.topCard")) }
     }
     if (SHARE_FILE_ARGUMENT in arguments) {
         val path = NSTemporaryDirectory() + "frame-share-test.gpx"

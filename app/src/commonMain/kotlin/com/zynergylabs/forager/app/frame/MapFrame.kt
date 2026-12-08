@@ -1,9 +1,11 @@
 package com.zynergylabs.forager.app.frame
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +17,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -27,6 +31,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.map.MaplibreMap
+
+/** Android's controls padding margin: what keeps the strip, the L and the card off the safe area's edges. */
+internal val CONTROLS_MARGIN = 8.dp
 
 /** How long locate waits for a first fix before Android's "Couldn't determine your location." */
 private const val LOCATE_WAIT_MILLIS = 15_000L
@@ -84,12 +91,23 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxHeightPx = constraints.maxHeight.toFloat()
         val landscape = maxWidth > maxHeight
-        var stripBottomPx by remember { mutableFloatStateOf(0f) }
+        val windowWidth = maxWidth
+        var stripBounds by remember { mutableStateOf(Rect.Zero) }
+        var cardTopPx by remember { mutableFloatStateOf(-1f) }
         var tabBarTopPx by remember { mutableFloatStateOf(0f) }
         var clusterTopPx by remember { mutableFloatStateOf(-1f) }
         var clusterBottomPx by remember { mutableFloatStateOf(-1f) }
         val onMaps = state.tab == FrameTab.MAPS
-        val tabBarShown = !(onMaps && state.isFullscreen)
+        // Android hides its bar and its rail alike in fullscreen on the map.
+        val navigationShown = !(onMaps && state.isFullscreen)
+        // Landscape (RECORD -362, -363): the rail on the screen's right in both rotations, no tab bar.
+        val railShown = landscape && navigationShown
+        val tabBarShown = !landscape && navigationShown
+        // What the controls keep clear of on the right: the side inset and, with the rail, its width.
+        val controlsRight = safeRight + if (railShown) RAIL_WIDTH else 0.dp
+        val tabBarTop = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx else null
+        val aboveBottomBar = if (tabBarTop != null) with(density) { (boxHeightPx - tabBarTop).toDp() } else safeBottom
+        LaunchedEffect(landscape) { if (!landscape) cardTopPx = -1f }
 
         val sheetUp = state.sheet.shown != null
         // While a sheet is up, everything under it is hidden from VoiceOver, so the sheet is all it reaches (the review's S3).
@@ -98,18 +116,33 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, overlay = {})
             }
             if (onMaps) {
-                FrameStrip(state, slots, colors, safeTop, safeLeft, safeRight) { stripBottomPx = it }
+                val stripMargin = CONTROLS_MARGIN
+                if (landscape) {
+                    val roomPx = with(density) { (windowWidth - safeLeft - controlsRight - stripMargin).roundToPx() }
+                    val lColumnPx = with(density) { (CONTROLS_MARGIN + MIN_TOUCH).roundToPx() }
+                    val gapPx = with(density) { CONTROLS_MARGIN.roundToPx() }
+                    FrameCornerStrip(state, slots, colors, safeTop + stripMargin, controlsRight + stripMargin, roomPx, lColumnPx, gapPx) { stripBounds = it }
+                    val stripWidth = with(density) { stripBounds.width.toDp() }
+                    if (stripBounds.width > 0f) {
+                        FrameLandscapeCard(slots, colors, controlsRight + stripMargin, safeBottom + stripMargin, stripWidth) { cardTopPx = it }
+                    }
+                } else {
+                    FrameStrip(state, slots, colors, safeTop, safeLeft, safeRight) { stripBounds = it }
+                }
+                val safeTopMarginPx = safeTopPx + with(density) { CONTROLS_MARGIN.toPx() }
                 FrameCluster(
                     state, slots, colors,
                     ClusterInputs(
                         boxHeightPx = boxHeightPx,
-                        topLimitPx = maxOf(stripBottomPx, safeTopPx),
-                        tabBarTopPx = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx else null,
+                        // The planner's Q3: on the left in landscape, with no strip above, the safe top and the usual margin.
+                        topLimitPx = if (landscape) safeTopMarginPx else maxOf(stripBounds.bottom, safeTopPx),
+                        rightTopLimitPx = maxOf(stripBounds.bottom, safeTopPx),
+                        rightBottomLimitPx = if (landscape && slots.topCard != null && cardTopPx > 0f) cardTopPx else null,
+                        tabBarTopPx = tabBarTop,
                         safeBottomPx = safeBottomPx,
                         safeLeft = safeLeft,
-                        safeRight = safeRight,
+                        safeRight = controlsRight,
                         landscape = landscape,
-                        islandOnLeft = if (landscape) platform.islandOnLeft() else null,
                         onToggleFullscreen = { state.isFullscreen = !state.isFullscreen },
                         onNorth = { scope.launch { mapState.animateCamera(CameraUpdate(bearing = 0.0)) } },
                         onLocate = { locate() },
@@ -117,17 +150,20 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                     ),
                 )
             } else if (state.tab == FrameTab.TOOLS && slots.toolsPage != null) {
-                slots.toolsPage?.invoke()
+                // The page under the rail is the page's colour; its own content is kept clear of the rail.
+                Box(Modifier.fillMaxSize().background(colors.page).padding(end = if (railShown) RAIL_WIDTH else 0.dp)) {
+                    slots.toolsPage?.invoke()
+                }
             } else {
-                val aboveTabBar = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
                 val content = if (state.tab == FrameTab.JOURNAL) slots.journal else null
-                FramePage(state.tab, colors, safeTop, safeLeft, safeRight, aboveTabBar, content) { bottom ->
-                    state.readout.journalContentBottomPx = bottom - with(density) { aboveTabBar.toPx() }
+                FramePage(state.tab, colors, safeTop, safeLeft, controlsRight, aboveBottomBar, content) { bottom ->
+                    state.readout.journalContentBottomPx = bottom - with(density) { aboveBottomBar.toPx() }
                 }
             }
-            val messageBottom = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
-            FrameMessageBar(state, colors, messageBottom, safeLeft, safeRight, paused = sheetUp)
+            // Android's message bar takes the controls padding in landscape (`ScaffoldSnackbarHost.kt:81`): clear of the rail.
+            FrameMessageBar(state, colors, aboveBottomBar, safeLeft, controlsRight, paused = sheetUp)
             if (tabBarShown) FrameTabBar(state, colors, safeBottom, safeLeft, safeRight) { tabBarTopPx = it }
+            if (railShown) FrameRail(state, colors, safeTop, safeBottom, safeRight)
         }
         // The panel's open flag goes when its last section does (the review's S1), so a later section does not open it.
         QuickSettingsOpenReset(state, slots)
@@ -139,14 +175,14 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
             // (47598030443, app-ui) the cluster's handle sat at y 756, its cluster under the tab bar, while the accessibility
             // frames still put the cluster above the tab bar's top.
             val d = density.density
-            val tabTop = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx / d else -1f
+            val tabTop = tabBarTop?.let { it / d } ?: -1f
             val r = state.readout
-            val layout = "clusterTop=${clusterTopPx / d};clusterBottom=${clusterBottomPx / d};stripBottom=${stripBottomPx / d};tabTop=$tabTop" +
+            val layout = "clusterTop=${clusterTopPx / d};clusterBottom=${clusterBottomPx / d};stripBottom=${stripBounds.bottom / d};tabTop=$tabTop" +
                 ";sheetTop=${if (state.sheet.shown != null) r.sheetTopPx / d else -1f}" +
                 ";quickSettingsWidth=${r.quickSettingsWidthPx / d};quickSettingsHeight=${r.quickSettingsHeightPx / d}" +
                 ";quickSettingsHit=${r.quickSettingsHitWidthPx / d};quickSettingsOpen=${if (state.isQuickSettingsOpen) 1 else 0}" +
                 ";journalContentBottom=${r.journalContentBottomPx / d}" +
-                ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null}"
+                ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null};stripShade=${r.stripShade}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }
     }

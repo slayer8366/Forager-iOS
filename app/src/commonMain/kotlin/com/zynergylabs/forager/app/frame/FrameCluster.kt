@@ -57,19 +57,19 @@ private val HANDLE_TAP_HEIGHT = MIN_TOUCH
 /** What the cluster needs from the frame: where it may go and what its buttons do. */
 internal class ClusterInputs(
     val boxHeightPx: Float,
+    /** The highest the cluster's top may go: on the left, and in portrait on either side. */
     val topLimitPx: Float,
-    /** The tab bar's top, or null with no tab bar (fullscreen). */
+    /** On the right in landscape, where the corner strip is: the strip's bottom (the planner's Q3: on the left, the safe top). */
+    val rightTopLimitPx: Float = topLimitPx,
+    /** On the right in landscape with the navigation card at the bottom of the strip's column: the card's top. */
+    val rightBottomLimitPx: Float? = null,
+    /** The tab bar's top, or null with no tab bar (fullscreen, and landscape, where the rail is). */
     val tabBarTopPx: Float?,
     val safeBottomPx: Float,
     val safeLeft: Dp,
+    /** The right inset, with the rail's width in landscape. */
     val safeRight: Dp,
     val landscape: Boolean,
-    /**
-     * In landscape, whether the Dynamic Island is on the screen's left (null: not known, taken as left). The landscape side is
-     * kept as "on the island side" (Android's punch-hole side), so turning from one landscape to the other keeps the cluster
-     * on the same edge of the phone.
-     */
-    val islandOnLeft: Boolean? = null,
     val onToggleFullscreen: () -> Unit,
     val onNorth: () -> Unit,
     val onLocate: () -> Unit,
@@ -92,8 +92,12 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
     var barCentreShiftPx by remember { mutableFloatStateOf(0f) }
     var horizontalDragPx by remember { mutableFloatStateOf(0f) }
 
-    val bottomLimitPx = clusterBottomLimitPx(inputs.boxHeightPx, inputs.tabBarTopPx, inputs.safeBottomPx)
-    val bounds = ClusterBounds(inputs.boxHeightPx, clusterHeightPx, inputs.topLimitPx, bottomLimitPx)
+    val onLeft = clusterScreenLeft(placement.onLeft)
+    val baseBottomLimitPx = clusterBottomLimitPx(inputs.boxHeightPx, inputs.tabBarTopPx, inputs.safeBottomPx)
+    val onRightInLandscape = landscape && !onLeft
+    val bottomLimitPx = if (onRightInLandscape && inputs.rightBottomLimitPx != null) minOf(baseBottomLimitPx, inputs.rightBottomLimitPx) else baseBottomLimitPx
+    val topLimitPx = if (onRightInLandscape) inputs.rightTopLimitPx else inputs.topLimitPx
+    val bounds = ClusterBounds(inputs.boxHeightPx, clusterHeightPx, topLimitPx, bottomLimitPx)
     val userOffsetPx = with(density) { placement.offsetDp.dp.toPx() }
     // Display only: the stored height is kept, so a cluster held up by the tab bar goes back down in fullscreen.
     val shownOffsetPx = if (clusterHeightPx > 0f) clampClusterOffset(userOffsetPx, bounds) else userOffsetPx
@@ -101,17 +105,15 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
     val currentBounds by rememberUpdatedState(bounds)
     val currentShownPx by rememberUpdatedState(shownOffsetPx)
     val currentPlacement by rememberUpdatedState(placement)
-    val currentIslandOnLeft by rememberUpdatedState(inputs.islandOnLeft)
     val snapPx = with(density) { CLUSTER_SIDE_SNAP_DP.dp.toPx() }
     val dragModifier = Modifier.pointerInput(landscape) {
         var draggedPx = 0f
         fun finish(commitSide: Boolean) {
             val p = currentPlacement
-            val islandLeft = currentIslandOnLeft
-            val wasLeft = clusterScreenLeft(landscape, p.onLeft, islandLeft)
+            val wasLeft = clusterScreenLeft(p.onLeft)
             val nowLeft = if (commitSide) clusterOnLeftAfterDrag(wasLeft, horizontalDragPx, snapPx) else wasLeft
             horizontalDragPx = 0f
-            cluster.setPlacement(landscape, ClusterPlacement(clusterStoredSide(landscape, nowLeft, islandLeft), draggedPx / density.density), keep = true)
+            cluster.setPlacement(landscape, ClusterPlacement(nowLeft, draggedPx / density.density), keep = true)
         }
         detectDragGesturesAfterLongPress(
             onDragStart = { draggedPx = currentShownPx },
@@ -125,7 +127,6 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
         }
     }
 
-    val onLeft = clusterScreenLeft(landscape, placement.onLeft, inputs.islandOnLeft)
     val side = if (onLeft) Alignment.CenterStart else Alignment.CenterEnd
     Box(
         Modifier
@@ -255,13 +256,11 @@ private fun LandscapeL(
     }
 }
 
-/** Which screen side the cluster is on, from its stored side: in landscape the stored side is "on the island side". */
-internal fun clusterScreenLeft(landscape: Boolean, storedOnLeft: Boolean, islandOnLeft: Boolean?): Boolean =
-    if (landscape && islandOnLeft == false) !storedOnLeft else storedOnLeft
-
-/** The side to store for a cluster on the screen's left ([screenLeft]): the inverse of [clusterScreenLeft]. */
-internal fun clusterStoredSide(landscape: Boolean, screenLeft: Boolean, islandOnLeft: Boolean?): Boolean =
-    if (landscape && islandOnLeft == false) !screenLeft else screenLeft
+/**
+ * Which screen side the cluster is on, from its stored side: the screen's own, in both orientations (RECORD -363, the owner:
+ * "As Android today: same in both rotations"; part 2's "on the island side" rule is gone), so the two landscapes look alike.
+ */
+internal fun clusterScreenLeft(storedOnLeft: Boolean): Boolean = storedOnLeft
 
 @Composable
 private fun ClusterButton(tag: String, label: String, icon: FrameIcon, colors: FrameColors, onClick: () -> Unit) {

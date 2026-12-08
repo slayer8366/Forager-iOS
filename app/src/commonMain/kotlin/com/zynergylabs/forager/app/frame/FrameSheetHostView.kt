@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -100,6 +101,8 @@ internal fun BoxScope.FrameSheetView(
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
+                // Android's modal sheet: at most 640 wide, centred, over the whole window (the rail too, in landscape).
+                .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 // The drag is read before the offset, in the host's coordinates, which the sheet's own move does not change.
                 .pointerInput(Unit) {
