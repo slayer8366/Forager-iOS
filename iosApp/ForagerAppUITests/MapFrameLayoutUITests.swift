@@ -53,14 +53,27 @@ final class MapFrameLayoutUITests: XCTestCase {
         keepScreenshot("frame-portrait-light")
     }
 
+    /// Landscape (RECORD -362, -363): the rail in place of the tab bar, every control inside the safe area in both rotations.
     func testEveryElementIsInsideTheSafeAreaInLandscape() {
         let app = launchFrame()
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitUntil(10) { safeArea(app).left > 0 || safeArea(app).right > 0 },
-                      "landscape: the probe reports no side inset")
-        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        assertChromeInsideSafeArea(app, "landscape")
-        keepScreenshot("frame-landscape-light")
+        for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight] {
+            let name = orientation == .landscapeLeft ? "landscape left" : "landscape right"
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(waitUntil(10) { safeArea(app).left > 0 || safeArea(app).right > 0 }, "\(name): the probe reports no side inset")
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            let safe = safeRect(app)
+            XCTAssertFalse(element(app, "frame.tabbar").exists, "\(name): a tab bar in landscape")
+            for id in ["frame.strip", "frame.strip.content", "frame.cluster", "frame.cluster.fullscreen", "frame.cluster.north",
+                       "frame.cluster.locate", "frame.rail.content", "frame.tab.maps", "frame.tab.journal", "frame.tab.tools"] {
+                let e = element(app, id)
+                XCTAssertTrue(e.waitForExistence(timeout: 10), "\(name): no \(id)")
+                assertInside(e.frame, safe, "\(name): \(id)")
+            }
+            let f = element(app, "frame.cluster.minimise").frame
+            assertInside(CGRect(x: f.midX - 10, y: f.minY, width: 20, height: f.height), safe, "\(name): the handle's own 20 pt box")
+            XCTAssertLessThanOrEqual(element(app, "frame.cluster").frame.maxX, element(app, "frame.rail").frame.minX + 0.5, "\(name): the L reaches under the rail")
+            keepScreenshot(orientation == .landscapeLeft ? "frame-landscape-light" : "frame-landscape-right-light")
+        }
     }
 
     func testTabsSwitchAtEveryPointOfEachTab() {

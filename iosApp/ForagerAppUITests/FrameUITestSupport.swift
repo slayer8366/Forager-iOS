@@ -16,6 +16,7 @@ enum FrameLaunch {
     static let testSlots = "frame-test-slots"
     static let showTallSheet = "frame-show-tall-sheet"
     static let shareFile = "frame-share-file"
+    static let topCard = "frame-test-top-card"
 }
 
 extension XCTestCase {
