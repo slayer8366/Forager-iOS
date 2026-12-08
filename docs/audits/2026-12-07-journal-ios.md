@@ -290,3 +290,35 @@ Predicted at T: app-framework red, the simulator tests not compiling (no `IosGpx
 golden comparison green on the JVM and, if the printer is exact on Kotlin/Native, on the simulator. **Plant** (on
 `app-journal-plant`): the writer skips `gpxHeightsAboveSeaLevel`, so raw heights reach `<ele>`; predicted red at
 `IosTrackActionsTest.theFileIsTheSharedWritersTextWithNoHeightsUnderAndroidsName` only.
+
+## 12. The independent review's fixes (S4 to S7, S9 to S11, S13), S3's facts, and the words on screen
+
+**Fixed, test first** (T-a 5c36d90, T-b 5c13fc0, C 96301f1; not yet run in CI):
+- S4: the GPX file is made and written in `writeContext` (`Dispatchers.Default`); the share sheet stays on the main scope.
+- S5: a pending delete hides its row only while its own "Track deleted" bar is the one shown; a delete asked behind another
+  bar waits with its row in place; a second delete ends only a pending delete whose bar is shown.
+- S6: Android writes its pending delete in `TrackRecordingPendingDeletes.commitOnCleared`, called from the ViewModel's
+  `onCleared` (its screen gone for good), on `pendingDeleteCommitScope` since `viewModelScope` is cancelled then; it does
+  nothing on backgrounding, and a process killed in the background loses the pending delete (the track stays saved). The
+  iPhone has no "screen cleared" short of termination, which comes without notice after backgrounding, so the Journal writes
+  its pending deletes on `UIApplicationDidEnterBackground`, inside a background task. Not on resign-active: a banner,
+  Control Centre or a call resigns the app while it stays on screen, with Undo in reach.
+- S7: app-ui 60 minutes, its light step 30.
+- S9: a generation number drops a read that began before a later read or write.
+- S10: class C (`NSFileProtectionCompleteUntilFirstUserAuthentication`, the database folder's) on the tracks folder and on
+  each file, set explicitly and by the write's own option; a file whose class cannot be set is removed and not shared.
+- S11: with `--binary`, a GPX namespace allowance not seen in the binaries fails the tripwire; a control checks it.
+- S13: the two-part control's height follows its words; the sheet's tiles go two to a row at font scale 1.3 and above; the
+  row's VoiceOver (one element, title and second line; custom actions Share, Rename, Delete, none Delete while recording)
+  checked by semantics on the simulator and the label by a UI test; a UI test at the largest accessibility text size.
+
+**S3, held for the owner: what Android's file carries** [read, Forager 8790d51 `shared/.../GpxSeaLevel.kt`, `GpxEncoder.kt`;
+`TrackExportPanel.exportAndShareTrack` at pre-main]:
+- `<trkpt><ele>` and `<wpt><ele>`: the stored height converted to above sea level (`gpxHeightsAboveSeaLevel` with
+  `AndroidSeaLevelConverter`); on a phone that cannot convert (below Android 14, or the model fails to load) no `<ele>` at all;
+  an imported track's heights as its file gave them.
+- `forager:point ele="…"` in the full record: always the stored raw height, above the WGS 84 ellipsoid on Android, unconverted
+  (the owner, Forager -1793: "Keep it raw (Recommended)"; `GpxSeaLevel.kt`'s KDoc).
+- The iPhone's file today: no `<ele>` (RECORD -348, "No heights for now"), and `forager:point ele` the stored height. Until the
+  ellipsoid fix (`app-ellipsoid-height`, -345) is in `app`, the iPhone stores `CLLocation.altitude`, above mean sea level, so
+  that attribute holds a sea-level height where Android's holds an ellipsoid one (read: `CoreLocationReading.kt:88` here).
