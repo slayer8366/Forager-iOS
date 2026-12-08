@@ -11,6 +11,8 @@ import platform.Foundation.NSCalendarIdentifierGregorian
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSLocale
+import platform.Foundation.defaultTimeZone
+import platform.Foundation.NSDateFormatterShortStyle
 import platform.Foundation.NSTimeZone
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.localeWithLocaleIdentifier
@@ -130,15 +132,31 @@ class EveningLineTextTest {
      */
     @Test
     fun theClockFollowsAZoneSwitchedMidRun() {
-        val calendar = checkNotNull(NSCalendar(calendarIdentifier = NSCalendarIdentifierGregorian))
-        calendar.timeZone = checkNotNull(NSTimeZone.timeZoneWithName("UTC"))
-        val clock = CalendarEveningClock({ calendar }, { NSLocale.localeWithLocaleIdentifier("en_US") })
+        fun zone(name: String) = checkNotNull(NSTimeZone.timeZoneWithName(name))
+        fun calendarIn(name: String) = checkNotNull(NSCalendar(calendarIdentifier = NSCalendarIdentifierGregorian)).apply { timeZone = zone(name) }
         fun spaced(s: String) = s.replace('\u202F', ' ')
+        val enUS = NSLocale.localeWithLocaleIdentifier("en_US")
+
+        // What the simulator does, printed before anything is asserted (run 48117992852's red): a calendar's zone changed
+        // after it was made, and a formatter's zone set before and after its style.
+        val mutated = calendarIn("UTC").also { it.timeZone = zone("America/Denver") }
+        val before = NSDateFormatter().apply { locale = enUS; timeZone = zone("America/Denver"); timeStyle = NSDateFormatterShortStyle }
+        val after = NSDateFormatter().apply { locale = enUS; timeStyle = NSDateFormatterShortStyle; timeZone = zone("America/Denver") }
+        val at = NSDate.dateWithTimeIntervalSince1970(sunset / 1_000.0)
+        println(
+            "STEP2SCREEN zone check: default ${NSTimeZone.defaultTimeZone.name}; a calendar's zone set after making it reads " +
+                "${mutated.timeZone.name}; Denver set before the style ${spaced(before.stringFromDate(at))}, after it " +
+                spaced(after.stringFromDate(at)),
+        )
+
+        var zoneName = "UTC"
+        val clock = CalendarEveningClock({ calendarIn(zoneName) }, { enUS })
         assertEquals("6:42 PM", spaced(clock.full(sunset)))
         assertEquals("6:42", clock.short(sunset))
-        calendar.timeZone = checkNotNull(NSTimeZone.timeZoneWithName("America/Denver"))
-        assertEquals("12:42 PM", spaced(clock.full(sunset)), "the zone switched mid-run was not followed")
+        zoneName = "America/Denver"
+        val denver = spaced(clock.full(sunset))
+        println("STEP2SCREEN zone switch: UTC 6:42 PM, Denver $denver")
+        assertEquals("12:42 PM", denver, "the zone switched mid-run was not followed")
         assertEquals("12:42", clock.short(sunset))
-        println("STEP2SCREEN zone switch: UTC 6:42 PM, Denver ${clock.full(sunset)}")
     }
 }
