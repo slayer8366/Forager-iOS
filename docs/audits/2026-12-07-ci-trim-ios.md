@@ -473,3 +473,42 @@ The controls (run locally; no full check is dispatched, the planner slots it):
   fails.
 - On the real history: `brouter-ios` on recent merged branches (each against its merge base with `app`), and `app-moved` on
   `24b866d..b209336` (docs only, pass) and on a code merge (fail).
+
+### 6.3 What was built, and the controls (local; no full check dispatched, the planner slots it)
+
+Built as 6.2, with these details:
+- brouter.yml: `workflow_dispatch.inputs.ios` (boolean, default `true`); ios-smoke and ios-memory each
+  `if: github.event_name != 'workflow_dispatch' || inputs.ios`. Its push ignore list gains `tools/full-plan.py`,
+  `tools/full-plan-test.py` and `tools/full-verdict-test.py`, read only by `full.yml`. No step changed.
+- `full.yml`, on a branch dispatch: records `APP_AT_START`; runs both control scripts before anything is dispatched (a FAIL
+  stops it); for each workflow asks the API for its push runs on the branch at the commit and lets `full-plan.py push-run`
+  decide (reuse a shared or brouter run that is queued, running or green; cancel and replace a queued or running app run;
+  else dispatch); if brouter is to be dispatched, prints `full-plan.py brouter-ios`'s per-file reading and dispatches with
+  `-f ios=false` only on "skip"; passes `--skip-ok <that run>:ios-smoke,ios-memory` to the verdict only then; at the end runs
+  `full-plan.py app-moved`. A push to `app` takes none of these branches: as before, every job, no input, no `--skip-ok`.
+- How the verdict treats the two jobs: they are dispatched, and conclude `skipped` by their `if:`. The verdict passes a
+  skipped job only if its run ID and job name were given in `--skip-ok`; any other skipped job, in that run or another, is a
+  FAIL as before, and a named job that fails or is cancelled is a FAIL. `full.yml` prints the allowance before waiting.
+
+Controls, each predicted and seen (run locally with this tree; the same two scripts run in `full.yml`):
+- `python3 -I tools/full-plan-test.py`, 30 cases, all as predicted. brouter-ios: skip for `app/src/` only, `docs/` only, and
+  `app/src/` + `iosApp/` + app.yml; run for `brouter/`, `shared/forager.pin`, `gradle/libs.versions.toml`,
+  `app/build.gradle.kts`, a tool not on the list, a mix of `app/src/` and one brouter file, an empty diff, brouter.yml itself,
+  the list in flow form, a `!` entry, and a missing file. app-moved: pass when the head contains app, and when app moved by
+  docs only; fail for docs and code, for a rewritten app, and for a head without the start. push-run: reuse for queued,
+  in-progress and green shared or brouter runs (the newest live one when an older one failed); dispatch for a cancelled or
+  failed one and for none; replace for a queued or in-progress app run; dispatch for a finished app run and for none.
+- `python3 -I tools/full-verdict-test.py`, 9 cases on made-up runs, all as predicted: both iPhone jobs skipped and allowed,
+  green; the same without `--skip-ok`, red; `--skip-ok` naming another run, red; only one of the two allowed, red; an app job
+  skipped while brouter's are allowed, red; an allowed job that failed or was cancelled, red; allowed jobs that ran and passed,
+  green; `--skip-ok` for a run not given, red.
+- `full.yml`'s dispatch step, run with `gh` stubbed: on `app-record-screen`'s changes (33 files, all on the list) with an app
+  push run queued and a shared push run running, it cancels the app run, reuses the shared one, dispatches app and dispatches
+  brouter with `ios=false`; on `app-mgrs` (shared/ build files) with no push runs, it dispatches all three with the iPhone jobs;
+  with a green brouter push run and a finished app run, it reuses brouter and dispatches app and shared.
+- On the real history, brouter-ios against `origin/app`: app-record-screen and app-frame-part2, skip (every file on the
+  list); app-night-mode, run (it touched brouter.yml); app-mgrs, run (shared/ build files); app-ellipsoid-height, run
+  (`tools/clocation-guard.py`, an app-only tool not yet on brouter's list: it runs, as it should when unsure). app-moved on
+  `24b866d` to `b209336` (docs only), pass; `b347bb1` to `24b866d` (code), fail.
+Not shown in CI: a real `full` run in each mode; it is the planner's to slot. What it should show: on this branch (which
+changes brouter.yml), "run" and both iPhone jobs.
