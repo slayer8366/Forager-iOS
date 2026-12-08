@@ -16,6 +16,8 @@ inline with no sources). A new entry is a decision for the owner (collected data
 Since RECORD -351 (the owner: "Allow exactly those two lines (Recommended)"):
 - two source lines are allowed, each by its file's name and its whole text (ALLOWED_SOURCE_LINES): the GPX writer's two XML
   namespace identifiers in Forager's shared GpxEncoder.kt, which nothing fetches; any other URL in that file still fails;
+- with `--binary`, each of the GPX namespace allowances must be seen in the binaries read, or the run fails (the review's
+  S11), so an allowance the code no longer needs cannot stay on the list unnoticed;
 - a `--binary` file is read directly and its strings taken in both encodings: runs of printable ASCII (as `strings -a`) and
   runs of printable UTF-16LE (as `strings -el`), since Kotlin/Native keeps a string constant as UTF-16, which `strings`
   never shows (the planner's ruling, RECORD -351). Their URLs are checked against EXPECTED_URLS as --strings files' are.
@@ -177,6 +179,9 @@ def main():
         print(f"URL-shaped strings in the binary: {len(urls)}: {' '.join(sorted(urls))}")
         for x in sorted(GPX_NAMESPACE_URLS):
             print(f"RECORD -351's GPX namespace {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
+        # The review's S11: with the binaries read (--binary), an allowance not seen there fails, so a stale one cannot stay.
+        if a.binary:
+            fail += [f"'{x}' is allowed (RECORD -351) but not seen in the binary scan" for x in sorted(GPX_NAMESPACE_URLS - urls)]
         fail += [f"the binary carries the URL '{x}', not on the recorded list" for x in sorted(urls - EXPECTED_URLS)]
     if fail:
         for x in fail:

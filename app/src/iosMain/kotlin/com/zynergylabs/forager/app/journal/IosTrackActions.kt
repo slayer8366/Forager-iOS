@@ -3,6 +3,7 @@
 package com.zynergylabs.forager.app.journal
 
 import com.zynergylabs.forager.app.data.ForagerDatabaseHolder
+import com.zynergylabs.forager.app.data.setProtectionClassC
 import com.zynergylabs.forager.app.data.repository.RoomKeptTrackPathRepository
 import com.zynergylabs.forager.app.domain.DeleteTrackUseCase
 import com.zynergylabs.forager.app.domain.GpxEncoder
@@ -22,6 +23,7 @@ import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import platform.Foundation.NSData
 import platform.Foundation.NSDataWritingAtomic
+import platform.Foundation.NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
 import platform.Foundation.NSDate
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
@@ -62,7 +64,15 @@ class IosGpxFileWriter(
     private val zone: () -> NSTimeZone = { NSTimeZone.localTimeZone },
     /** The full record's read; test mode replaces it to make a partial file. */
     private val fullRecord: (suspend (String) -> Result<List<TrackPointRecord>>)? = null,
+    /**
+     * The protection call (the review's S10): class C, the database folder's (`setProtectionClassC`), set explicitly on
+     * the folder and on each file; a file whose class cannot be set is removed and not shared.
+     */
+    private val protect: (path: String, record: MutableSet<String>) -> Unit = ::setProtectionClassC,
 ) : GpxFileWriter {
+    /** Every path whose class-C call succeeded, for the simulator test (the class cannot be read back there). */
+    internal val protectionSetOn = mutableSetOf<String>()
+
     override suspend fun write(track: Track): GpxFile {
         val repositories = holder.repositories()
         val recordRead = (fullRecord ?: { id -> repositories.tracks.getFullRecord(id) })(track.id)
@@ -80,8 +90,17 @@ class IosGpxFileWriter(
         val name = gpxExportFileName(track.startedAtEpochMillis) { millis ->
             zone().secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(millis / 1_000.0)).toInt()
         }
-        val path = "${folder()}/$name"
-        return writeUtf8(path, text)?.let { GpxFile.NotWritten(it) } ?: GpxFile.Written(path, fullRecordMissing = recordRead.isFailure)
+        val dir = folder()
+        val path = "$dir/$name"
+        writeUtf8(path, text)?.let { return GpxFile.NotWritten(it) }
+        return try {
+            protect(dir, protectionSetOn)
+            protect(path, protectionSetOn)
+            GpxFile.Written(path, fullRecordMissing = recordRead.isFailure)
+        } catch (e: Throwable) {
+            NSFileManager.defaultManager.removeItemAtPath(path, null)
+            GpxFile.NotWritten(e)
+        }
     }
 }
 
@@ -94,6 +113,6 @@ internal fun writeUtf8(path: String, text: String): Throwable? = memScoped {
     }
     val bytes = text.encodeToByteArray()
     val data = if (bytes.isEmpty()) NSData() else bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.toULong()) }
-    if (data.writeToFile(path, options = NSDataWritingAtomic, error = error.ptr)) null
+    if (data.writeToFile(path, options = NSDataWritingAtomic or NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication, error = error.ptr)) null
     else IllegalStateException("could not write $path: ${error.value?.localizedDescription}")
 }

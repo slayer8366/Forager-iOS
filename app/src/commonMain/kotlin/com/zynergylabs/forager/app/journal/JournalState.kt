@@ -10,10 +10,13 @@ import com.zynergylabs.forager.app.frame.FrameMessageHandle
 import com.zynergylabs.forager.app.frame.FrameMessages
 import com.zynergylabs.forager.app.frame.FrameShare
 import com.zynergylabs.forager.app.frame.FrameShareResult
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The Journal's two parts (RECORD -348, "Segmented control"): Tracks first. */
 enum class JournalPart { TRACKS, OFFLINE_MAPS }
@@ -42,6 +45,8 @@ class JournalState(
     val texts: JournalTexts,
     private val scope: CoroutineScope,
     private val log: (String) -> Unit = { println("JOURNAL: $it") },
+    /** Where a GPX file is made and written (the review's S4): off the main thread; the share sheet stays on [scope]'s. */
+    private val writeContext: CoroutineContext = Dispatchers.Default,
 ) {
     var part by mutableStateOf(JournalPart.TRACKS)
 
@@ -49,9 +54,24 @@ class JournalState(
     var tracks: List<Track>? by mutableStateOf(null)
         private set
 
-    /** Rows hidden while their delete is pending or being written. */
-    var hidden: Set<String> by mutableStateOf(emptySet())
-        private set
+    /** Deletes waiting on their "Track deleted" bar, in the order asked, each with its bar. */
+    private var pending: Map<String, FrameMessageHandle> by mutableStateOf(emptyMap())
+
+    /** Deletes being written. */
+    private var committing: Set<String> by mutableStateOf(emptySet())
+
+    /**
+     * Rows hidden: a delete being written, and a pending one whose own bar is the one shown (the review's S5). A pending
+     * delete queued behind another bar keeps its row until its Undo can be seen.
+     */
+    val hidden: Set<String>
+        get() {
+            val shown = messages.current?.handle
+            return committing + pending.filterValues { it === shown }.keys
+        }
+
+    /** Bumped by every read and every written change, so a read that began before a write cannot undo it (the review's S9). */
+    private var generation = 0
 
     /** The line above the list after a failed delete or rename. */
     var errorMessage: String? by mutableStateOf(null)
@@ -64,8 +84,6 @@ class JournalState(
     /** Whether the sheet's "Details" fold is open: one flag for every track sheet in the process (Android's `LocalTrackDetailsFold`). */
     var detailsOpen by mutableStateOf(false)
 
-    private var pending: Pair<String, FrameMessageHandle>? = null
-
     /** The tracks the list shows. */
     val shown: List<Track>? get() = tracks?.filter { it.id !in hidden }
 
@@ -75,20 +93,29 @@ class JournalState(
     fun canRename(): Boolean = actions.rename != null && prompt != null
     fun canShare(): Boolean = actions.gpx != null
 
-    fun load(): Job = scope.launch {
-        source.tracks()
-            .onSuccess { all -> tracks = all.sortedByDescending { it.startedAtEpochMillis } }
-            .onFailure { log("Couldn't load tracks: $it") }
+    fun load(): Job {
+        val asked = ++generation
+        return scope.launch {
+            source.tracks()
+                .onSuccess { all ->
+                    if (asked == generation) tracks = all.sortedByDescending { it.startedAtEpochMillis }
+                    else log("A read older than a later read or write was dropped")
+                }
+                .onFailure { log("Couldn't load tracks: $it") }
+        }
     }
 
     fun delete(trackId: String) {
         val writer = actions.delete ?: return
         val track = track(trackId) ?: return
-        if (track.endedAtEpochMillis == null || trackId in hidden) return
-        pending?.second?.dismiss()
-        hidden = hidden + trackId
+        if (track.endedAtEpochMillis == null || trackId in pending || trackId in committing) return
+        // One delete at a time under its Undo, as Android: a pending delete whose bar is the one shown is ended (written).
+        // One still waiting behind another bar is left to wait: its Undo has not been seen yet (the review's S5).
+        val shown = messages.current?.handle
+        pending.values.firstOrNull { it === shown }?.dismiss()
         errorMessage = null
-        val handle = messages.post(
+        lateinit var handle: FrameMessageHandle
+        handle = messages.post(
             FrameMessage(
                 text = TRACK_DELETED,
                 actionLabel = UNDO,
@@ -97,28 +124,45 @@ class JournalState(
                 onEnded = { commit(trackId, writer) },
             ),
         )
-        pending = trackId to handle
+        pending = pending + (trackId to handle)
     }
 
     private fun undo(trackId: String) {
-        if (pending?.first == trackId) pending = null
-        hidden = hidden - trackId
+        pending = pending - trackId
     }
 
-    private fun commit(trackId: String, writer: TrackDelete) {
-        if (pending?.first == trackId) pending = null
-        scope.launch {
+    private val writes = mutableListOf<Job>()
+
+    private fun commit(trackId: String, writer: TrackDelete): Job? {
+        if (trackId !in pending) return null
+        pending = pending - trackId
+        committing = committing + trackId
+        generation++
+        val job = scope.launch {
             writer.delete(trackId)
                 .onSuccess {
+                    generation++
                     tracks = tracks?.filter { it.id != trackId }
-                    hidden = hidden - trackId
                 }
                 .onFailure { error ->
                     log("Couldn't delete track '$trackId': $error")
-                    hidden = hidden - trackId
                     errorMessage = DELETE_FAILED
                 }
+            committing = committing - trackId
         }
+        writes += job
+        job.invokeOnCompletion { writes.remove(job) }
+        return job
+    }
+
+    /**
+     * Writes every pending delete now (the review's S6), for when the app leaves the screen: Android writes its pending
+     * delete when its screen is cleared (`TrackRecordingPendingDeletes.commitOnCleared`). Each one's bar is ended. Returns
+     * the writes, to be waited on while the system still lets the app run.
+     */
+    fun commitPendingDeletes(): List<Job> {
+        pending.values.toList().forEach { it.dismiss() }
+        return writes.toList()
     }
 
     fun rename(trackId: String) {
@@ -147,7 +191,7 @@ class JournalState(
         sharing = trackId
         scope.launch {
             val file = try {
-                writer.write(track)
+                withContext(writeContext) { writer.write(track) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {

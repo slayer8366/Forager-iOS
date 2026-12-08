@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -96,8 +97,11 @@ fun TrackDetailsContent(track: Track, state: JournalState, colors: FrameColors, 
 
 @Composable
 private fun Tiles(tiles: List<Pair<String, String>>, colors: FrameColors) {
+    // Three to a row, two at large text sizes (the review's S13), so a value such as "2 h 10 min" is not squeezed; each
+    // tile grows with its text, never clipped.
+    val perRow = if (LocalDensity.current.fontScale >= 1.3f) 2 else 3
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.chunked(3).forEach { row ->
+        tiles.chunked(perRow).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (label, value) ->
                     Column(
@@ -112,7 +116,7 @@ private fun Tiles(tiles: List<Pair<String, String>>, colors: FrameColors) {
                         BasicText(value, style = TextStyle(color = colors.onPage, fontSize = 16.sp))
                     }
                 }
-                repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+                repeat(perRow - row.size) { Box(Modifier.weight(1f)) }
             }
         }
     }

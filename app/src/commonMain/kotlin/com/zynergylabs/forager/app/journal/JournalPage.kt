@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,6 +39,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zynergylabs.forager.app.frame.FrameColors
@@ -84,10 +88,12 @@ fun JournalPage(
 private fun JournalSegments(part: JournalPart, colors: FrameColors, modifier: Modifier, onChoose: (JournalPart) -> Unit) {
     val outer = RoundedCornerShape(10.dp)
     val inner = RoundedCornerShape(8.dp)
+    // Its height follows its words (the review's S13): at least 48 pt, taller at large text sizes.
     Row(
         modifier
             .fillMaxWidth()
-            .height(MIN_TOUCH)
+            .height(IntrinsicSize.Min)
+            .heightIn(min = MIN_TOUCH)
             .clip(outer)
             .background(colors.onPage.copy(alpha = 0.08f))
             .padding(3.dp),
@@ -97,7 +103,7 @@ private fun JournalSegments(part: JournalPart, colors: FrameColors, modifier: Mo
             Box(
                 Modifier
                     .weight(1f)
-                    .fillMaxSize()
+                    .fillMaxHeight()
                     .clip(inner)
                     .then(if (chosen) Modifier.background(colors.page).border(1.dp, colors.hairline.copy(alpha = 0.25f), inner) else Modifier)
                     .clickable(role = Role.Tab) { onChoose(each) }
@@ -107,7 +113,13 @@ private fun JournalSegments(part: JournalPart, colors: FrameColors, modifier: Mo
             ) {
                 BasicText(
                     if (each == JournalPart.TRACKS) TRACKS_PART else OFFLINE_MAPS_PART,
-                    style = TextStyle(color = colors.onPage, fontSize = 14.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal),
+                    Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    style = TextStyle(
+                        color = colors.onPage,
+                        fontSize = 14.sp,
+                        fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                    ),
                 )
             }
         }
