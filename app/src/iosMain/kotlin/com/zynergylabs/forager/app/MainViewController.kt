@@ -1,3 +1,4 @@
+// S3 control (a), RECORD -358: an app/src-only change, so the final check skips brouter's iPhone jobs.
 package com.zynergylabs.forager.app
 
 import androidx.compose.ui.window.ComposeUIViewController
