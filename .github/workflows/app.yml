@@ -1485,17 +1485,6 @@ jobs:
             -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
             -only-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
-      # J's diagnosis of the undrawn way-back line (the planner, after the researcher's reading of MapLibre Compose 0.20.0):
-      # the simulator's log lines that MapLibre Compose writes when a GeoJSON source's data or a style revision fails.
-      # Recorded, not gating; saved with the UI artifact.
-      - name: Recorded, not gating - MapLibre's source and style failures in the simulator's log (J)
-        if: ${{ !cancelled() && env.UDID != '' }}
-        run: |
-          mkdir -p build/ui
-          xcrun simctl spawn "$UDID" log show --last 15m --style compact \
-            --predicate 'eventMessage CONTAINS "Could not" OR eventMessage CONTAINS "GeoJSON"' > build/ui/maplibre-failures.log 2>&1 || true
-          wc -l build/ui/maplibre-failures.log
-          tail -60 build/ui/maplibre-failures.log
       - name: Gating - every planned UI test ran, and none failed or was skipped
         if: ${{ !cancelled() }}
         run: |

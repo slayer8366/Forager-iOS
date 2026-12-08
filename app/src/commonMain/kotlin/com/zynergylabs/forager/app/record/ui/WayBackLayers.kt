@@ -3,7 +3,6 @@ package com.zynergylabs.forager.app.record.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
-import androidx.compose.ui.unit.dp
 import com.zynergylabs.forager.app.domain.model.LatLng
 import com.zynergylabs.forager.app.record.WayBackView
 import org.maplibre.compose.expressions.dsl.const
@@ -24,17 +23,16 @@ import org.maplibre.spatialk.geojson.Position
 fun WayBackLayers(view: WayBackView?, dark: Boolean, onGiven: (atReturn: Int, ahead: Int) -> Unit = { _, _ -> }) {
     val line = view?.line
     SideEffect { onGiven(line?.atReturn?.size ?: 0, line?.ahead?.size ?: 0) }
-    // Runs 47807919464 and 47848937554: the layers were given 6 and 5 points (the probe) and drew nothing, first with one
-    // source per line whose data changed, then with source and layer made again on each change. Now a line is composed only
-    // when it has two points, and the line ahead is handed over as a geometry (`GeoJsonData.Features`) while the line at
-    // Return stays text (`GeoJsonData.JsonString`), so the next run shows which form the iOS runtime draws.
+    // A line is composed only when it has two points; each line's source and layer are made together, and again when its
+    // points change (the line ahead as a geometry, the line at Return as text). On the macos-26 runners nothing of either
+    // line was drawn (runs 47807919464 to 47897837228); on macos-15 both were (47974137663). The cause is not proven
+    // (report section 13.2): the phone check must show the line on an iPhone.
     val atReturn = line?.atReturn.orEmpty()
     val ahead = line?.ahead.orEmpty()
     if (atReturn.size >= 2) {
         val json = lineGeoJson(atReturn)
         key(json) {
             val id = "record-way-back-at-return-${json.hashCode()}"
-            TrackLayerId(id)
             LineLayer(
                 id = id,
                 source = rememberGeoJsonSource(GeoJsonData.JsonString(json)),
@@ -47,7 +45,6 @@ fun WayBackLayers(view: WayBackView?, dark: Boolean, onGiven: (atReturn: Int, ah
         val colour = if (line?.aheadIsCurrent == false) wayBackPassed(dark) else wayBackAhead(dark)
         key(ahead, colour) {
             val id = "record-way-back-ahead-${ahead.hashCode()}-${colour.hashCode()}"
-            TrackLayerId(id)
             LineLayer(
                 id = id,
                 source = rememberGeoJsonSource(GeoJsonData.Features(LineString(ahead.map { Position(longitude = it.lng, latitude = it.lat) }))),
@@ -65,28 +62,3 @@ fun lineGeoJson(points: List<LatLng>): String {
     return """{"type":"Feature","properties":{},"geometry":{"type":"LineString","coordinates":[$coordinates]}}"""
 }
 
-/**
- * The planner's second diagnosis (under the UI test's [RecordMapDiagnostics.DIAG_LINE_ARGUMENT] only): one fixed, thick,
- * magenta line from launch, through the synthetic walk's ground near 0,0, so a screenshot shows whether any GeoJSON line in
- * this slot is drawn at all.
- */
-@Composable
-fun DiagnosisLine() {
-    val json = lineGeoJson(listOf(LatLng(0.0000, 0.0010), LatLng(0.0050, 0.0010)))
-    TrackLayerId(RecordMapDiagnostics.DIAG_LINE_ID)
-    LineLayer(
-        id = RecordMapDiagnostics.DIAG_LINE_ID,
-        source = rememberGeoJsonSource(GeoJsonData.JsonString(json)),
-        color = const(androidx.compose.ui.graphics.Color(0xFFFF00FF)),
-        width = const(12.dp),
-    )
-    // The researcher's third check: the same kind of line, yellow, its source tiled synchronously.
-    val syncJson = lineGeoJson(listOf(LatLng(0.0000, 0.0013), LatLng(0.0050, 0.0013)))
-    TrackLayerId(RecordMapDiagnostics.DIAG_LINE_SYNC_ID)
-    LineLayer(
-        id = RecordMapDiagnostics.DIAG_LINE_SYNC_ID,
-        source = rememberGeoJsonSource(GeoJsonData.JsonString(syncJson)) { synchronousTiling = true },
-        color = const(androidx.compose.ui.graphics.Color(0xFFFFFF00)),
-        width = const(12.dp),
-    )
-}

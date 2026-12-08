@@ -50,8 +50,6 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
     val safeRight = with(density) { insets.getRight(density, direction).toDp() }
     val scope = rememberCoroutineScope()
     val mapState = rememberFrameMapState(state, slots)
-    // J's diagnosis of its way-back line (RECORD -340 follow-up), read-only, under the UI tests' probe only.
-    if (probe != null) com.zynergylabs.forager.app.record.ui.RecordMapDiagnostics.attach(mapState)
     FrameCameraEffects(state, mapState, platform)
 
     // Locate (Android's onLocateMe and MapControlToasts): ask when not determined, then act on the answer.

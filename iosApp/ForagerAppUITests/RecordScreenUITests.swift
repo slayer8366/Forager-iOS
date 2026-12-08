@@ -50,7 +50,7 @@ final class RecordScreenUITests: XCTestCase {
 
     /// Pixels of the way back's line ahead around [centre] (the dot, followed at the screen's centre): Android's 0288D1
     /// with room either side, so neither the map's pure blue (no green), the dot's 4A90E2 (red 74), its white ring, nor the
-    /// passed grey. The second run counted 1800 of the dot's pixels with a looser rule, before Return.
+    /// passed grey. A looser rule counted 1800 of the dot's pixels, before Return. [grey]: the line at Return's 8A8A8A.
     private func lineLikePixels(in shot: XCUIScreenshot, around centre: CGPoint, halfSide: CGFloat, grey: Bool = false) -> Int {
         guard let cg = shot.image.cgImage else { return -1 }
         let scale = CGFloat(cg.width) / shot.image.size.width
@@ -73,34 +73,9 @@ final class RecordScreenUITests: XCTestCase {
                 let o = (y * w + x) * 4
                 let r = Int(data[o]), g = Int(data[o + 1]), b = Int(data[o + 2])
                 if grey {
-                    // The passed line's 8A8A8A, for the diagnosis only.
                     if abs(r - 138) <= 14 && abs(g - 138) <= 14 && abs(b - 138) <= 14 { count += 1 }
                 } else if r <= 40 && g >= 100 && g <= 175 && b >= 175 && b <= 240 { count += 1 }
             }
-        }
-        return count
-    }
-
-    /// The diagnosis lines' magenta (FF00FF) or, with [yellow], the synchronously tiled one's yellow (FFFF00), over the screen.
-    private func magentaPixels(in shot: XCUIScreenshot, yellow: Bool = false) -> Int {
-        guard let cg = shot.image.cgImage else { return -1 }
-        let w = cg.width, h = cg.height
-        var data = [UInt8](repeating: 0, count: w * h * 4)
-        let drawn: Bool = data.withUnsafeMutableBytes { raw in
-            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                      space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-            return true
-        }
-        guard drawn else { return -1 }
-        var count = 0
-        var o = 0
-        while o < data.count {
-            if yellow {
-                if data[o] >= 200 && data[o + 1] >= 200 && data[o + 2] <= 80 { count += 1 }
-            } else if data[o] >= 200 && data[o + 1] <= 80 && data[o + 2] >= 200 { count += 1 }
-            o += 4
         }
         return count
     }
@@ -157,8 +132,7 @@ final class RecordScreenUITests: XCTestCase {
     /// A short walk out and Return: the way back's line drawn in its colour, the dot, and the distance by trail.
     func testTheWayBackLineAndTheDistanceAreDrawn() {
         inject(place(0))
-        // The diagnosis line (the planner, after four runs with no line): a fixed magenta line from launch.
-        let app = launchFrame(["record-diag-line"])
+        let app = launchFrame()
         XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
         startRecording(app)
         // Five more points, 6 s apart (the recording keeps a point at most every 5 s), then past the 30 s write.
@@ -171,10 +145,8 @@ final class RecordScreenUITests: XCTestCase {
         let centre = CGPoint(x: window.midX, y: window.midY)
         let walkOut = XCUIScreen.main.screenshot()
         let before = lineLikePixels(in: walkOut, around: centre, halfSide: 120)
-        let magentaBefore = magentaPixels(in: walkOut)
-        let yellowBefore = magentaPixels(in: walkOut, yellow: true)
+        let greyBefore = lineLikePixels(in: walkOut, around: centre, halfSide: 120, grey: true)
         keepScreenshot("record-walk-out-light")
-        print("RECORD-DIAG walk-out: magenta \(magentaBefore), yellow (synchronous tiling) \(yellowBefore), line-like \(before)")
         tapCentre(app, "record.return")
         XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
         inject(place(5, east: 0.00002))
@@ -185,12 +157,13 @@ final class RecordScreenUITests: XCTestCase {
         let shot = XCUIScreen.main.screenshot()
         let line = lineLikePixels(in: shot, around: centre, halfSide: 120)
         let passed = lineLikePixels(in: shot, around: centre, halfSide: 120, grey: true)
-        let magentaAfter = magentaPixels(in: shot)
-        RunLoop.current.run(until: Date().addingTimeInterval(2.5))
-        let probeText = label(app, "record.probe")
-        print("RECORD-DIAG returning: blue \(line), grey \(passed), magenta \(magentaAfter) (before Return \(magentaBefore)); probe \(probeText)")
+        let points = label(app, "record.probe")
+        // Strict on any runner (the line drew on macos-15 and never on macos-26, cause unproven, report 13.2): both lines'
+        // colours above a floor, neither there before Return.
         XCTAssertLessThan(before, 20, "line-like pixels before Return: the check cannot tell the line apart (\(before))")
-        XCTAssertGreaterThan(line, 100, "the way back's line is not drawn (\(line) line-like pixels; \(before) before Return; grey \(passed); magenta \(magentaBefore) then \(magentaAfter); yellow \(yellowBefore); probe \(probeText))")
+        XCTAssertLessThan(greyBefore, 20, "grey pixels before Return: the check cannot tell the passed line apart (\(greyBefore))")
+        XCTAssertGreaterThan(line, 100, "the line ahead is not drawn (\(line) pixels of its blue; layers given \(points))")
+        XCTAssertGreaterThan(passed, 50, "the line at Return is not drawn (\(passed) pixels of its grey; layers given \(points))")
         tapCentre(app, "record.nav.exit")
         XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
         tapCentre(app, "record.exit.confirm")
