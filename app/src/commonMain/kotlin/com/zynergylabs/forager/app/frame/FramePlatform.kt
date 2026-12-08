@@ -16,6 +16,9 @@ interface FramePlatform {
 
     /** The frame's own fixes: only while the app is in front and location is allowed. */
     fun foregroundFixes(): Flow<LocationFix>
+
+    /** In landscape, whether the Dynamic Island (the camera) is on the screen's left; null when not known. */
+    fun islandOnLeft(): Boolean? = null
 }
 
 /** Android's words for a locate that cannot centre (`MapControlToasts.kt`). */

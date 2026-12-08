@@ -109,27 +109,44 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                         safeLeft = safeLeft,
                         safeRight = safeRight,
                         landscape = landscape,
+                        islandOnLeft = if (landscape) platform.islandOnLeft() else null,
                         onToggleFullscreen = { state.isFullscreen = !state.isFullscreen },
                         onNorth = { scope.launch { mapState.animateCamera(CameraUpdate(bearing = 0.0)) } },
                         onLocate = { locate() },
                         onBoundsMeasured = if (probe != null) { top, bottom -> clusterTopPx = top; clusterBottomPx = bottom } else { _, _ -> },
                     ),
                 )
+            } else if (state.tab == FrameTab.TOOLS && slots.toolsPage != null) {
+                slots.toolsPage?.invoke()
             } else {
-                FramePage(state.tab, colors, safeTop, safeLeft)
+                val aboveTabBar = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
+                val content = if (state.tab == FrameTab.JOURNAL) slots.journal else null
+                FramePage(state.tab, colors, safeTop, safeLeft, safeRight, aboveTabBar, content) { bottom ->
+                    state.readout.journalContentBottomPx = bottom - with(density) { aboveTabBar.toPx() }
+                }
             }
             val messageBottom = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
             FrameMessageBar(state, colors, messageBottom, safeLeft, safeRight, paused = sheetUp)
             if (tabBarShown) FrameTabBar(state, colors, safeBottom, safeLeft, safeRight) { tabBarTopPx = it }
         }
-        FrameSheetView(state, colors, safeBottom, safeLeft, safeRight)
+        // The panel's open flag goes when its last section does (the review's S1), so a later section does not open it.
+        QuickSettingsOpenReset(state, slots)
+        // The three-dot button's panel (part 2's pre-build 1.2), over the frame and under any sheet.
+        if (onMaps) QuickSettingsPanel(state, slots, colors, constraints.maxWidth.toFloat())
+        FrameSheetView(state, colors, safeBottom, safeLeft, safeRight, boxHeightPx, safeTopPx)
         if (probe != null) {
             // The layout as Compose placed it, in points: the bounds tests read these. In the planted control's run
             // (47598030443, app-ui) the cluster's handle sat at y 756, its cluster under the tab bar, while the accessibility
             // frames still put the cluster above the tab bar's top.
             val d = density.density
             val tabTop = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx / d else -1f
-            val layout = "clusterTop=${clusterTopPx / d};clusterBottom=${clusterBottomPx / d};stripBottom=${stripBottomPx / d};tabTop=$tabTop"
+            val r = state.readout
+            val layout = "clusterTop=${clusterTopPx / d};clusterBottom=${clusterBottomPx / d};stripBottom=${stripBottomPx / d};tabTop=$tabTop" +
+                ";sheetTop=${if (state.sheet.shown != null) r.sheetTopPx / d else -1f}" +
+                ";quickSettingsWidth=${r.quickSettingsWidthPx / d};quickSettingsHeight=${r.quickSettingsHeightPx / d}" +
+                ";quickSettingsHit=${r.quickSettingsHitWidthPx / d};quickSettingsOpen=${if (state.isQuickSettingsOpen) 1 else 0}" +
+                ";journalContentBottom=${r.journalContentBottomPx / d}" +
+                ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }
     }
