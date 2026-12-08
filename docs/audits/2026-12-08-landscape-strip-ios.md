@@ -1,0 +1,114 @@
+# The landscape strip on iPhone, "Corner strip, as Android": pre-build report (no code)
+
+For the frame's coder. The owner, 2026-12-08, shown that the landscape strip spans the whole top and leaves the map 209 of 402
+pt: **"Corner strip, as Android"** (rejected: "Keep it across the top for now", "Lock the first release to portrait"). Branch
+`app-landscape-strip` from `app` 2a9a840. Android read at Forager `pre-main` c38f2f5e2; paths are under
+`app/src/main/java/com/zynergylabs/forager/app/ui/availability/` unless named.
+
+Marks: **[read]** opened at that commit; **[inferred]**; **[ruling]** an owner's ruling, cited. This report stops before code:
+section 3 lists every decision that is not a straight copy of Android, as questions for the owner.
+
+## 1. Android's landscape arrangement [read]
+
+**The whole top, as Android has it.** In a landscape window Android's bottom navigation becomes a **rail** down the side of
+the phone's charging port ("port edge"), and the top of the map holds one bar in two parts that meet edge to edge: the
+**search bar** in the punch-hole (camera) corner, and the **strip** in the rail-side corner (`CompactMapTopStrip.kt:109` to
+`:118`: aligned `TopStart` or `TopEnd` by `railPortEdge`, inside the controls padding; `AvailabilityCompactScaffold.kt:699`,
+`showRail = isLandscapeWindow`).
+
+**Where the strip sits.** The top corner on the rail's side (the side away from the camera), inside the controls padding
+(the cut-out and the rail's width), at the top below the status bar only (`CompactMapTopStrip.kt:111`; Landscape B2, S4).
+
+**Its width** (`LandscapeChromeWidth.kt:80`, `landscapeStripFit`; RECORD -732 there): as wide as its readouts need whole
+(heading, altitude and coordinates, its needle, padding and the three-dot button), and the search bar takes the rest of the
+top, never narrower than the bar's own floor. Where both cannot fit, the strip narrows (never below the coordinates alone) and
+its readouts drop by the rule "labels first, then values, the coordinates never" (`CompassStripMeasurement.kt:81` to `:91`,
+RECORD -713). The search bar's height follows the strip's (RECORD -729).
+
+**What it shows.**
+- **One readout line**: heading, altitude and coordinates on one line with dots between ("315° NW · 9843 ft · grid ref"),
+  14 sp (RECORD -728). In landscape a missing or unreliable compass shows as a crossed-out compass icon, not the words
+  (`CompactMapTopStrip.kt:143`, `shortHeadingStatus`; RECORD -735). The coordinates are sized for both of their forms so the
+  strip does not jump when the person switches them (`:167`, RECORD -987).
+- **The evening lines** (sundown and Back by) under the readout line while not navigating, as in portrait (the same call).
+- **The three-dot button** at the strip's own right end in both orientations (`:151`; RECORD -649), the readout centred on it
+  (`:165`).
+- **Its fill**: the pill's lighter shade at 0.8 in landscape (`:160`), rounded on its outer side and square where it meets
+  the search bar (`:200`, `landscapeStripCorners`), the hairline round its open sides (RECORD -988).
+
+**The navigation card (iOS's top card slot) in landscape**: not inside the strip, as in portrait. Since RECORD -953 (the
+owner: "have the card peak from the bottom of the screen instead from the top ... Landscape only") it is anchored to the
+**bottom** edge of the screen, at the strip's exact width and in the strip's column, a shade darker, sliding up from the
+bottom when navigation starts (`CompactMapLandscapeNavigationCard.kt:100` to `:116`).
+
+**The L and its side.** The L defaults to the **punch-hole side** (`MapIconClusterPositionState.kt:61`), so it sits under the
+search bar, and the strip is in the other corner. In landscape the L's highest point is the **search bar's** bottom (not the
+strip's), and that limit pushes the L down as well as up (`CompactMapIconCluster.kt:95`; ruling (a), -172 on Android).
+While navigating in landscape the L is fixed to the screen's left (RECORD -955 on Android).
+
+**Android's slide of the L under the navigation display** (`LandscapeLCluster.kt:82`, `navigationSlideApplies`; T11, RECORD
+-766): built for a display hanging under the strip. Since the card moved to the bottom edge (-953) it is **no longer fed**:
+"below a card on the bottom edge there is nowhere to slide" (`CompactMapLandscapeNavigationCard.kt:109`). So Android today does
+not slide the L. **Not proposed here.**
+
+**The quick-settings panel's anchor.** Android's is a dropdown menu from the button (`MapQuickSettings.kt`), so in landscape it
+opens under the button at the strip's right end, whichever corner the strip is in; Material's menu keeps itself on screen.
+
+**The message bar.** In landscape on the Maps tab it takes the map controls' padding (the cut-out and the rail's width) and
+sits above the system bar's bottom inset, centred (`ScaffoldSnackbarHost.kt:81`).
+
+## 2. What changes on iPhone, as a straight copy
+
+- The strip leaves the full width and sits in a **top corner**, sized to its content as Android's (`landscapeStripFit`'s rule
+  with no bar beside it: its readouts whole, capped by the room).
+- **Which corner: the one away from the Dynamic Island**, which is Android's "away from the camera" [read, as above]. iOS says
+  where the island is through the window scene's orientation (the frame's `islandOnLeft`, part 2).
+- **Its content**: the readouts, the evening lines under them, the three-dot button at its right end; the hairline round it and
+  its outer corners rounded (no search bar to meet, so every corner rounds, `landscapeStripCorners`' `ALL` case).
+- **Safe areas**: inside the left and right insets on its side (62 pt each on an iPhone 17 in landscape) and below the
+  top inset the frame reads there (18 pt) [read: the probe of app run 47812009914's landscape test,
+  "874.0x402.0/18.0.dp/62.0.dp/20.0.dp/62.0.dp"], as Android's sits below its status bar.
+- **The L** stays on the island's side by default (part 2), so it and the strip are in opposite corners, as on Android.
+- **The quick-settings panel** hangs from the button as now; its right edge is today pinned to the button's right edge, so for a
+  strip in the left corner it must also be kept on screen (Material's menu does this on Android) [inferred: a straight copy of
+  "stays on screen"].
+- **The L's slide** under the navigation display: not built (Android no longer does it).
+
+Expected map room: with the strip in a corner the map's height in landscape runs from the window's top to the tab bar's top
+(318 of 402 pt on an iPhone 17 in the part 2 probe) beside the strip, instead of 209 [inferred from those numbers; the strip's
+own height and width are measured at build].
+
+## 3. Not a straight copy: questions for the owner (not built until answered)
+
+1. **The tab bar in landscape.** Android turns its bottom bar into a rail down the port side in landscape; iPhone's tab bar
+   stays at the bottom (-245: "iPhone habits", the bar shows Maps, Journal, Tools). Keep the tab bar at the bottom in landscape
+   (iPhone habit; the strip's corner then has no rail beside it), or a side rail as Android?
+2. **The empty corner where Android has its search bar.** Search is not in the first release (-244), so the island-side top
+   corner is map. Leave it empty (the map shows there), or something there?
+3. **The L's top limit on the island side.** On Android it is the search bar's bottom; with no search bar here: the top of the
+   safe area (the L may rise to the screen's top edge on the island side), or keep it below the strip's height on both sides
+   (as if the bar were there)?
+4. **The readout line.** Android's strip is one line with dots, dropping labels then values as room runs out (-713, -728); the
+   iPhone strip today puts the heading and the position on two lines in both orientations (the frame's own choice, never
+   ruled). In landscape, one line as Android? And should portrait follow (a change outside the owner's "corner strip" answer)?
+5. **The compass in landscape.** Android shows a crossed-out compass icon in landscape for no or an unreliable compass (-735),
+   words in portrait. The iPhone shows the words "Compass unavailable". The icon in landscape as Android?
+6. **The navigation card in landscape (J's top card).** Android anchors it to the bottom edge at the strip's width in the
+   strip's column (-953). On iPhone the bottom edge has the tab bar (question 1): above the tab bar in the strip's column, or
+   inside the strip as in portrait?
+7. **The strip's width cap.** Android's strip is limited by the search bar's floor; with no bar, the readouts' own need is the
+   limit, up to the whole room. Cap it (for example at half the window, so the island side stays open), or not?
+8. **The fill.** Android's landscape strip takes the pill's lighter shade (`:160`); the iPhone strip uses the chrome colour in
+   both orientations. The lighter shade in landscape as Android? (Night mode's colours apply either way.)
+
+## 4. Tests planned (once answered)
+
+Landscape UI tests, both landscapes: the strip in the corner away from the island, inside the safe area, its width its
+content's (and the cap, per question 7); the map's height beside it measured from the probe; the L in the opposite corner and
+its top limit (question 3); the panel opening on screen from a strip in either corner; the evening line and the three-dot
+button inside it; portrait unchanged. A plant: the strip in the island's corner. Screenshots in both landscapes.
+
+## 5. Not checked
+
+The Dynamic Island's side on a real phone in each landscape (the simulator reports it; part 2's test reads it); glare and a
+thumb on the 36 pt button in the corner.
