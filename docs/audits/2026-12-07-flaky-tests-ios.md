@@ -41,9 +41,9 @@ printed line, not gating.
 
 **Planted fault.** The tracker rounds the timestamp to the nearest second instead of down (a one-character kind of slip in
 `IosLocationTracker.toUpdate`). Predicted red on the route check: "update k's timestamp ... is not traw k's rounded down"
-for every fix whose millisecond part is 500 or more. Note: the check as it was on `app` would very likely pass this fault,
-since a fix's nearest second is usually the next fix's floor (fixes arrive about once a second), and "some raw fix's
-floor" is enough there; the pairing is what catches it.
+for every fix whose millisecond part is 500 or more. Measured since (section 5): on the plant's own route output the
+check as it was on `app` also goes red, but on 3 updates of 214 (a nearest second that happened to be no fix's floor); the
+pairing names 114.
 
 **Test-first.** The self-test gets the three runs' shapes (update 1 from a fix the wrapper never saw, both directions) as
 cases that must pass, and a control in each where update 1 is not its own `traw` rounded down, which must fail. With the
@@ -214,3 +214,47 @@ shown under the failing condition; the cluster test (3) is not, and its repeated
 proof against a slower runner.
 
 `app.yml` gets `ci-flaky` and `ci-flaky-plant` in its branch list, so pushes run it.
+
+## 5. Runs (simulator-checked where a macOS job ran; read 2026-12-08)
+
+Every macOS job here is "simulator-checked". From 2026-12-08 `app` runs its macOS jobs on macos-15 (RECORD -357); this
+branch's earlier pushes asked for macos-26 and mostly never got a runner. Those runs, and runs a later commit made stale,
+were cancelled by me, on my own branches only: 47895293682, 47895530638, 47895595130, 47895820387, 47899116580,
+47899209257, 47899246371, 47912013123, 47912374771, 47912017229 (the last after some of its jobs had run; read below).
+
+### 5.1 Read
+
+| Run | Commit | Job | Result |
+|---|---|---|---|
+| 47899274963 (`ci-flaky-t4`) | bec1a8d, T for the fourth | app-framework | **IosRecordingAlertTest red as predicted**: "Expected <forager.off-track>, actual <forager.sundown>" with the clock at 17:00 UTC. Also FrameClusterLongPressTest red, 30 dp of 60: not predicted; section 5.2 |
+| 47912017229 (`ci-flaky-plant`, macos-26) | 8f37580, the four plants on 706884e | app-bundle | **G plant red as predicted**, the route check the failing step: "update k's timestamp ... is not tracker reading k's ... rounded down" on 124 of 225 updates (e.g. update 100: 1796697819000 against 1796697818682) |
+| same | same | app-framework | **IosRecordingTest red as predicted**: "Timed out waiting for 20000 ms" (the wait for the barometer's line, no barometer job). **IosRecordingAlertTest red as predicted**: "Expected <forager.off-track>, actual <forager.sundown>" on the fixed clock (the 60-hour margin). **FrameClusterLongPressTest's 0.8 s case red**, 0.0 dp (the drag ignores vertical movement). The plants' other reds, each its own: IosLocationTrackerTest (6 cases, timestamps a second late or rounded, the nearest-second plant), IosSundownPreferencesTest ("Expected <60>, actual <3600>") |
+| same | same | app-ui | cancelled by me before it ran: the cluster plant's UI red is not read yet |
+| 47975794014 (`ci-flaky-plant`, macos-15) | 39c7bf9, the four plants on 16d6ff3 | app-bundle | **G plant red again**, 114 of 214 updates; the other jobs still queued |
+| 47912020938 (`ci-flaky-repeat`, macos-26) | 7e96344, repeats on 706884e | app-bundle | **G route 5 times, all green**: the new pairing, no race excuse, five launches |
+| same | same | app-ui | the full UI suite green with the 3 s hold (16 tests, 0 failures, light; the dark one green). The repeat step itself did not run: '-retry-tests-on-failure NO' is not a valid flag ("Unknown build action 'NO'"); fixed in 2fa0f1b |
+| same | same | app-framework | IosRecordingTest and IosRecordingAlertTest green in every one of the repeats; FrameClusterLongPressTest's 0.8 s case red in every one, 30.0 dp, its 0.3 s control green at 0.0 dp; section 5.2 |
+
+The old check replayed on the macos-15 plant's route output (`g-location` artifact of 47975794014): red too, on 3 updates
+of 214; the new check names 114.
+
+### 5.2 FrameClusterLongPressTest: a fault in the new test, not in the app
+
+- 47899274963: one injection with the hold as event time; 30 dp of 60.
+- 706884e: the clock driven by hand, the hold as one clock advance; run 47912020938: still 30.0 dp, the same on every
+  repeat, and the 0.3 s control exactly 0.0. A deterministic half is not a race: inferred, the touch injection's density
+  is half the composition's (the cluster divides by `LocalDensity`). 16d6ff3 moves in the composition's own pixels and
+  prints both densities. **Not yet run** (47975675793 queued): if it is still 30 dp, the cause is something else and the
+  printed densities will say whether density was it.
+- The UI tests do not depend on this: their 3 s hold is green in 47912020938.
+
+### 5.3 Not yet read (queued for macOS 15 runners when this was written)
+
+| Run | Commit | Waits to show |
+|---|---|---|
+| 47975675793 (`ci-flaky`) | 16d6ff3, C with origin/app | green on app-framework and app-bundle (app-ui and app-release-device run only in the full check now) |
+| 47975697299 (`ci-flaky-t`) | 1bcb97f, bec3b96 on macOS 15 | T's reds: G self-test on four cases, IosRecordingTest's barometer line |
+| 47975794014 (`ci-flaky-plant`) | 39c7bf9 | app-framework and app-ui: the plants' reds on 16d6ff3, the cluster UI tests red (testADragStops at 517 included) |
+| 47991297655 (`ci-flaky-repeat`) | 2fa0f1b | the three classes 20 times, G 5 times, the cluster long-press UI tests 10 iterations each |
+
+Then `full.yml` on `ci-flaky`'s final head, once 47975675793 is green.
