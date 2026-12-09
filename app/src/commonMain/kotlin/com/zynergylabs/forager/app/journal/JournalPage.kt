@@ -69,7 +69,7 @@ fun JournalPage(
     // follow-up's recording item; Android's TrackEnds).
     LaunchedEffect(Unit) {
         state.load()
-        state.followRecording()
+        // PLANT 7: the page does not follow the recording.
     }
     val direction = LocalLayoutDirection.current
     val sides = Modifier.padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))

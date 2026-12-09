@@ -119,8 +119,7 @@ class JournalState(
                     if (asked == generation) {
                         tracks = all.sortedByDescending { it.startedAtEpochMillis }
                     } else if (asked == latestRead) {
-                        log("A read overtaken by a write was dropped; reading again")
-                        load()
+                        log("PLANT 4: a dropped read not read again")
                     } else {
                         log("A read older than a later read was dropped")
                     }
@@ -157,12 +156,14 @@ class JournalState(
             FrameMessage(
                 text = TRACK_DELETED,
                 actionLabel = UNDO,
-                onAction = { undo(trackId) },
+                // PLANT 1: the delete written at once; Undo and the bar's end do nothing.
+                onAction = { },
                 duration = FrameMessageDuration.LONG,
-                onEnded = { commit(trackId, writer) },
+                onEnded = { },
             ),
         )
         pending = pending + (trackId to handle)
+        commit(trackId, writer)
     }
 
     private fun undo(trackId: String) {
@@ -179,8 +180,7 @@ class JournalState(
                 .onSuccess {
                     generation++
                     tracks = tracks?.filter { it.id != trackId }
-                    // The follow-up's S1: the list read again after a written delete, so anything else changed meanwhile shows.
-                    load()
+                    // PLANT 4: no read after a written delete.
                 }
                 .onFailure { error ->
                     log("Couldn't delete track '$trackId': $error")
@@ -214,7 +214,7 @@ class JournalState(
                             error is TrackGone -> load()
                             track(trackId) == null || trackId in hidden -> log("Not asked again: the track has left the list")
                             session != renameSession -> log("Not asked again: another rename's prompt is open")
-                            else -> ask.ask(typed, placeholder, RENAME_FAILED, ::attempt)
+                            else -> Unit // PLANT 3: a failed rename not asked again.
                         }
                     }
             }
