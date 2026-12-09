@@ -123,4 +123,6 @@ internal class FrameLayoutReadout {
     var stripShade by mutableStateOf("")
     /** How many times the message bar's Dismiss took a touch: the UI tests' evidence that a tap reached its handler. */
     var messageDismissTaps by mutableStateOf(0)
+    /** The readout line's measures, in pt, for the UI tests to apply Android's fit rule to (`StripReadoutLine`). */
+    var stripFit = ""
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -34,8 +35,8 @@ import kotlin.math.round
 internal fun pillShade(colors: FrameColors): Color =
     if (colors.dark) Color(0xFF373737).copy(alpha = CHROME_OVER_MAP_ALPHA) else Color.White.copy(alpha = CHROME_OVER_MAP_ALPHA)
 
-/** The strip's padding around its line, both orientations. */
-private val STRIP_SIDE_PADDING = 16.dp
+/** The strip's padding around its line, both orientations: Android's line padding, `Spacing.sm`. */
+private val STRIP_SIDE_PADDING = STRIP_LINE_PADDING
 
 /**
  * The top strip (Android's `CompactMapTopStrip`, portrait): a full-width card at 0.8 under the status bar, its one readout
@@ -83,12 +84,20 @@ internal fun BoxScope.FrameStrip(
     }
 }
 
-/** The readout line with the three-dot button, when step 2 sets it, at its right end (Android's, at the strip's right). */
+/**
+ * The line as Android lays it out (`AvailabilityMapControlsUi.kt:178` to `:240`): the north arrow in its fixed slot, the readout
+ * taking the rest and centred in it, moved halfway toward the three-dot button's dots when there is one
+ * ([STRIP_READOUT_SHIFT_TO_MENU], RECORD -983, -984), and the button at the right end.
+ */
 @Composable
 private fun StripLineAndButton(state: MapScreenState, slots: MapFrameSlots, colors: FrameColors, landscape: Boolean) {
+    val sections = slots.quickSettingsSections
     Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-        StripReadoutLine(state, colors, landscape, Modifier.weight(1f))
-        val sections = slots.quickSettingsSections
+        StripNeedle(colors.onChrome)
+        StripReadoutLine(
+            state, colors, landscape,
+            Modifier.weight(1f).then(if (sections.isNotEmpty()) Modifier.offset(x = STRIP_READOUT_SHIFT_TO_MENU) else Modifier),
+        )
         if (sections.isNotEmpty()) QuickSettingsButton(state, sections, colors)
     }
 }

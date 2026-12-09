@@ -189,7 +189,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 ";journalContentBottom=${r.journalContentBottomPx / d}" +
                 ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null};stripShade=${r.stripShade}" +
                 ";message=${state.messages.current?.message?.text?.replace(';', ',')?.replace('=', '-') ?: "none"}" +
-                ";dismissTaps=${r.messageDismissTaps}"
+                ";dismissTaps=${r.messageDismissTaps};stripFit=${r.stripFit}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }
     }
