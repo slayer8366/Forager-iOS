@@ -4,6 +4,7 @@
 // bottom of the strip's column, the message bar clear of the rail, a turn keeping what was open, and the one readout line in
 // portrait too. Every touch at screen coordinates. Simulator-checked only.
 import XCTest
+import CoreLocation
 
 final class MapFrameRailUITests: XCTestCase {
     override func setUp() {
@@ -79,7 +80,9 @@ final class MapFrameRailUITests: XCTestCase {
             XCTAssertLessThan(strip.minY, safe.minY + 16, "\(name): the strip is not at the top")
             assertInside(strip, safe, "\(name): the strip")
             XCTAssertGreaterThanOrEqual(strip.minX, cluster.maxX, "\(name): the strip reaches over the L's column")
-            assertInside(element(app, "frame.strip.position").frame, strip, "\(name): the coordinates")
+            // With a fix the coordinates, with none Android's one statement (AvailabilityMapControlsUi.kt:87).
+            let readout = element(app, "frame.strip.position").exists ? "frame.strip.position" : "frame.strip.noFix"
+            assertInside(element(app, readout).frame, strip, "\(name): the readout \(readout)")
             assertInside(element(app, "frame.strip.quickSettings").frame.insetBy(dx: 4, dy: 4), strip, "\(name): the three-dot button")
             XCTAssertEqual(probe(app)["stripShade"], "pill", "\(name): the strip is not in the pill's lighter shade (probe: \(probe(app)))")
             keepScreenshot("frame-strip-\(orientation == .landscapeLeft ? "left" : "right")-light")
@@ -138,25 +141,53 @@ final class MapFrameRailUITests: XCTestCase {
         XCTAssertEqual(probe(again)["sheetDismissed"], "0", "the turn told the caller the sheet closed")
     }
 
+    /// Portrait's one line (the owner: "One line in portrait too, as Android"): a fix injected, then the probe's measures run
+    /// through Android's fit rule (readoutsFitBeside, mirrored here): whatever it keeps is on the coordinates' line, in
+    /// Android's order, and whatever it drops is absent; heading and altitude are there whenever they fit.
     func testThePortraitStripShowsItsReadoutsOnOneLine() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 0.0040, longitude: 0.0018))
         let app = launchFrame()
         let position = element(app, "frame.strip.position")
-        XCTAssertTrue(position.waitForExistence(timeout: 10), "no coordinates")
-        let line = position.frame.midY
-        var shown = [position.frame]
-        for id in ["frame.strip.heading", "frame.strip.altitude"] where element(app, id).exists {
-            let f = element(app, id).frame
-            XCTAssertEqual(f.midY, line, accuracy: 1, "\(id) is not on the coordinates' line")
-            shown.append(f)
+        XCTAssertTrue(position.waitForExistence(timeout: 30), "no coordinates after a fix (probe: \(probe(app)))")
+        XCTAssertTrue(waitUntil(5) { (probe(app)["stripFit"] ?? "").contains("available=") }, "no strip measures in the probe")
+        var m: [String: Double] = [:]
+        for part in (probe(app)["stripFit"] ?? "").split(separator: ":") {
+            let kv = part.split(separator: "=").map(String.init)
+            if kv.count == 2 { m[kv[0]] = Double(kv[1]) }
         }
-        // What drops at this width is the rule's (ReadoutsFitBesideTest); what shows is in Android's order, the coordinates last.
+        let avail = m["available"] ?? 0, coords = m["coordinates"] ?? 0, sep = m["separator"] ?? 0
+        let heading = m["heading"] ?? 0, altitude = m["altitude"] ?? 0, label = m["label"] ?? 0
+        func fits(_ labels: Bool, _ dropped: Int) -> Bool {
+            let values = [heading, altitude], labelsPx = [0.0, label]
+            var need = coords
+            for i in dropped..<2 { need += sep + values[i] + (labels ? labelsPx[i] : 0) }
+            return need <= avail + 0.5
+        }
+        let headingKept = fits(true, 0) || fits(false, 0)
+        let altitudeKept = headingKept || fits(false, 1)
+        XCTAssertEqual(element(app, "frame.strip.heading").exists, headingKept, "the heading's presence does not follow the rule (\(m))")
+        XCTAssertEqual(element(app, "frame.strip.altitude").exists, altitudeKept, "the altitude's presence does not follow the rule (\(m))")
+        XCTAssertFalse(element(app, "frame.strip.noFix").exists, "the no-fix statement beside a fix")
+        let line = position.frame.midY
         for id in ["frame.strip.heading", "frame.strip.altitude"] where element(app, id).exists {
+            XCTAssertEqual(element(app, id).frame.midY, line, accuracy: 1, "\(id) is not on the coordinates' line")
             XCTAssertLessThan(element(app, id).frame.maxX, position.frame.minX, "\(id) is not before the coordinates")
         }
-        if element(app, "frame.strip.heading").exists && element(app, "frame.strip.altitude").exists {
+        if headingKept && altitudeKept {
             XCTAssertLessThan(element(app, "frame.strip.heading").frame.maxX, element(app, "frame.strip.altitude").frame.minX, "the heading is not first")
         }
-        assertInside(shown.reduce(shown[0]) { $0.union($1) }, element(app, "frame.strip.content").frame, "the readout line")
+        assertInside(position.frame, element(app, "frame.strip.content").frame, "the coordinates")
         keepScreenshot("frame-portrait-one-line-light")
+    }
+
+    /// Android's no-fix strip (AvailabilityMapControlsUi.kt:87 to :90): one statement, not three fragments.
+    func testWithNoFixTheStripSaysSoOnce() {
+        let app = launchFrame([FrameLaunch.noFix])
+        let noFix = element(app, "frame.strip.noFix")
+        XCTAssertTrue(noFix.waitForExistence(timeout: 10), "no no-fix statement (probe: \(probe(app)))")
+        XCTAssertEqual(noFix.label, "Location services unavailable")
+        XCTAssertFalse(element(app, "frame.strip.heading").exists, "a heading fragment beside the no-fix statement")
+        XCTAssertFalse(element(app, "frame.strip.altitude").exists, "an altitude fragment beside the no-fix statement")
+        keepScreenshot("frame-portrait-no-fix-light")
     }
 }

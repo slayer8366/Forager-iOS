@@ -1,0 +1,75 @@
+package com.zynergylabs.forager.app.frame
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import com.zynergylabs.forager.app.domain.FixProvider
+import com.zynergylabs.forager.app.domain.LocationFix
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * The strip's readout line against Android's (`AvailabilityMapControlsUi.kt`): with no fix, NO_FIX_MESSAGE alone, "one
+ * statement, not three fragments" (:87 to :90, :305); with a fix, heading, altitude and coordinates, each value centred in a
+ * window sized for the widest it can hold, the gaps squeezing from 8 to 4 before anything drops (RECORD -713, H7); the
+ * readout centred between the arrow and the dots (RECORD -983, -984).
+ */
+@OptIn(ExperimentalTestApi::class)
+class FrameStripReadoutTest {
+    private val now = 10_000_000L
+
+    private fun state(withFix: Boolean) = MapScreenState(MemoryClusterPlacementStore(), { now }, 0L).also {
+        if (withFix) it.accept(LocationFix.Update(lat = 0.004, lng = 0.0018, altitude = null, accuracyMeters = 5f, timestampEpochMillis = now, provider = FixProvider.CORE_LOCATION))
+    }
+
+    @Test
+    fun withNoFixTheLineIsOneStatement() = runComposeUiTest {
+        val state = state(withFix = false)
+        setContent { Box(Modifier.width(400.dp)) { StripReadoutLine(state, frameColors(), landscape = false) } }
+        onNodeWithTag("frame.strip.noFix").assertExists()
+        onAllNodesWithTag("frame.strip.heading").assertCountEquals(0)
+        onAllNodesWithTag("frame.strip.altitude").assertCountEquals(0)
+        onAllNodesWithTag("frame.strip.position").assertCountEquals(0)
+    }
+
+    @Test
+    fun withAFixAndRoomTheLineHoldsAllThree() = runComposeUiTest {
+        val state = state(withFix = true)
+        setContent { Box(Modifier.width(600.dp)) { StripReadoutLine(state, frameColors(), landscape = false) } }
+        onNodeWithTag("frame.strip.heading").assertExists()
+        onNodeWithTag("frame.strip.altitude").assertExists()
+        onNodeWithTag("frame.strip.position").assertExists()
+        onAllNodesWithTag("frame.strip.noFix").assertCountEquals(0)
+    }
+
+    @Test
+    fun theLandscapeNeedWithNoFixIsTheStatementAlone() {
+        val withFix = cornerStripNeedPx(chromePx = 70, noFixPx = 200, coordinatesWindowPx = 150, separatorPx = 16, headingPx = 20, altitudeWindowPx = 90, hasFix = true)
+        val noFix = cornerStripNeedPx(chromePx = 70, noFixPx = 200, coordinatesWindowPx = 150, separatorPx = 16, headingPx = 20, altitudeWindowPx = 90, hasFix = false)
+        assertEquals(70 + 150 + 2 * 16 + 20 + 90 to 70 + 150, withFix)
+        assertEquals(270 to 270, noFix, "with no fix the strip is not sized for three fragments")
+    }
+
+    @Test
+    fun theGapsSqueezeFromEightToFourBeforeAWindowGivesWay() {
+        // Windows 100 + 60 + 150, two dots of 4: at 8 pt gaps the line needs 310 + 8 + 32 = 350.
+        assertEquals(StripSqueeze(gapPx = 8, windowsPx = listOf(100, 60, 150)), squeezeStripWindows(360, listOf(100, 60, 150), listOf(90, 50, 140), dotPx = 4, gapPx = 8, minGapPx = 4))
+        assertEquals(StripSqueeze(gapPx = 6, windowsPx = listOf(100, 60, 150)), squeezeStripWindows(342, listOf(100, 60, 150), listOf(90, 50, 140), dotPx = 4, gapPx = 8, minGapPx = 4))
+        val tight = squeezeStripWindows(300, listOf(100, 60, 150), listOf(90, 50, 140), dotPx = 4, gapPx = 8, minGapPx = 4)
+        assertEquals(4, tight.gapPx)
+        assertEquals(listOf(90, 50, 140), tight.windowsPx, "past the least gaps the windows shrink to what they show")
+    }
+
+    @Test
+    fun theReadoutMovesHalfwayTowardTheDots() {
+        // Android's stripReadoutShiftToMenu: (Spacing.sm + the dots' inset in the 36 pt button) / 2, not navigating.
+        assertTrue(kotlin.math.abs(STRIP_READOUT_SHIFT_TO_MENU.value - (8f + 8f + 20f * 10f / 24f) / 2f) < 0.01f)
+    }
+}

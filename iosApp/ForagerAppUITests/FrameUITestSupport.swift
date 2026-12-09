@@ -17,6 +17,7 @@ enum FrameLaunch {
     static let showTallSheet = "frame-show-tall-sheet"
     static let shareFile = "frame-share-file"
     static let topCard = "frame-test-top-card"
+    static let noFix = "frame-no-fix"
 }
 
 extension XCTestCase {
