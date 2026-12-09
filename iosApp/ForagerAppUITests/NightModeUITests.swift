@@ -271,6 +271,10 @@ final class NightModeUITests: XCTestCase {
         keepScreenshot("night-panel-light-in-dark")
         XCTAssertGreaterThan(look.panel, 0.6, "the open panel is not light: median luminance \(look.panel)")
         XCTAssertTrue(look.hostMin > 0.6, "a switch's host fill is not light: \(look.hostMin) to \(look.hostMax)")
+        // The open panel covers the tab bar's reach; a tap outside it closes it (FrameQuickSettingsView), on bare map at the left.
+        let window = app.windows.firstMatch.frame
+        tap(app, at: CGPoint(x: window.minX + 40, y: window.minY + window.height * 0.75))
+        XCTAssertTrue(waitUntil(3) { !element(app, "frame.quickSettings.panel").exists }, "the panel did not close on a tap outside it")
         tapCentre(app, "frame.tab.tools")
         tapCentre(app, "settings.night.system_default")
         assertLook(app, dark: true, "System Default again in a dark appearance")
