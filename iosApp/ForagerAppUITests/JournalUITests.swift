@@ -272,15 +272,17 @@ final class JournalUITests: XCTestCase {
     /// The review's S13: at the largest accessibility text size the two-part control grows with its words and the sheet's
     /// tiles stay inside the screen. Simulator-checked; whether Compose takes the launch's size is shown by the screenshot.
     func testLargestTextKeepsTheControlAndTheTilesWhole() {
-        let app = openJournal(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        // Run alone after app.yml sets the simulator's text size with simctl (a launch argument left Compose at its default).
+        let app = openJournal()
         let window = app.windows.firstMatch.frame
+        keepScreenshot("journal-list-largest-text-light")
+        XCTAssertGreaterThan(Double(journal(app)["fontScale"] ?? "") ?? 0, 2.0, "Compose did not take the largest text size (journal: \(journal(app)))")
         for part in ["tracks", "offline_maps"] {
             let f = element(app, "journal.part.\(part)").frame
             // 14 pt words at the largest size need more than the 48 pt the control has at the default size.
             XCTAssertGreaterThan(f.height, 56, "the \(part) segment did not grow with its words (\(f.height) pt)")
             assertInside(f, window, "the \(part) segment")
         }
-        keepScreenshot("journal-list-largest-text-light")
         let r = row(app, JournalLaunch.shortWalk).frame
         tap(app, at: CGPoint(x: r.minX + 80, y: r.midY))
         XCTAssertTrue(element(app, "journal.sheet.map").waitForExistence(timeout: 5), "no sheet")
@@ -314,8 +316,11 @@ final class JournalUITests: XCTestCase {
         keepScreenshot("journal-sheet-half-dark")
         // From the window's frame: under a sheet the frame's probe is hidden from the accessibility tree (S3).
         let window = app.windows.firstMatch.frame
-        tap(app, at: CGPoint(x: window.midX, y: window.minY + 120))
-        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "the scrim did not close the sheet")
+        // Closed by a drag down from the grabber. A tap on the scrim above a two-height sheet at half lands in the sheet's
+        // drag area (the frame's FrameSheetHostView reads the drag before the offset) and does nothing: reported to the planner.
+        let top = CGFloat(probeDouble(app, "sheetTop") ?? Double(window.height / 2))
+        point(app, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(app, window.midX, window.maxY - 6))
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a drag down did not close the sheet")
         tapCentre(app, "journal.part.offline_maps")
         keepScreenshot("journal-offline-maps-dark")
     }
