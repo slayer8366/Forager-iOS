@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
@@ -82,13 +83,14 @@ internal fun SettingsPage(
     val scope = rememberCoroutineScope()
     val edgePx = with(density) { EDGE_SWIPE_ZONE.toPx() }
     val flickPx = with(density) { FLICK_SPEED.toPx() }
+    // The back swipe is read on this outer box, which does not move: the finger is measured against the screen, not against
+    // the page it is moving (run 48227368824, attempt 1: inside the moving page the measure fed back on itself, the page
+    // jumped about under the finger and a long swipe could spring back; post-build section 21).
     Box(
         modifier
             .fillMaxSize()
-            .background(colors.page)
-            .keepsTouches()
             .pointerInput(widthPx) {
-                // iPhone's back swipe: only a touch that starts at the left edge; everything else is the page's.
+                // iPhone's back swipe: only a touch that starts within the edge zone at the left; everything else is the page's.
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (down.position.x > edgePx) return@awaitEachGesture
@@ -116,48 +118,56 @@ internal fun SettingsPage(
                         scope.launch { offsetPx.animateTo(0f, spring(dampingRatio = 1f, stiffness = PUSH_STIFFNESS)) }
                     }
                 }
-            }
-            .semantics { isTraversalGroup = true }
-            .testTag("settings.page"),
+            },
     ) {
-        Column(Modifier.padding(top = safeTop, start = safeLeft, end = safeRight)) {
-            Row(
-                Modifier
-                    .padding(start = 4.dp)
-                    .heightIn(min = MIN_TOUCH)
-                    .widthIn(min = MIN_TOUCH)
-                    .clickable(role = Role.Button) { onBack() }
-                    .semantics { contentDescription = "Tools" }
-                    .testTag("settings.back")
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RowGlyph(RowGlyphKind.BACK, colors.primary)
-                BasicText("Tools", Modifier.padding(start = 2.dp), style = TextStyle(color = colors.primary, fontSize = 17.sp))
-            }
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                BasicText(
-                    "Settings",
-                    Modifier.padding(top = 8.dp).semantics { heading() },
-                    style = TextStyle(color = colors.onPage, fontSize = 28.sp, fontWeight = FontWeight.Bold),
-                )
-                BasicText(
-                    "Night Mode",
-                    Modifier.padding(top = 24.dp, start = 16.dp, bottom = 6.dp).semantics { heading() },
-                    style = TextStyle(color = colors.onChromeVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                )
-                GroupedRows(colors) {
-                    AppThemeMode.entries.forEachIndexed { i, mode ->
-                        if (i > 0) RowSeparator(colors)
-                        val selected = night.mode == mode
-                        SettingsListRow(
-                            colors,
-                            Modifier
-                                .selectable(selected = selected) { night.choose(mode) }
-                                .testTag(nightModeRowTag(mode)),
-                            label = mode.label,
-                            trailing = { if (selected) RowGlyph(RowGlyphKind.CHECK, colors.primary) },
-                        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = offsetPx.value }
+                .background(colors.page)
+                .keepsTouches()
+                .semantics { isTraversalGroup = true }
+                .testTag("settings.page"),
+        ) {
+            Column(Modifier.padding(top = safeTop, start = safeLeft, end = safeRight)) {
+                Row(
+                    Modifier
+                        .padding(start = 4.dp)
+                        .heightIn(min = MIN_TOUCH)
+                        .widthIn(min = MIN_TOUCH)
+                        .clickable(role = Role.Button) { onBack() }
+                        .semantics { contentDescription = "Tools" }
+                        .testTag("settings.back")
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RowGlyph(RowGlyphKind.BACK, colors.primary)
+                    BasicText("Tools", Modifier.padding(start = 2.dp), style = TextStyle(color = colors.primary, fontSize = 17.sp))
+                }
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    BasicText(
+                        "Settings",
+                        Modifier.padding(top = 8.dp).semantics { heading() },
+                        style = TextStyle(color = colors.onPage, fontSize = 28.sp, fontWeight = FontWeight.Bold),
+                    )
+                    BasicText(
+                        "Night Mode",
+                        Modifier.padding(top = 24.dp, start = 16.dp, bottom = 6.dp).semantics { heading() },
+                        style = TextStyle(color = colors.onChromeVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                    )
+                    GroupedRows(colors) {
+                        AppThemeMode.entries.forEachIndexed { i, mode ->
+                            if (i > 0) RowSeparator(colors)
+                            val selected = night.mode == mode
+                            SettingsListRow(
+                                colors,
+                                Modifier
+                                    .selectable(selected = selected) { night.choose(mode) }
+                                    .testTag(nightModeRowTag(mode)),
+                                label = mode.label,
+                                trailing = { if (selected) RowGlyph(RowGlyphKind.CHECK, colors.primary) },
+                            )
+                        }
                     }
                 }
             }
