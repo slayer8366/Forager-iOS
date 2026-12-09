@@ -407,6 +407,7 @@ jobs:
             com.zynergylabs.forager.app.frame.ReadoutsFitBesideTest \
             com.zynergylabs.forager.app.frame.CornerStripWidthTest \
             com.zynergylabs.forager.app.frame.FollowKeeperTest \
+            com.zynergylabs.forager.app.frame.FrameMessageDismissPressTest \
             com.zynergylabs.forager.app.location.EllipsoidHeightTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
