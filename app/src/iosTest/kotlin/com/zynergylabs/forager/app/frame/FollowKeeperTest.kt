@@ -9,69 +9,98 @@ import kotlin.test.assertTrue
 
 /**
  * While following, the camera ends on the dot (Android's `CameraMode.TRACKING`, `MapLocationDot.kt:90`: a mode the SDK
- * holds, which only a gesture breaks, `LiveLocationPuck.kt:150`). A recentre whose animation was cancelled is issued again
- * when the camera comes to rest off the dot, a bounded number of times; a gesture turns follow off and nothing recentres;
- * a camera already on the dot gets no call.
+ * holds, which only a gesture breaks, `LiveLocationPuck.kt:150`). A recentre the map cancels is issued again, at most
+ * [FOLLOW_RECENTRE_ATTEMPTS] times per fix, its own result checked each time; the first position's zoom is carried until an
+ * animation lands; a gesture turns follow off before the rest that follows it is handled; on the dot, no call.
  */
 class FollowKeeperTest {
-    /** A camera whose dot is [offPt] from its centre; each recentre is cancelled while [cancelNext] is above 0. */
-    private class FakeCamera(var offPt: Float?, var cancelNext: Int = 0, override var gestureActive: Boolean = false) : FollowCamera {
+    /** A camera [offPt] off the dot; each recentre is cancelled while [cancelNext] is above 0, without moving it. */
+    private class FakeCamera(var offPt: Float?, var cancelNext: Int = 0, var zoomOwed: Boolean = false) : FollowCamera {
         var recentres = 0
+        val zoomsSent = mutableListOf<Boolean>()
         override fun dotOffCentrePt(): Float? = offPt
+        override fun firstZoomOwed(): Boolean = zoomOwed
         override suspend fun recentre() {
             recentres++
+            zoomsSent += zoomOwed
             if (cancelNext > 0) {
                 cancelNext--
-                throw CancellationException("the animation was cancelled by another camera command")
+                throw CancellationException("cancelled by another camera command")
             }
             offPt = 0f
+            zoomOwed = false
         }
+        override suspend fun awaitStill() = Unit
     }
 
+    private class Flag(var on: Boolean = true)
+
+    private fun wiring(camera: FakeCamera, flag: Flag) = FollowWiring({ flag.on }, { flag.on = it }, camera)
+
     @Test
-    fun aCancelledRecentreIsIssuedAgainWhenTheCameraRestsAndEndsOnTheDot() = runTest {
+    fun aCancelledLocateIsIssuedAgainAndTheCameraEndsOnTheDot() = runTest {
         val camera = FakeCamera(offPt = 120f, cancelNext = 1)
-        val keeper = FollowKeeper()
-        // Locate's own animation, cancelled: the camera rests 120 pt off the dot, follow still on.
-        runCatching { camera.recentre() }
-        assertEquals(1, camera.recentres)
-        assertTrue(keeper.onCameraIdle(following = true, camera), "no second recentre when the camera came to rest off the dot")
-        assertEquals(2, camera.recentres)
+        val flag = Flag()
+        wiring(camera, flag).follow()
+        assertEquals(2, camera.recentres, "the cancelled recentre was not issued again")
         assertEquals(0f, camera.offPt, "the camera did not end on the dot")
-        assertFalse(keeper.onCameraIdle(following = true, camera), "a recentre with the camera already on the dot")
-        assertEquals(2, camera.recentres)
+        assertTrue(flag.on)
     }
 
     @Test
-    fun aGestureTurnsFollowOffAndNothingRecentres() = runTest {
-        val camera = FakeCamera(offPt = 80f, gestureActive = true)
-        val keeper = FollowKeeper()
-        val following = followAfterCameraMove(following = true, movingByGesture = true)
-        assertFalse(following, "a gesture left follow on")
-        assertFalse(keeper.onCameraIdle(following, camera))
-        camera.gestureActive = false
-        assertFalse(keeper.onCameraIdle(following, camera), "a recentre after a gesture turned follow off")
-        assertEquals(0, camera.recentres)
-        assertTrue(followAfterCameraMove(following = true, movingByGesture = false), "a programmatic move turned follow off")
+    fun aKeeperRecentreCancelledWithoutMovingIsCheckedAndIssuedAgain() = runTest {
+        // No camera move follows a cancel here, so no rest is reported: the keeper checks its own result.
+        val camera = FakeCamera(offPt = 80f, cancelNext = 1)
+        val flag = Flag()
+        wiring(camera, flag).onCameraMove(moving = false, byGesture = false)
+        assertEquals(2, camera.recentres)
+        assertEquals(0f, camera.offPt, "the keeper's own cancelled recentre was not checked")
+    }
+
+    @Test
+    fun theFirstPositionsZoomIsCarriedUntilAnAnimationLands() = runTest {
+        val camera = FakeCamera(offPt = 0f, cancelNext = 1, zoomOwed = true)
+        wiring(camera, Flag()).follow()
+        assertEquals(listOf(true, true), camera.zoomsSent, "the retry dropped the first position's zoom")
+        assertFalse(camera.zoomOwed)
+    }
+
+    @Test
+    fun aGestureTurnsFollowOffBeforeItsRestIsHandledAndNothingRecentres() = runTest {
+        val camera = FakeCamera(offPt = 80f)
+        val flag = Flag()
+        val w = wiring(camera, flag)
+        w.onCameraMove(moving = true, byGesture = true)
+        assertFalse(flag.on, "a gesture left follow on")
+        w.onCameraMove(moving = false, byGesture = false)
+        assertEquals(0, camera.recentres, "a recentre after a gesture turned follow off")
+        w.onCameraMove(moving = true, byGesture = false)
+        assertFalse(flag.on)
+    }
+
+    @Test
+    fun aProgrammaticMoveLeavesFollowOn() = runTest {
+        val flag = Flag()
+        wiring(FakeCamera(offPt = 0f), flag).onCameraMove(moving = true, byGesture = false)
+        assertTrue(flag.on, "a programmatic move turned follow off")
     }
 
     @Test
     fun alreadyOnTheDotNothingIsCalled() = runTest {
         val camera = FakeCamera(offPt = 1f)
-        assertFalse(FollowKeeper().onCameraIdle(following = true, camera))
+        wiring(camera, Flag()).onCameraMove(moving = false, byGesture = false)
         camera.offPt = null
-        assertFalse(FollowKeeper().onCameraIdle(following = true, camera), "a recentre with no dot on screen to measure")
+        wiring(camera, Flag()).onCameraMove(moving = false, byGesture = false)
         assertEquals(0, camera.recentres)
     }
 
     @Test
-    fun aRecentreCancelledEveryTimeStopsAtItsBoundAndANewFollowStartsAgain() = runTest {
+    fun aRecentreCancelledEveryTimeStopsAtItsBoundPerFix() = runTest {
         val camera = FakeCamera(offPt = 60f, cancelNext = Int.MAX_VALUE)
-        val keeper = FollowKeeper()
-        repeat(10) { keeper.onCameraIdle(following = true, camera) }
+        val w = wiring(camera, Flag())
+        repeat(5) { w.onCameraMove(moving = false, byGesture = false) }
         assertEquals(FOLLOW_RECENTRE_ATTEMPTS, camera.recentres, "the recentres were not bounded")
-        keeper.followStarted()
-        keeper.onCameraIdle(following = true, camera)
-        assertEquals(FOLLOW_RECENTRE_ATTEMPTS + 1, camera.recentres, "a new follow (Locate, a new fix) did not try again")
+        w.follow()
+        assertEquals(2 * FOLLOW_RECENTRE_ATTEMPTS, camera.recentres, "a new fix did not get its own bound")
     }
 }
