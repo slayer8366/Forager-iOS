@@ -141,7 +141,12 @@ final class MapFrameLayoutUITests: XCTestCase {
         XCTAssertTrue(bar.exists, "a message posted until dismissed went by itself")
         keepScreenshot("frame-message-light")
         tapCentre(app, "frame.message.dismiss")
-        XCTAssertTrue(waitUntil(5) { !element(app, "frame.message").exists }, "Dismiss did not dismiss")
+        // Runs 48192803485 and 48227368824 found the bar's element still there 5 s after a tap on the ✕'s centre. On a miss
+        // the probe says which: dismissTaps 0 (the touch never reached the handler), or 1 with message=none (the queue
+        // emptied; the accessibility tree kept the bar), or 1 with the message still current (dismiss did not end it).
+        let gone = waitUntil(5) { !element(app, "frame.message").exists }
+        if !gone { keepScreenshot("frame-message-dismiss-missed-light") }
+        XCTAssertTrue(gone, "Dismiss did not dismiss (probe: \(probe(app)))")
     }
 
     func testAShortMessageGoesByItself() {

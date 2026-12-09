@@ -46,10 +46,19 @@ final class MapFramePositionUITests: XCTestCase {
         }, "following, the dot is not at the screen's centre (probe: \(probe(app)))")
         // The map draws the dot a moment after the probe has it; on the macOS 15 runners that moment was longer than one
         // screenshot's wait (full check app 48014720360), so the ring is looked for for up to 10 s.
-        XCTAssertTrue(waitUntil(10) { whitePixels(in: XCUIScreen.main.screenshot(), around: dotPoint(app), halfSide: 14) > 20 },
-                      "no dot drawn where the probe puts it")
-        XCTAssertEqual(whitePixels(in: XCUIScreen.main.screenshot(), around: CGPoint(x: centre.x - 120, y: centre.y), halfSide: 14), 0,
-                       "near-white on bare map: the ring check cannot tell the dot apart")
+        // The ring and the bare map are read from the same screenshot, and the ring counts only once the bare map is drawn
+        // (no near-white there): the step-2 run's final check (48192803485) took a screenshot white across the window right
+        // after launch, map not yet drawn, where a ring check alone passes on nothing.
+        let bare = CGPoint(x: centre.x - 120, y: centre.y)
+        var lastBare = -1, lastRing = -1
+        let drawn = waitUntil(10) {
+            let shot = XCUIScreen.main.screenshot()
+            lastBare = whitePixels(in: shot, around: bare, halfSide: 14)
+            lastRing = whitePixels(in: shot, around: dotPoint(app), halfSide: 14)
+            return lastBare == 0 && lastRing > 20
+        }
+        if !drawn { keepScreenshot("frame-dot-not-drawn-light") }
+        XCTAssertTrue(drawn, "no dot drawn on a drawn map: near-white on bare map \(lastBare), around the dot \(lastRing) (probe: \(probe(app)))")
         keepScreenshot("frame-dot-following-light")
 
         inject(second)

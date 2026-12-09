@@ -121,4 +121,6 @@ internal class FrameLayoutReadout {
     var journalContentBottomPx by mutableStateOf(-1f)
     /** Which fill the strip is drawn in: "chrome" (portrait) or "pill" (landscape, Android's lighter shade). */
     var stripShade by mutableStateOf("")
+    /** How many times the message bar's Dismiss took a touch: the UI tests' evidence that a tap reached its handler. */
+    var messageDismissTaps by mutableStateOf(0)
 }
