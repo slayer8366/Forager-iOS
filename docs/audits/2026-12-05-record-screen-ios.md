@@ -550,3 +550,22 @@ tests install test content there.
   no recording track; the recording runs while unanswered; W7 after the answer); `testTheEveningLinesMoveIntoTheCardDuringAReturn`
   (UI: Back by +1 h, the strip's line leaves for the card during the return and comes back after Exit).
 - The plant rebuilt on a9b7ad1 (dcda36c); the evening test added to its predicted reds (it stops through the sheet).
+
+### 13.6 The planner's two answers (a885e31), locally
+
+- **The prompt's order, the owner's:** -305 answer 4 stands ("First Record", "after the recording has started"). The prompt
+  is requested right after the start, in the same turn, not awaited; W6 and W7 after the answer. 13.5's reordering is
+  withdrawn. Test `theFirstRecordsPromptIsRequestedRightAfterTheRecordingStartsAndIsNotAwaited`: when it is asked, K's
+  watches and the holder already carry the track; the recording runs while it is unanswered; W7 after the answer.
+- **What protects Back by, as step 2's panel is today** (`Step2ScreenModel.chooseBackBy`): it sets Back by whenever there
+  is a recording, whatever the notification status; N3 shows only for DENIED (`notificationsOff`), so with the status
+  still not determined a Back by is set and nothing is said. What keeps that from happening is the system alert being
+  modal: requested in the start's turn, it covers the panel until answered. No real user path past it was found: a
+  recording starts only through Record, which requests the prompt; the remaining cases are step 2's own test hook
+  (`step2-test-recording`, which begins the watches with no Record) and a request the system does not present (an
+  error), after which the panel would set Back by silently with the status not determined. Not fixed, as instructed.
+- **One model:** `installStep2Screen` keeps its one `Step2ScreenModel` reachable (`step2ScreenModel()`, a 9-line change
+  in step 2's file, by the planner's leave); `RecordCardEvening` reads it; J's second model is deleted. The UI test
+  compares the card's Back by piece with the strip's line, then again after Back by changes (+1 h a minute later: the
+  strip shows Back by only in its last hour, so +2 h would not show there).
+- **The plant** rebuilt on a885e31 (c43033b), predictions as in 13.5 with the renamed prompt test among the greens.
