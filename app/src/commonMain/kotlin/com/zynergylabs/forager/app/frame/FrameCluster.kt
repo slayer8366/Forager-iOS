@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -73,8 +74,14 @@ internal class ClusterInputs(
     val onToggleFullscreen: () -> Unit,
     val onNorth: () -> Unit,
     val onLocate: () -> Unit,
-    /** The container's top and bottom in the window, px, as laid out: what the UI tests' probe reports. */
-    val onBoundsMeasured: (top: Float, bottom: Float) -> Unit = { _, _ -> },
+    /** The container's bounds in the window, px, as laid out: the landscape card's limit and the UI tests' probe read them. */
+    val onBoundsMeasured: (Rect) -> Unit = {},
+    /**
+     * Android's RECORD -955 (`AvailabilityMapIconCluster.kt:416`, `MapIconClusterState.kt:72`): in landscape while navigating
+     * the cluster is fixed to the screen's left; a drag does not move it across and writes no side, so the saved side returns
+     * when either condition ends.
+     */
+    val fixedLeft: Boolean = false,
 )
 
 /**
@@ -92,7 +99,8 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
     var barCentreShiftPx by remember { mutableFloatStateOf(0f) }
     var horizontalDragPx by remember { mutableFloatStateOf(0f) }
 
-    val onLeft = clusterScreenLeft(placement.onLeft)
+    val onLeft = inputs.fixedLeft || clusterScreenLeft(placement.onLeft)
+    val currentFixedLeft by rememberUpdatedState(inputs.fixedLeft)
     val baseBottomLimitPx = clusterBottomLimitPx(inputs.boxHeightPx, inputs.tabBarTopPx, inputs.safeBottomPx)
     val onRightInLandscape = landscape && !onLeft
     val bottomLimitPx = if (onRightInLandscape && inputs.rightBottomLimitPx != null) minOf(baseBottomLimitPx, inputs.rightBottomLimitPx) else baseBottomLimitPx
@@ -111,7 +119,8 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
         fun finish(commitSide: Boolean) {
             val p = currentPlacement
             val wasLeft = clusterScreenLeft(p.onLeft)
-            val nowLeft = if (commitSide) clusterOnLeftAfterDrag(wasLeft, horizontalDragPx, snapPx) else wasLeft
+            // Fixed left (RECORD -955): the drag keeps its height only; the saved side is not written.
+            val nowLeft = if (commitSide && !currentFixedLeft) clusterOnLeftAfterDrag(wasLeft, horizontalDragPx, snapPx) else wasLeft
             horizontalDragPx = 0f
             cluster.setPlacement(landscape, ClusterPlacement(nowLeft, draggedPx / density.density), keep = true)
         }
@@ -121,7 +130,7 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
             onDragCancel = { finish(commitSide = false) },
         ) { change, amount ->
             change.consume()
-            horizontalDragPx += amount.x
+            if (!currentFixedLeft) horizontalDragPx += amount.x
             draggedPx = clampClusterOffset(draggedPx + amount.y, currentBounds)
             cluster.setPlacement(landscape, currentPlacement.copy(offsetDp = draggedPx / density.density), keep = false)
         }
@@ -136,7 +145,7 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
     ) {
         if (!cluster.isMinimised && landscape) {
             LandscapeL(state, slots, colors, inputs, onLeft, density.density,
-                onMeasured = { height, top, bottom -> clusterHeightPx = height; inputs.onBoundsMeasured(top, bottom) },
+                onMeasured = { height, bounds -> clusterHeightPx = height; inputs.onBoundsMeasured(bounds) },
                 onBarCentreShift = { barCentreShiftPx = it })
             MinimiseHandle(
                 onLeft, colors,
@@ -150,7 +159,7 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
                     .onGloballyPositioned {
                         clusterHeightPx = it.size.height.toFloat()
                         val b = it.boundsInRoot()
-                        inputs.onBoundsMeasured(b.top, b.bottom)
+                        inputs.onBoundsMeasured(b)
                     }
                     .semantics { isTraversalGroup = true }
                     .testTag("frame.cluster")
@@ -221,7 +230,7 @@ private fun LandscapeL(
     inputs: ClusterInputs,
     onLeft: Boolean,
     density: Float,
-    onMeasured: (height: Float, top: Float, bottom: Float) -> Unit,
+    onMeasured: (height: Float, bounds: Rect) -> Unit,
     onBarCentreShift: (Float) -> Unit,
 ) {
     val shape = RoundedCornerShape(CORNER)
@@ -231,8 +240,7 @@ private fun LandscapeL(
             .padding(EDGE_INSET)
             .onGloballyPositioned {
                 heightPx = it.size.height.toFloat()
-                val b = it.boundsInRoot()
-                onMeasured(heightPx, b.top, b.bottom)
+                onMeasured(heightPx, it.boundsInRoot())
             }
             .semantics { isTraversalGroup = true }
             .testTag("frame.cluster"),

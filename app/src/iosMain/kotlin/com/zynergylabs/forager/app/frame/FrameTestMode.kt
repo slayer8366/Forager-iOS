@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -38,6 +39,7 @@ private const val SHOW_TALL_SHEET_ARGUMENT = "frame-show-tall-sheet"
 private const val SHARE_FILE_ARGUMENT = "frame-share-file"
 private const val TOP_CARD_ARGUMENT = "frame-test-top-card"
 private const val NO_FIX_ARGUMENT = "frame-no-fix"
+private const val TALL_TOP_CARD_ARGUMENT = "frame-test-tall-top-card"
 
 /**
  * Under `frame-ui-test` only: what the tests' arguments ask for (messages, sheets, test content in the slots, a share of a
@@ -87,8 +89,19 @@ internal fun frameTestMode(arguments: List<String>, state: MapScreenState, slots
         slots.journal = { padding -> BasicText("UI test: Journal content", Modifier.padding(padding).testTag("frame.test.journal")) }
     }
     // A test top card (J's navigation card's slot): in the strip in portrait, at the bottom of its column in landscape.
-    if (TOP_CARD_ARGUMENT in arguments) {
-        slots.topCard = { BasicText("UI test: a top card", Modifier.testTag("frame.test.topCard")) }
+    // Its remembered count shows whether a turn kept the card's composition; the tall one tests the card's top limit.
+    if (TOP_CARD_ARGUMENT in arguments || TALL_TOP_CARD_ARGUMENT in arguments) {
+        val tall = TALL_TOP_CARD_ARGUMENT in arguments
+        slots.topCard = {
+            var taps by remember { mutableIntStateOf(0) }
+            Column {
+                BasicText(
+                    "UI test: a top card, taps $taps",
+                    Modifier.clickable(role = Role.Button) { taps++ }.padding(vertical = 8.dp).testTag("frame.test.topCard"),
+                )
+                if (tall) repeat(30) { BasicText("UI test: a tall card's line $it") }
+            }
+        }
     }
     // No fix at all: the frame's fixes come from a flow that never gives one (the strip's no-fix statement).
     if (NO_FIX_ARGUMENT in arguments) {

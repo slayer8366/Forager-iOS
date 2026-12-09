@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -100,8 +101,14 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         var stripBounds by remember { mutableStateOf(Rect.Zero) }
         var cardTopPx by remember { mutableFloatStateOf(-1f) }
         var tabBarTopPx by remember { mutableFloatStateOf(0f) }
-        var clusterTopPx by remember { mutableFloatStateOf(-1f) }
-        var clusterBottomPx by remember { mutableFloatStateOf(-1f) }
+        var clusterBounds by remember { mutableStateOf(Rect.Zero) }
+        val clusterTopPx = if (clusterBounds == Rect.Zero) -1f else clusterBounds.top
+        val clusterBottomPx = if (clusterBounds == Rect.Zero) -1f else clusterBounds.bottom
+        // J's card as one movable composition: the portrait strip and the landscape card place the same one, so a turn keeps
+        // what it remembers (the review). J sets the slot only while navigating, so it is also "navigating" here.
+        val slotCard = slots.topCard
+        val topCard = remember(slotCard) { slotCard?.let { c -> movableContentOf { c() } } }
+        val navigating = slotCard != null
         val onMaps = state.tab == FrameTab.MAPS
         // Android hides its bar and its rail alike in fullscreen on the map.
         val navigationShown = !(onMaps && state.isFullscreen)
@@ -128,11 +135,16 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                     val gapPx = with(density) { CONTROLS_MARGIN.roundToPx() }
                     FrameCornerStrip(state, slots, colors, safeTop + stripMargin, controlsRight + stripMargin, roomPx, lColumnPx, gapPx) { stripBounds = it }
                     val stripWidth = with(density) { stripBounds.width.toDp() }
-                    if (stripBounds.width > 0f) {
-                        FrameLandscapeCard(slots, colors, controlsRight + stripMargin, safeBottom + stripMargin, stripWidth) { cardTopPx = it }
+                    if (stripBounds.width > 0f && topCard != null) {
+                        // RECORD -955 C: below the dot (the window's centre with no dot) and, sharing the L's columns, below Reset north.
+                        val dotPx = state.position.value?.let { p -> mapState.cameraPosition.let { mapState.screenLocationFromPosition(p.mapPosition())?.y?.let { y -> with(density) { y.toPx() } } } } ?: (boxHeightPx / 2f)
+                        val sharesColumns = clusterBounds != Rect.Zero && clusterBounds.left < stripBounds.right && stripBounds.left < clusterBounds.right
+                        val limitPx = landscapeCardTopLimitPx(dotPx, with(density) { WALKER_DOT_CLEARANCE.toPx() }, clusterBounds.top.takeIf { clusterBounds != Rect.Zero }, sharesColumns, with(density) { MIN_TOUCH.toPx() })
+                        val maxHeight = with(density) { (boxHeightPx - limitPx).coerceAtLeast(0f).toDp() }
+                        FrameLandscapeCard(topCard, colors, controlsRight + stripMargin, safeBottom, stripWidth, maxHeight) { cardTopPx = it }
                     }
                 } else {
-                    FrameStrip(state, slots, colors, safeTop, safeLeft, safeRight) { stripBounds = it }
+                    FrameStrip(state, slots, colors, safeTop, safeLeft, safeRight, topCard) { stripBounds = it }
                 }
                 val safeTopMarginPx = safeTopPx + with(density) { CONTROLS_MARGIN.toPx() }
                 FrameCluster(
@@ -142,7 +154,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                         // The planner's Q3: on the left in landscape, with no strip above, the safe top and the usual margin.
                         topLimitPx = if (landscape) safeTopMarginPx else maxOf(stripBounds.bottom, safeTopPx),
                         rightTopLimitPx = maxOf(stripBounds.bottom, safeTopPx),
-                        rightBottomLimitPx = if (landscape && slots.topCard != null && cardTopPx > 0f) cardTopPx else null,
+                        rightBottomLimitPx = if (landscape && navigating && cardTopPx > 0f) cardTopPx else null,
                         tabBarTopPx = tabBarTop,
                         safeBottomPx = safeBottomPx,
                         safeLeft = safeLeft,
@@ -151,7 +163,8 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                         onToggleFullscreen = { state.isFullscreen = !state.isFullscreen },
                         onNorth = { scope.launch { mapState.animateCamera(CameraUpdate(bearing = 0.0)) } },
                         onLocate = { locate() },
-                        onBoundsMeasured = if (probe != null) { top, bottom -> clusterTopPx = top; clusterBottomPx = bottom } else { _, _ -> },
+                        onBoundsMeasured = { clusterBounds = it },
+                        fixedLeft = landscape && navigating,
                     ),
                 )
             } else if (state.tab == FrameTab.TOOLS && slots.toolsPage != null) {
@@ -189,7 +202,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 ";journalContentBottom=${r.journalContentBottomPx / d}" +
                 ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null};stripShade=${r.stripShade}" +
                 ";message=${state.messages.current?.message?.text?.replace(';', ',')?.replace('=', '-') ?: "none"}" +
-                ";dismissTaps=${r.messageDismissTaps};stripFit=${r.stripFit}"
+                ";dismissTaps=${r.messageDismissTaps};stripFit=${r.stripFit};sheetRest=${state.sheet.rest}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }
     }

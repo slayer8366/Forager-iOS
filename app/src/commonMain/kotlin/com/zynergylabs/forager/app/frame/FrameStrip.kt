@@ -51,6 +51,8 @@ internal fun BoxScope.FrameStrip(
     safeTop: Dp,
     safeLeft: Dp,
     safeRight: Dp,
+    /** J's top card as one movable composition (`MapFrame`), so a turn keeps its remembered state. */
+    topCard: (@Composable () -> Unit)?,
     onBounds: (Rect) -> Unit,
 ) {
     val shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
@@ -76,7 +78,7 @@ internal fun BoxScope.FrameStrip(
         ) {
             StripLineAndButton(state, slots, colors, landscape = false)
             slots.eveningLines?.let { lines -> Box(Modifier.padding(top = 2.dp)) { lines() } }
-            slots.topCard?.let { card ->
+            topCard?.let { card ->
                 Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(colors.hairline))
                 Box(Modifier.semantics { isTraversalGroup = true }.testTag("frame.topCard")) { card() }
             }
@@ -154,19 +156,29 @@ internal fun BoxScope.FrameCornerStrip(
 }
 
 /**
- * The navigation card in landscape (the owner, Q6: "Bottom of the strip's column, as Android";
- * `CompactMapLandscapeNavigationCard.kt:100` there, RECORD -953): J's top card, anchored to the bottom inset, at the strip's
- * width in the strip's column, map chrome at 0.8 with the hairline, all corners rounded.
+ * The navigation card in landscape (the owner, Q6: "Bottom of the strip's column, as Android"; Android's
+ * `CompactMapLandscapeNavigationCard.kt:93`, RECORD -953): J's top card anchored to the screen's bottom edge, its top two
+ * corners rounded and its bottom square on the edge, its content above the home indicator, at the strip's width in the
+ * strip's column, map chrome at 0.8 with the hairline (a shade darker than the strip). Its top never reaches above
+ * [maxHeight] from the bottom (RECORD -955 C there, [landscapeCardTopLimitPx]).
  */
 @Composable
-internal fun BoxScope.FrameLandscapeCard(slots: MapFrameSlots, colors: FrameColors, end: Dp, bottom: Dp, width: Dp, onTop: (Float) -> Unit) {
-    val card = slots.topCard ?: return
-    val shape = RoundedCornerShape(16.dp)
+internal fun BoxScope.FrameLandscapeCard(
+    card: @Composable () -> Unit,
+    colors: FrameColors,
+    end: Dp,
+    safeBottom: Dp,
+    width: Dp,
+    maxHeight: Dp,
+    onTop: (Float) -> Unit,
+) {
+    val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     Box(
         Modifier
             .align(Alignment.BottomEnd)
-            .padding(end = end, bottom = bottom)
+            .padding(end = end)
             .width(width)
+            .heightIn(max = maxHeight)
             .onGloballyPositioned { onTop(it.boundsInRoot().top) }
             .semantics { isTraversalGroup = true }
             .testTag("frame.topCard")
@@ -174,9 +186,23 @@ internal fun BoxScope.FrameLandscapeCard(slots: MapFrameSlots, colors: FrameColo
             .background(colors.chrome.copy(alpha = CHROME_OVER_MAP_ALPHA))
             .border(1.dp, colors.hairline, shape)
             .keepsTouches()
-            .padding(horizontal = STRIP_SIDE_PADDING, vertical = 10.dp),
+            .padding(start = STRIP_SIDE_PADDING, end = STRIP_SIDE_PADDING, top = 10.dp, bottom = safeBottom + 10.dp),
     ) { card() }
 }
+
+/**
+ * Android's `cardTopLimitInRootPx` (`CompactMapLandscapeNavigationCard.kt:59`, RECORD -955 C): the highest the landscape card's
+ * top may reach, px from the window's top: 12 pt below the dot's centre ([WALKER_DOT_CLEARANCE]) and, where the L shares the
+ * card's columns, below Reset north (the L's second row).
+ */
+fun landscapeCardTopLimitPx(dotCentrePx: Float, clearancePx: Float, lTopPx: Float?, lSharesColumns: Boolean, rowPx: Float): Float {
+    val dotBottom = dotCentrePx + clearancePx
+    val resetBottom = if (lSharesColumns && lTopPx != null) lTopPx + 2 * rowPx else null
+    return maxOf(dotBottom, resetBottom ?: dotBottom)
+}
+
+/** Android's clearance below the walker's dot (`WALKER_DOT_CLEARANCE`, 12 dp). */
+val WALKER_DOT_CLEARANCE = 12.dp
 
 /**
  * The position as decimal degrees: five places for a fix that may act, three for a coarse one, so the figure claims no
