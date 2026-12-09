@@ -559,7 +559,7 @@ Test first. The two new cases were added to `tools/full-plan-test.py` against th
   red, "skip: every one of the 2 changed files is on brouter.yml's ignore list";
 - a new file `app/src/iosMain/kotlin/café.kt`, predicted "skip": red, "run: … (first: "app/src/iosMain/kotlin/caf\303\251.kt")",
   the quoted path.
-After the fix both are green, and the whole script is 40 cases, all as predicted, including the review's S4 cases: a rename
+After the fix both are green, and the whole script is 39 cases (corrected from "40": 30 before, 9 added), all as predicted, including the review's S4 cases: a rename
 from `brouter/` into `docs/` and one from `docs/` into `brouter/` (both run); a branch of `app/src/` changes that merged `app`
 after `app` changed `brouter/` (skip: only the branch's own changes count); a bad app ref and a bad head (both run); app's own
 brouter.yml in flow form, with a `!` entry, or missing (all run); app moved by three docs commits (pass), and by docs, a code
@@ -616,3 +616,150 @@ sources through the new helper. Pushed once; no full check dispatched (the plann
   "matches its pins (2167 bytes, SHA-256 b9ebcab1…d818)".
 The branch changes `tools/msun-ref/`, which brouter.yml does not ignore, so its push runs brouter in full; the full check is the
 planner's to slot.
+
+## Part 8. A macOS job GitHub never placed: rerun, not red (pre-build)
+
+Branch `ci-trim-3`, from `app` at `94ca14f`. Seen on 2026-12-08: GitHub cancels a macOS job it could not place, with the
+annotation "The job was not acquired by Runner of type hosted even after multiple attempts" (level `failure`, beside a
+`notice` about macOS arm64 capacity), and `tools/full-verdict.py` then fails at once on "job … concluded cancelled" while the
+other jobs still run: `full` 48095028791 (ci-msun-retry: app-release-device in 48095088657, and ios-memory in the reused
+brouter run 48094905511), `full` 48098200095 (app-frame-part2), app run 48077495489 (the skip control; app-release-device and
+app-ui), and app-mgrs's app-ui. The job's annotations are read with `GET /repos/{repo}/check-runs/{job id}/annotations` (a
+job's ID is its check run's ID; checked on 48094905511's ios-memory and 48095088657's app-release-device, both carrying that
+text at level `failure`).
+
+The change, in `tools/full-verdict.py` only (`full.yml` already grants `actions: write`, which a rerun needs):
+- A job counts as **unplaced** only if it concluded `cancelled` and one of its annotations has exactly that message at level
+  `failure`. A cancelled job without it (cancelled by a person, or by a concurrency group), a job that failed or was skipped
+  (unless `--skip-ok` names it), and a failed job carrying the same text all stay an immediate FAIL, as today.
+- An unplaced job does not fail the verdict. The verdict keeps waiting for that run to complete (its other jobs may still be
+  running, and a rerun is only possible then), then reruns its failed jobs with `gh run rerun <run> --failed`, printing
+  "rerun <n> of 2: run <id> (unplaced: <jobs>)", and keeps waiting on the run's new attempt. Every other rule is unchanged: a
+  genuine failure anywhere is still an immediate FAIL, and the verdict still requires every job `success` (or allowed
+  skipped) on the same SHA.
+- Limits: at most two reruns per run, and a job unplaced on its third attempt (`run_attempt` 3) is a FAIL; so a run gets
+  its first attempt and two reruns, and the review's "unplaced three times" is red.
+- `--once` (a check by hand) never reruns: an unplaced job there reads "waiting: … a rerun is due", exit 3.
+
+Test first, in `tools/full-verdict-test.py` (made-up runs; the API and the rerun stubbed), each predicted:
+- unplaced, then success after one rerun: green, one rerun;
+- unplaced on three attempts: red after two reruns, naming the third;
+- cancelled without the annotation: red at once, no rerun;
+- the annotation on a failed (not cancelled) job: red at once, no rerun;
+- the annotation text at another level (`notice` only): red at once, no rerun;
+- an unplaced job while its run is still in progress: no rerun yet (with `--once`, exit 3);
+- an unplaced job in one run and a genuine failure in another: red at once;
+- an unplaced job and `--once`: exit 3, no rerun.
+`tools/msun-ref/` is not touched. Pushed once; no full check dispatched.
+
+### 8.1 What was built, and the controls
+
+`tools/full-verdict.py` only (no workflow file and nothing under `tools/msun-ref/` changed):
+- `unplaced(job)`: true only for a job that concluded `cancelled` and whose check run's annotations include exactly
+  "The job was not acquired by Runner of type hosted even after multiple attempts" at level `failure`.
+- `check()`: an unplaced job does not fail the run; a run whose only jobs not `success` (or allowed skipped) are unplaced is
+  "going" until it completes, then "rerun". A job unplaced on its third attempt (`run_attempt` 3) fails.
+- `main()`: on "rerun", unless a genuine FAIL is anywhere in this pass (then no rerun is requested), runs
+  `gh run rerun <run> --failed -R <repo>` and prints "rerun <n> of 2: <run> (attempt <k>) complete; not placed on a runner, to be
+  rerun: <jobs>"; a third is a FAIL ("already rerun 2 times"). It does not rerun an attempt it has already rerun while the API
+  still lists that attempt (it waits for the new one). `--once` never reruns: "a rerun is due", exit 3.
+
+Test first. The eight cases listed in part 8 were added to `tools/full-verdict-test.py` and run against the verdict as it
+was: four red as predicted for the reason predicted (unplaced then success; unplaced three times; unplaced while running;
+unplaced with `--once`: each "FAIL: app run 1: job app-ui concluded cancelled", no rerun), and the four that must stay red
+were red. A ninth case (the API listing the old attempt after a rerun) was added with the change. After the change, all 18
+cases as predicted (9 earlier, 9 new; corrected from "19 … 10 new", the review's S2):
+
+| Case (made-up runs, API and rerun stubbed) | Predicted | Seen |
+|---|---|---|
+| unplaced, then success after one rerun | green, 1 rerun | exit 0, 1 rerun |
+| unplaced on three attempts | red, 2 reruns | exit 1, 2 reruns, "job app-ui was not placed on a runner on its attempt 3 either" |
+| cancelled without the annotation | red at once, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| the annotation on a failed job | red at once, no rerun | exit 1, 0, "job app-ui concluded failure" |
+| the text at `notice` level only | red at once, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| unplaced while the run is still in progress | no rerun until done, then 1, green | exit 0, 1 rerun |
+| unplaced in one run, a genuine failure in another | red at once, no rerun | exit 1, 0, "shared run 2: job shared-ios concluded failure" (one rerun before this case's fix) |
+| unplaced, `--once` | exit 3, no rerun | exit 3, 0, "a rerun is due (--once never reruns)" |
+| unplaced, the API listing the old attempt twice more after the rerun | green, 1 rerun | exit 0, 1 rerun; with the wait removed, red after 2 reruns (checked, then restored) |
+
+On the real API, `unplaced()` reads: app-release-device of 48095088657 and ios-memory of 48094905511, true (both carry the
+annotation); app-framework of 48081754800 (cancelled by hand on 2026-12-08), false.
+Pushed once; no full check dispatched.
+
+### 8.2 The independent review's fixes: pre-build
+
+The review of `ci-trim-3` at `618d848` found no way to turn a red or a cancellation green, and asked for S1 to S4 before merge.
+- **S1, a transient API error ends the verdict.** `api()` raised on any non-zero `gh api` exit, and nothing caught it: a 502
+  from the jobs API ended frame part 2's verdict after hours. Fix: `api()` becomes one call (`gh_api()`) wrapped in up to five
+  tries, 5, 10, 20 and 40 seconds apart, on any non-zero exit (a 5xx, a rate limit, a network error alike); if the fifth fails,
+  the verdict is a FAIL naming the path and the error (fail closed). The annotations read goes through the same `api()`.
+- **S2.** 8.1's counts corrected (above); the new count is given in 8.3.
+- **S3, more cases**, each predicted: one run with an unplaced job and a failed job, red, no rerun; the same with a plainly
+  cancelled job, red, no rerun; `gh run rerun` failing, red; the annotations API failing twice then answering, the rerun goes
+  ahead; the annotations API failing every time, red with the message; the exact text with a prefix or a suffix, red, no rerun.
+  For S1: the jobs API failing twice then answering, continues to green; failing every time, red with the message; failing
+  once right after a successful rerun, keeps waiting and ends green.
+- **S4, a deadline.** `full-verdict.py --deadline-minutes N`: when N minutes have passed and runs are still pending, it prints
+  each pending run (what it is waiting for) and fails; it cancels nothing. `full.yml` passes 340, before its 360-minute job
+  timeout, so a slow queue ends in a readable FAIL rather than a bare timeout. Case: a run still going with a deadline of 0,
+  red, naming the run.
+Test first: the new cases are added and run against `618d848`'s verdict before the change. Then `origin/app` (`2a9a840`) is
+merged in, the branch pushed once, and `full.yml` dispatched on it.
+
+### 8.3 The review's fixes: what was built, and the controls
+
+`tools/full-verdict.py`: `gh_api()` is one call; `api()` tries it up to five times, 5, 10, 20 and 40 s apart, printing each
+failure, then raises `ApiError`, which the wait loop turns into "FAIL: run <id>: the GitHub API could not be read, so nothing
+can be shown green: gh api <path> failed 5 times: <error>" (the annotations read uses the same `api()`). `--deadline-minutes N`
+fails once N minutes have passed with runs pending, printing "still pending: …" for each, and cancels nothing; `full.yml`
+passes `--deadline-minutes 340`.
+
+Test first: the eleven new cases (8.2) were run against `618d848`'s verdict before the change. Six were red for the predicted
+reason: the four API-fault cases ended in an uncaught "RuntimeError: gh api …: gh: HTTP 502: Bad Gateway" (a crash, not a
+verdict), the annotations-retry case likewise, and the deadline case did not know the option; the five that must stay red were
+red. The faults are injected at the `gh` command, below `api()`, so the retry itself is what is tested. After the change, all
+29 cases as predicted (9 --skip-ok, 9 rerun, 11 fault and deadline):
+
+| New case | Predicted | Seen |
+|---|---|---|
+| the jobs API fails twice, then answers | green | exit 0 |
+| the jobs API fails every time | red, "failed 5 times" | exit 1, "the GitHub API could not be read … failed 5 times: gh: HTTP 502" |
+| the jobs API fails once right after a rerun | keeps waiting, green, 1 rerun | exit 0, 1 rerun |
+| an unplaced job and a failed job in one run | red, no rerun | exit 1, 0, "job app-bundle concluded failure" |
+| an unplaced job and a plainly cancelled job in one run | red, no rerun | exit 1, 0, "job app-bundle concluded cancelled" |
+| `gh run rerun` fails | red | exit 1, "the rerun failed: gh run rerun 1 --failed: gh: HTTP 502" |
+| the annotations API fails twice, then answers | rerun goes ahead, green | exit 0, 1 rerun |
+| the annotations API fails every time | red, "failed 5 times" | exit 1, "… check-runs/…/annotations failed 5 times" |
+| the exact text with a prefix | red, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| the exact text with a suffix | red, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| a deadline of 0 minutes, a run still going | red, naming the run | exit 1, "still pending: app run 1: in_progress, 0 of 1 jobs done" |
+
+Then `origin/app` (`2a9a840`, frame part 2) was merged in (no conflict; none of these files changed there) and `full.yml`
+dispatched on the merged head; its run IDs are in the hand-back.
+
+### 8.4 The first live run of the rerun: `full` 48118523464 on `5538979`
+
+Dispatched on the merged head (8.3). shared 48118899025 green; brouter 48118904196 green with its iPhone jobs skipped and
+allowed; app 48118892518 waited for runners for hours. The verdict step's own lines, verbatim (timestamps kept):
+
+    2026-12-08T17:29:47.9901743Z Allowed to conclude skipped (RECORD -358): run 48118904196's ios-memory, ios-smoke
+    2026-12-08T17:50:33.4430462Z OK: shared run 48118899025 on 55389796e25abc0d137384edf1baa25978bb094b: success, every job success (shared-linux, shared-ios)
+    2026-12-08T18:14:28.6535030Z OK: brouter run 48118904196 on 55389796e25abc0d137384edf1baa25978bb094b: success, every job success (jvm-production, jvm); skipped as allowed (--skip-ok): ios-smoke, ios-memory
+    2026-12-08T20:38:01.3068457Z waiting: app run 48118892518: queued, 3 of 6 jobs done; not placed on a runner, to be rerun: app-bundle
+    2026-12-08T20:42:13.2215338Z waiting: app run 48118892518: queued, 4 of 6 jobs done; not placed on a runner, to be rerun: app-bundle, app-release-device
+    2026-12-08T20:45:23.5173928Z waiting: app run 48118892518: queued, 5 of 6 jobs done; not placed on a runner, to be rerun: app-bundle, app-release-device, app-framework
+    2026-12-08T21:16:09.2149393Z rerun 1 of 2: app run 48118892518 (attempt 1) complete; not placed on a runner, to be rerun: app-bundle, app-release-device, app-framework, app-ui
+    2026-12-08T21:16:09.2150129Z waiting: app run 48118892518 (attempt 1) complete; not placed on a runner, to be rerun: app-bundle, app-release-device, app-framework, app-ui; rerun 1 requested
+    2026-12-08T21:17:11.8600717Z waiting: app run 48118892518: queued, 2 of 6 jobs done
+    2026-12-08T21:44:22.0925515Z FAIL: app run 48118892518: job app-ui concluded failure
+
+So, live: all four macOS app jobs of attempt 1 were unplaced (the annotation, level `failure`), and the verdict waited for the
+run to complete rather than failing at 20:38; it reran once, as `github-actions[bot]` (the run's own token; attempt 2 began
+21:16:09Z); on attempt 2, app-bundle, app-release-device and app-framework passed and app-ui failed a real test
+(MapFramePositionUITests.testTheDotFollowsAnInjectedLocation, line 76; the frame piece's, not this change), and the verdict
+failed at once on that genuine failure. There is no "rerun 2 of 2" line: a failed job is never rerun. The end check (step 8)
+was skipped after the red, as a failed step stops the job. The rule this branch adds did what it is for, and nothing in it
+turned the red green.
+
+`app` has since moved to `65ef2ab` (the height fix); the owner kept the rule "Keep the rule: re-check on the new head". It is
+merged here locally and not pushed: the planner sequences ci-flaky-proven first, which will move `app` again.
