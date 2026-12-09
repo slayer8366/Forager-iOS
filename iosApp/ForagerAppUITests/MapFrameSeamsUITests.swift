@@ -108,4 +108,28 @@ final class MapFrameSeamsUITests: XCTestCase {
         }
         XCTAssertTrue(waitUntil(10) { probe(app)["shareResult"] == "CANCELLED" }, "the cancel was not reported (probe: \(probe(app)))")
     }
+
+    /// The panel above the cluster (Android's DropdownMenu is a popup over all map chrome, MapQuickSettings.kt:248), with
+    /// step 2's real panel (the default launch), whose corner meets the cluster's top button in portrait: a coordinate tap on
+    /// that button never presses it while the panel is open (the tab bar stays: no fullscreen). Where the tap is outside the
+    /// panel it closes the panel; inside the panel's bounds it is the panel's, as inside Android's menu.
+    func testATapOnTheClusterUnderTheOpenPanelClosesThePanelOnly() {
+        let app = launchFrame()
+        let fs = element(app, "frame.cluster.fullscreen").frame
+        tapCentre(app, "frame.strip.quickSettings")
+        let panel = element(app, "frame.quickSettings.panel")
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "no panel")
+        let p = CGPoint(x: fs.midX, y: fs.midY)
+        let insidePanel = panel.frame.contains(p)
+        print("PANEL panel \(panel.frame), fullscreen \(fs), tap \(p) inside the panel: \(insidePanel)")
+        tap(app, at: p)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertTrue(element(app, "frame.tabbar").exists || element(app, "frame.quickSettings.panel").exists,
+                      "the tap pressed fullscreen through the open panel")
+        if !insidePanel {
+            XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "the tap on the cluster did not close the panel")
+            XCTAssertTrue(element(app, "frame.tabbar").exists, "the tap pressed fullscreen under the panel's closer")
+        }
+        keepScreenshot("frame-panel-over-cluster-light")
+    }
 }

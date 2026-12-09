@@ -1583,6 +1583,7 @@ jobs:
             MapFrameSeamsUITests/testTheJournalsContentSitsUnderItsTitleAndAboveTheTabBar \
             MapFrameSeamsUITests/testTheTwoHeightSheetOpensAtHalfGoesToFullAndBackAndCloses \
             MapFrameSeamsUITests/testTheShareSheetIsShownForAFileAndItsCancelIsReported \
+            MapFrameSeamsUITests/testATapOnTheClusterUnderTheOpenPanelClosesThePanelOnly \
             MapFrameLandscapeUITests/testTheLShapeBarAboveThePillItsOuterEndFlush \
             MapFrameLandscapeUITests/testTheLStartsOnTheLeftAndBothLandscapesLookTheSame \
             MapFrameLandscapeUITests/testOnTheLeftTheLStopsAtTheSafeTopAndAtTheSafeBottom \
