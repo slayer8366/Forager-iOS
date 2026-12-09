@@ -10277,3 +10277,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Step 2's screen:** full 48192570161 on 06f3d1c failed in app-ui (app 48192803485); its coder reads it. The zone test passed on b5c8b05 (app 48126342504); its print showed neither suspected Foundation step at fault.
 **In flight:** `ci-msun-retry` re-checks on a4d2dbb. Waiting, built and unpushed: night mode, the Journal, J, the landscape strip with `FollowKeeper`.
 **Notes:** Written by the planner session by hand. Next free ID -367.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-367
+**Timestamp:** 2026-12-09T06:20:19Z
+**Continues:** 2026-10-28-366
+**Title:** `ci-msun-retry` merged to `app` (cf01bf8) on the owner's word; step 2's screen green but visibly broken; night mode red on two UI tests
+**The owner's words, 2026-12-09, verbatim choice:** **"Merge (Recommended)"** (rejected: "Add the connection timeout first").
+**Observed by the planner:** full 48217749946 on 2a82a15 success with no reruns (app 48217789816, shared 48217792938, brouter 48217796234 with its iPhone jobs); 2a82a15 contained `app` a4d2dbb. `app`'s own full check at a4d2dbb, 48217498808: success. Review: merge, no blockers; S1 a connect and total-time limit on the curl, owed as a small later change.
+**Step 2's screen (f281e42):** full 48217727591 success, all eight of its UI tests green, the plant red in exactly the predicted tests. The planner looked at the Back-by-set screenshot: each UISwitch and the UISegmentedControl is drawn on a solid bare-map rectangle, both switches are cut off at the right, and the strip's text reads through the panel's top. Not brought to the owner; the coder adds pixel assertions that fail on this head, then fixes, reading Android's panel for the fill and anchor. The zone test's first failure stays unexplained.
+**Night mode (e41ecf9):** the coder cancelled its own push runs that the first full check (48217629020) reused, and said so; the second, 48227345528, failed in app-ui on `testTheBackButtonAndTheEdgeSwipeReturnToToolsAndATabChangeKeepsSettings` ("a swipe from the left edge left Settings up", the drag starting at x = 2 pt) and on the frame's `testAStickyMessageShowsAboveTheTabBarAndGoesOnDismiss`. A rerun of the job was green (33 of 33); the planner does not take a rerun as evidence for a test that failed, and asked for the cause and a test sampling several start points. Plant 779010d red exactly as predicted (app 48217632651).
+**"Dismiss did not dismiss":** failed in app 48192803485 (step 2's branch) and app 48227368824 (night mode's), passed on reruns; with the frame coder as a product question. The same step-2 run had the dot test sample a fully white screen.
+**Released:** the Journal (merge `app` cf01bf8, full check, plant), told to look at its own screenshots for the same interop faults.
+**Notes:** Written by the planner session by hand. Next free ID -368.
