@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,7 @@ import com.zynergylabs.forager.app.alert.BACK_BY_ACTION_LATER_TITLE
 import com.zynergylabs.forager.app.alert.backByTitle
 import com.zynergylabs.forager.app.domain.BACK_BY_QUICK_HOURS
 import com.zynergylabs.forager.app.domain.BackByChoice
+import com.zynergylabs.forager.app.frame.CHROME_OVER_MAP_ALPHA
 import com.zynergylabs.forager.app.frame.FrameColors
 import com.zynergylabs.forager.app.frame.FrameQuickSettingsScope
 import com.zynergylabs.forager.app.frame.FrameSheetScope
@@ -121,7 +123,8 @@ fun QuickSettingsContent(
             label = DARK_UNDER_TREES_LABEL,
             resync = resync,
             onSelect = { i -> model.setDarknessMargin(DARKNESS_MARGIN_CHOICES[i].first) },
-            modifier = Modifier.fillMaxWidth().height(32.dp).testTag("step2.qs.margin"),
+            behind = panelFill(),
+            modifier = Modifier.fillMaxWidth().testTag("step2.qs.margin"),
         )
         Divider(colors)
         SwitchRow(OFF_TRACK_REMINDER_LABEL, model.offTrackReminder.collectAsState().value, resync, body, "step2.qs.offTrack", model::setOffTrackReminder)
@@ -177,7 +180,7 @@ internal fun BackBySection(
 private fun SwitchRow(label: String, checked: Boolean, resync: Int, style: TextStyle, tag: String, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = TEXT_BUTTON_MIN), verticalAlignment = Alignment.CenterVertically) {
         HiddenLabel(label, style, Modifier.weight(1f))
-        IosSwitch(checked, label, onChange, Modifier.testTag(tag), resync = resync)
+        IosSwitch(checked, label, onChange, behind = panelFill(), modifier = Modifier.testTag(tag), resync = resync)
     }
 }
 
@@ -194,6 +197,10 @@ private fun TextButton(text: String, colors: FrameColors, tag: String, onClick: 
         BasicText(text, style = TextStyle(color = colors.primary, fontSize = 15.sp, fontWeight = FontWeight.Medium))
     }
 }
+
+/** What the frame's panel draws behind its content: the chrome at the map chrome's 0.8 (`QuickSettingsPanel`). */
+@Composable
+private fun panelFill(): Color = frameColors().chrome.copy(alpha = CHROME_OVER_MAP_ALPHA)
 
 /** A label VoiceOver does not read: the native control beside it carries the same words as its own label. */
 @Composable
@@ -222,7 +229,7 @@ fun PickTimeSheet(model: Step2ScreenModel, sheet: FrameSheetScope) {
     var chosen by remember { mutableLongStateOf(model.pickStartEpochMillis()) }
     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         BasicText(BACK_BY_TITLE, Modifier.semantics { heading() }, style = TextStyle(color = colors.onPage, fontSize = 17.sp, fontWeight = FontWeight.SemiBold))
-        IosTimeWheels(chosen, onChange = { chosen = it }, modifier = Modifier.testTag("step2.pick.wheels"))
+        IosTimeWheels(chosen, onChange = { chosen = it }, behind = colors.page, modifier = Modifier.testTag("step2.pick.wheels"))
         Row {
             TextButton(CANCEL_LABEL, colors, "step2.pick.cancel") { sheet.dismiss() }
             Spacer(Modifier.width(24.dp))
