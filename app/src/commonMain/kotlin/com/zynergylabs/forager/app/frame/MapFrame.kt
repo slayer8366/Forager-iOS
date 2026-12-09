@@ -49,9 +49,9 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val insets = WindowInsets.safeDrawing
-    val safeTopPx = insets.getTop(density).toFloat()
+    val composeSafeTopPx = insets.getTop(density).toFloat()
     val safeBottomPx = insets.getBottom(density).toFloat()
-    val safeTop = with(density) { insets.getTop(density).toDp() }
+    val composeSafeTop = with(density) { insets.getTop(density).toDp() }
     val safeBottom = with(density) { insets.getBottom(density).toDp() }
     val safeLeft = with(density) { insets.getLeft(density, direction).toDp() }
     val safeRight = with(density) { insets.getRight(density, direction).toDp() }
@@ -92,6 +92,11 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         val boxHeightPx = constraints.maxHeight.toFloat()
         val landscape = maxWidth > maxHeight
         val windowWidth = maxWidth
+        // The safe top: in landscape UIKit's, where Compose's insets keep 18 pt that iPhone does not use (no status bar);
+        // never more than Compose's. Android's controls sit "below the status bar only" (CompactMapTopStrip.kt:108).
+        val uikitTop = if (landscape) platform.safeTopPt()?.dp else null
+        val safeTop = if (uikitTop != null && uikitTop < composeSafeTop) uikitTop else composeSafeTop
+        val safeTopPx = with(density) { safeTop.toPx() }
         var stripBounds by remember { mutableStateOf(Rect.Zero) }
         var cardTopPx by remember { mutableFloatStateOf(-1f) }
         var tabBarTopPx by remember { mutableFloatStateOf(0f) }

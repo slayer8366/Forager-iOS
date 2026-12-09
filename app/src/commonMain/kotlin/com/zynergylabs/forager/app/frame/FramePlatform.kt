@@ -19,6 +19,12 @@ interface FramePlatform {
 
     /** In landscape, whether the Dynamic Island (the camera) is on the screen's left; null when not known. */
     fun islandOnLeft(): Boolean? = null
+
+    /**
+     * The window's safe-area top as UIKit gives it, in pt; null when not known. In landscape Compose's safe drawing insets
+     * report 18 pt there (run 48128026825's probe: Compose 18, UIKit 0) where iPhone shows no status bar and nothing is drawn.
+     */
+    fun safeTopPt(): Float? = null
 }
 
 /** Android's words for a locate that cannot centre (`MapControlToasts.kt`). */
