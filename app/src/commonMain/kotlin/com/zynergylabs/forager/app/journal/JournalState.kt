@@ -27,7 +27,8 @@ enum class JournalPart { TRACKS, OFFLINE_MAPS }
  * The Journal's state, one per process (kept above the tabs, so the part chosen and the list survive a tab change; field
  * rule 5). Main thread only: [scope] is the main thread's, as the frame's messages and share seam require.
  *
- * - **The list** is read on [load] (the page calls it each time it is shown); until a read has succeeded nothing is listed
+ * - **The list** is read on [load] (the page calls it each time it is shown, and again on each recording change while it is
+ *   shown: [followRecording]); until a read has succeeded nothing is listed
  *   and no empty line shown, so a failed read never reads as "No recorded tracks yet" (it is logged, as Android logs it).
  * - **Delete** (-245, -338 Q4): the row leaves at once and the message bar says "Track deleted" with "Undo" for its long
  *   time; the delete is written when the bar ends any other way ([FrameMessage.onEnded], RECORD -346). A second delete
@@ -129,9 +130,17 @@ class JournalState(
     }
 
     /**
-     * Follows the recording while the page is shown (the follow-up's recording item). Returns only when cancelled.
+     * Follows the recording while the page is shown (the follow-up's recording item): each value from [recordingChanges] reads
+     * the list again through [load], so a recording that ends elsewhere (the holder's halt) turns its row from "recording"
+     * to its figures and one that starts adds its row, without leaving the tab. Android reloads Records the same way, on the
+     * service's report that it stored a track's end (TrackRecordingViewModel.kt:376-379, :424-425 at c38f2f5e2). Through
+     * [load], last read wins: an older read answering late is dropped. Returns only when cancelled.
      */
     suspend fun followRecording() {
+        recordingChanges.collect {
+            log("A recording started or its end was stored; reading again")
+            load()
+        }
     }
 
     fun delete(trackId: String) {
