@@ -381,3 +381,38 @@ the new tests' red at T is not shown on CI; what shows the fault is the failed a
 the frame coder's): sent to the planner. From its log, the test stalled 11 s between reading the probe (7.07 s) and
 the next query (18.11 s), then tapped Dismiss at (366.0, 740.0) at 19.73 s; in its recording (`A1A345CF-….mp4`) the
 Dismiss button shows pressed for about 4.5 s and then unpressed, the message still up. Screenshot `frame-message-light`.
+
+## 22. The independent review of 0dc3129: fix-first items
+
+- **S2 withdrawn (the planner, on the owner's Android ruling).** An unknown stored theme value logs and falls back to System
+  Default, with no message, as Android does: Forager pre-main 5ab4ed49f `data/repository/SettingsDataStore.kt:62-73`
+  (`decodeStoredName`, "Unknown stored $setting '$stored'; using ${default.name}, the default."), the owner's "Fall back
+  and log (Recommended)" (Forager RECORD -660 item 3, cited at `:55-56`); the standing rule that the iPhone does what
+  Android does. Android's one-time message ("Some settings couldn't be read and were reset. Check Settings.",
+  `domain/SettingsResetNotice.kt:43`, RECORD -660 item 2, -661) is for a settings file that cannot be read at all
+  (`SettingsDataStore.kt:41-44`); `NSUserDefaults` has no such path for one key (an unreadable store is absent to the app,
+  which reads as never written), so it has no iPhone counterpart. Kept: `UserDefaultsAppThemePreferencesTest`'s unknown
+  name and other-type cases (System Default, logged).
+- **S3, the back button to VoiceOver.** Labelled with the page behind's title, "Tools", a button, with "Back" as its hint
+  (Compose's click label is the hint VoiceOver reads after the label and traits: `accessibilityHint()` in Compose
+  Multiplatform's `SemanticConfigurationUtils.ios.kt`, read on its main branch, not at the 1.12.2 tag, which was not
+  found). No visible word added. UIKit's own back button's exact reading was not compared on a device [unverified].
+  **The escape gesture (two-finger scrub) is not added:** Compose turns it into an Escape key press, which reaches the
+  app's back navigation (`ComposeSceneMediator.ios.kt`: `performEscape` sends Escape down and up; the key goes to
+  `navigationEventInput`); the same input carries Compose's own iOS back gesture (`isBackGestureTrackingTouches`), so a
+  back handler for Settings could put a second edge gesture beside this page's. Left for a decision; a phone check
+  (VoiceOver on, two-finger scrub on Settings) would show what it does today.
+- **S4, the rows.** Role radio button, the three in one selectable group (`settings.night.group`), as Android's
+  `SettingsRadioRow`. On iOS this does not make VoiceOver speak a position ("1 of 3"): Compose's iOS role mapping has no
+  case for a radio button (the same file's traits: Button, DropdownList, Image, Switch, Tab), and no collection position
+  is passed; VoiceOver reads the label and "Selected" on the chosen row, from the selection state. Stated, not worked
+  around.
+- **S5, cancel and Reduce Motion.** A touch the system cancels is no longer read as a release: Compose hands a cancel
+  over as a lift already consumed (`SuspendingPointerInputFilter.onCancelPointerInput`), and the swipe now springs back
+  on it whatever the distance. Under Reduce Motion a release short of going back snaps home, as the push does.
+  `SettingsPageReviewTest` covers S3, S4 and S5 (a cancel after a drag past half the width; a Reduce Motion release home
+  within two frames).
+- **Noted, no change:** the write cannot report failure (`NSUserDefaults`' set returns nothing). Untested here, for the
+  phone check: the keyboard, the share sheet and system alerts following the override; the phone's appearance changing
+  while the app runs under System Default; rotation with Settings open. Light `onChromeVariant` text over a dark map
+  through the 80% chrome measures about 4.1:1 (the review's figure; Android's own colour).

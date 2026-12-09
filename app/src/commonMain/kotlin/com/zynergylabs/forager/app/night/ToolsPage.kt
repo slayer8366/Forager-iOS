@@ -95,6 +95,7 @@ fun ToolsPage(tools: ToolsState, night: NightModeState, reduceMotion: Boolean) {
                 offsetPx = offset,
                 widthPx = widthPx,
                 onBack = { tools.settingsOpen = false },
+                reduceMotion = reduceMotion,
             )
         }
     }
