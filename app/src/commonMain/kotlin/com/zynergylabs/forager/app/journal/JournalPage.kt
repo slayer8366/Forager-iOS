@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -71,7 +72,7 @@ fun JournalPage(
         if (probe != null) {
             val rows = state.shown
             val label = probe() + ";rows=${rows?.size ?: -1};hidden=${state.hidden.size}" +
-                ";order=${rows?.joinToString(",") { it.id }.orEmpty()};part=${state.part.name};unit=${state.texts.unit.name}" +
+                ";order=${rows?.joinToString(",") { it.id }.orEmpty()};part=${state.part.name};unit=${state.texts.unit.name};fontScale=${LocalDensity.current.fontScale}" +
                 rows.orEmpty().joinToString("") { ";title.${it.id}=${trackTitle(it, state.texts)};line.${it.id}=${trackSubtitle(it, state.texts)}" }
             Box(Modifier.size(1.dp).semantics { contentDescription = label }.testTag("journal.probe"))
         }
