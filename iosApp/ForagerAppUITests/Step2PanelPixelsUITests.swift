@@ -50,6 +50,13 @@ struct ShotPixels {
     /// Pixels of the test map's blue, unpainted over.
     func bareMap(in rect: CGRect) -> Int { pixels(in: rect).filter { $0.2 >= 200 && $0.0 <= 40 && $0.1 <= 40 }.count }
 
+    /// Bare-map pixels in a rounded rectangle, its [radius] corners left out: outside the rounding the map is meant to show
+    /// (run 48241528595: 262 and 532 such pixels at the panel's two lower corners, over the map).
+    func bareMap(inRounded rect: CGRect, radius: CGFloat) -> Int {
+        let wide = rect.insetBy(dx: 0, dy: radius), tall = rect.insetBy(dx: radius, dy: 0)
+        return bareMap(in: wide) + bareMap(in: tall) - bareMap(in: wide.intersection(tall))
+    }
+
     /// The spread of luminance inside [rect]: the 95th less the 5th percentile, 0 to 255. Text on a fill gives a wide
     /// spread; text seen through a fill, a narrower one.
     func spread(in rect: CGRect) -> Double {
@@ -80,7 +87,7 @@ final class Step2PanelPixelsUITests: XCTestCase {
         let panel = openPanelWithBackBySet(app)
         XCTAssertTrue(app.switches["Sundown alerts"].waitForExistence(timeout: 5))
         guard let shot = ShotPixels(XCUIScreen.main.screenshot()) else { return XCTFail("no screenshot pixels") }
-        let inPanel = shot.bareMap(in: panel)
+        let inPanel = shot.bareMap(inRounded: panel, radius: 12)
         let segmented = app.segmentedControls.firstMatch.frame
         print("STEP2PIXELS panel \(panel): bare-map pixels \(inPanel); segmented \(segmented): \(shot.bareMap(in: segmented))")
         XCTAssertEqual(inPanel, 0, "bare map inside the open panel \(panel)")
