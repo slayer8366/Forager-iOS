@@ -142,8 +142,17 @@ final class Step2ScreenUITests: XCTestCase {
         openPanel(app)
         setOneHour(app)
         keepScreenshot("step2-panel-back-by-set-dark")
+        // Report 3.4: no bare map inside the open panel, nor behind the wheels, in the dark either.
+        let panel = element(app, "frame.quickSettings.panel").frame
+        let inPanel = ShotPixels(XCUIScreen.main.screenshot())?.bareMap(in: panel) ?? -1
+        print("STEP2PIXELS dark panel \(panel): bare-map pixels \(inPanel)")
         tapCentre(app, "step2.qs.backBy.pick")
         XCTAssertTrue(element(app, "step2.pick.set").waitForExistence(timeout: 5))
         keepScreenshot("step2-pick-a-time-dark")
+        let wheels = app.datePickers.firstMatch.frame
+        let behindWheels = ShotPixels(XCUIScreen.main.screenshot())?.bareMap(in: wheels) ?? -1
+        print("STEP2PIXELS dark wheels \(wheels): bare-map pixels \(behindWheels)")
+        XCTAssertEqual(inPanel, 0, "bare map inside the open panel in the dark")
+        XCTAssertEqual(behindWheels, 0, "bare map behind the time wheels in the dark")
     }
 }

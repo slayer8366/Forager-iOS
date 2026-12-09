@@ -247,3 +247,39 @@ The plant is unchanged: Back by's section as if not recording. Predicted, on a f
   'step2.qs.backBy.1h'"), as predicted, and `FrameSheetSemanticsTest` and every class after it ran (S8's fix held);
   app-ui red in exactly the five predicted tests ("no step2.qs.backBy.1h", "no step2.qs.backBy.pick"), the other three
   green.
+
+### 3.4 The panel as drawn: three faults the green tests did not see (full 48217727591's screenshots)
+
+The screenshots of f281e42 (Back by set, N3, the wheels; light and dark) show: (1) each `UISwitch`, the
+`UISegmentedControl` and the time wheels on a rectangle of bare map, Compose's interop leaving the native view's rectangle
+unpainted, so what shows is the native map under the Compose layer; (2) both switches cut off at the right, about a third
+of the knob gone; (3) the strip's text and the cluster seen through the panel.
+
+**Android, the model (Forager origin/pre-main c38f2f5e2):** the panel is a `DropdownMenu` anchored in the three-dot
+button's own box (`ui/availability/MapQuickSettings.kt:184` to `:216`, the menu at `:248` to `:257`), so it hangs from the
+button's bottom at the strip's right, over the strip's lower lines as over the map. Its container is
+`journalMenuContainerColor()`, the navigation bar's colour at `MAP_CHROME_OVER_MAP_ALPHA`
+(`ui/map/JournalEntriesChip.kt:69`; `ui/map/MapChrome.kt:69`, 0.8), one fill whatever is under it, no shadow and the
+map-chrome hairline over the map (`ui/map/MapChromeMenuEdge.kt:20`, `:25`). I found no later ruling for this menu over
+the strip. The frame's panel (`FrameQuickSettingsView.kt`, `QuickSettingsPanel`) does the same: hung from the button's
+bottom at the strip's right, one fill of the chrome at `CHROME_OVER_MAP_ALPHA` (0.8), the hairline. So fault 3 is Android's
+own look: under one 0.8 layer the strip's text keeps a fifth of its contrast, and the cluster too. No frame change is
+asked for; the test below holds the panel to that one layer.
+
+**Tests first (this commit), `Step2PanelPixelsUITests`, read from the screenshot's pixels at the elements' real bounds,
+and two pixel checks added to the dark pass's `testStep2ScreenshotsInDark`. Predicted on the current head:**
+
+- `testNoBareMapInsideTheOpenPanel`: **red**, bare-map pixels (the test map's blue, unpainted) behind the switches and the
+  segmented control.
+- `testEachSwitchIsWholeInsideThePanel`: **red**, each switch's frame running past the panel's content on the right. This
+  rests on `UISwitch` keeping its own size whatever frame it is given (so its accessibility frame is wider than the 51 pt
+  host that clips it); if iOS 26.2 reports the clipped 51 pt instead, it is green here and fault 2 is not caught by it.
+- `testNoBareMapBehindTheTimeWheels`: **red**, the wheels on bare map.
+- `testTheStripsTextUnderThePanelIsAsUnderOneLayer`: **green**, a guard: the panel is already one 0.8 layer, as Android's.
+- `testStep2ScreenshotsInDark`: **red**, bare map in the dark panel and behind the dark wheels.
+
+**The fix to follow:** each native control in a host view filled with what Compose would have drawn there (the panel's
+chrome at 0.8, which over the map composites as the panel's own fill; the sheet's page colour behind the wheels), kept in
+Compose's order rather than `placedAsOverlay`, because an overlay would draw the switches above the "Pick a time…" sheet
+and its scrim, which open over the still-open panel (the screenshot of the wheels shows the panel under the scrim); and
+each switch's host at the switch's intrinsic size.

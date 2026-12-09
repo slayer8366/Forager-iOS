@@ -1553,6 +1553,10 @@ jobs:
             Step2ScreenUITests/testN3ShowsWhenBackByIsSetWithNotificationsOff \
             Step2ScreenUITests/testBackBysTapOpensTheSheetAndImBackClosesIt \
             Step2ScreenUITests/testStep2ScreenshotsInDark \
+            Step2PanelPixelsUITests/testNoBareMapInsideTheOpenPanel \
+            Step2PanelPixelsUITests/testEachSwitchIsWholeInsideThePanel \
+            Step2PanelPixelsUITests/testNoBareMapBehindTheTimeWheels \
+            Step2PanelPixelsUITests/testTheStripsTextUnderThePanelIsAsUnderOneLayer \
             MapFrameLayoutUITests/testEveryElementIsInsideTheSafeAreaInLandscape \
             MapFrameLayoutUITests/testTabsSwitchAtEveryPointOfEachTab \
             MapFrameLayoutUITests/testFullscreenHidesTheTabBarAndTheClusterStaysAboveTheHomeIndicator \
