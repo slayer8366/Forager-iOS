@@ -83,14 +83,14 @@ final class MapFrameLayoutUITests: XCTestCase {
         let maps = element(app, "frame.tab.maps").frame
         for p in samplePoints(journal, window: app.windows.firstMatch.frame) {
             tap(app, at: p)
-            XCTAssertTrue(element(app, "frame.page.journal").waitForExistence(timeout: 5), "Journal not shown after a touch at \(p)")
+            XCTAssertTrue(element(app, "frame.page.journal").waitForExistence(timeout: 5), "Journal not shown after a touch at \(p) (probe: \(probe(app)))")
             XCTAssertFalse(element(app, "frame.cluster").exists, "the map's cluster still shown on Journal")
             tap(app, at: CGPoint(x: maps.midX, y: maps.midY))
             XCTAssertTrue(element(app, "frame.cluster").waitForExistence(timeout: 5))
         }
         for p in samplePoints(tools, window: app.windows.firstMatch.frame) {
             tap(app, at: p)
-            XCTAssertTrue(element(app, "frame.page.tools").waitForExistence(timeout: 5), "Tools not shown after a touch at \(p)")
+            XCTAssertTrue(element(app, "frame.page.tools").waitForExistence(timeout: 5), "Tools not shown after a touch at \(p) (probe: \(probe(app)))")
             XCTAssertFalse(element(app, "frame.strip").exists, "the map's strip still shown on Tools")
             tap(app, at: CGPoint(x: maps.midX, y: maps.midY))
             XCTAssertTrue(element(app, "frame.strip").waitForExistence(timeout: 5))
