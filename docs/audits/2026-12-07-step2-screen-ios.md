@@ -298,3 +298,12 @@ each switch's host at the switch's intrinsic size.
 **The fix (e8e7cb1)** as described above. One known difference left: where the panel overlaps the map's cluster, the
 Off-track switch's host is the chrome at 0.8 over the map, not over the cluster, so that small rectangle composites to 0.8
 where the panel around it, over the cluster's own 0.8, composites to 0.96.
+
+**On the fix's first full check (48241501941, app 48241528595, red in app-ui):** the wheels clean (0 bare-map pixels,
+light and dark) and the segmented control clean (0). Two faults left, one in the test and one in the code:
+
+- The panel's bare-map count was 262 (light) and 532 (dark), every one outside the rounding of the panel's two lower
+  corners, where the map is meant to show: the test now counts the panel's rectangle less its 12 pt corners.
+- Each switch was 63 by 28 pt in a 61 pt host (from `intrinsicContentSize`), still cut by 2 pt at the right (the
+  screenshot shows the flattened cap). In the test-first run, given a 51 pt frame, it made itself 53 pt. The switch is now
+  sized to fit and left at that frame, and its host made the switch's own frame size.
