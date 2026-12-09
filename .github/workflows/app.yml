@@ -40,6 +40,7 @@ on:
       # RECORD -322: the privacy manifest's checker.
       - 'tools/privacy-manifest-check.py'
       - 'tools/network-tripwire.py'
+      - 'tools/clocation-guard.py'
       # RECORD -313: the map frame's UI test result reader.
       - 'tools/xcresult-tests.py'
       # RECORD -355: the Xcode and simulator check before each macOS job's build.
@@ -84,6 +85,19 @@ jobs:
         run: |
           python3 --version
           python3 -I tools/png-region-test.py
+      # RECORD -337, -345 (the review's S2): the adapter stores CLLocation.ellipsoidalAltitude, which no Apple initializer
+      # sets, so a CLLocation built by the app would store 0.0 as a height. Fails if app/src/iosMain builds one. Its
+      # controls: the self-test's made-up files, and the real tree copied with one built CLLocation planted, refused.
+      - name: No CLLocation built in the app's code, with controls (RECORD -337, the review's S2, gating)
+        run: |
+          python3 -I tools/clocation-guard.py --self-test
+          python3 -I tools/clocation-guard.py app/src/iosMain
+          C=$(mktemp -d)
+          cp -R app/src/iosMain "$C/iosMain"
+          F=$(find "$C/iosMain" -name CoreLocationReading.kt)
+          echo 'private val planted = CLLocation(latitude = 0.0, longitude = 0.0)' >> "$F"
+          if python3 -I tools/clocation-guard.py "$C/iosMain"; then echo "FAIL: the control (a CLLocation planted in a copy of the tree) passed"; exit 1; fi
+          echo "OK: the control (a CLLocation planted in a copy of the tree) was refused"
 
   # Both iOS klibs of :app on Linux, as brouter.yml's jvm job checks the engine's: no link here.
   app-klibs:
@@ -394,7 +408,8 @@ jobs:
             com.zynergylabs.forager.app.frame.FrameSheetRestTest \
             com.zynergylabs.forager.app.frame.FrameShareTest \
             com.zynergylabs.forager.app.frame.ClusterSideTest \
-            com.zynergylabs.forager.app.frame.MapFrameSlotsTest
+            com.zynergylabs.forager.app.frame.MapFrameSlotsTest \
+            com.zynergylabs.forager.app.location.EllipsoidHeightTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
@@ -436,6 +451,11 @@ jobs:
       - name: Recorded, not gating - the holder's FILES lines (H)
         if: ${{ !cancelled() }}
         run: grep -h -o 'FILES [a-zA-Z0-9]* [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.data.ForagerRepositoriesTest.xml || echo "no FILES line"
+      # RECORD -337 (docs/audits/2026-12-06-ellipsoid-height-ios.md, section 3): what an initializer-built CLLocation reports
+      # for ellipsoidalAltitude on the simulator. The gate is EllipsoidHeightTest's assertions; this step only prints.
+      - name: Recorded, not gating - the simulator's ellipsoidalAltitude of an initializer-built CLLocation (RECORD -337)
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'ELLIPSOID [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.location.EllipsoidHeightTest.xml || echo "no ELLIPSOID line"
       # I (RECORD -310): the recording holder's RECORDING lines: what was stored before and after the stop, the end, the halt.
       - name: Recorded, not gating - the recording holder's RECORDING lines (I)
         if: ${{ !cancelled() }}
