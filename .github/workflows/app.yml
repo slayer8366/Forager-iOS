@@ -405,6 +405,12 @@ jobs:
             com.zynergylabs.forager.app.frame.ClusterPlacementStoreTest \
             com.zynergylabs.forager.app.frame.FrameProcessTest \
             com.zynergylabs.forager.app.frame.FrameSheetSemanticsTest \
+            com.zynergylabs.forager.app.night.UserDefaultsAppThemePreferencesTest \
+            com.zynergylabs.forager.app.night.NightModeRulesTest \
+            com.zynergylabs.forager.app.night.NightModeBlendTest \
+            com.zynergylabs.forager.app.night.NightWindowsTest \
+            com.zynergylabs.forager.app.night.ToolsPagePushTest \
+            com.zynergylabs.forager.app.night.SettingsPageReviewTest \
             com.zynergylabs.forager.app.frame.FrameSheetRestTest \
             com.zynergylabs.forager.app.frame.FrameShareTest \
             com.zynergylabs.forager.app.frame.ClusterSideTest \
@@ -1562,6 +1568,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
             -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -skip-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
             -skip-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
             -skip-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
             -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
@@ -1576,6 +1583,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
             -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -only-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
             -only-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
             -only-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
@@ -1630,6 +1638,13 @@ jobs:
             MapFrameClusterUITests/testResetToNorthTurnsTheMapBackToNorth \
             MapFramePositionUITests/testTheDotFollowsAnInjectedLocation \
             MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome \
+            NightModeUITests/testSystemDefaultIsTheDefaultAndFollowsTheLightAppearance \
+            NightModeUITests/testDarkChosenInALightAppearanceIsShownAndKeptAcrossARelaunch \
+            NightModeUITests/testEveryRowSelectsAtEachPointOfItsBounds \
+            NightModeUITests/testTheBackButtonAndTheEdgeSwipeReturnToToolsAndATabChangeKeepsSettings \
+            NightModeUITests/testAWindowMadeAfterLaunchTakesTheChosenStyle \
+            NightModeUITests/testStep2sPanelFollowsDarkChosenOnALightPhone \
+            NightModeUITests/testNightModeInADarkAppearance \
             MapFrameSeamsUITests/testTheThreeDotButtonIs36PointsInTheStripAndOpensItsPanelAtEveryPoint \
             MapFrameSeamsUITests/testAnEveningLineSitsUnderThePositionInTheStrip \
             MapFrameSeamsUITests/testTheJournalsContentSitsUnderItsTitleAndAboveTheTabBar \
