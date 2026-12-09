@@ -405,6 +405,7 @@ jobs:
             com.zynergylabs.forager.app.night.NightModeBlendTest \
             com.zynergylabs.forager.app.night.NightWindowsTest \
             com.zynergylabs.forager.app.night.ToolsPagePushTest \
+            com.zynergylabs.forager.app.night.SettingsPageReviewTest \
             com.zynergylabs.forager.app.frame.FrameSheetRestTest \
             com.zynergylabs.forager.app.frame.FrameShareTest \
             com.zynergylabs.forager.app.frame.ClusterSideTest \
