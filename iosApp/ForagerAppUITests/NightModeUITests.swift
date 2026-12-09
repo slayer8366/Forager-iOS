@@ -120,6 +120,17 @@ final class NightModeUITests: XCTestCase {
         tapCentre(app, "frame.tab.maps")
         assertLook(app, dark: true, "Dark on the map")
         keepScreenshot("night-map-dark-in-light")
+        // The Journal page (its slot's content) follows the chosen look too: its median luminance, from one screenshot.
+        tapCentre(app, "frame.tab.journal")
+        XCTAssertTrue(element(app, "frame.page.journal").waitForExistence(timeout: 5), "no Journal page")
+        _ = waitUntil(1) { false }
+        keepScreenshot("night-journal-dark-in-light")
+        let journal = (ShotPixels(XCUIScreen.main.screenshot())?.pixels(in: element(app, "frame.page.journal").frame) ?? [])
+            .map { (0.2126 * Double($0.0) + 0.7152 * Double($0.1) + 0.0722 * Double($0.2)) / 255 }.sorted()
+        let journalMedian = journal.isEmpty ? -1 : journal[journal.count / 2]
+        print("NIGHT-JOURNAL median luminance \(journalMedian)")
+        XCTAssertTrue(journalMedian >= 0 && journalMedian < 0.3, "the Journal page is not dark: median luminance \(journalMedian)")
+        tapCentre(app, "frame.tab.maps")
         app.terminate()
         app = launch(reset: false)
         XCTAssertEqual(night(app)["mode"], "DARK", "the choice was not kept across a relaunch")
