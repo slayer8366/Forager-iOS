@@ -7,10 +7,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import com.zynergylabs.forager.app.A2_LOCAL_STYLE_JSON
 import com.zynergylabs.forager.app.domain.LocationFix
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlin.math.hypot
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -93,35 +90,19 @@ internal fun FrameCameraEffects(state: MapScreenState, mapState: MapState, platf
             state.tick()
         }
     }
-    LaunchedEffect(mapState) {
-        snapshotFlow { mapState.isCameraMoving && mapState.cameraMoveReason == CameraMoveReason.Gesture }
-            .distinctUntilChanged()
-            .collect { byGesture -> state.isFollowing = followAfterCameraMove(state.isFollowing, byGesture) }
-    }
-    // Following holds the camera on the dot (Android's TRACKING): a recentre the map cancelled is issued again when the
-    // camera comes to rest off the dot, bounded (FollowKeeper).
-    val keeper = remember { FollowKeeper() }
+    // Following holds the camera on the dot (Android's TRACKING): one wiring for both rules, fed every change of the camera's
+    // motion in order, so a gesture's follow-off is handled before its rest (FollowWiring).
     val camera = remember(mapState, state) { MapFollowCamera(mapState, state) }
-    LaunchedEffect(mapState) {
-        snapshotFlow { mapState.isCameraMoving }
+    val wiring = remember(camera) { FollowWiring({ state.isFollowing }, { state.isFollowing = it }, camera) }
+    LaunchedEffect(wiring) {
+        snapshotFlow { mapState.isCameraMoving to (mapState.isCameraMoving && mapState.cameraMoveReason == CameraMoveReason.Gesture) }
             .distinctUntilChanged()
-            .collect { moving -> if (!moving) keeper.onCameraIdle(state.isFollowing, camera) }
+            .collect { (moving, byGesture) -> wiring.onCameraMove(moving, byGesture) }
     }
     val fix = state.position.value
     LaunchedEffect(fix?.fix?.lat, fix?.fix?.lng, state.isFollowing) {
-        val shown = fix ?: return@LaunchedEffect
-        if (!state.isFollowing) return@LaunchedEffect
-        keeper.followStarted()
-        val zoom = if (state.zoomedToPosition) null else FIRST_POSITION_ZOOM
-        state.zoomedToPosition = true
-        try {
-            mapState.animateCamera(CameraUpdate(center = shown.mapPosition(), zoom = zoom))
-        } catch (e: CancellationException) {
-            // Cancelled by the map, not by this effect: once the camera is still, the keeper decides.
-            currentCoroutineContext().ensureActive()
-            snapshotFlow { mapState.isCameraMoving }.first { !it }
-            keeper.onCameraIdle(state.isFollowing, camera)
-        }
+        if (fix == null || !state.isFollowing) return@LaunchedEffect
+        wiring.follow()
     }
 }
 
@@ -136,11 +117,17 @@ private class MapFollowCamera(private val mapState: MapState, private val state:
         }.getOrNull()
     }
 
-    override val gestureActive: Boolean
-        get() = mapState.isCameraMoving && mapState.cameraMoveReason == CameraMoveReason.Gesture
+    override fun firstZoomOwed(): Boolean = !state.zoomedToPosition
 
     override suspend fun recentre() {
         val dot = state.position.value ?: return
-        mapState.animateCamera(CameraUpdate(center = dot.mapPosition()))
+        val zoom = if (state.zoomedToPosition) null else FIRST_POSITION_ZOOM
+        mapState.animateCamera(CameraUpdate(center = dot.mapPosition(), zoom = zoom))
+        // Only once an animation carrying the zoom has landed: a cancelled one leaves it owed (the review's S2).
+        state.zoomedToPosition = true
+    }
+
+    override suspend fun awaitStill() {
+        snapshotFlow { mapState.isCameraMoving }.first { !it }
     }
 }
