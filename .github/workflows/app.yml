@@ -40,6 +40,7 @@ on:
       # RECORD -322: the privacy manifest's checker.
       - 'tools/privacy-manifest-check.py'
       - 'tools/network-tripwire.py'
+      - 'tools/clocation-guard.py'
       # RECORD -313: the map frame's UI test result reader.
       - 'tools/xcresult-tests.py'
       # RECORD -355: the Xcode and simulator check before each macOS job's build.
@@ -84,6 +85,19 @@ jobs:
         run: |
           python3 --version
           python3 -I tools/png-region-test.py
+      # RECORD -337, -345 (the review's S2): the adapter stores CLLocation.ellipsoidalAltitude, which no Apple initializer
+      # sets, so a CLLocation built by the app would store 0.0 as a height. Fails if app/src/iosMain builds one. Its
+      # controls: the self-test's made-up files, and the real tree copied with one built CLLocation planted, refused.
+      - name: No CLLocation built in the app's code, with controls (RECORD -337, the review's S2, gating)
+        run: |
+          python3 -I tools/clocation-guard.py --self-test
+          python3 -I tools/clocation-guard.py app/src/iosMain
+          C=$(mktemp -d)
+          cp -R app/src/iosMain "$C/iosMain"
+          F=$(find "$C/iosMain" -name CoreLocationReading.kt)
+          echo 'private val planted = CLLocation(latitude = 0.0, longitude = 0.0)' >> "$F"
+          if python3 -I tools/clocation-guard.py "$C/iosMain"; then echo "FAIL: the control (a CLLocation planted in a copy of the tree) passed"; exit 1; fi
+          echo "OK: the control (a CLLocation planted in a copy of the tree) was refused"
 
   # Both iOS klibs of :app on Linux, as brouter.yml's jvm job checks the engine's: no link here.
   app-klibs:
@@ -380,6 +394,11 @@ jobs:
             com.zynergylabs.forager.app.alert.IosPickATimeTest \
             com.zynergylabs.forager.app.alert.IosSundownPreferencesTest \
             com.zynergylabs.forager.app.recording.IosRecordingStep2Test \
+            com.zynergylabs.forager.app.step2.EveningLineTextTest \
+            com.zynergylabs.forager.app.step2.Step2ScreenModelTest \
+            com.zynergylabs.forager.app.step2.NavigationCardEveningTest \
+            com.zynergylabs.forager.app.step2.Step2RefreshesTest \
+            com.zynergylabs.forager.app.step2.Step2PanelAccessibilityTest \
             com.zynergylabs.forager.app.frame.ClusterBoundsTest \
             com.zynergylabs.forager.app.frame.ShownFramePositionTest \
             com.zynergylabs.forager.app.frame.FrameMessagesTest \
@@ -390,6 +409,7 @@ jobs:
             com.zynergylabs.forager.app.frame.FrameShareTest \
             com.zynergylabs.forager.app.frame.ClusterSideTest \
             com.zynergylabs.forager.app.frame.MapFrameSlotsTest \
+            com.zynergylabs.forager.app.location.EllipsoidHeightTest \
             com.zynergylabs.forager.app.record.RecordScreenControllerTest \
             com.zynergylabs.forager.app.record.RecordPermissionFlowTest \
             com.zynergylabs.forager.app.record.RecordLabelsTest \
@@ -438,6 +458,11 @@ jobs:
       - name: Recorded, not gating - the holder's FILES lines (H)
         if: ${{ !cancelled() }}
         run: grep -h -o 'FILES [a-zA-Z0-9]* [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.data.ForagerRepositoriesTest.xml || echo "no FILES line"
+      # RECORD -337 (docs/audits/2026-12-06-ellipsoid-height-ios.md, section 3): what an initializer-built CLLocation reports
+      # for ellipsoidalAltitude on the simulator. The gate is EllipsoidHeightTest's assertions; this step only prints.
+      - name: Recorded, not gating - the simulator's ellipsoidalAltitude of an initializer-built CLLocation (RECORD -337)
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'ELLIPSOID [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.location.EllipsoidHeightTest.xml || echo "no ELLIPSOID line"
       # I (RECORD -310): the recording holder's RECORDING lines: what was stored before and after the stop, the end, the halt.
       - name: Recorded, not gating - the recording holder's RECORDING lines (I)
         if: ${{ !cancelled() }}
@@ -1532,6 +1557,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
             -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -skip-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
@@ -1544,6 +1570,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
             -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -only-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -only-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
       - name: Gating - every planned UI test ran, and none failed or was skipped
@@ -1553,6 +1580,18 @@ jobs:
           xcrun xcresulttool get test-results tests --path build/ui/frame-dark.xcresult > build/ui/tests-dark.json
           python3 -I tools/xcresult-tests.py build/ui/tests.json,build/ui/tests-dark.json \
             MapFrameLayoutUITests/testEveryElementIsPresentAndInsideTheSafeAreaInPortrait \
+            Step2ScreenUITests/testNotRecordingBackBySaysToStartARecordingAndW6StandsAtTheFoot \
+            Step2ScreenUITests/testPlusOneHourSetsBackByWithTheDotAndClearClearsIt \
+            Step2ScreenUITests/testBackBysLineShowsInTheStripUnderThePosition \
+            Step2ScreenUITests/testPickATimeOpensTheWheelsAndSetSetsBackBy \
+            Step2ScreenUITests/testTheSwitchesAndTheMarginChange \
+            Step2ScreenUITests/testN3ShowsWhenBackByIsSetWithNotificationsOff \
+            Step2ScreenUITests/testBackBysTapOpensTheSheetAndImBackClosesIt \
+            Step2ScreenUITests/testStep2ScreenshotsInDark \
+            Step2PanelPixelsUITests/testNoBareMapInsideTheOpenPanel \
+            Step2PanelPixelsUITests/testEachSwitchIsWholeInsideThePanel \
+            Step2PanelPixelsUITests/testNoBareMapBehindTheTimeWheels \
+            Step2PanelPixelsUITests/testTheStripsTextUnderThePanelIsAsUnderOneLayer \
             MapFrameLayoutUITests/testEveryElementIsInsideTheSafeAreaInLandscape \
             MapFrameLayoutUITests/testTabsSwitchAtEveryPointOfEachTab \
             MapFrameLayoutUITests/testFullscreenHidesTheTabBarAndTheClusterStaysAboveTheHomeIndicator \
