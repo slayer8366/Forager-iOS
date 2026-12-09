@@ -10262,3 +10262,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The cluster test (`ci-flaky` 51a9691):** three guesses wrong; run 48063000753's per-move log shows the drag taking every other 10 dp move; cause unsettled, no fourth attempt.
 **Order at the Macs now:** `ci-trim-3`, step 2's screen, night mode, the Journal, J, the landscape strip; `ci-msun-retry` alongside.
 **Notes:** Written by the planner session by hand. Next free ID -366.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-366
+**Timestamp:** 2026-12-09T03:00:33Z
+**Continues:** 2026-10-28-365
+**Title:** `ci-trim-3` merged to `app` (a4d2dbb) on the owner's word; the report correction merged (ccc86dd, docs only)
+**The owner's words, 2026-12-09, verbatim choice:** **"Merge (Recommended)"** (rejected: "Hold it").
+**Observed by the planner:** full 48192602430 on 59bcb5b success: app 48192710643, shared 48192562266, brouter 48192562454, every job success, no rerun needed; its end check printed that `app` moved from ba173ce to ccc86dd "by docs/ only (1 file(s))" and that the check stands, the first live use of that rule. The live evidence of the rerun path is full 48118523464 (-365). Diff against `app`: `tools/full-verdict.py`, its test, three lines of `full.yml`, the audit document.
+**ccc86dd:** `ci-flaky-docs` 871db33 merged by the planner, one audit file, as the owner chose ("Merge, fix the report wording after (Recommended)").
+**Follow-up tests (`app-alert-together` 9100c4a, app 48192758715, app-framework success):** with the clock inside the sundown window a stray posts one off-track request and one sundown request; fixes before the barometer's first reading carry no pressure and the line follows once. Read in code by the coder and stated in the test: the barometer line is lost when a recording is stopped before the barometer's first value (`IosRecording.kt:129-130`, `:163`); a known limit, for the release list. The plant's run 48192791935 is not yet read.
+**Step 2's screen:** full 48192570161 on 06f3d1c failed in app-ui (app 48192803485); its coder reads it. The zone test passed on b5c8b05 (app 48126342504); its print showed neither suspected Foundation step at fault.
+**In flight:** `ci-msun-retry` re-checks on a4d2dbb. Waiting, built and unpushed: night mode, the Journal, J, the landscape strip with `FollowKeeper`.
+**Notes:** Written by the planner session by hand. Next free ID -367.
