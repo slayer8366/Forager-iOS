@@ -45,6 +45,8 @@ fun installRecordSlots(
     controller: StateFlow<RecordScreenController?>,
     scope: CoroutineScope,
     probe: MutableStateFlow<String>?,
+    /** Step 2's evening lines for the card (RECORD -348), or none. */
+    evening: CardEveningSlot? = null,
 ): @Composable () -> Unit {
     slots.landscapeClusterPill = { onLeft ->
         val (c, state) = screenState(controller)
@@ -70,7 +72,7 @@ fun installRecordSlots(
         val (c, state) = screenState(controller)
         if (c != null && state.value.navigationShown) {
             Column {
-                NavigationCard(state.value, frameColors()) { c.tapNavigationExit() }
+                NavigationCard(state.value, frameColors(), evening) { c.tapNavigationExit() }
                 if (probe != null) {
                     val text by probe.collectAsState()
                     BasicText(text, Modifier.testTag(PROBE_TAG), style = TextStyle(color = frameColors().onChromeVariant, fontSize = 10.sp))

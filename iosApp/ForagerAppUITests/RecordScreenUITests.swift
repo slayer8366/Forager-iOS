@@ -132,6 +132,38 @@ final class RecordScreenUITests: XCTestCase {
         stopRecording(app)
     }
 
+    /// RECORD -348: during a return the evening lines leave the strip and stand in the navigation card, stacked, as Android's
+    /// card shows them; when navigation ends they are back in the strip. Back by +1 h through step 2's panel gives the line.
+    func testTheEveningLinesMoveIntoTheCardDuringAReturn() {
+        inject(place(0))
+        let app = launchFrame()
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
+        startRecording(app)
+        tapCentre(app, "frame.strip.quickSettings")
+        XCTAssertTrue(element(app, "frame.quickSettings.panel").waitForExistence(timeout: 5), "no panel")
+        tapCentre(app, "step2.qs.backBy.1h")
+        XCTAssertTrue(element(app, "step2.qs.backBy.set").waitForExistence(timeout: 5), "Back by not set")
+        let window = app.windows.firstMatch.frame
+        tap(app, at: CGPoint(x: window.midX - 60, y: window.midY + 40))
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "the panel did not close")
+        XCTAssertTrue(element(app, "step2.line.backBy").waitForExistence(timeout: 5), "no Back by line in the strip before Return")
+
+        tapCentre(app, "record.return")
+        XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5), "no navigation card")
+        XCTAssertTrue(element(app, "step2.card.evening").waitForExistence(timeout: 5), "no evening lines in the card")
+        let inCard = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Back by'"))
+        XCTAssertTrue(waitUntil(5) { inCard.count > 0 }, "no Back by piece in the card")
+        XCTAssertTrue(waitUntil(5) { !element(app, "step2.line.backBy").exists }, "the strip kept its Back by line during the return")
+        keepScreenshot("record-card-evening-light")
+
+        tapCentre(app, "record.nav.exit")
+        XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
+        tapCentre(app, "record.exit.confirm")
+        XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "Exit did not end navigation")
+        XCTAssertTrue(element(app, "step2.line.backBy").waitForExistence(timeout: 5), "the Back by line did not come back to the strip")
+        stopRecording(app)
+    }
+
     /// Landscape (the planner): the pill sideways in the L; Record starts a recording there, and Stop asks and stops.
     func testRecordStartsAndStopsInLandscape() {
         inject(place(0))

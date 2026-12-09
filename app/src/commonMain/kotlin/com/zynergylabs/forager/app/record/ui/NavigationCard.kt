@@ -1,21 +1,33 @@
 package com.zynergylabs.forager.app.record.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zynergylabs.forager.app.domain.DistanceKind
 import com.zynergylabs.forager.app.frame.FrameColors
@@ -25,13 +37,23 @@ import com.zynergylabs.forager.app.record.RecordWords
 import com.zynergylabs.forager.app.record.formatDistanceMiles
 
 /**
- * The navigation display in the strip's card (proposal 4.2; RECORD -305 answer 8, "Line, dot, distance"): the distance home
- * along the walked route as the one large figure, with what it measures beside it (`DistanceKind.BY_TRAIL`, the shared
- * words), a status line, and the X. No arrow and no turn line: there is no compass in step 1, and the strip above already
- * says "Compass unavailable". The figure and the status each keep their own line, so a changing value moves nothing else.
+ * The card's evening lines (RECORD -348; step 2's `NavigationCardEvening`): given the card's parts width, the divider's
+ * width and the left part's widest need, it decides itself whether the one line breaks at the "▪︎" (Android's
+ * `eveningBreaks`), and draws the stacked pieces in [style], or nothing.
+ */
+typealias CardEveningSlot = @Composable (partsPx: Int, dividerPx: Int, leftNeedPx: Int, style: TextStyle) -> Unit
+
+/**
+ * The navigation display in the strip's card (proposal 4.2; RECORD -305 answer 8, "Line, dot, distance"), laid out as
+ * Android's card today (Forager pre-main c38f2f5e2: `ui/availability/NavigationCardParts.kt`, `NavigationCardRightPart.kt`,
+ * `NavigationInfo.kt:356-420`): the left part, the distance home as the one large figure with what it measures beside it
+ * (`DistanceKind.BY_TRAIL`); a divider running the card's height; the right part, centred: the evening lines
+ * ([evening], `RightPart`'s `EveningStack`) and under them the status words (`StatusSpace`; the owner's H2, "Under the
+ * evening line"); then the X. No arrow and no turn line: there is no compass in step 1, and the strip already says "Compass
+ * unavailable".
  */
 @Composable
-fun NavigationCard(state: RecordScreenState, colors: FrameColors, onExit: () -> Unit) {
+fun NavigationCard(state: RecordScreenState, colors: FrameColors, evening: CardEveningSlot? = null, onExit: () -> Unit) {
     val view = state.wayBack
     val figure = when {
         state.arrivedHeld -> RecordWords.ARRIVED
@@ -44,25 +66,45 @@ fun NavigationCard(state: RecordScreenState, colors: FrameColors, onExit: () -> 
         view.isWithheld -> RecordWords.ROUTE_UNAVAILABLE
         else -> ""
     }
-    Row(Modifier.fillMaxWidth().testTag(CARD_TAG), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            BasicText(
-                figure,
-                Modifier.testTag(DISTANCE_TAG),
-                style = TextStyle(color = colors.onChrome, fontSize = 28.sp, fontWeight = FontWeight.SemiBold),
-            )
-            BasicText(status, Modifier.testTag(STATUS_TAG), style = TextStyle(color = colors.onChromeVariant, fontSize = 14.sp))
+    val figureStyle = TextStyle(color = colors.onChrome, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+    // Android's `labelMedium` with tabular figures for the evening lines, and `labelMedium` for the status words.
+    val eveningStyle = TextStyle(color = colors.onChrome, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
+    val statusStyle = TextStyle(color = colors.onChromeVariant, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // The left part's widest need, decided once for the card's style, as Android's `rememberCardEvening`.
+    val leftNeedPx = remember(measurer, figureStyle) {
+        WIDEST_FIGURES.maxOf { measurer.measure(it, figureStyle, maxLines = 1, softWrap = false).size.width }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag(CARD_TAG)) {
+        val dividerPx = with(density) { (DIVIDER_GAP * 2 + DIVIDER_WIDTH).roundToPx() }
+        val partsPx = constraints.maxWidth - with(density) { MIN_TOUCH.roundToPx() }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(with(density) { leftNeedPx.toDp() })) {
+                BasicText(figure, Modifier.testTag(DISTANCE_TAG), style = figureStyle, maxLines = 1)
+            }
+            Box(Modifier.padding(horizontal = DIVIDER_GAP).width(DIVIDER_WIDTH).fillMaxHeight().background(colors.hairline))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                evening?.invoke(partsPx, dividerPx, leftNeedPx, eveningStyle)
+                if (status.isNotEmpty()) BasicText(status, Modifier.fillMaxWidth().testTag(STATUS_TAG), style = statusStyle)
+            }
+            Box(
+                Modifier
+                    .size(MIN_TOUCH)
+                    .clickable(role = Role.Button, onClick = onExit)
+                    .semantics { contentDescription = RecordWords.LABEL_STOP_NAVIGATING }
+                    .testTag(EXIT_TAG),
+                contentAlignment = Alignment.Center,
+            ) { XInCircle(colors.onChromeVariant) }
         }
-        Box(
-            Modifier
-                .size(MIN_TOUCH)
-                .clickable(role = Role.Button, onClick = onExit)
-                .semantics { contentDescription = RecordWords.LABEL_STOP_NAVIGATING }
-                .testTag(EXIT_TAG),
-            contentAlignment = Alignment.Center,
-        ) { XInCircle(colors.onChromeVariant) }
     }
 }
+
+/** The figures at their widest, for the left part's width (Android's `longestCardFigurePx`, in miles and feet). */
+private val WIDEST_FIGURES = listOf("1319 ft ${DistanceKind.BY_TRAIL.words}", "88.8 mi ${DistanceKind.BY_TRAIL.words}", RecordWords.ARRIVED)
+
+private val DIVIDER_GAP = 8.dp
+private val DIVIDER_WIDTH = 1.dp
 
 const val CARD_TAG = "record.nav.card"
 const val DISTANCE_TAG = "record.nav.distance"

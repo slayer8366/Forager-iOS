@@ -88,21 +88,22 @@ class RecordScreenController(
             }
             LocationState.ALLOWED_PRECISE -> Unit
         }
+        // The notification prompt at the first Record (-305 answer 4): asked at this tap, once location allows the start and
+        // before the recording begins, so it is up before step 2's Back by (which needs a recording) can be set; not awaited,
+        // so the recording does not wait for the answer.
+        val asking = if (notifications.state() == NotificationState.NOT_DETERMINED) scope.launch { notifications.request() } else null
         val track = recording.start(TrackRecordingMode.HIGH_ACCURACY).getOrElse {
             println("RecordScreen: the recording did not start: $it")
             return
         }
         mutableState.update { it.copy(recordingTrackId = track.id) }
-        afterStart()
+        afterStart(asking)
     }
 
-    /** The notification prompt at the first Record (-305 answer 4), W6 once (-313), W7 while notifications are off. */
-    private suspend fun afterStart() {
-        var told = notifications.state()
-        if (told == NotificationState.NOT_DETERMINED) {
-            notifications.request()
-            told = notifications.state()
-        }
+    /** After the notification prompt's answer (asked in [tapRecord]): W6 once (-313), W7 while notifications are off. */
+    private suspend fun afterStart(asking: Job?) {
+        asking?.join()
+        val told = notifications.state()
         if (!flags.isSet(W6_SHOWN)) {
             flags.set(W6_SHOWN)
             messages.post(MessageItem(RecordWords.W6_SILENCED_OR_FOCUS))

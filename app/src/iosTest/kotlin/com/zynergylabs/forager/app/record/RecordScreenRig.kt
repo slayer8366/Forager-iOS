@@ -15,6 +15,7 @@ import com.zynergylabs.forager.app.location.LocationAuthorization
 import com.zynergylabs.forager.app.recording.IosRecording
 import com.zynergylabs.forager.app.recording.systemUptimeClock
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -191,10 +192,18 @@ class FakeNotificationAccess : NotificationAccess {
     var answer = NotificationState.ALLOWED
     var requests = 0
 
+    /** Called as the prompt is asked for, before the answer: what the test reads at that moment. */
+    var onAsked: () -> Unit = {}
+
+    /** When set, the person has not answered until it completes (the system prompt stays up). */
+    var answered: CompletableDeferred<Unit>? = null
+
     override suspend fun state() = current
 
     override suspend fun request() {
         requests++
+        onAsked()
+        answered?.await()
         current = answer
     }
 }
