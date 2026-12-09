@@ -41,6 +41,16 @@ class JournalStateTest {
         val messages = FrameMessages()
         /** When set, the next read waits for it (a read that started before a delete's write, S9). */
         var slowRead: CompletableDeferred<List<Track>>? = null
+        var reads = 0
+        /** When set, each rename waits for it before answering. */
+        var renameGate: CompletableDeferred<Unit>? = null
+        /** The track was deleted under the rename: the shared rename wrote no row (the follow-up's S2). */
+        var renameGone = false
+        /** When set, the share sheet stays open: its answer is kept in [heldShare]. */
+        var holdShare = false
+        var heldShare: ((FrameShareResult) -> Unit)? = null
+        /** Saves of prompts past [maxPrompts], still open. */
+        val openPrompts = mutableListOf<(String) -> Unit>()
         val deleted = mutableListOf<String>()
         var deleteFails = false
         val renamed = mutableListOf<Pair<String, String?>>()
@@ -58,7 +68,7 @@ class JournalStateTest {
         var shareResult = FrameShareResult.CANCELLED
         var writtenIn: String? = null
         val state = JournalState(
-            source = JournalTrackSource { Result.success(slowRead?.let { slowRead = null; it.await() } ?: stored) },
+            source = JournalTrackSource { reads++; Result.success(slowRead?.let { slowRead = null; it.await() } ?: stored) },
             actions = JournalActions(
                 delete = TrackDelete { id ->
                     if (deleteFails) Result.failure(IllegalStateException("test")) else {
@@ -68,7 +78,8 @@ class JournalStateTest {
                     }
                 },
                 rename = TrackRename { id, name ->
-                    if (renameFails || renameFailures-- > 0) Result.failure(IllegalStateException("test")) else {
+                    renameGate?.await()
+                    if (renameGone) Result.failure(TrackGone(id)) else if (renameFails || renameFailures-- > 0) Result.failure(IllegalStateException("test")) else {
                         // The shared RenameTrackUseCase gets the typed text as it is and applies the rule itself; this stand-in
                         // stores what that rule would.
                         renamed += id to name
@@ -83,13 +94,13 @@ class JournalStateTest {
             share = object : FrameShare {
                 override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) {
                     events += "share:${messages.current?.message?.text ?: "no bar"}"
-                    onFinished(shareResult)
+                    if (holdShare) heldShare = onFinished else onFinished(shareResult)
                 }
             },
             remover = SharedFileRemover { events += "remove:$it" },
             prompt = RenamePrompt { text, placeholder, error, onSave ->
                 events += "prompt:$text:$placeholder:$error"
-                if (++prompts <= maxPrompts) onSave(typedAt(prompts))
+                if (++prompts <= maxPrompts) onSave(typedAt(prompts)) else openPrompts += onSave
             },
             texts = Texts,
             scope = scope,
@@ -338,6 +349,127 @@ class JournalStateTest {
         advanceUntilIdle()
         assertEquals("journal-file-test", rig.writtenIn)
         assertEquals(listOf("write", "share:no bar", "remove:/tmp/t.gpx"), rig.events)
+    }
+
+    // The follow-up's S1: a read dropped by a later write is followed by one fresh read, so a rename's new title shows even
+    // when another track's delete is written while the rename's reload is in flight.
+    @Test
+    fun aRenamesTitleShowsWhenADeleteIsWrittenDuringItsReload() = runTest {
+        val rig = Rig(this, listOf(track("a", 1, name = "Old"), track("b", 2)))
+        rig.state.load(); advanceUntilIdle()
+        rig.state.delete("b")
+        val slow = CompletableDeferred<List<Track>>()
+        rig.slowRead = slow
+        rig.typed = "New"
+        rig.maxPrompts = 1
+        rig.state.rename("a")
+        advanceUntilIdle()
+        rig.messages.current?.let { rig.messages.expire(it) }
+        advanceUntilIdle()
+        slow.complete(rig.stored)
+        advanceUntilIdle()
+        assertEquals("New", rig.state.track("a")?.name, "the list kept the old title")
+        assertEquals(listOf("a"), rig.state.shown?.map { it.id })
+    }
+
+    @Test
+    fun aDroppedReadIsFollowedByOneFreshReadAndNoMore() = runTest {
+        val rig = Rig(this, listOf(track("a", 1), track("b", 2)))
+        rig.state.load(); advanceUntilIdle()
+        assertEquals(1, rig.reads)
+        val slow = CompletableDeferred<List<Track>>()
+        rig.slowRead = slow
+        rig.state.load()
+        advanceUntilIdle()
+        rig.state.delete("a")
+        rig.messages.current?.let { rig.messages.expire(it) }
+        advanceUntilIdle()
+        slow.complete(listOf(track("a", 1), track("b", 2)))
+        advanceUntilIdle()
+        assertEquals(listOf("b"), rig.state.shown?.map { it.id })
+        val after = rig.reads
+        assertTrue(after in 3..4, "reads: $after (the first, the dropped one, and one fresh read; at most one more)")
+        advanceUntilIdle()
+        assertEquals(after, rig.reads, "the reads did not stop")
+    }
+
+    @Test
+    fun aWrittenDeleteIsFollowedByAFreshRead() = runTest {
+        val rig = Rig(this, listOf(track("a", 1), track("b", 2)))
+        rig.state.load(); advanceUntilIdle()
+        rig.stored = rig.stored + track("c", 3)
+        rig.state.delete("a")
+        rig.messages.current?.let { rig.messages.expire(it) }
+        advanceUntilIdle()
+        assertEquals(listOf("c", "b"), rig.state.shown?.map { it.id }, "no read after the delete was written")
+    }
+
+    // The follow-up's S2: a rename of a track deleted while its prompt was open is not asked again; the row is gone.
+    @Test
+    fun aRenameOfATrackGoneUnderItIsNotAskedAgain() = runTest {
+        val rig = Rig(this, listOf(track("a", 1, name = "Old"), track("b", 2)))
+        rig.state.load(); advanceUntilIdle()
+        rig.renameGone = true
+        rig.stored = rig.stored.filter { it.id != "a" }
+        rig.typed = "New"
+        rig.state.rename("a")
+        advanceUntilIdle()
+        assertEquals(listOf("prompt:Old:DATE(1):null"), rig.events, "a gone track's rename was asked again")
+        assertNull(rig.state.errorMessage)
+        assertEquals(listOf("b"), rig.state.shown?.map { it.id }, "the list was not read again")
+    }
+
+    @Test
+    fun aFailedRenameIsNotAskedAgainOnceItsTrackHasLeftTheList() = runTest {
+        val rig = Rig(this, listOf(track("a", 1, name = "Old"), track("b", 2)))
+        rig.state.load(); advanceUntilIdle()
+        rig.renameFails = true
+        rig.renameGate = CompletableDeferred()
+        rig.typed = "New"
+        rig.maxPrompts = 1
+        rig.state.rename("a")
+        advanceUntilIdle()
+        rig.state.delete("a")
+        rig.messages.current?.let { rig.messages.expire(it) }
+        advanceUntilIdle()
+        rig.renameGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("prompt:Old:DATE(1):null"), rig.events, "a deleted track's rename was asked again")
+    }
+
+    // The follow-up: a failed rename's prompt is not stacked on another track's prompt opened meanwhile.
+    @Test
+    fun aFailedRenameIsNotAskedAgainOverAnotherTracksOpenPrompt() = runTest {
+        val rig = Rig(this, listOf(track("a", 1, name = "A"), track("b", 2, name = "B")))
+        rig.state.load(); advanceUntilIdle()
+        rig.renameFails = true
+        rig.renameGate = CompletableDeferred()
+        rig.typed = "New"
+        rig.maxPrompts = 1
+        rig.state.rename("a")
+        advanceUntilIdle()
+        rig.state.rename("b")
+        advanceUntilIdle()
+        rig.renameGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("prompt:A:DATE(1):null", "prompt:B:DATE(2):null"), rig.events, "a's prompt came back over b's")
+    }
+
+    // The follow-up: a second Share of a track while its share sheet is still open starts no second file.
+    @Test
+    fun aSecondShareWhileTheShareSheetIsOpenStartsNothing() = runTest {
+        val rig = Rig(this, listOf(track("a", 1)))
+        rig.state.load(); advanceUntilIdle()
+        rig.holdShare = true
+        rig.state.share("a")
+        advanceUntilIdle()
+        rig.state.share("a")
+        advanceUntilIdle()
+        assertEquals(listOf("write", "share:no bar"), rig.events)
+        rig.heldShare?.invoke(FrameShareResult.CANCELLED)
+        rig.state.share("a")
+        advanceUntilIdle()
+        assertEquals(listOf("write", "share:no bar", "remove:/tmp/t.gpx", "write", "share:no bar"), rig.events)
     }
 
     @Test
