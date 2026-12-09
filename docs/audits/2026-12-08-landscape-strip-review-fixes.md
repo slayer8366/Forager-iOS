@@ -123,7 +123,7 @@ element is the ✕, the Journal tab and Locate themselves (the probe's 1 pt box 
 handles and the strip lie elsewhere). So no larger-than-drawn handler explains them; the touch log (3d74da3) is still the
 evidence to wait for.
 
-## The quick-settings panel and the cluster (2026-12-09): a question, not built
+## The quick-settings panel and the cluster (2026-12-09): settled, Android's 0.8 kept
 
 **Read:** the panel and its outside closer are already composed after the frame's chrome (`MapFrame`, `QuickSettingsPanel`
 after the box holding the strip, the cluster, the message bar, the tab bar and the rail), so they are above the cluster, the
@@ -139,3 +139,8 @@ opaque where it overlaps chrome. Not decided here.
 
 **Tested now (84fe9fb, expected green):** with step 2's real panel open, a coordinate tap on the cluster's fullscreen button
 never presses it; outside the panel's bounds the tap closes the panel; inside them it is the panel's, as inside Android's menu.
+
+**Settled (the planner, 2026-12-09):** the item "the cluster draws over the panel" is withdrawn as the planner's misreading;
+the panel keeps Android's 0.8 fill (the owner's standing rule, and the owner merged step 2 as is when offered "Change the
+see-through panel"). No pixel test against it. The tap test stays, with a landscape version (the L's fullscreen button with
+the panel open).

@@ -113,8 +113,20 @@ final class MapFrameSeamsUITests: XCTestCase {
     /// step 2's real panel (the default launch), whose corner meets the cluster's top button in portrait: a coordinate tap on
     /// that button never presses it while the panel is open (the tab bar stays: no fullscreen). Where the tap is outside the
     /// panel it closes the panel; inside the panel's bounds it is the panel's, as inside Android's menu.
-    func testATapOnTheClusterUnderTheOpenPanelClosesThePanelOnly() {
+    func testATapOnTheClusterUnderTheOpenPanelClosesThePanelOnly() { tapOnTheClusterWithThePanelOpen(.portrait) }
+
+    /// The same in landscape, with the L on the left and the panel at the top right: the tap on the L's fullscreen button
+    /// closes the panel and presses nothing (the rail stays: no fullscreen).
+    func testATapOnTheLWithThePanelOpenClosesThePanelOnlyInLandscape() { tapOnTheClusterWithThePanelOpen(.landscapeLeft) }
+
+    private func tapOnTheClusterWithThePanelOpen(_ orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
         let app = launchFrame()
+        if orientation.isLandscape {
+            XCTAssertTrue(waitUntil(10) { safeArea(app).left > 0 || safeArea(app).right > 0 }, "not in landscape")
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        }
+        let bar = orientation.isLandscape ? "frame.rail" : "frame.tabbar"
         let fs = element(app, "frame.cluster.fullscreen").frame
         tapCentre(app, "frame.strip.quickSettings")
         let panel = element(app, "frame.quickSettings.panel")
@@ -124,12 +136,13 @@ final class MapFrameSeamsUITests: XCTestCase {
         print("PANEL panel \(panel.frame), fullscreen \(fs), tap \(p) inside the panel: \(insidePanel)")
         tap(app, at: p)
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        XCTAssertTrue(element(app, "frame.tabbar").exists || element(app, "frame.quickSettings.panel").exists,
+        XCTAssertTrue(element(app, bar).exists || element(app, "frame.quickSettings.panel").exists,
                       "the tap pressed fullscreen through the open panel")
         if !insidePanel {
             XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "the tap on the cluster did not close the panel")
-            XCTAssertTrue(element(app, "frame.tabbar").exists, "the tap pressed fullscreen under the panel's closer")
+            XCTAssertTrue(element(app, bar).exists, "the tap pressed fullscreen under the panel's closer")
         }
-        keepScreenshot("frame-panel-over-cluster-light")
+        keepScreenshot(orientation.isLandscape ? "frame-panel-and-l-landscape-light" : "frame-panel-over-cluster-light")
+        XCUIDevice.shared.orientation = .portrait
     }
 }
