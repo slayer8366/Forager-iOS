@@ -26,7 +26,7 @@ breaking out of it is MapLibre's own gesture detection, which drops to `CameraMo
 ## 4. Built (4504b20, test-first 86ed287)
 
 `FollowKeeper` (commonMain): when the camera comes to rest while following and more than 2 pt off the dot, it re-centres, at
-most twice per follow (a follow starts again on Locate and on each new fix); on the dot, with no dot, or under a gesture, no
+most twice per fix (the count starts again on each new fix and on Locate); on the dot, with no dot, or under a gesture, no
 call. `followAfterCameraMove`: a gesture ends follow, nothing else does (unchanged rule, now a named function). Wired in
 `FrameCameraEffects`: on every moving-to-still change of `isCameraMoving`, and after the follow effect's own animation is
 cancelled by the map (not by the effect), once the camera is still. Tests: `FollowKeeperTest` (four cases, in app.yml's gate
@@ -53,3 +53,19 @@ before re-centring. Predicted red: `aCancelledRecentreIsIssuedAgainWhenTheCamera
 and `aRecentreCancelledEveryTimeStopsAtItsBoundAndANewFollowStartsAgain` (at "the recentres were not bounded", 0 for 2).
 Predicted green: `aGestureTurnsFollowOffAndNothingRecentres`, `alreadyOnTheDotNothingIsCalled`. Run by a push of that branch
 (the Kotlin tests run on a push) once the planner allows.
+
+## 7. Revised after the independent review (S2), and the plant restated (written before it runs)
+
+The review found three faults in section 4's build, all now fixed (b700009 test-first, 866f24a): the first position's zoom was
+marked done before its animation, so a cancel lost it (now owed until an animation carrying it lands); the gesture guard read
+at rest was always false (removed: one `FollowWiring` takes every change of the camera's motion in order, so a gesture's
+follow-off is handled before its rest, and that wiring is tested); the keeper never checked its own recentre's result (now
+each recentre is followed by a wait for the camera to be still and a fresh check, within the bound). The bound is twice per
+fix, not per follow. `FollowKeeperTest` now has seven cases.
+
+**P4 restated, the re-centre removed** (`FollowKeeper.settle` returns 0 at its start): predicted red
+`aCancelledLocateIsIssuedAgainAndTheCameraEndsOnTheDot`, `aKeeperRecentreCancelledWithoutMovingIsCheckedAndIssuedAgain`,
+`theFirstPositionsZoomIsCarriedUntilAnAnimationLands`, `aRecentreCancelledEveryTimeStopsAtItsBoundPerFix`; predicted green
+`aGestureTurnsFollowOffBeforeItsRestIsHandledAndNothingRecentres`, `aProgrammaticMoveLeavesFollowOn`,
+`alreadyOnTheDotNothingIsCalled`. (The first P4, on 0db4a33, ran in app 48243421879: the two predicted cases red, the two
+others green, as predicted.)

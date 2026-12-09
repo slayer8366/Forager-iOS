@@ -1,0 +1,73 @@
+# Landscape strip: the independent review's fixes, as Android does today (2026-12-08)
+
+Android read at pre-main 6e3ffd0b6. Each fix test-first; commits on app-landscape-strip after 0db4a33.
+
+## Built
+
+- **S1, no fix:** Android's strip with no fix is `NO_FIX_MESSAGE` alone, "one statement, not three fragments"
+  (`ui/availability/AvailabilityMapControlsUi.kt:87` to `:90`, drawn at `:305`), and the landscape strip is sized for that
+  statement alone (`CompassStripMeasurement.kt:143`). iOS: `StripReadoutLine` draws "Location services unavailable" alone,
+  centred, ellipsised; `rememberCornerStripNeed` sizes it so (`cornerStripNeedPx`).
+- **S2, follow:** see `docs/audits/2026-12-08-frame-follow-recentre.md` section 7.
+- **S3, the L fixed left while navigating in landscape:** Android's RECORD -955 (`AvailabilityMapIconCluster.kt:416` to
+  `:430`, `MapIconClusterState.kt:48` to `:78`): fixed to the screen's left while landscape and navigating; a side is never
+  written while fixed, so the saved side returns. iOS: `ClusterInputs.fixedLeft` (navigating is J's top card being set),
+  the sideways drag neither moves it nor writes a side. Android glides to the side; here it moves at once (Android's
+  reduced-motion behaviour).
+- **S3, the card's top limit:** Android's RECORD -955 C (`CompactMapLandscapeNavigationCard.kt:56` to `:81`): the card's top no
+  higher than 12 dp below the walker's dot's centre and, where the L shares the card's columns, Reset north's bottom.
+  iOS: `landscapeCardTopLimitPx`, the dot's screen point (the window's centre with no dot), the card's height capped.
+- **The card on the bottom edge:** Android's RECORD -953 (`CompactMapLandscapeNavigationCard.kt:93` to `:110`): anchored to the
+  screen's bottom edge, top corners rounded, bottom square, a shade darker than the strip. Was floating above the safe bottom
+  with four rounded corners here; now as Android, its content above the home indicator.
+- **S4, the readout centred on the dots:** Android's `stripReadoutShiftToMenu` (`CompassStripMeasurement.kt:54`, RECORD -983,
+  -984; applied at `AvailabilityMapControlsUi.kt:235`): the readout moves half of (`Spacing.sm` + the dots' inset) toward the
+  button, both orientations. The north arrow's fixed 18 dp slot (`:207`, pointing up with no heading, as Android's with
+  none) and the line's 8 dp padding (`:190`) are now here too.
+- **S4, windows and tabular figures:** Android's RECORD -987 and H7 (`AvailabilityMapControlsUi.kt:270`, `:336`, `:386` to
+  `:410`): values in tabular figures, each centred in a window for the widest it holds, the dots' gaps squeezing from 8 to 4
+  before anything drops, the coordinates ending in "…" past the room (`:286`). iOS windows: coordinates for
+  "-00.00000, -000.00000", altitude for "-00000 ft" (the iPhone has one coordinate form, so "both forms" is that one).
+- **The message bar over the card:** Android keeps the snackbar above the bottom inset and padded for the rail in the rail
+  layout, and does not move it for the landscape card (`AvailabilityCompactScaffold.kt:817` to `:826`,
+  `ScaffoldSnackbarHost.kt:81`); it lifts only above Return to Route, which the iPhone does not have yet. So the bar sits over
+  the card, as there; a UI test shows both, the bar clear of the rail and its Dismiss on top.
+- **J's card across a turn:** one `movableContentOf` placed by the portrait strip or the landscape card, so its remembered
+  state survives a turn (UI test with a counting test card).
+- **The landscape safe top:** Compose's safe drawing inset reports 18 pt at the top in landscape where UIKit reports 0 and
+  iPhone shows no status bar (app 48128026825's probe). Android's controls sit "below the status bar only"
+  (`CompactMapTopStrip.kt:108`). In landscape the frame now takes UIKit's top. Red first in app 48128026825
+  (`testOnTheLeftTheLStopsAtTheSafeTopAndAtTheSafeBottom` 26 for 8; the strip test 26 not under 16).
+- **Rotation:** UI tests that a turn keeps the selected tab, a two-height sheet's rest and the follow mode.
+- **Portrait's one line:** the UI test now injects a fix and applies Android's fit rule to the probe's measures: heading and
+  altitude must be present exactly when the rule keeps them.
+
+## Altitude, reported, not wired
+
+**Android** [read]: the strip's altitude is `AvailabilityUiState.liveAltitudeMeters` (`AvailabilityUiState.kt:467`): with no
+fix, none ("Alt unavailable"); otherwise `liveHeightToShowMeters(shownHeight, liveFix.altitude)` (`domain/LiveHeight.kt:38`):
+the live height above sea level steadied by the barometer when known (`shownHeight`, `AvailabilityUiState.kt:362` to `:367`,
+RECORD -1792), else the fix's own GPS height (the ellipsoid's, RECORD -2022). The steadying (`LiveHeight.kt:45` to `:58`): the
+barometer's standard-atmosphere height over a trailing window, anchored to the sea-level GPS height by a median over the
+first minute, then drifting toward each fix; not shown until that minute is over. Refreshed on each fix and reading
+(`AvailabilityLiveLocation.kt:157`). Units: the user's unit system, whole feet or metres (`formatWholeLength`), default
+imperial.
+
+**iPhone today:** fixes carry the height above the ellipsoid (the ellipsoid-height piece, merged in app 65ef2ab); the
+barometer provider exists (`IosPressureProvider`); CMAltimeter gives relative and absolute altitude. Nothing converts to sea
+level and nothing feeds `MapScreenState.altitudeMeters`, so the strip shows "Alt unavailable". A piece for the planner: port
+Android's `LiveHeight` (geoid to sea level, barometer steadying) and feed the seam.
+
+## Dismiss: the lost press, read
+
+The recording (app 48227368824, read by the night-mode coder) shows the ✕ pressed for about 4.5 s, then released with no
+click. **Correction to the brief:** the 11 s "stall" before the tap (7.07 s to 18.11 s) is the test's own deliberate wait
+(`MapFrameLayoutUITests.swift`, "RunLoop.current.run(until: ... 11)", checking a sticky message stays), not the app.
+
+By reading: the ✕ is a plain `clickable` (`FrameMessageBar.kt`), no custom pointer input; nothing in the bar changes its
+composition position, key or modifier chain while a message shows (the bar is drawn whenever `current` is set and no sheet
+is up; no slot posts or pauses in that launch; the 5 s test post is not in that test). A busy main thread delays touch
+events in order; it does not drop an up. A `clickable` ends a press without a click when the up lands outside the element,
+or when the touch is cancelled. Not established which. The new Kotlin test (`FrameMessageDismissPressTest`) holds a press
+across the bar's recompositions (insets, tab, a queued message) and releases: it shows whether recomposition alone can lose
+the click; the UI test's `dismissTaps` tells, on the next miss, whether the handler ran.
