@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
@@ -47,6 +48,27 @@ class FrameStripReadoutTest {
         onNodeWithTag("frame.strip.altitude").assertExists()
         onNodeWithTag("frame.strip.position").assertExists()
         onAllNodesWithTag("frame.strip.noFix").assertCountEquals(0)
+    }
+
+    /**
+     * The planner's call (2026-12-09, technical): with no heading source the crossed-out compass is in the arrow slot, and in
+     * landscape the heading readout is absent from the line (not reserved, not dropped); VoiceOver reads "Compass
+     * unavailable" once, from the slot.
+     */
+    @Test
+    fun inLandscapeWithNoHeadingSourceTheLineHasNoHeadingAndTheSlotSaysItOnce() = runComposeUiTest {
+        val state = state(withFix = true)
+        setContent { Box(Modifier.width(600.dp)) { androidx.compose.foundation.layout.Row { StripNeedle(frameColors().onChrome, describes = true); StripReadoutLine(state, frameColors(), landscape = true) } } }
+        onAllNodesWithTag("frame.strip.heading").assertCountEquals(0)
+        onNodeWithTag("frame.strip.altitude").assertExists()
+        onNodeWithTag("frame.strip.position").assertExists()
+        onAllNodesWithContentDescription("Compass unavailable").assertCountEquals(1)
+    }
+
+    @Test
+    fun theLandscapeNeedWithoutAHeadingReservesNothingForIt() {
+        val need = cornerStripNeedPx(chromePx = 70, noFixPx = 200, coordinatesWindowPx = 150, separatorPx = 16, headingPx = 0, altitudeWindowPx = 90, hasFix = true, withHeading = false)
+        assertEquals(70 + 150 + 16 + 90 to 70 + 150, need)
     }
 
     @Test
