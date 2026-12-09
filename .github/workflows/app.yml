@@ -394,6 +394,11 @@ jobs:
             com.zynergylabs.forager.app.alert.IosPickATimeTest \
             com.zynergylabs.forager.app.alert.IosSundownPreferencesTest \
             com.zynergylabs.forager.app.recording.IosRecordingStep2Test \
+            com.zynergylabs.forager.app.step2.EveningLineTextTest \
+            com.zynergylabs.forager.app.step2.Step2ScreenModelTest \
+            com.zynergylabs.forager.app.step2.NavigationCardEveningTest \
+            com.zynergylabs.forager.app.step2.Step2RefreshesTest \
+            com.zynergylabs.forager.app.step2.Step2PanelAccessibilityTest \
             com.zynergylabs.forager.app.frame.ClusterBoundsTest \
             com.zynergylabs.forager.app.frame.ShownFramePositionTest \
             com.zynergylabs.forager.app.frame.FrameMessagesTest \
@@ -1559,6 +1564,7 @@ jobs:
             -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
             -skip-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
             -skip-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
+            -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -1571,6 +1577,7 @@ jobs:
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
             -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
             -only-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
+            -only-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
       # The Journal (the review's S13): the largest accessibility text size, set on the simulator as the appearance is (a
       # launch argument left Compose at its default size), then put back. Light appearance.
@@ -1595,6 +1602,18 @@ jobs:
           xcrun xcresulttool get test-results tests --path build/ui/frame-large.xcresult > build/ui/tests-large.json
           python3 -I tools/xcresult-tests.py build/ui/tests.json,build/ui/tests-dark.json,build/ui/tests-large.json \
             MapFrameLayoutUITests/testEveryElementIsPresentAndInsideTheSafeAreaInPortrait \
+            Step2ScreenUITests/testNotRecordingBackBySaysToStartARecordingAndW6StandsAtTheFoot \
+            Step2ScreenUITests/testPlusOneHourSetsBackByWithTheDotAndClearClearsIt \
+            Step2ScreenUITests/testBackBysLineShowsInTheStripUnderThePosition \
+            Step2ScreenUITests/testPickATimeOpensTheWheelsAndSetSetsBackBy \
+            Step2ScreenUITests/testTheSwitchesAndTheMarginChange \
+            Step2ScreenUITests/testN3ShowsWhenBackByIsSetWithNotificationsOff \
+            Step2ScreenUITests/testBackBysTapOpensTheSheetAndImBackClosesIt \
+            Step2ScreenUITests/testStep2ScreenshotsInDark \
+            Step2PanelPixelsUITests/testNoBareMapInsideTheOpenPanel \
+            Step2PanelPixelsUITests/testEachSwitchIsWholeInsideThePanel \
+            Step2PanelPixelsUITests/testNoBareMapBehindTheTimeWheels \
+            Step2PanelPixelsUITests/testTheStripsTextUnderThePanelIsAsUnderOneLayer \
             MapFrameLayoutUITests/testEveryElementIsInsideTheSafeAreaInLandscape \
             MapFrameLayoutUITests/testTabsSwitchAtEveryPointOfEachTab \
             MapFrameLayoutUITests/testFullscreenHidesTheTabBarAndTheClusterStaysAboveTheHomeIndicator \
