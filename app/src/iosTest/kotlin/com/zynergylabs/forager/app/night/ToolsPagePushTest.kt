@@ -73,4 +73,46 @@ class ToolsPagePushTest {
         assertTrue(maxDuringDrag > 0.01f, "positive control: the page followed the finger ($maxDuringDrag)")
         assertEquals(true, tools.settingsOpen, "a short slow drag closed Settings")
     }
+
+    /**
+     * Run 48227368824 (attempt 1): a long edge swipe left Settings up. The recording shows the page following the finger
+     * unevenly (20, 31, 41, 83, 94, then 62 points of 2-point frames) and springing back while the finger was still past a
+     * third. The page moved under the finger while its own touch handler measured the finger inside the moving page. This
+     * drags half the page's width slowly and checks, during the drag, that the page is where the finger is (within 2% of
+     * the width), then that a release past a third goes back.
+     */
+    @Test
+    fun theSwipedPageFollowsTheFingerAndAReleasePastAThirdGoesBack() = runComposeUiTest {
+        val tools = ToolsState()
+        setContent { ToolsPage(tools, NightModeState(Memory()), reduceMotion = false) }
+        runOnUiThread { tools.settingsOpen = true }
+        waitUntil(timeoutMillis = 3_000) { tools.settingsOffsetFraction < 0.002f }
+        val readings = mutableListOf<Pair<Float, Float>>()
+        var widthPx = 0f
+        onNodeWithTag("settings.page").performTouchInput { widthPx = width.toFloat() }
+        val step = widthPx / 40f
+        onNodeWithTag("settings.page").performTouchInput {
+            down(Offset(2f, height / 2f))
+            advanceEventTime(50)
+            moveBy(Offset(step, 0f))
+        }
+        // Twenty slow steps to half the width, reading the page after each, the finger held down.
+        repeat(19) { i ->
+            onNodeWithTag("frame.page.tools").performTouchInput {
+                advanceEventTime(50)
+                moveBy(Offset(step, 0f))
+            }
+            waitForIdle()
+            readings += (step * (i + 2) / widthPx) to tools.settingsOffsetFraction
+        }
+        val worst = readings.drop(2).maxOf { (finger, page) -> kotlin.math.abs(finger - (page)) }
+        println("NIGHT-SWIPE finger vs page (fractions of the width): $readings")
+        onNodeWithTag("frame.page.tools").performTouchInput {
+            advanceEventTime(300)
+            move()
+            up()
+        }
+        assertTrue(worst < 0.02f, "the page did not follow the finger; worst gap $worst of the width: $readings")
+        waitUntil(timeoutMillis = 3_000) { !tools.settingsOpen }
+    }
 }

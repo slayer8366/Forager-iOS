@@ -153,11 +153,16 @@ final class NightModeUITests: XCTestCase {
         XCTAssertTrue(waitUntil(3) { settingsOffset(app) > 0.998 && settingsOffset(app) < 1.002 }, "after back the offset reads \(settingsOffset(app)), not 1")
         XCTAssertTrue(element(app, "tools.settings").waitForExistence(timeout: 3))
 
-        openSettings(app)
+        // A swipe from the left edge goes back, from every start across the 24-point edge zone, a thumb's very edge included
+        // (run 48227368824, attempt 1: a start at 2 points once left Settings up; post-build section 21).
         let window = app.windows.firstMatch.frame
         let y = window.minY + window.height * 0.6
-        point(app, window.minX + 2, y).press(forDuration: 0.05, thenDragTo: point(app, window.minX + window.width * 0.7, y))
-        XCTAssertTrue(waitUntil(3) { !element(app, "settings.page").exists }, "a swipe from the left edge left Settings up")
+        for x in [1.0, 2.0, 8.0, 16.0, 22.0] as [CGFloat] {
+            openSettings(app)
+            point(app, window.minX + x, y).press(forDuration: 0.05, thenDragTo: point(app, window.minX + window.width * 0.7, y))
+            XCTAssertTrue(waitUntil(3) { !element(app, "settings.page").exists },
+                          "a swipe from the left edge starting at x = \(x) pt left Settings up (offset \(settingsOffset(app)))")
+        }
 
         // A short slow drag from the edge springs back.
         openSettings(app)
