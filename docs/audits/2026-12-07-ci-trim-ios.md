@@ -559,7 +559,7 @@ Test first. The two new cases were added to `tools/full-plan-test.py` against th
   red, "skip: every one of the 2 changed files is on brouter.yml's ignore list";
 - a new file `app/src/iosMain/kotlin/café.kt`, predicted "skip": red, "run: … (first: "app/src/iosMain/kotlin/caf\303\251.kt")",
   the quoted path.
-After the fix both are green, and the whole script is 40 cases, all as predicted, including the review's S4 cases: a rename
+After the fix both are green, and the whole script is 39 cases (corrected from "40": 30 before, 9 added), all as predicted, including the review's S4 cases: a rename
 from `brouter/` into `docs/` and one from `docs/` into `brouter/` (both run); a branch of `app/src/` changes that merged `app`
 after `app` changed `brouter/` (skip: only the branch's own changes count); a bad app ref and a bad head (both run); app's own
 brouter.yml in flow form, with a `!` entry, or missing (all run); app moved by three docs commits (pass), and by docs, a code
