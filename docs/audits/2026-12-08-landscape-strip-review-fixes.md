@@ -71,3 +71,22 @@ events in order; it does not drop an up. A `clickable` ends a press without a cl
 or when the touch is cancelled. Not established which. The new Kotlin test (`FrameMessageDismissPressTest`) holds a press
 across the bar's recompositions (insets, tab, a queued message) and releases: it shows whether recomposition alone can lose
 the click; the UI test's `dismissTaps` tells, on the next miss, whether the handler ran.
+
+## After app 0f6a9e0 (step 2's screen) merged
+
+- **The arrow slot:** Android points its north arrow up with no heading; the iPhone has no compass at all yet, so an arrow
+  would always point up and read as north. That cannot honestly exist here (the planner): the slot shows the crossed-out
+  compass in both orientations until a heading source exists; the compass piece replaces it. In landscape the heading
+  readout is the same crossed-out compass, so it shows twice there while there is room for the heading; for the compass
+  piece (or the planner) to settle.
+- **Step 2's tests:** two measured "under the coordinates" (`frame.strip.position`); with no fix there are no coordinates now
+  (Android's one statement), and the readout is one line beside the button, so the panel hangs below it. They now measure
+  under `frame.strip.readout` (the readout line, with or without a fix), and the pixel test reads the Back by line, which the
+  panel does cover, asserting that some of it lies under the panel.
+- **With real evening lines and the keyed section:** the corner strip's width is the readout line's need alone, as Android's;
+  the evening lines wrap within it. The button is always there now (step 2's section), so the need counts its 36 pt.
+
+**P1 restated for the rebuilt plant (2b558e1), from what app 48243554710 showed:** predicted red the rail-side, strip,
+both-landscapes L, landscape safe-area and message tests, and also `testALandscapeDragIsKeptAcrossARelaunchAndApartFromPortrait`
+and `testATurnKeepsThePanelTheSheetAndTheMinimisedCluster` (the L's handle lies under a left rail); predicted green the rest.
+P2 (9ee8aee), P3 (2d63a3c) unchanged; P4 (51ffac5) as the follow report's section 7.
