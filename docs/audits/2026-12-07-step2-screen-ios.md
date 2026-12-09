@@ -283,3 +283,18 @@ chrome at 0.8, which over the map composites as the panel's own fill; the sheet'
 Compose's order rather than `placedAsOverlay`, because an overlay would draw the switches above the "Pick a time…" sheet
 and its scrim, which open over the still-open panel (the screenshot of the wheels shows the panel under the scrim); and
 each switch's host at the switch's intrinsic size.
+
+**Seen on the test-first head 02a1a16 (app 48235159856, app-ui), every prediction met:**
+
+- `testNoBareMapInsideTheOpenPanel` red: 69534 bare-map pixels in the panel (66, 104, 320 by 330), 65050 of them in the
+  segmented control's frame.
+- `testEachSwitchIsWholeInsideThePanel` red: each switch 53 by 31 pt on iOS 26.2 in a 51 pt host, its right edge 2 pt
+  past the panel's content.
+- `testNoBareMapBehindTheTimeWheels` red: 611544 bare-map pixels in the wheels' 320 by 216 pt.
+- `testStep2ScreenshotsInDark` red: 69556 in the dark panel (and 610373 behind the dark wheels, printed).
+- `testTheStripsTextUnderThePanelIsAsUnderOneLayer` green, as predicted: the position line's luminance spread 29.3 under
+  the panel against 146.8 beside it, a ratio of 0.20, one 0.8 layer's.
+
+**The fix (e8e7cb1)** as described above. One known difference left: where the panel overlaps the map's cluster, the
+Off-track switch's host is the chrome at 0.8 over the map, not over the cluster, so that small rectangle composites to 0.8
+where the panel around it, over the cluster's own 0.8, composites to 0.96.
