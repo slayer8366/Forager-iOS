@@ -162,7 +162,7 @@ fun installRecordScreen(frame: MapScreenState, slots: MapFrameSlots) {
     if (installed) return
     installed = true
     val process = RecordScreenProcess.of(frame)
-    val card = installRecordSlots(slots, process.controller, process.actions, process.probe, recordCardEvening(IosAlerts.shared))
+    val card = installRecordSlots(slots, process.controller, process.actions, process.probe, recordCardEvening())
     // The card follows the display, on the main thread: in `topCard` only while it is up (the planner, after part 2).
     process.actions.launch {
         process.controller.filterNotNull().first().navigationShownFlow().collect { shown -> syncTopCard(slots, card, shown) }

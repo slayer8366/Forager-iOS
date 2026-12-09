@@ -7,6 +7,7 @@ import com.zynergylabs.forager.app.domain.model.Track
 import com.zynergylabs.forager.app.domain.model.TrackPoint
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -88,14 +89,15 @@ class RecordScreenController(
             }
             LocationState.ALLOWED_PRECISE -> Unit
         }
-        // The notification prompt at the first Record (-305 answer 4): asked at this tap, once location allows the start and
-        // before the recording begins, so it is up before step 2's Back by (which needs a recording) can be set; not awaited,
-        // so the recording does not wait for the answer.
-        val asking = if (notifications.state() == NotificationState.NOT_DETERMINED) scope.launch { notifications.request() } else null
+        val notAskedYet = notifications.state() == NotificationState.NOT_DETERMINED
         val track = recording.start(TrackRecordingMode.HIGH_ACCURACY).getOrElse {
             println("RecordScreen: the recording did not start: $it")
             return
         }
+        // The notification prompt at the first Record, after the recording has started (-305 answer 4, the owner's word):
+        // requested in the same turn as the start completing, not awaited, so the recording does not wait for the answer. The
+        // system's alert is modal, so step 2's panel (Back by) cannot be reached under it.
+        val asking = if (notAskedYet) scope.launch(start = CoroutineStart.UNDISPATCHED) { notifications.request() } else null
         mutableState.update { it.copy(recordingTrackId = track.id) }
         afterStart(asking)
     }

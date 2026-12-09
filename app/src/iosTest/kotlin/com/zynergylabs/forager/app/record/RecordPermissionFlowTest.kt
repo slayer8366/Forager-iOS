@@ -5,6 +5,7 @@ import com.zynergylabs.forager.app.record.RecordScreenRig.Companion.waitFor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -208,31 +209,36 @@ class RecordPermissionFlowTest {
     }
 
     /**
-     * The planner (after step 2's merge): the first Record's notification prompt is asked before the recording begins, so it is
-     * up before step 2's Back by, which needs a recording, can be set; and the recording does not wait for the answer. The
-     * recording the step-2 panel reads is K's watches' track ([com.zynergylabs.forager.app.recording.IosRecordingWatches.recordingTrack]).
+     * -305 answer 4 (the owner's word), the order asserted: the first Record's notification prompt is requested right after
+     * the recording has started (K's watches already carry the track) and not awaited, so the recording runs while it is
+     * unanswered; W6 and W7 come after the answer.
      */
     @Test
-    fun theFirstRecordsPromptIsAskedBeforeTheRecordingBeginsAndTheRecordingDoesNotWaitForTheAnswer() = runTest {
-        val rig = RecordScreenRig("prompt-first").apply { open() }
+    fun theFirstRecordsPromptIsRequestedRightAfterTheRecordingStartsAndIsNotAwaited() = runTest {
+        val rig = RecordScreenRig("prompt-order").apply { open() }
         try {
             val answered = CompletableDeferred<Unit>()
-            var recordingWhenAsked: String? = "not asked"
+            var recordingWhenAsked: String? = null
+            var holderWhenAsked: String? = null
             rig.notifications.current = NotificationState.NOT_DETERMINED
             rig.notifications.answer = NotificationState.OFF
             rig.notifications.answered = answered
-            rig.notifications.onAsked = { recordingWhenAsked = rig.alerts.watches.recordingTrack.value }
+            rig.notifications.onAsked = {
+                recordingWhenAsked = rig.alerts.watches.recordingTrack.value
+                holderWhenAsked = rig.holder.recordingTrackId.value
+            }
             // The tap's own coroutine waits for the answer before W6 and W7; the test runs it apart, as the screen's scope does.
             val tap = CoroutineScope(Dispatchers.Default).launch { rig.screen.tapRecord() }
-            waitFor("the prompt asked") { rig.notifications.requests == 1 }
-            println("RECORD-SCREEN ${platform()} prompt first: recording when asked=$recordingWhenAsked")
-            assertNull(recordingWhenAsked, "asked before the recording began: no recording, so no Back by, while it is asked")
-            waitFor("recording while the prompt is unanswered") { rig.screen.state.value.isRecording }
-            assertTrue(rig.alerts.watches.recordingTrack.value != null, "the recording runs without waiting for the answer")
+            waitFor("the prompt requested") { rig.notifications.requests == 1 }
+            println("RECORD-SCREEN ${platform()} prompt order: watches' track when asked=$recordingWhenAsked, holder's=$holderWhenAsked")
+            assertNotNull(recordingWhenAsked, "requested after the recording started: the watches carry its track")
+            assertEquals(recordingWhenAsked, holderWhenAsked, "the same recording, already started")
+            assertTrue(rig.screen.state.value.isRecording || rig.holder.recordingTrackId.value != null, "the recording runs while the prompt is unanswered")
             assertEquals(emptyList(), rig.texts(), "W6 and W7 wait for the answer")
             answered.complete(Unit)
             tap.join()
             waitFor("W7 after the answer") { RecordWords.W7_NOTIFICATIONS_OFF in rig.texts() }
+            assertEquals(1, rig.notifications.requests, "asked once")
         } finally {
             rig.close()
         }

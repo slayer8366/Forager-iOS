@@ -133,34 +133,57 @@ final class RecordScreenUITests: XCTestCase {
     }
 
     /// RECORD -348: during a return the evening lines leave the strip and stand in the navigation card, stacked, as Android's
-    /// card shows them; when navigation ends they are back in the strip. Back by +1 h through step 2's panel gives the line.
+    /// card shows them, from step 2's one model: the card's Back by piece is the strip's line's, and still after Back by changes.
     func testTheEveningLinesMoveIntoTheCardDuringAReturn() {
         inject(place(0))
         let app = launchFrame()
         XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
         startRecording(app)
-        tapCentre(app, "frame.strip.quickSettings")
-        XCTAssertTrue(element(app, "frame.quickSettings.panel").waitForExistence(timeout: 5), "no panel")
-        tapCentre(app, "step2.qs.backBy.1h")
-        XCTAssertTrue(element(app, "step2.qs.backBy.set").waitForExistence(timeout: 5), "Back by not set")
-        let window = app.windows.firstMatch.frame
-        tap(app, at: CGPoint(x: window.midX - 60, y: window.midY + 40))
-        XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "the panel did not close")
-        XCTAssertTrue(element(app, "step2.line.backBy").waitForExistence(timeout: 5), "no Back by line in the strip before Return")
 
-        tapCentre(app, "record.return")
-        XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5), "no navigation card")
-        XCTAssertTrue(element(app, "step2.card.evening").waitForExistence(timeout: 5), "no evening lines in the card")
-        let inCard = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Back by'"))
-        XCTAssertTrue(waitUntil(5) { inCard.count > 0 }, "no Back by piece in the card")
-        XCTAssertTrue(waitUntil(5) { !element(app, "step2.line.backBy").exists }, "the strip kept its Back by line during the return")
-        keepScreenshot("record-card-evening-light")
+        func setBackBy(_ tag: String) {
+            tapCentre(app, "frame.strip.quickSettings")
+            XCTAssertTrue(element(app, "frame.quickSettings.panel").waitForExistence(timeout: 5), "no panel")
+            tapCentre(app, tag)
+            XCTAssertTrue(element(app, "step2.qs.backBy.set").waitForExistence(timeout: 5), "Back by not set")
+            let window = app.windows.firstMatch.frame
+            tap(app, at: CGPoint(x: window.midX - 60, y: window.midY + 40))
+            XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "the panel did not close")
+        }
+        /// The strip's Back by line's first piece ("Back by 7:30 PM"), as the card stacks it.
+        func stripBackBy() -> String {
+            let line = element(app, "step2.line.backBy")
+            XCTAssertTrue(line.waitForExistence(timeout: 5), "no Back by line in the strip")
+            return String(line.label.components(separatedBy: " · ")[0]).trimmingCharacters(in: .whitespaces)
+        }
+        func cardBackBy() -> String {
+            let pieces = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Back by'"))
+            _ = waitUntil(5) { pieces.count > 0 }
+            return pieces.count > 0 ? pieces.element(boundBy: 0).label : "(none)"
+        }
+        func returnAndCompare(_ strip: String, _ shot: String?) {
+            tapCentre(app, "record.return")
+            XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5), "no navigation card")
+            XCTAssertTrue(element(app, "step2.card.evening").waitForExistence(timeout: 5), "no evening lines in the card")
+            XCTAssertTrue(waitUntil(5) { !element(app, "step2.line.backBy").exists }, "the strip kept its Back by line during the return")
+            XCTAssertEqual(cardBackBy(), strip, "the card's Back by is not the strip's")
+            if let shot = shot { keepScreenshot(shot) }
+            tapCentre(app, "record.nav.exit")
+            XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
+            tapCentre(app, "record.exit.confirm")
+            XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "Exit did not end navigation")
+        }
 
-        tapCentre(app, "record.nav.exit")
-        XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
-        tapCentre(app, "record.exit.confirm")
-        XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "Exit did not end navigation")
-        XCTAssertTrue(element(app, "step2.line.backBy").waitForExistence(timeout: 5), "the Back by line did not come back to the strip")
+        setBackBy("step2.qs.backBy.1h")
+        let first = stripBackBy()
+        returnAndCompare(first, "record-card-evening-light")
+        XCTAssertEqual(stripBackBy(), first, "the Back by line did not come back to the strip unchanged")
+
+        // A change: +1 h again a minute later (the strip shows Back by only in its last hour, so +2 h would not show there).
+        RunLoop.current.run(until: Date().addingTimeInterval(61))
+        setBackBy("step2.qs.backBy.1h")
+        let second = stripBackBy()
+        XCTAssertNotEqual(second, first, "a minute later, +1 h did not change Back by's time")
+        returnAndCompare(second, nil)
         stopRecording(app)
     }
 
