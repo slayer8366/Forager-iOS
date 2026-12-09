@@ -89,11 +89,16 @@ final class MapFrameRailUITests: XCTestCase {
         }
     }
 
+    /// RECORD -953 on Android (CompactMapLandscapeNavigationCard.kt:93): in landscape the card is anchored to the screen's
+    /// bottom edge in the strip's column at its width, its content above the home indicator; in portrait inside the strip.
+    /// One composition across the turn: the test card's remembered count survives it.
     func testTheNavigationCardSitsAtTheBottomOfTheStripsColumnInLandscapeAndInTheStripInPortrait() {
         let app = launchFrame([FrameLaunch.topCard])
         let card = element(app, "frame.topCard")
         XCTAssertTrue(card.waitForExistence(timeout: 10), "no top card")
         assertInside(card.frame, element(app, "frame.strip").frame, "portrait: the card")
+        tapCentre(app, "frame.test.topCard")
+        XCTAssertTrue(waitUntil(5) { element(app, "frame.test.topCard").label.hasSuffix("taps 1") }, "the test card did not count the tap")
         for (orientation, name) in landscapes {
             turn(app, orientation)
             let window = app.windows.firstMatch.frame
@@ -102,10 +107,95 @@ final class MapFrameRailUITests: XCTestCase {
             XCTAssertEqual(c.minX, strip.minX, accuracy: 0.5, "\(name): the card is not in the strip's column")
             XCTAssertEqual(c.width, strip.width, accuracy: 0.5, "\(name): the card is not the strip's width")
             XCTAssertGreaterThan(c.minY, strip.maxY, "\(name): the card is not below the strip")
-            XCTAssertLessThanOrEqual(c.maxY, window.maxY - safeArea(app).bottom + 0.5, "\(name): the card reaches into the home indicator")
-            XCTAssertGreaterThan(c.maxY, window.maxY - safeArea(app).bottom - 24, "\(name): the card is not at the bottom")
+            XCTAssertEqual(c.maxY, window.maxY, accuracy: 0.5, "\(name): the card is not anchored to the screen's bottom edge")
+            XCTAssertLessThanOrEqual(element(app, "frame.test.topCard").frame.maxY, window.maxY - safeArea(app).bottom + 0.5,
+                                     "\(name): the card's content reaches into the home indicator")
+            XCTAssertTrue(element(app, "frame.test.topCard").label.hasSuffix("taps 1"), "\(name): the turn reset the card's state")
             keepScreenshot("frame-nav-card-\(orientation == .landscapeLeft ? "left" : "right")-light")
         }
+        turn(app, .portrait)
+        XCTAssertTrue(element(app, "frame.test.topCard").label.hasSuffix("taps 1"), "back in portrait the card's state was reset")
+    }
+
+    /// RECORD -955 on Android (AvailabilityMapIconCluster.kt:416, MapIconClusterState.kt:72): in landscape while navigating
+    /// the L is fixed to the screen's left; a drag across does not move it and is not kept; out of navigation (or in
+    /// portrait) the saved side returns.
+    func testWhileNavigatingInLandscapeTheLIsFixedLeft() {
+        let app = launchFrame([FrameLaunch.testSlots])
+        turn(app, .landscapeLeft)
+        let h = element(app, "frame.cluster.minimise").frame
+        point(app, h.midX, h.midY).press(forDuration: 0.8, thenDragTo: point(app, h.midX + 200, h.midY))
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertFalse(element(app, "frame.cluster.fullscreen").frame.midX < app.windows.firstMatch.frame.midX, "the drag did not move the L right")
+        app.terminate()
+        let nav = launchFrame([FrameLaunch.testSlots, FrameLaunch.topCard], resetPlacement: false)
+        turn(nav, .landscapeLeft)
+        let window = nav.windows.firstMatch.frame
+        XCTAssertLessThan(element(nav, "frame.cluster.fullscreen").frame.midX, window.midX, "navigating, the L is not on the left")
+        let g = element(nav, "frame.cluster.minimise").frame
+        point(nav, g.midX, g.midY).press(forDuration: 0.8, thenDragTo: point(nav, g.midX + 200, g.midY))
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertLessThan(element(nav, "frame.cluster.fullscreen").frame.midX, window.midX, "navigating, a drag moved the L off the left")
+        nav.terminate()
+        let after = launchFrame([FrameLaunch.testSlots], resetPlacement: false)
+        turn(after, .landscapeLeft)
+        XCTAssertGreaterThan(element(after, "frame.cluster.fullscreen").frame.midX, after.windows.firstMatch.frame.midX,
+                             "out of navigation the saved right side did not return")
+    }
+
+    /// RECORD -955 C on Android (CompactMapLandscapeNavigationCard.kt:56): a tall card's top stops below the dot (12 pt under its
+    /// centre) and below Reset north where the L shares its columns.
+    func testATallNavigationCardStopsBelowTheDot() {
+        let app = launchFrame([FrameLaunch.tallTopCard])
+        turn(app, .landscapeLeft)
+        let c = element(app, "frame.topCard")
+        XCTAssertTrue(c.waitForExistence(timeout: 10), "no top card")
+        let window = app.windows.firstMatch.frame
+        let limit = (probeDouble(app, "dotY") ?? Double(window.midY)) + 12
+        XCTAssertGreaterThanOrEqual(Double(c.frame.minY), limit - 0.5, "the tall card reached above the dot (probe: \(probe(app)))")
+        keepScreenshot("frame-nav-card-tall-light")
+    }
+
+    /// The message bar over the landscape card, as Android's snackbar sits over its card (the rail layout keeps the bar above
+    /// the bottom inset and padded for the rail, ScaffoldSnackbarHost.kt:81, AvailabilityCompactScaffold.kt:817): both shown,
+    /// the bar clear of the rail and inside the safe area, its Dismiss on top.
+    func testTheMessageBarAndTheLandscapeCardTogether() {
+        let app = launchFrame([FrameLaunch.topCard, FrameLaunch.postSticky])
+        turn(app, .landscapeLeft)
+        let bar = element(app, "frame.message")
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "no message bar")
+        XCTAssertTrue(element(app, "frame.topCard").exists, "no card")
+        XCTAssertLessThanOrEqual(bar.frame.maxX, element(app, "frame.rail").frame.minX + 0.5, "the bar is over the rail")
+        assertInside(bar.frame, safeRect(app), "the bar")
+        XCTAssertTrue(element(app, "frame.message.dismiss").isHittable, "the bar's Dismiss is not on top")
+        keepScreenshot("frame-message-over-card-light")
+    }
+
+    /// A turn keeps the selected tab, a sheet's height and the follow mode.
+    func testATurnKeepsTheTabTheSheetHeightAndFollow() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 0.0040, longitude: 0.0018))
+        let app = launchFrame()
+        XCTAssertTrue(waitUntil(30) { probe(app)["follow"] == "1" && probe(app)["dotLat"] != nil }, "no follow (probe: \(probe(app)))")
+        turn(app, .landscapeLeft)
+        XCTAssertEqual(probe(app)["follow"], "1", "the turn turned follow off")
+        turn(app, .portrait)
+        XCTAssertEqual(probe(app)["follow"], "1", "the turn back turned follow off")
+        tapCentre(app, "frame.tab.journal")
+        XCTAssertTrue(element(app, "frame.page.journal").waitForExistence(timeout: 5))
+        turn(app, .landscapeRight)
+        XCTAssertTrue(element(app, "frame.page.journal").exists, "the turn left Journal")
+        XCTAssertTrue(element(app, "frame.tab.journal").isSelected, "the rail does not show Journal selected")
+        app.terminate()
+        XCUIDevice.shared.orientation = .portrait
+        let sheet = launchFrame([FrameLaunch.showTallSheet])
+        XCTAssertTrue(element(sheet, "frame.sheet").waitForExistence(timeout: 10), "no sheet")
+        let window = sheet.windows.firstMatch.frame
+        let top = CGFloat(probeDouble(sheet, "sheetTop") ?? 0)
+        point(sheet, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(sheet, window.midX, top - 300),
+                                                  withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertTrue(waitUntil(5) { probe(sheet)["sheetRest"] == "FULL" }, "the sheet did not rest at full (probe: \(probe(sheet)))")
+        turn(sheet, .landscapeLeft)
+        XCTAssertEqual(probe(sheet)["sheetRest"], "FULL", "the turn changed the sheet's height")
     }
 
     func testTheMessageBarStaysClearOfTheRailInLandscape() {
