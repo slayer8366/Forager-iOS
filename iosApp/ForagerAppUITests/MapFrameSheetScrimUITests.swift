@@ -1,0 +1,73 @@
+// The scrim above a two-height sheet resting at half (the Journal coder's finding, app 48243002358, 48282334315): a tap on
+// the dimmed map above the sheet closes it, as Android's Material sheet does (RecordDetailsSheet.kt:38, "Back and a scrim tap
+// dismiss it"), and the sheet's drag is the sheet itself: a drag from its top edge moves it. Several points across the
+// scrim and across the sheet's top edge, in portrait and in landscape; every touch at screen coordinates. Simulator-checked.
+import XCTest
+
+final class MapFrameSheetScrimUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Launches with a two-height sheet at half, in [orientation]; returns the app and the sheet's top (pt).
+    private func halfSheet(_ orientation: UIDeviceOrientation) -> (XCUIApplication, CGFloat) {
+        XCUIDevice.shared.orientation = orientation
+        let app = launchFrame([FrameLaunch.showTallSheet])
+        XCTAssertTrue(element(app, "frame.sheet").waitForExistence(timeout: 10), "no sheet")
+        if orientation.isLandscape {
+            XCTAssertTrue(waitUntil(10) { safeArea(app).left > 0 || safeArea(app).right > 0 }, "not in landscape")
+        }
+        XCTAssertTrue(waitUntil(5) { probe(app)["sheetRest"] == "HALF" }, "the sheet is not at half (probe: \(probe(app)))")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        return (app, CGFloat(probeDouble(app, "sheetTop") ?? -1))
+    }
+
+    private func scrimPoints(_ app: XCUIApplication, sheetTop: CGFloat) -> [CGPoint] {
+        let window = app.windows.firstMatch.frame
+        let safe = safeRect(app)
+        let ys = [safe.minY + 30, (safe.minY + sheetTop) / 2, sheetTop - 20]
+        let xs = [safe.minX + 40, window.midX, safe.maxX - 40]
+        return ys.flatMap { y in xs.map { CGPoint(x: $0, y: y) } }.filter { $0.y > safe.minY + 16 }
+    }
+
+    private func tapsOnTheScrimAboveAHalfSheetClose(_ orientation: UIDeviceOrientation, _ name: String) {
+        let (first, top) = halfSheet(orientation)
+        let points = scrimPoints(first, sheetTop: top)
+        XCTAssertGreaterThan(points.count, 3, "\(name): too few scrim points (sheet top \(top))")
+        first.terminate()
+        for p in points {
+            let (app, _) = halfSheet(orientation)
+            tap(app, at: p)
+            XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "\(name): a tap on the scrim at \(p) did not close the half sheet (probe: \(probe(app)))")
+            XCTAssertEqual(probe(app)["sheetDismissed"], "1", "\(name): the caller was not told once")
+            app.terminate()
+        }
+    }
+
+    private func dragsFromTheTopEdgeMoveTheSheet(_ orientation: UIDeviceOrientation, _ name: String) {
+        let (first, _) = halfSheet(orientation)
+        let s = element(first, "frame.sheet").frame
+        let xs = [s.minX + 40, s.midX, s.maxX - 40]
+        first.terminate()
+        for x in xs {
+            let (app, top) = halfSheet(orientation)
+            let window = app.windows.firstMatch.frame
+            point(app, x, top + 8).press(forDuration: 0.05, thenDragTo: point(app, x, window.maxY - 6))
+            XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "\(name): a drag down from the sheet's top edge at x \(x) did not close it")
+            app.terminate()
+        }
+    }
+
+    func testATapOnTheScrimAboveAHalfSheetClosesItInPortrait() { tapsOnTheScrimAboveAHalfSheetClose(.portrait, "portrait") }
+
+    func testATapOnTheScrimAboveAHalfSheetClosesItInLandscape() { tapsOnTheScrimAboveAHalfSheetClose(.landscapeLeft, "landscape") }
+
+    func testADragFromAHalfSheetsTopEdgeMovesItInPortrait() { dragsFromTheTopEdgeMoveTheSheet(.portrait, "portrait") }
+
+    func testADragFromAHalfSheetsTopEdgeMovesItInLandscape() { dragsFromTheTopEdgeMoveTheSheet(.landscapeLeft, "landscape") }
+}

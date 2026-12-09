@@ -1599,6 +1599,10 @@ jobs:
             MapFrameRailUITests/testATallNavigationCardStopsBelowTheDot \
             MapFrameRailUITests/testTheMessageBarAndTheLandscapeCardTogether \
             MapFrameRailUITests/testATurnKeepsTheTabTheSheetHeightAndFollow \
+            MapFrameSheetScrimUITests/testATapOnTheScrimAboveAHalfSheetClosesItInPortrait \
+            MapFrameSheetScrimUITests/testATapOnTheScrimAboveAHalfSheetClosesItInLandscape \
+            MapFrameSheetScrimUITests/testADragFromAHalfSheetsTopEdgeMovesItInPortrait \
+            MapFrameSheetScrimUITests/testADragFromAHalfSheetsTopEdgeMovesItInLandscape \
             MapFrameLayoutUITests/testALaunchWithNoFrameArgumentShowsTheFrame
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}
