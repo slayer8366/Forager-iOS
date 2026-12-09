@@ -60,7 +60,8 @@ class IosAlertDelivery(
 
     private fun deliverSundown(alert: Alert) {
         val (title, body) = sundownNotificationText(alert, clockText)
-        add(UNNotificationRequest.requestWithIdentifier(SUNDOWN_NOTIFICATION_IDENTIFIER, ordinaryContent(title, body), null), "${alert.kind}")
+        // PLANT (RECORD -365): the sundown alert posted under the off-track identifier.
+        add(UNNotificationRequest.requestWithIdentifier(OFF_TRACK_NOTIFICATION_IDENTIFIER, ordinaryContent(title, body), null), "${alert.kind}")
     }
 
     private fun deliverBackBy(alert: Alert) {

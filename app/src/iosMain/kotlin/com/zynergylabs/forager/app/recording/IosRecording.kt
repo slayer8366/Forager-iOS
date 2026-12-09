@@ -127,7 +127,7 @@ class IosRecording internal constructor(
         watches.begin(track.id, mode)
         // The service's order: the barometer, the fixes, the flush timer (launch order is behaviour).
         val job = scope.launch {
-            session.launchBarometer(this)
+            // PLANT (RECORD -365): no barometer job.
             session.launchFixes(this)
             session.launchFlushTimer(this)
             // The two 15 s loops, once at the start too, as the service's (TrackRecordingService.kt:228 to :247): a recording
