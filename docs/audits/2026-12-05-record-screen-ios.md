@@ -530,3 +530,23 @@ tests install test content there.
   `testRecordStartsAndStopsInLandscape`.
 - **The plant** rebuilt on 5f5861e (24f9e6d): predicted red now also in `testRecordStartsAndStopsInLandscape` (it stops
   through the sheet); the rest of the predictions as before.
+
+### 13.5 Step 2 merged (2defe66), the evening lines in the card and the prompt's order (a9b7ad1), locally
+
+- **The card, as Android's today** (Forager pre-main c38f2f5e2: `ui/availability/NavigationCardParts.kt:65-100`, the left
+  part, a divider the parts' height, the right part; `NavigationCardRightPart.kt:35-70`, the right part: the evening stack,
+  and under it the status words, the owner's H2; `NavigationInfo.kt:356-420`, whether the evening line breaks at the
+  "▪︎"): the figure on the left; a 1 dp divider between 8 dp gaps; on the right, centred, step 2's `NavigationCardEvening`
+  (`eveningBreaks` over `cardEveningWidths` with the card's own widths: the parts, the divider, the widest figure) and
+  the status words under it; the X. Departures, each because iOS step 1 has no compass: no turn line, no next-turn reserve,
+  and the daytime line Android holds empty in the right part when no evening line shows is not held.
+- The lines come from a read-only `Step2ScreenModel` J makes over the same `IosAlerts` (recording, sundown, Back by);
+  nothing is written or refreshed through it. Cleaner, proposed: `installStep2Screen` hands its own model to J.
+- **The prompt before Back by** (the planner): Back by needs a recording (step 2's panel reads K's watches' track). The first
+  Record's notification prompt is now asked at the tap, once location allows the start and before the holder begins, not
+  awaited, so the recording does not wait for the answer; W6 and W7 follow the answer. This reads -305 answer 4's "after the
+  recording has started" as "at the start, before Back by can be set"; said here so it can be ruled otherwise.
+- Tests: `theFirstRecordsPromptIsAskedBeforeTheRecordingBeginsAndTheRecordingDoesNotWaitForTheAnswer` (Kotlin: asked with
+  no recording track; the recording runs while unanswered; W7 after the answer); `testTheEveningLinesMoveIntoTheCardDuringAReturn`
+  (UI: Back by +1 h, the strip's line leaves for the card during the return and comes back after Exit).
+- The plant rebuilt on a9b7ad1 (dcda36c); the evening test added to its predicted reds (it stops through the sheet).
