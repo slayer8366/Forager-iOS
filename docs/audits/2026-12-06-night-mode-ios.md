@@ -410,8 +410,15 @@ Dismiss button shows pressed for about 4.5 s and then unpressed, the message sti
 - **S5, cancel and Reduce Motion.** A touch the system cancels is no longer read as a release: Compose hands a cancel
   over as a lift already consumed (`SuspendingPointerInputFilter.onCancelPointerInput`), and the swipe now springs back
   on it whatever the distance. Under Reduce Motion a release short of going back snaps home, as the push does.
-  `SettingsPageReviewTest` covers S3, S4 and S5 (a cancel after a drag past half the width; a Reduce Motion release home
-  within two frames).
+  `SettingsPageReviewTest` covers S3, S4 and S5 (a Reduce Motion release home within two frames). **Correction (full
+  48350446823, app run 48350512682):** its first S5 case, a drag past half the width then a cancel, could not work here:
+  Compose's skiko test input drops a touch cancel ("desktop don't have cancel events as Android does",
+  `compose/ui/ui-test/src/skikoMain/kotlin/androidx/compose/ui/test/InputDispatcher.skiko.kt:123-125`, an empty
+  `enqueueCancel()`; read on Compose Multiplatform's `jb-main` branch on 2026-12-09, not at the 1.12.2 tag this app pins,
+  which was not found), so the touch stayed down and the test waited
+  out. It is replaced by a test of the decision (`backSwipeEndGoesBack`: cancelled never goes back; a lift by the usual
+  rule). That iOS hands a system cancel to the page as an already-consumed lift is not shown on the simulator: a phone
+  check (a swipe from the edge interrupted by pulling down Notification Centre, or by an incoming call, springs back).
 - **Noted, no change:** the write cannot report failure (`NSUserDefaults`' set returns nothing). Untested here, for the
   phone check: the keyboard, the share sheet and system alerts following the override; the phone's appearance changing
   while the app runs under System Default; rotation with Settings open. Light `onChromeVariant` text over a dark map

@@ -49,27 +49,21 @@ class SettingsPageReviewTest {
         assertTrue(group.contains(SemanticsProperties.SelectableGroup), "the rows' container is one selectable group")
     }
 
+    /**
+     * S5, the decision: a cancelled touch never goes back, however far or fast it went; a lift goes by the usual rule. The
+     * touch itself cannot be cancelled in this harness: Compose's skiko test input drops a cancel ("desktop don't have
+     * cancel events as Android does", `InputDispatcher.skiko.kt`), so an earlier test of a cancelled drag waited forever
+     * (full 48350446823, app run 48350512682). Whether iOS hands a cancel over as an already-consumed lift is a phone check.
+     */
     @Test
-    fun aTouchCancelledAfterALongDragSpringsBackAndKeepsSettingsOpen() = runComposeUiTest {
-        val tools = ToolsState()
-        setContent { ToolsPage(tools, NightModeState(Memory()), reduceMotion = false) }
-        runOnUiThread { tools.settingsOpen = true }
-        waitUntil(timeoutMillis = 3_000) { tools.settingsOffsetFraction < 0.002f }
-        var widthPx = 0f
-        onNodeWithTag("settings.page").performTouchInput { widthPx = width.toFloat() }
-        onNodeWithTag("frame.page.tools").performTouchInput {
-            down(Offset(2f, height / 2f))
-            repeat(12) {
-                advanceEventTime(50)
-                moveBy(Offset(widthPx / 20f, 0f))
-            }
+    fun aCancelledSwipeNeverGoesBackAndALiftGoesByTheRule() {
+        val width = 400f
+        val flick = 500f
+        for ((dx, speed) in listOf(300f to 0f, 50f to 2_000f, 390f to 3_000f)) {
+            assertEquals(false, backSwipeEndGoesBack(cancelled = true, dx = dx, speed = speed, widthPx = width, flickPx = flick), "cancelled at $dx, $speed")
+            assertEquals(true, backSwipeEndGoesBack(cancelled = false, dx = dx, speed = speed, widthPx = width, flickPx = flick), "lifted at $dx, $speed")
         }
-        waitForIdle()
-        val during = tools.settingsOffsetFraction
-        onNodeWithTag("frame.page.tools").performTouchInput { cancel() }
-        assertTrue(during > 0.5f, "positive control: the drag took the page past half its width before the cancel ($during)")
-        waitUntil(timeoutMillis = 3_000) { tools.settingsOffsetFraction < 0.002f }
-        assertEquals(true, tools.settingsOpen, "a cancelled touch went back")
+        assertEquals(false, backSwipeEndGoesBack(cancelled = false, dx = 100f, speed = 100f, widthPx = width, flickPx = flick), "a short slow lift")
     }
 
     @Test

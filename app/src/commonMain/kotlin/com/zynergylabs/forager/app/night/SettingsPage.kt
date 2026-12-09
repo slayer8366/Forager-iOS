@@ -121,7 +121,7 @@ internal fun SettingsPage(
                     }
                     if (!dragging) return@awaitEachGesture
                     val speed = tracker.calculateVelocity().x
-                    if (!cancelled && backSwipeGoesBack(dx, speed, widthPx, flickPx)) {
+                    if (backSwipeEndGoesBack(cancelled, dx, speed, widthPx, flickPx)) {
                         onBack()
                     } else if (reduceMotion) {
                         scope.launch { offsetPx.snapTo(0f) }
@@ -197,6 +197,13 @@ internal val EDGE_SWIPE_ZONE = 24.dp
 
 /** A release this fast to the right goes back however short the drag (points per second). */
 internal val FLICK_SPEED = 500.dp
+
+/**
+ * How a back swipe that ended goes: never back when the touch was [cancelled] (the review's S5: a system cancel is not a
+ * release, whatever the distance), else as [backSwipeGoesBack].
+ */
+internal fun backSwipeEndGoesBack(cancelled: Boolean, dx: Float, speed: Float, widthPx: Float, flickPx: Float): Boolean =
+    !cancelled && backSwipeGoesBack(dx, speed, widthPx, flickPx)
 
 /** A back swipe that ended [dx] to the right at [speed] goes back if it passed a third of the page or was flicked right. */
 internal fun backSwipeGoesBack(dx: Float, speed: Float, widthPx: Float, flickPx: Float): Boolean =
