@@ -61,8 +61,8 @@ class IosLocationTrackerTest {
 
     @Test
     fun aPassingFixIsCoreLocationRoundedDownWithEveryField() {
-        val u = updatesFor(location(1_796_256_008.987, horizontalAccuracy = 5.0, verticalAccuracy = 3.0, altitude = 41.5,
-            speedAccuracy = 0.5)).single()
+        val u = updatesFor(location(1_796_256_008.987, horizontalAccuracy = 5.0, verticalAccuracy = 3.0, altitude = 63.1,
+            ellipsoidalAltitude = 41.5, speedAccuracy = 0.5)).single()
         assertEquals(FixProvider.CORE_LOCATION, u.provider)
         assertTrue(u.provider.mayAct)
         assertEquals(1_796_256_008_000L, u.timestampEpochMillis)
