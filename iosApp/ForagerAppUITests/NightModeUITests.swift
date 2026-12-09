@@ -153,11 +153,16 @@ final class NightModeUITests: XCTestCase {
         XCTAssertTrue(waitUntil(3) { settingsOffset(app) > 0.998 && settingsOffset(app) < 1.002 }, "after back the offset reads \(settingsOffset(app)), not 1")
         XCTAssertTrue(element(app, "tools.settings").waitForExistence(timeout: 3))
 
-        openSettings(app)
+        // A swipe from the left edge goes back, from every start across the 24-point edge zone, a thumb's very edge included
+        // (run 48227368824, attempt 1: a start at 2 points once left Settings up; post-build section 21).
         let window = app.windows.firstMatch.frame
         let y = window.minY + window.height * 0.6
-        point(app, window.minX + 2, y).press(forDuration: 0.05, thenDragTo: point(app, window.minX + window.width * 0.7, y))
-        XCTAssertTrue(waitUntil(3) { !element(app, "settings.page").exists }, "a swipe from the left edge left Settings up")
+        for x in [1.0, 2.0, 8.0, 16.0, 22.0] as [CGFloat] {
+            openSettings(app)
+            point(app, window.minX + x, y).press(forDuration: 0.05, thenDragTo: point(app, window.minX + window.width * 0.7, y))
+            XCTAssertTrue(waitUntil(3) { !element(app, "settings.page").exists },
+                          "a swipe from the left edge starting at x = \(x) pt left Settings up (offset \(settingsOffset(app)))")
+        }
 
         // A short slow drag from the edge springs back.
         openSettings(app)
@@ -184,6 +189,43 @@ final class NightModeUITests: XCTestCase {
         assertLook(app, dark: true, "Dark, with a window made after launch")
     }
 
+    /// Step 2's panel as drawn under the chosen look: the median luminance of the open panel, and the darkest and lightest
+    /// luminance of its switches' host fill (a pixel 1 pt inside each corner of each switch's frame, outside the switch's
+    /// rounded shape), from one screenshot.
+    private func panelLook(_ app: XCUIApplication) -> (panel: Double, hostMin: Double, hostMax: Double) {
+        tapCentre(app, "frame.strip.quickSettings")
+        XCTAssertTrue(element(app, "frame.quickSettings.panel").waitForExistence(timeout: 5), "no panel")
+        _ = waitUntil(1) { false } // the panel's own fade in, and the theme's
+        guard let shot = ShotPixels(XCUIScreen.main.screenshot()) else { return (-1, -1, -1) }
+        func lum(_ p: (Int, Int, Int)) -> Double { (0.2126 * Double(p.0) + 0.7152 * Double(p.1) + 0.0722 * Double(p.2)) / 255 }
+        let panel = shot.pixels(in: element(app, "frame.quickSettings.panel").frame).map(lum).sorted()
+        var host: [Double] = []
+        for label in ["Sundown alerts", "Off-track reminder"] {
+            let f = app.switches[label].frame
+            for c in [CGPoint(x: f.minX + 1, y: f.minY + 1), CGPoint(x: f.maxX - 2, y: f.minY + 1),
+                      CGPoint(x: f.minX + 1, y: f.maxY - 2), CGPoint(x: f.maxX - 2, y: f.maxY - 2)] {
+                host += shot.pixels(in: CGRect(x: c.x, y: c.y, width: 1, height: 1)).map(lum)
+            }
+        }
+        let median = panel.isEmpty ? -1 : panel[panel.count / 2]
+        print("NIGHT-PANEL panel median \(median), switch host fill \(host)")
+        return (median, host.min() ?? -1, host.max() ?? -1)
+    }
+
+    /// Step 2's panel and its native switches' fill follow Night Mode against the phone: Dark chosen on a light phone.
+    func testStep2sPanelFollowsDarkChosenOnALightPhone() {
+        let app = launch(reset: true)
+        openSettings(app)
+        tapCentre(app, "settings.night.dark")
+        assertSelected(app, "dark")
+        tapCentre(app, "frame.tab.maps")
+        assertLook(app, dark: true, "Dark on a light phone")
+        let look = panelLook(app)
+        keepScreenshot("night-panel-dark-in-light")
+        XCTAssertLessThan(look.panel, 0.3, "the open panel is not dark: median luminance \(look.panel)")
+        XCTAssertTrue(look.hostMin >= 0 && look.hostMax < 0.3, "a switch's host fill is not dark: \(look.hostMin) to \(look.hostMax)")
+    }
+
     /// Run alone, after app.yml sets the simulator dark; skipped in the light pass.
     func testNightModeInADarkAppearance() {
         let app = launch(reset: true)
@@ -199,6 +241,11 @@ final class NightModeUITests: XCTestCase {
         keepScreenshot("night-settings-light-in-dark")
         tapCentre(app, "frame.tab.maps")
         keepScreenshot("night-map-light-in-dark")
+        // Step 2's panel and its switches' fill follow Light against the dark phone.
+        let look = panelLook(app)
+        keepScreenshot("night-panel-light-in-dark")
+        XCTAssertGreaterThan(look.panel, 0.6, "the open panel is not light: median luminance \(look.panel)")
+        XCTAssertTrue(look.hostMin > 0.6, "a switch's host fill is not light: \(look.hostMin) to \(look.hostMax)")
         tapCentre(app, "frame.tab.tools")
         tapCentre(app, "settings.night.system_default")
         assertLook(app, dark: true, "System Default again in a dark appearance")

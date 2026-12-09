@@ -335,3 +335,84 @@ run that shows the plant's Kotlin half; its result is reported when read.
 S1 (the merge with the frame's part 2: the slot read with `?.` once it is a delegated `var`, `NightModeRoot` moved into
 part 2's launch, every gate run again); the final check with `full.yml` before the merge; the device items of sections 16
 and 18 (the launch screen and status bar for a Dark user on a light phone added).
+
+## 21. The edge swipe that left Settings up (full 48227345528, app 48227368824 attempt 1)
+
+**What happened, from the failed attempt's own log and recording** (`frame-ui` artifact: `test.log`, the screen recording
+`28E5AD28-….mp4` of `testTheBackButtonAndTheEdgeSwipe…`, read frame by frame at 10 per second; no new Mac run):
+
+- XCUITest delivered the drag: "Press … (2.0, 524.4) for 0.1 seconds, then drag to … (281.4, 524.4) with velocity of 500.00
+  pixels per second", synthesized from 21.54 s to 22.46 s into the test.
+- The app received it, and iOS did not take it as a system gesture: the Settings page moved. Its title's left edge, in
+  points from the screen's edge, frame by frame: 18 (in place) until 21.4 s; then 38, 38, 38, 44, 62, 82, 166, 188; then
+  124, 44, 22, 20, 18 (sprung back) from 22.3 s, while the finger was still moving to 281.
+- Nothing of the frame's intercepted it: the Tools tab's page is the only thing under the touch, and the drag reached the
+  Settings page's own handler (the page moved by it).
+- Timing was not the cause: the probe read the push settled at 0 before the drag (one read at 21.46 s), and the page was
+  in place in the recording from 20.7 s.
+- **The cause is mine:** the swipe's touch handler sat inside the page it moves (`pointerInput` after the page's
+  `graphicsLayer { translationX }`), so it measured the finger in the page's own coordinates while moving the page under
+  it: each new offset was the finger's travel minus the page's last offset. The page jumped about under the finger
+  (the uneven steps above) and the release read a distance short of the finger's; when that fell under a third, with the
+  speed it measured, the page sprang back. Whether it did depended on how the touch events fell against the frames, which
+  is why the same drag passed on C, on d51c3bd, in the plant's run and on the rerun. On a phone the page would also have
+  stuttered under a thumb.
+- **The edge zone:** a touch that goes down within 24 pt of the left edge of the screen (the Tools page's left edge; the
+  page fills the window) starts the swipe; the zone runs from x = 0 to x = 24 pt, in portrait and landscape alike.
+
+**Android and iPhone.** Android goes back from Settings by the system back (`BackHandler(enabled = showSettings)` in
+`AvailabilitySettingsUi.kt`: the back gesture from either screen edge or the back button; the page does not follow the
+finger, it goes back when the gesture completes). iPhone's own back from a pushed page is the interactive pop from the left
+edge: the page follows the thumb and goes back past a point or on a flick, else springs back [general; UIKit's edge
+recogniser's region was not measured here]. This build does iPhone's, by the owner's "iPhone habits" for going back (-245),
+which rules here over the default of doing what Android does; Android's back button has no iPhone counterpart, and the
+on-screen "Tools" button stands for it.
+
+**What changed.** The swipe is read on an outer box that does not move; the page's translation is on an inner box
+(`SettingsPage.kt`). The finger is measured against the screen.
+
+**The tests, hardened.** `ToolsPagePushTest.theSwipedPageFollowsTheFingerAndAReleasePastAThirdGoesBack`: a slow drag from
+x = 2 px to half the width, the page read after each of twenty steps against the finger (within 2% of the width), then a
+release past a third goes back. The UI test drags from x = 1, 2, 8, 16 and 22 pt, each a real drag to 70% of the width,
+and fails if any leaves Settings up, saying where it started. This round's T (08143c5) and C were pushed together, so
+the new tests' red at T is not shown on CI; what shows the fault is the failed attempt's recording above.
+
+**The frame's message test in the same attempt** (`MapFrameLayoutUITests.testAStickyMessageShowsAboveTheTabBarAndGoesOnDismiss`,
+the frame coder's): sent to the planner. From its log, the test stalled 11 s between reading the probe (7.07 s) and
+the next query (18.11 s), then tapped Dismiss at (366.0, 740.0) at 19.73 s; in its recording (`A1A345CF-….mp4`) the
+Dismiss button shows pressed for about 4.5 s and then unpressed, the message still up. Screenshot `frame-message-light`.
+
+## 22. The independent review of 0dc3129: fix-first items
+
+- **S2 withdrawn (the planner, on the owner's Android ruling).** An unknown stored theme value logs and falls back to System
+  Default, with no message, as Android does: Forager pre-main 5ab4ed49f `data/repository/SettingsDataStore.kt:62-73`
+  (`decodeStoredName`, "Unknown stored $setting '$stored'; using ${default.name}, the default."), the owner's "Fall back
+  and log (Recommended)" (Forager RECORD -660 item 3, cited at `:55-56`); the standing rule that the iPhone does what
+  Android does. Android's one-time message ("Some settings couldn't be read and were reset. Check Settings.",
+  `domain/SettingsResetNotice.kt:43`, RECORD -660 item 2, -661) is for a settings file that cannot be read at all
+  (`SettingsDataStore.kt:41-44`); `NSUserDefaults` has no such path for one key (an unreadable store is absent to the app,
+  which reads as never written), so it has no iPhone counterpart. Kept: `UserDefaultsAppThemePreferencesTest`'s unknown
+  name and other-type cases (System Default, logged).
+- **S3, the back button to VoiceOver.** Labelled with the page behind's title, "Tools", a button, with "Back" as its hint
+  (Compose's click label is the hint VoiceOver reads after the label and traits: `accessibilityHint()` in Compose
+  Multiplatform's `SemanticConfigurationUtils.ios.kt`, read on its main branch, not at the 1.12.2 tag, which was not
+  found). No visible word added. UIKit's own back button's exact reading was not compared on a device [unverified].
+  **The escape gesture (two-finger scrub) is not added:** Compose turns it into an Escape key press, which reaches the
+  app's back navigation (`ComposeSceneMediator.ios.kt`: `performEscape` sends Escape down and up; the key goes to
+  `navigationEventInput`); the same input carries Compose's own iOS back gesture (`isBackGestureTrackingTouches`), so a
+  back handler for Settings could put a second edge gesture beside this page's. The planner's call: left out, a phone-check
+  item (VoiceOver on, a two-finger scrub on Settings: what it does today).
+- **S4, the rows.** Role radio button, the three in one selectable group (`settings.night.group`), as Android's
+  `SettingsRadioRow`. On iOS this does not make VoiceOver speak a position ("1 of 3"): Compose's iOS role mapping has no
+  case for a radio button (the same file's traits: Button, DropdownList, Image, Switch, Tab), and no collection position
+  is passed; VoiceOver reads the label and "Selected" on the chosen row, from the selection state. Stated, not worked
+  around.
+- **S5, cancel and Reduce Motion.** A touch the system cancels is no longer read as a release: Compose hands a cancel
+  over as a lift already consumed (`SuspendingPointerInputFilter.onCancelPointerInput`), and the swipe now springs back
+  on it whatever the distance. Under Reduce Motion a release short of going back snaps home, as the push does.
+  `SettingsPageReviewTest` covers S3, S4 and S5 (a cancel after a drag past half the width; a Reduce Motion release home
+  within two frames).
+- **Noted, no change:** the write cannot report failure (`NSUserDefaults`' set returns nothing). Untested here, for the
+  phone check: the keyboard, the share sheet and system alerts following the override; the phone's appearance changing
+  while the app runs under System Default; rotation with Settings open. Light `onChromeVariant` text over a dark map
+  through the 80% chrome measures about 4.1:1 (the review's figure; Android's own colour).

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
@@ -70,6 +72,7 @@ internal fun SettingsPage(
     offsetPx: Animatable<Float, AnimationVector1D>,
     widthPx: Float,
     onBack: () -> Unit,
+    reduceMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = frameColors()
@@ -82,13 +85,14 @@ internal fun SettingsPage(
     val scope = rememberCoroutineScope()
     val edgePx = with(density) { EDGE_SWIPE_ZONE.toPx() }
     val flickPx = with(density) { FLICK_SPEED.toPx() }
+    // The back swipe is read on this outer box, which does not move: the finger is measured against the screen, not against
+    // the page it is moving (run 48227368824, attempt 1: inside the moving page the measure fed back on itself, the page
+    // jumped about under the finger and a long swipe could spring back; post-build section 21).
     Box(
         modifier
             .fillMaxSize()
-            .background(colors.page)
-            .keepsTouches()
             .pointerInput(widthPx) {
-                // iPhone's back swipe: only a touch that starts at the left edge; everything else is the page's.
+                // iPhone's back swipe: only a touch that starts within the edge zone at the left; everything else is the page's.
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (down.position.x > edgePx) return@awaitEachGesture
@@ -96,12 +100,19 @@ internal fun SettingsPage(
                     tracker.addPosition(down.uptimeMillis, down.position)
                     var dx = 0f
                     var dragging = false
+                    var cancelled = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         tracker.addPosition(change.uptimeMillis, change.position)
                         dx = change.position.x - down.position.x
-                        if (!change.pressed) break
+                        if (!change.pressed) {
+                            // The review's S5: a touch the system cancelled is not a release. Compose hands a cancel over
+                            // as a lift that is consumed already (SuspendingPointerInputFilter.onCancelPointerInput); a
+                            // finger's lift here is not (nothing under the edge zone consumes it).
+                            cancelled = change.isConsumed
+                            break
+                        }
                         if (dragging || dx > viewConfiguration.touchSlop) {
                             dragging = true
                             change.consume()
@@ -110,56 +121,67 @@ internal fun SettingsPage(
                     }
                     if (!dragging) return@awaitEachGesture
                     val speed = tracker.calculateVelocity().x
-                    if (backSwipeGoesBack(dx, speed, widthPx, flickPx)) {
+                    if (!cancelled && backSwipeGoesBack(dx, speed, widthPx, flickPx)) {
                         onBack()
+                    } else if (reduceMotion) {
+                        scope.launch { offsetPx.snapTo(0f) }
                     } else {
                         // PLANT (app-night-mode-plant-s4, never merged): a short drag no longer springs back; the page stays
                         // where the finger left it. Predicted red: ToolsPagePushTest.aShortSlowDragFromTheEdgeSpringsBackToZero
                         // and NightModeUITests' back-and-swipe test at "a short slow drag did not spring back", only.
                     }
                 }
-            }
-            .semantics { isTraversalGroup = true }
-            .testTag("settings.page"),
+            },
     ) {
-        Column(Modifier.padding(top = safeTop, start = safeLeft, end = safeRight)) {
-            Row(
-                Modifier
-                    .padding(start = 4.dp)
-                    .heightIn(min = MIN_TOUCH)
-                    .widthIn(min = MIN_TOUCH)
-                    .clickable(role = Role.Button) { onBack() }
-                    .semantics { contentDescription = "Tools" }
-                    .testTag("settings.back")
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RowGlyph(RowGlyphKind.BACK, colors.primary)
-                BasicText("Tools", Modifier.padding(start = 2.dp), style = TextStyle(color = colors.primary, fontSize = 17.sp))
-            }
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                BasicText(
-                    "Settings",
-                    Modifier.padding(top = 8.dp).semantics { heading() },
-                    style = TextStyle(color = colors.onPage, fontSize = 28.sp, fontWeight = FontWeight.Bold),
-                )
-                BasicText(
-                    "Night Mode",
-                    Modifier.padding(top = 24.dp, start = 16.dp, bottom = 6.dp).semantics { heading() },
-                    style = TextStyle(color = colors.onChromeVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                )
-                GroupedRows(colors) {
-                    AppThemeMode.entries.forEachIndexed { i, mode ->
-                        if (i > 0) RowSeparator(colors)
-                        val selected = night.mode == mode
-                        SettingsListRow(
-                            colors,
-                            Modifier
-                                .selectable(selected = selected) { night.choose(mode) }
-                                .testTag(nightModeRowTag(mode)),
-                            label = mode.label,
-                            trailing = { if (selected) RowGlyph(RowGlyphKind.CHECK, colors.primary) },
-                        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { translationX = offsetPx.value }
+                .background(colors.page)
+                .keepsTouches()
+                .semantics { isTraversalGroup = true }
+                .testTag("settings.page"),
+        ) {
+            Column(Modifier.padding(top = safeTop, start = safeLeft, end = safeRight)) {
+                Row(
+                    Modifier
+                        .padding(start = 4.dp)
+                        .heightIn(min = MIN_TOUCH)
+                        .widthIn(min = MIN_TOUCH)
+                        .clickable(role = Role.Button, onClickLabel = "Back") { onBack() }
+                        .semantics { contentDescription = "Tools" }
+                        .testTag("settings.back")
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RowGlyph(RowGlyphKind.BACK, colors.primary)
+                    BasicText("Tools", Modifier.padding(start = 2.dp), style = TextStyle(color = colors.primary, fontSize = 17.sp))
+                }
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    BasicText(
+                        "Settings",
+                        Modifier.padding(top = 8.dp).semantics { heading() },
+                        style = TextStyle(color = colors.onPage, fontSize = 28.sp, fontWeight = FontWeight.Bold),
+                    )
+                    BasicText(
+                        "Night Mode",
+                        Modifier.padding(top = 24.dp, start = 16.dp, bottom = 6.dp).semantics { heading() },
+                        style = TextStyle(color = colors.onChromeVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                    )
+                    // One radio group, as Android's SettingsRadioRow rows (the review's S4).
+                    GroupedRows(colors, Modifier.selectableGroup().testTag("settings.night.group")) {
+                        AppThemeMode.entries.forEachIndexed { i, mode ->
+                            if (i > 0) RowSeparator(colors)
+                            val selected = night.mode == mode
+                            SettingsListRow(
+                                colors,
+                                Modifier
+                                    .selectable(selected = selected, role = Role.RadioButton) { night.choose(mode) }
+                                    .testTag(nightModeRowTag(mode)),
+                                label = mode.label,
+                                trailing = { if (selected) RowGlyph(RowGlyphKind.CHECK, colors.primary) },
+                            )
+                        }
                     }
                 }
             }

@@ -575,6 +575,48 @@ while using about five macOS jobs. (b) (a skipped png-region turns the verdict r
 runs going after the red. Both are left for the planner: run (a) and (b) on branches cut from `app` once this branch is
 merged, where an `app/src/`-only change gives "skip".
 
+## Part 7. msunReference's download, retried (pre-build)
+
+Branch `ci-msun-retry`, from `app` at `94ca14f`. The planner accepted the proposal in 6.7: `tools/msun-ref/build-ref.sh` fetches
+each of bionic's msun sources from android.googlesource.com with `curl -sS --fail` and no retry, and that download returned
+HTTP 503 in five brouter jobs on 2026-12-08 (6.7 lists them).
+
+The change: that one `curl` gains `--retry 3 --retry-all-errors --retry-delay 10`. To test that exact command without the
+rest of the build (Java, clang, gcc), it moves into `tools/msun-ref/fetch-source.sh <url> <out>`, which `build-ref.sh` calls in
+its place; nothing else in `build-ref.sh` changes. The decoding, `tools/fetch-pinned.sh`'s size and SHA-256 checks and
+`sources.tsv` are unchanged: a retry can only fetch again, never let a file through that does not match its pins.
+
+The control, `tools/msun-ref/fetch-source-test.sh`, run locally (it serves a stub on 127.0.0.1 with Python's standard
+library and needs no network), each predicted:
+- a source that answers 503 twice and then the base64 file: fetched on the third try, decoded, and accepted by
+  `fetch-pinned.sh` against its true size and SHA-256 (three requests seen by the stub);
+- the same with a wrong SHA-256 pin: fetched, and refused by `fetch-pinned.sh` (exit non-zero, the file not written);
+- a source that answers 503 every time: `fetch-source.sh` fails after four requests (one and three retries);
+- a test first: the old command (`curl -sS --fail`, no retry) against the twice-503 source fails on the first request.
+The control is not added to a workflow (that would change brouter.yml); the branch's own brouter runs build the real
+sources through the new helper. Pushed once; no full check dispatched (the planner slots it).
+
+### 7.1 What was built, and the control
+
+- `tools/msun-ref/fetch-source.sh <url> <out>`: `curl -sS --fail --retry 3 --retry-all-errors --retry-delay 10 -o <out> <url>`.
+- `tools/msun-ref/build-ref.sh`: its one `curl -sS --fail -o "$work/dl/$name.b64" "$base/$path?format=TEXT"` line is now
+  `bash "$here/fetch-source.sh" "$base/$path?format=TEXT" "$work/dl/$name.b64"`, and its comment says so. Nothing else changed:
+  the decode, `fetch-pinned.sh` and `sources.tsv` are as they were.
+- `tools/msun-ref/fetch-source-test.sh`: the control, run locally (about 50 s, from the ten-second retry delays). It was written
+  and run before `fetch-source.sh` existed: the old command's case passed and the three helper cases were red ("No such file
+  or directory"). After the helper, all four as predicted:
+
+      OK: the old command on a twice-503 source fails: curl: (22) The requested URL returned error: 503, after 1 request(s)
+      OK: a twice-503 source is fetched and accepted: 3 requests; stub.c: fetched from file:///…/new.c, matches its pins (35 bytes, SHA-256 155b3449…2c3a)
+      OK: a wrong SHA-256 pin is refused: REFUSED stub.c from file:///…/new.c: stub.c has SHA-256 155b3449…2c3a, pinned 266c455a…3d4b
+      OK: an always-503 source fails: after 4 requests (predicted 4): curl: (22) The requested URL returned error: 503
+      OK: every fetch-source case as predicted
+
+- The real source, fetched locally through the helper: `s_cos.c` from android.googlesource.com at bionic `06356e41`, decoded,
+  "matches its pins (2167 bytes, SHA-256 b9ebcab1…d818)".
+The branch changes `tools/msun-ref/`, which brouter.yml does not ignore, so its push runs brouter in full; the full check is the
+planner's to slot.
+
 ## Part 8. A macOS job GitHub never placed: rerun, not red (pre-build)
 
 Branch `ci-trim-3`, from `app` at `94ca14f`. Seen on 2026-12-08: GitHub cancels a macOS job it could not place, with the

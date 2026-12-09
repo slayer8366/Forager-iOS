@@ -16,7 +16,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -96,7 +95,7 @@ fun ToolsPage(tools: ToolsState, night: NightModeState, reduceMotion: Boolean) {
                 offsetPx = offset,
                 widthPx = widthPx,
                 onBack = { tools.settingsOpen = false },
-                modifier = Modifier.graphicsLayer { translationX = offset.value },
+                reduceMotion = reduceMotion,
             )
         }
     }
