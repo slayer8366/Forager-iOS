@@ -2,9 +2,9 @@
 # Forager RECORD -2311, the owner: "Keep NGA's code, test on iPhone (Recommended)"; Forager's MgrsGoldenVectorsTest writes and
 # checks the file). Fetched by tools/fetch-shared.sh, as forager.pin is, and refused unless the files on disk are the pinned
 # tree. :shared:fetchForagerMgrs refuses it unless commit is forager.pin's, and refuses the file named by file= unless its
-# SHA-256 is sha256= (computed here from Forager's blob 79e476340c33499a53320899d11eb81f0521db54 at that commit).
+# SHA-256 is sha256= (computed here from Forager's blob 79e476340c33499a53320899d11eb81f0521db54, the same at 959cb67b3 and c38f2f5e2).
 repository=https://github.com/slayer8366/Forager.git
-commit=959cb67b3dad26dfbab87428d96d4e7dceb09c22
+commit=c38f2f5e28902af7c1812a4b237148261b4b9aa4
 path=app/src/test/resources/fixtures/mgrs-golden
 tree=2f213903204f27a11036044c5343551ea88410d5
 file=mgrs-golden-vectors.tsv

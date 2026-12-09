@@ -161,6 +161,12 @@ val replayPin = layout.projectDirectory.file("forager-replay.pin")
 val fetchedReplay = fetchedParent.map { it.dir("way-back-replay") }
 val fetchForagerReplay = registerPinnedFixture("fetchForagerReplay", replayPin, fetchedReplay, "Forager's replayed-walk rows")
 
+// The Journal (RECORD -348; Forager RECORD -2315, -2317): Android's GPX golden files, Forager's
+// app/src/test/resources/fixtures/gpx-golden at forager.pin's commit, compared byte for byte with what the shared writer
+// writes here (GpxGoldenComparisonTest), on the JVM and the iOS simulator. Checked as the fixture databases are.
+val gpxPin = layout.projectDirectory.file("forager-gpx.pin")
+val fetchedGpx = fetchedParent.map { it.dir("gpx-golden") }
+val fetchForagerGpx = registerPinnedFixture("fetchForagerGpx", gpxPin, fetchedGpx, "Forager's GPX golden files")
 // MGRS on iOS (dispatch 2026-12-07-mgrs-ios; RECORD -342; Forager RECORD -2311): Android's MGRS strings for 5,737 synthetic
 // points, Forager's app/src/test/resources/fixtures/mgrs-golden at forager.pin's commit, compared byte for byte with the
 // strings computed here (MgrsGoldenVectorsComparisonTest). Checked as the fixture databases are.
@@ -180,6 +186,7 @@ val generateSchemaPaths by tasks.registering {
     val fixture = fetchedFixture.map { it.asFile.absolutePath }
     val replayName = provider { pinValue(replayPin.asFile, "file") }
     val replay = fetchedReplay.map { it.asFile.absolutePath }
+    val gpx = fetchedGpx.map { it.asFile.absolutePath }
     val mgrsName = provider { pinValue(mgrsPin.asFile, "file") }
     val mgrs = fetchedMgrs.map { it.asFile.absolutePath }
     outputs.dir(out)
@@ -188,6 +195,7 @@ val generateSchemaPaths by tasks.registering {
     inputs.property("fixtureName", fixtureName)
     inputs.property("replay", replay)
     inputs.property("replayName", replayName)
+    inputs.property("gpx", gpx)
     inputs.property("mgrs", mgrs)
     inputs.property("mgrsName", mgrsName)
     doLast {
@@ -201,6 +209,8 @@ val generateSchemaPaths by tasks.registering {
                 "const val FORAGER_FIXTURE_PATH = \"${fixture.get()}/${fixtureName.get()}\"\n\n" +
                 "/** Written by :shared:generateSchemaPaths: Android's replayed-walk rows, fetched at the pin by :shared:fetchForagerReplay. */\n" +
                 "const val FORAGER_REPLAY_PATH = \"${replay.get()}/${replayName.get()}\"\n\n" +
+                "/** Written by :shared:generateSchemaPaths: Android's GPX golden files' folder, fetched at the pin by :shared:fetchForagerGpx. */\n" +
+                "const val FORAGER_GPX_GOLDEN_DIR = \"${gpx.get()}\"\n\n" +
                 "/** Written by :shared:generateSchemaPaths: Android's MGRS golden vectors, fetched at the pin by :shared:fetchForagerMgrs. */\n" +
                 "const val FORAGER_MGRS_GOLDEN_PATH = \"${mgrs.get()}/${mgrsName.get()}\"\n",
         )
@@ -211,6 +221,7 @@ val generateSchemaPaths by tasks.registering {
 tasks.matching { it.name == "jvmTest" || it.name == "iosSimulatorArm64Test" }.configureEach {
     dependsOn(fetchForagerFixture)
     dependsOn(fetchForagerReplay)
+    dependsOn(fetchForagerGpx)
     dependsOn(fetchForagerMgrs)
 }
 
@@ -275,6 +286,9 @@ kotlin {
         }
         commonTest {
             kotlin.srcDir(files(generatedTestPaths).builtBy(generateSchemaPaths))
+            // Forager's own common tests, fetched with shared/ at the pin (from c38f2f5e2: RenameTrackUseCaseCommonTest), so
+            // the rules both phones apply run here on the JVM and the iOS simulator as Forager runs them.
+            kotlin.srcDir(files(fetchedShared.map { it.dir("src/commonTest/kotlin") }).builtBy(fetchForagerShared))
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.room.testing)
