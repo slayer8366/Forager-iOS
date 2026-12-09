@@ -400,8 +400,8 @@ Dismiss button shows pressed for about 4.5 s and then unpressed, the message sti
   **The escape gesture (two-finger scrub) is not added:** Compose turns it into an Escape key press, which reaches the
   app's back navigation (`ComposeSceneMediator.ios.kt`: `performEscape` sends Escape down and up; the key goes to
   `navigationEventInput`); the same input carries Compose's own iOS back gesture (`isBackGestureTrackingTouches`), so a
-  back handler for Settings could put a second edge gesture beside this page's. Left for a decision; a phone check
-  (VoiceOver on, two-finger scrub on Settings) would show what it does today.
+  back handler for Settings could put a second edge gesture beside this page's. The planner's call: left out, a phone-check
+  item (VoiceOver on, a two-finger scrub on Settings: what it does today).
 - **S4, the rows.** Role radio button, the three in one selectable group (`settings.night.group`), as Android's
   `SettingsRadioRow`. On iOS this does not make VoiceOver speak a position ("1 of 3"): Compose's iOS role mapping has no
   case for a radio button (the same file's traits: Button, DropdownList, Image, Switch, Tab), and no collection position
