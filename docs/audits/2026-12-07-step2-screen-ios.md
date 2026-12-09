@@ -228,3 +228,22 @@ The plant is unchanged: Back by's section as if not recording. Predicted, on a f
 - **What production rests on:** `SystemEveningClock` reads `NSCalendar.autoupdatingCurrentCalendar` at each call, the
   calendar `iosBackByAtFor` reads. Whether it follows a zone change made in Settings while Forager runs is a device check,
   not shown here.
+
+### 3.3 Full check 48192570161 on 06f3d1c, and the plant's run 48192574077
+
+- **The full check failed on app run 48192803485's app-ui**, in two of the frame's own tests, not step 2's (all eight
+  `Step2ScreenUITests` passed, the dark one in the dark pass; app-framework green):
+  - `MapFrameLayoutUITests.testAStickyMessageShowsAboveTheTabBarAndGoesOnDismiss`: "Dismiss did not dismiss". Its own
+    screenshot shows the message bar above the tab bar with its ✕; the log shows the tap landing at (366, 740), on the ✕,
+    after finding the button took about 5 s, and the bar still there 7 s later.
+  - `MapFramePositionUITests.testTheDotFollowsAnInjectedLocation`: "near-white on bare map", 7056 near-white pixels in the
+    28 pt square 120 pt left of centre, which is every pixel of it (84 by 84): the screen was white there when the
+    screenshot was taken, and the "dot drawn" check just before passed on the same white.
+  - **Not step 2's tests, and no sign it is the screen:** neither test opens the panel or records; the plant, the same
+    step-2 code but for Back by's section, ran both in its app-ui (48192574077) and both passed; app's own full check on
+    ba173ce passed them. Read as timing on that runner, not a fault I can point to. Nothing changed for them.
+- **The plant against 3.1's predictions, observed:** app-framework 194 tests, 1 failed,
+  `Step2PanelAccessibilityTest.backBysRowWrapsInsideThePanelAtTheLargestSize` ("could not find any node ... TestTag =
+  'step2.qs.backBy.1h'"), as predicted, and `FrameSheetSemanticsTest` and every class after it ran (S8's fix held);
+  app-ui red in exactly the five predicted tests ("no step2.qs.backBy.1h", "no step2.qs.backBy.pick"), the other three
+  green.
