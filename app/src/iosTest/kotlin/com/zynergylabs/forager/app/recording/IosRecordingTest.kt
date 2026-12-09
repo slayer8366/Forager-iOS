@@ -3,6 +3,8 @@ package com.zynergylabs.forager.app.recording
 import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.alert.RecordingNotificationCenter
 import com.zynergylabs.forager.app.data.ForagerRepositories
+import com.zynergylabs.forager.app.domain.PressureProvider
+import com.zynergylabs.forager.app.domain.PressureReading
 import com.zynergylabs.forager.app.domain.RecordingLog
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import com.zynergylabs.forager.app.location.CoreLocationEvent
@@ -22,7 +24,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,6 +47,20 @@ import platform.Foundation.NSTemporaryDirectory
  */
 @OptIn(ExperimentalForeignApi::class)
 class IosRecordingTest {
+
+    /**
+     * The real [IosBarometer]'s readings, started [BAROMETER_DELAY_MILLIS] late (RECORD -352; report
+     * `docs/audits/2026-12-07-flaky-tests-ios.md`, section 2). The holder launches the barometer's job and the fixes' job on
+     * `Dispatchers.Default`, where launch order is not run order; in runs 47648117459, 47661022118 and 47757326214 the fixes
+     * won and the stop came before the barometer's line. Starting it late makes that order happen in every run, so no test
+     * here depends on which job runs first.
+     */
+    private object LateBarometer : PressureProvider {
+        override val readings: Flow<PressureReading?> = flow {
+            delay(BAROMETER_DELAY_MILLIS)
+            emitAll(IosBarometer.readings)
+        }
+    }
 
     private class Rig(name: String) {
         val path = freshFolder(name) + "/forager.db"
@@ -64,7 +83,7 @@ class IosRecordingTest {
             holder = IosRecording(
                 repositories = repositories,
                 locationTracker = IosLocationTracker(events.receiveAsFlow()),
-                pressureProvider = IosBarometer,
+                pressureProvider = LateBarometer,
                 elapsedRealtime = {
                     fixesTaken.update { it + 1 }
                     systemUptimeClock.nowNanos()
@@ -104,6 +123,9 @@ class IosRecordingTest {
             val track = rig.holder.start(TrackRecordingMode.HIGH_ACCURACY, name = "Walk").getOrThrow()
             assertEquals(track.id, rig.holder.recordingTrackId.value)
             assertTrue(rig.holder.start(TrackRecordingMode.HIGH_ACCURACY).isFailure, "a second start while recording is refused")
+            // The barometer's line before anything else (RECORD -352): its job runs beside the fixes', so a stop could come
+            // before it logs. What the line says, and that it comes once, is asserted after the stop as before.
+            waitFor("the barometer's line") { rig.infos.value.isNotEmpty() }
             (1..25).forEach { rig.send(it) }
             // Every fix taken in by the session (S4a), and the twentieth's batch stored; the five after it wait.
             waitFor("all 25 fixes taken in and the batch of twenty stored") { rig.fixesTaken.value == 25 && rig.read(track.id).points.size >= 20 }
@@ -201,6 +223,9 @@ class IosRecordingTest {
 
     private companion object {
         const val T0 = 1_790_000_000_000L
+
+        /** Longer than the slowest failing run took for the whole test (1.5 s, job 146118345415). */
+        const val BAROMETER_DELAY_MILLIS = 3_000L
 
         /** Fix [i]: 10 s and 0.001 degree (about 111 m) after fix i - 1, 4 m accuracy, on a whole second: every mode keeps it. */
         fun reading(i: Int) = CoreLocationReading(

@@ -168,7 +168,8 @@ jobs:
           echo "ids=$ids" >> "$GITHUB_ENV"
           exit "$fail"
       - name: The verdict - every run on this commit, concluded success, every job success (RECORD -349, the review's S1)
-        run: python3 -I tools/full-verdict.py ${skipok:+--skip-ok "$skipok"} "$REPO" "$SHA" $ids
+        # The review of ci-trim-3, S4: a readable FAIL naming what is still pending, before the job's 360-minute timeout.
+        run: python3 -I tools/full-verdict.py --deadline-minutes 340 ${skipok:+--skip-ok "$skipok"} "$REPO" "$SHA" $ids
       # RECORD -358 (2): app may have moved by docs/ only; anything else that the head lacks fails.
       - name: The head still carries app's head, or app moved by docs only (a branch dispatch; RECORD -349, -358)
         if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/app'
