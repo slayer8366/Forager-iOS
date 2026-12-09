@@ -413,7 +413,9 @@ Dismiss button shows pressed for about 4.5 s and then unpressed, the message sti
   `SettingsPageReviewTest` covers S3, S4 and S5 (a Reduce Motion release home within two frames). **Correction (full
   48350446823, app run 48350512682):** its first S5 case, a drag past half the width then a cancel, could not work here:
   Compose's skiko test input drops a touch cancel ("desktop don't have cancel events as Android does",
-  `InputDispatcher.skiko.kt`, read on Compose Multiplatform's main branch), so the touch stayed down and the test waited
+  `compose/ui/ui-test/src/skikoMain/kotlin/androidx/compose/ui/test/InputDispatcher.skiko.kt:123-125`, an empty
+  `enqueueCancel()`; read on Compose Multiplatform's `jb-main` branch on 2026-12-09, not at the 1.12.2 tag this app pins,
+  which was not found), so the touch stayed down and the test waited
   out. It is replaced by a test of the decision (`backSwipeEndGoesBack`: cancelled never goes back; a lift by the usual
   rule). That iOS hands a system cancel to the page as an already-consumed lift is not shown on the simulator: a phone
   check (a swipe from the edge interrupted by pulling down Notification Centre, or by an incoming call, springs back).

@@ -125,9 +125,9 @@ final class NightModeUITests: XCTestCase {
         XCTAssertTrue(element(app, "frame.page.journal").waitForExistence(timeout: 5), "no Journal page")
         _ = waitUntil(1) { false }
         keepScreenshot("night-journal-dark-in-light")
-        let journal = (ShotPixels(XCUIScreen.main.screenshot())?.pixels(in: element(app, "frame.page.journal").frame) ?? [])
-            .map { (0.2126 * Double($0.0) + 0.7152 * Double($0.1) + 0.0722 * Double($0.2)) / 255 }.sorted()
-        let journalMedian = journal.isEmpty ? -1 : journal[journal.count / 2]
+        let journalFrame: CGRect = element(app, "frame.page.journal").frame
+        let journalPixels: [(Int, Int, Int)] = ShotPixels(XCUIScreen.main.screenshot())?.pixels(in: journalFrame) ?? []
+        let journalMedian: Double = Self.medianLuminance(journalPixels)
         print("NIGHT-JOURNAL median luminance \(journalMedian)")
         XCTAssertTrue(journalMedian >= 0 && journalMedian < 0.3, "the Journal page is not dark: median luminance \(journalMedian)")
         tapCentre(app, "frame.tab.maps")
@@ -203,22 +203,36 @@ final class NightModeUITests: XCTestCase {
     /// Step 2's panel as drawn under the chosen look: the median luminance of the open panel, and the darkest and lightest
     /// luminance of its switches' host fill (a pixel 1 pt inside each corner of each switch's frame, outside the switch's
     /// rounded shape), from one screenshot.
+    /// The relative luminance of one pixel (sRGB weights on the 8-bit channels), 0 to 1.
+    static func luminance(_ p: (Int, Int, Int)) -> Double {
+        let r: Double = 0.2126 * Double(p.0)
+        let g: Double = 0.7152 * Double(p.1)
+        let b: Double = 0.0722 * Double(p.2)
+        return (r + g + b) / 255.0
+    }
+
+    /// The median luminance of [pixels]; -1 when there are none.
+    static func medianLuminance(_ pixels: [(Int, Int, Int)]) -> Double {
+        let values: [Double] = pixels.map { (p: (Int, Int, Int)) -> Double in luminance(p) }.sorted()
+        return values.isEmpty ? -1 : values[values.count / 2]
+    }
+
     private func panelLook(_ app: XCUIApplication) -> (panel: Double, hostMin: Double, hostMax: Double) {
         tapCentre(app, "frame.strip.quickSettings")
         XCTAssertTrue(element(app, "frame.quickSettings.panel").waitForExistence(timeout: 5), "no panel")
         _ = waitUntil(1) { false } // the panel's own fade in, and the theme's
         guard let shot = ShotPixels(XCUIScreen.main.screenshot()) else { return (-1, -1, -1) }
-        func lum(_ p: (Int, Int, Int)) -> Double { (0.2126 * Double(p.0) + 0.7152 * Double(p.1) + 0.0722 * Double(p.2)) / 255 }
-        let panel = shot.pixels(in: element(app, "frame.quickSettings.panel").frame).map(lum).sorted()
+        let panelFrame: CGRect = element(app, "frame.quickSettings.panel").frame
+        let median: Double = Self.medianLuminance(shot.pixels(in: panelFrame))
         var host: [Double] = []
         for label in ["Sundown alerts", "Off-track reminder"] {
             let f = app.switches[label].frame
             for c in [CGPoint(x: f.minX + 1, y: f.minY + 1), CGPoint(x: f.maxX - 2, y: f.minY + 1),
                       CGPoint(x: f.minX + 1, y: f.maxY - 2), CGPoint(x: f.maxX - 2, y: f.maxY - 2)] {
-                host += shot.pixels(in: CGRect(x: c.x, y: c.y, width: 1, height: 1)).map(lum)
+                let corner: [(Int, Int, Int)] = shot.pixels(in: CGRect(x: c.x, y: c.y, width: 1, height: 1))
+                host += corner.map { (p: (Int, Int, Int)) -> Double in Self.luminance(p) }
             }
         }
-        let median = panel.isEmpty ? -1 : panel[panel.count / 2]
         print("NIGHT-PANEL panel median \(median), switch host fill \(host)")
         return (median, host.min() ?? -1, host.max() ?? -1)
     }
