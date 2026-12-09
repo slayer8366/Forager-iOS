@@ -55,7 +55,7 @@ final class MapFrameSeamsUITests: XCTestCase {
         let app = launchFrame([FrameLaunch.testSlots])
         let line = element(app, "frame.test.evening")
         XCTAssertTrue(line.waitForExistence(timeout: 10), "no evening line")
-        XCTAssertGreaterThanOrEqual(line.frame.minY, element(app, "frame.strip.position").frame.maxY - 0.5, "the evening line is not under the position")
+        XCTAssertGreaterThanOrEqual(line.frame.minY, element(app, "frame.strip.readout").frame.maxY - 0.5, "the evening line is not under the readout line")
         assertInside(line.frame, element(app, "frame.strip.content").frame, "the evening line")
     }
 

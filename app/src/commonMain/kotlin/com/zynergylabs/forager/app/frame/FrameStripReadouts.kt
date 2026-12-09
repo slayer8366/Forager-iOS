@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -112,14 +111,16 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
     val valueStyle = valueStyle(colors)
     val shown = state.position.value
     if (shown == null) {
-        BasicText(
-            STRIP_NO_FIX_TEXT,
-            modifier.fillMaxWidth().testTag("frame.strip.noFix"),
-            style = labelStyle.copy(textAlign = TextAlign.Center),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Box(modifier.testTag("frame.strip.readout")) {
+            BasicText(
+                STRIP_NO_FIX_TEXT,
+                Modifier.fillMaxWidth().testTag("frame.strip.noFix"),
+                style = labelStyle.copy(textAlign = TextAlign.Center),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         return
     }
     val measurer = rememberTextMeasurer()
@@ -128,7 +129,7 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
     val dim = shown.look == FramePositionLook.STALE || shown.look == FramePositionLook.LAST_KNOWN
     val altitude = state.altitudeMeters?.let { altitudeText(it) } ?: STRIP_ALTITUDE_UNAVAILABLE_TEXT
     val altitudeLabel = if (state.altitudeMeters != null) STRIP_ALTITUDE_LABEL else null
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier.testTag("frame.strip.readout"), contentAlignment = Alignment.Center) {
         fun w(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
         val iconPx = with(density) { READOUT_LINE.toPx() }.toInt()
         val gapPx = with(density) { SEPARATOR_GAP.roundToPx() }
@@ -190,19 +191,23 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
     }
 }
 
-/** The strip's north arrow in its fixed slot (Android's, `AvailabilityMapControlsUi.kt:207`): no compass here, so pointing up, as Android's with no heading. Decorative. */
+/**
+ * The strip's arrow slot (Android's north arrow, `AvailabilityMapControlsUi.kt:207`, 18 dp). Android points it up with no
+ * heading; the iPhone has no compass at all yet, so an arrow would always point up and read as north. That cannot honestly
+ * exist here (the planner, 2026-12-09): the slot shows the crossed-out compass in both orientations until a heading source
+ * exists; the compass piece replaces it. Decorative: the heading readout says "Compass unavailable".
+ */
 @Composable
 internal fun StripNeedle(color: Color) {
-    Canvas(Modifier.size(STRIP_NEEDLE_SIZE).testTag("frame.strip.needle")) {
-        val path = Path().apply {
-            moveTo(size.width / 2, size.height * 0.08f)
-            lineTo(size.width * 0.85f, size.height * 0.9f)
-            lineTo(size.width / 2, size.height * 0.72f)
-            lineTo(size.width * 0.15f, size.height * 0.9f)
-            close()
-        }
-        drawPath(path, color)
-    }
+    Canvas(Modifier.size(STRIP_NEEDLE_SIZE).testTag("frame.strip.needle")) { drawCompassUnavailable(color) }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCompassUnavailable(color: Color) {
+    val c = Offset(size.width / 2, size.height / 2)
+    val r = size.minDimension / 2 - 1.5.dp.toPx()
+    drawCircle(color, r, c, style = Stroke(1.6.dp.toPx()))
+    drawLine(color, Offset(c.x, c.y - r * 0.6f), Offset(c.x, c.y + r * 0.6f), 1.6.dp.toPx(), StrokeCap.Round)
+    drawLine(color, Offset(size.width * 0.1f, size.height * 0.1f), Offset(size.width * 0.9f, size.height * 0.9f), 1.8.dp.toPx(), StrokeCap.Round)
 }
 
 /**
@@ -238,11 +243,5 @@ internal fun rememberCornerStripNeed(state: MapScreenState, colors: FrameColors,
 /** Android's crossed-out compass (`Icons.Filled.ExploreOff`, RECORD -735 there), drawn: a compass with a slash through it. */
 @Composable
 internal fun CompassUnavailableIcon(color: Color) {
-    Canvas(Modifier.size(20.dp).semantics { contentDescription = STRIP_NO_COMPASS_TEXT }.testTag("frame.strip.heading")) {
-        val c = Offset(size.width / 2, size.height / 2)
-        val r = size.minDimension / 2 - 1.5.dp.toPx()
-        drawCircle(color, r, c, style = Stroke(1.6.dp.toPx()))
-        drawLine(color, Offset(c.x, c.y - r * 0.6f), Offset(c.x, c.y + r * 0.6f), 1.6.dp.toPx(), StrokeCap.Round)
-        drawLine(color, Offset(size.width * 0.1f, size.height * 0.1f), Offset(size.width * 0.9f, size.height * 0.9f), 1.8.dp.toPx(), StrokeCap.Round)
-    }
+    Canvas(Modifier.size(20.dp).semantics { contentDescription = STRIP_NO_COMPASS_TEXT }.testTag("frame.strip.heading")) { drawCompassUnavailable(color) }
 }
