@@ -93,9 +93,9 @@ fun squeezeStripWindows(availablePx: Int, windowsPx: List<Int>, valuesPx: List<I
  * padding, the arrow, the button and the readouts each after a separator; the coordinates alone as the least. With no fix,
  * the no-fix statement alone (:143).
  */
-fun cornerStripNeedPx(chromePx: Int, noFixPx: Int, coordinatesWindowPx: Int, separatorPx: Int, headingPx: Int, altitudeWindowPx: Int, hasFix: Boolean): Pair<Int, Int> =
+fun cornerStripNeedPx(chromePx: Int, noFixPx: Int, coordinatesWindowPx: Int, separatorPx: Int, headingPx: Int, altitudeWindowPx: Int, hasFix: Boolean, withHeading: Boolean = true): Pair<Int, Int> =
     if (!hasFix) (chromePx + noFixPx).let { it to it }
-    else (chromePx + coordinatesWindowPx + 2 * separatorPx + headingPx + altitudeWindowPx) to (chromePx + coordinatesWindowPx)
+    else (chromePx + coordinatesWindowPx + (if (withHeading) 2 else 1) * separatorPx + (if (withHeading) headingPx else 0) + altitudeWindowPx) to (chromePx + coordinatesWindowPx)
 
 /**
  * The strip's one readout line, in both orientations (the owner, 2026-12-08: "All three, as Android", "One line in portrait
@@ -144,13 +144,14 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
         val labelPx = altitudeLabel?.let { w(it, labelStyle) + labelGapPx } ?: 0
         val available = constraints.maxWidth
         // Android measures the dots' gaps at their squeezed least (H7) and the coordinates first, whole.
-        val fit = readoutsFitBeside(
-            availablePx = available,
-            coordinatesPx = coordinatesPx,
-            labelsPx = listOf(0, labelPx),
-            valuesPx = listOf(headingPx, altitudePx),
-            separatorPx = dotPx + 2 * minGapPx,
-        )
+        // The planner's call (2026-12-09, technical): with no heading source the landscape line has no heading readout (the
+        // crossed-out compass is in the arrow slot); the rule then sees the altitude alone, nothing reserved for a heading.
+        val fit = if (headingInLine(landscape)) {
+            readoutsFitBeside(available, coordinatesPx, listOf(0, labelPx), listOf(headingPx, altitudePx), dotPx + 2 * minGapPx)
+        } else {
+            readoutsFitBeside(available, coordinatesPx, listOf(labelPx), listOf(altitudePx), dotPx + 2 * minGapPx)
+                .let { ReadoutsFit(it.labels, listOf(false) + it.shown) }
+        }
         val windows = buildList {
             if (fit.shown[0]) add(headingPx to headingPx)
             if (fit.shown[1]) (if (fit.labels) labelPx else 0).let { add(altitudeWindowPx + it to altitudePx + it) }
@@ -198,9 +199,21 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
  * exists; the compass piece replaces it. Decorative: the heading readout says "Compass unavailable".
  */
 @Composable
-internal fun StripNeedle(color: Color) {
-    Canvas(Modifier.size(STRIP_NEEDLE_SIZE).testTag("frame.strip.needle")) { drawCompassUnavailable(color) }
+internal fun StripNeedle(color: Color, describes: Boolean) {
+    Canvas(
+        Modifier
+            .size(STRIP_NEEDLE_SIZE)
+            .then(if (describes) Modifier.semantics { contentDescription = STRIP_NO_COMPASS_TEXT } else Modifier)
+            .testTag("frame.strip.needle"),
+    ) { drawCompassUnavailable(color) }
 }
+
+/**
+ * Whether the line carries a heading readout. With no heading source (the iPhone today): in portrait Android's words,
+ * "Compass unavailable"; in landscape none, the crossed-out compass in the arrow slot saying it once (the planner's call,
+ * 2026-12-09, technical: not twice in landscape). The compass piece changes this.
+ */
+internal fun headingInLine(landscape: Boolean): Boolean = !landscape
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCompassUnavailable(color: Color) {
     val c = Offset(size.width / 2, size.height / 2)
@@ -235,6 +248,7 @@ internal fun rememberCornerStripNeed(state: MapScreenState, colors: FrameColors,
                 headingPx = READOUT_LINE.roundToPx(),
                 altitudeWindowPx = maxOf(w(altitude, valueStyle), w(WIDEST_ALTITUDE, valueStyle)),
                 hasFix = hasFix,
+                withHeading = headingInLine(landscape = true),
             )
         }
     }

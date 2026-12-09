@@ -90,3 +90,16 @@ the click; the UI test's `dismissTaps` tells, on the next miss, whether the hand
 both-landscapes L, landscape safe-area and message tests, and also `testALandscapeDragIsKeptAcrossARelaunchAndApartFromPortrait`
 and `testATurnKeepsThePanelTheSheetAndTheMinimisedCluster` (the L's handle lies under a left rail); predicted green the rest.
 P2 (9ee8aee), P3 (2d63a3c) unchanged; P4 (51ffac5) as the follow report's section 7.
+
+## The planner's calls, 2026-12-09 (technical calls, not owner rulings)
+
+1. **No crossed-out compass twice in landscape:** while there is no heading source the arrow slot shows the crossed-out
+   compass and, in landscape, the heading readout is absent from the line: the fit rule sees the altitude alone (nothing
+   reserved, nothing dropped for a heading), the corner strip's need counts no heading, and VoiceOver reads "Compass
+   unavailable" once, from the slot. Portrait keeps Android's words in the line, the slot there decorative. Built test-first
+   (f960542, then the code). No plant prediction changes: P2 drives the pure rule, P1 and P3 do not touch the line, P4 the
+   follow.
+2. **Altitude:** the small version first (Android's no-barometer path: each fix's sea-level height, `CLLocation.altitude` from
+   the same location under the same vertical-accuracy rule, "Alt" in whole feet, "Alt unavailable" exactly where Android
+   shows it); the barometer steadying later. Not on this branch: its own branch `app-strip-altitude` after this one merges,
+   with its own pre-build confirmation, tests and plant. Nothing built for it.

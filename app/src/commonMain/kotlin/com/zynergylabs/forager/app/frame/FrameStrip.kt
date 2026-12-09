@@ -95,7 +95,8 @@ internal fun BoxScope.FrameStrip(
 private fun StripLineAndButton(state: MapScreenState, slots: MapFrameSlots, colors: FrameColors, landscape: Boolean) {
     val sections = slots.quickSettingsSections
     Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-        StripNeedle(colors.onChrome)
+        // In landscape the slot says "Compass unavailable" for the line, which then has no heading readout.
+        StripNeedle(colors.onChrome, describes = !headingInLine(landscape))
         StripReadoutLine(
             state, colors, landscape,
             Modifier.weight(1f).then(if (sections.isNotEmpty()) Modifier.offset(x = STRIP_READOUT_SHIFT_TO_MENU) else Modifier),
