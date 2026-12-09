@@ -5,6 +5,7 @@ import com.zynergylabs.forager.app.alert.OFF_TRACK_NOTIFICATION_IDENTIFIER
 import com.zynergylabs.forager.app.alert.RECORDING_ALERTS_DELIVERED
 import com.zynergylabs.forager.app.alert.RECORDING_ALERTS_PENDING
 import com.zynergylabs.forager.app.alert.RecordingNotificationCenter
+import com.zynergylabs.forager.app.alert.SUNDOWN_NOTIFICATION_IDENTIFIER
 import com.zynergylabs.forager.app.data.ForagerRepositories
 import com.zynergylabs.forager.app.domain.CurrentTimeProvider
 import com.zynergylabs.forager.app.domain.PressureProvider
@@ -103,6 +104,61 @@ class IosRecordingAlertTest {
         }
     }
 
+    /**
+     * The reviewer's follow-up (RECORD -365): with the watches' clock inside the sundown heads-up's window at 0, 0, the walk
+     * and the stray of the test above post exactly one off-track request and exactly one sundown request, under their own
+     * identifiers. Both alerts are due; neither is posted twice, and neither stands in for the other. The second sundown
+     * tick (15 s after the start, IosRecording.kt's SUNDOWN_TICK_MILLIS) is waited past, so a repeat from it would show.
+     */
+    @Test
+    fun insideTheSundownWindowAStrayPostsOneOffTrackAndOneSundownRequest() = runTest {
+        val folder = freshFolder("together")
+        val repositories = ForagerRepositories.open("$folder/forager.db")
+        val events = Channel<CoreLocationEvent>(Channel.UNLIMITED)
+        val center = RecordingNotificationCenter()
+        val alerts = IosAlerts(center, clock = CurrentTimeProvider { IN_SUNDOWN_WINDOW })
+        val holder = IosRecording(
+            repositories = repositories,
+            locationTracker = IosLocationTracker(events.receiveAsFlow()),
+            pressureProvider = object : PressureProvider { override val readings: Flow<PressureReading?> = flowOf(null) },
+            elapsedRealtime = { (NSProcessInfo.processInfo.systemUptime * 1_000_000_000.0).toLong() },
+            currentTime = { IN_SUNDOWN_WINDOW },
+            idGenerator = { "together-track" },
+            log = object : RecordingLog {
+                override fun info(message: String) = Unit
+                override fun warn(message: String, error: Throwable?) = println("ALERT together warn: $message $error")
+            },
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            watches = alerts.watches,
+        )
+        val started = NSProcessInfo.processInfo.systemUptime
+        try {
+            val track = holder.start(TrackRecordingMode.HIGH_ACCURACY).getOrThrow()
+            alerts.returnWatch.setStartPoint(track.id, TrackPoint(0.0, 0.0, 100.0, 4f, IN_SUNDOWN_WINDOW))
+            for (i in 0..OUT + 1) events.trySend(CoreLocationEvent.Fix(reading(i, lat = i * 0.001, lng = 0.0)))
+            waitFor("the watch has measured the last point of the walk out") {
+                (alerts.returnWatch.state.value.returnToStart?.distanceMeters ?: 0.0) > (OUT + 0.5) * 111.0
+            }
+            assertEquals(true, alerts.returnWatch.startReturn(track.id), "Return accepted")
+            for (i in 2..4) events.trySend(CoreLocationEvent.Fix(reading(OUT + i, lat = (OUT + 1) * 0.001, lng = 0.001)))
+            waitFor("an off-track request") { center.added.any { it.identifier == OFF_TRACK_NOTIFICATION_IDENTIFIER } }
+            waitFor("a sundown request") { center.added.any { it.identifier == SUNDOWN_NOTIFICATION_IDENTIFIER } }
+            // Past the second sundown tick, and three more fixes off the path, so a second post of either would be here.
+            for (i in 5..7) events.trySend(CoreLocationEvent.Fix(reading(OUT + i, lat = (OUT + 1) * 0.001, lng = 0.001)))
+            waitFor("16 s since the start") { NSProcessInfo.processInfo.systemUptime - started > 16.0 }
+            val ids = center.added.map { it.identifier }
+            println("ALERT together: requests=$ids, titles=${center.added.map { it.content.title }}")
+            assertEquals(1, ids.count { it == OFF_TRACK_NOTIFICATION_IDENTIFIER }, "exactly one off-track request: $ids")
+            assertEquals(1, ids.count { it == SUNDOWN_NOTIFICATION_IDENTIFIER }, "exactly one sundown request: $ids")
+            assertEquals(2, ids.size, "nothing else posted: $ids")
+            holder.stop().getOrThrow()
+            assertEquals(listOf(RECORDING_ALERTS_DELIVERED), center.removedDelivered, "the stop takes both down")
+        } finally {
+            holder.close()
+            repositories.close()
+        }
+    }
+
     private suspend fun waitFor(what: String, condition: suspend () -> Boolean) = withContext(Dispatchers.Default) {
         withTimeout(20_000L) {
             while (!condition()) delay(20L)
@@ -113,6 +169,9 @@ class IosRecordingAlertTest {
     private companion object {
         const val OUT = 10
         const val T0 = 1_790_000_000_000L
+
+        /** 16:40 UTC on T0's day: sunset at 0, 0 about 17:56, the heads-up due from about 16:26 (60 + 30 minutes before). */
+        const val IN_SUNDOWN_WINDOW = 1_790_008_800_000L
 
         fun reading(i: Int, lat: Double, lng: Double) = CoreLocationReading(
             lat = lat,

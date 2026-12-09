@@ -18,6 +18,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,7 +63,7 @@ class IosRecordingTest {
         }
     }
 
-    private class Rig(name: String) {
+    private class Rig(name: String, private val barometer: PressureProvider = LateBarometer) {
         val path = freshFolder(name) + "/forager.db"
         val events = Channel<CoreLocationEvent>(Channel.UNLIMITED)
         val infos = MutableStateFlow<List<String>>(emptyList())
@@ -83,7 +84,7 @@ class IosRecordingTest {
             holder = IosRecording(
                 repositories = repositories,
                 locationTracker = IosLocationTracker(events.receiveAsFlow()),
-                pressureProvider = LateBarometer,
+                pressureProvider = barometer,
                 elapsedRealtime = {
                     fixesTaken.update { it + 1 }
                     systemUptimeClock.nowNanos()
@@ -143,6 +144,52 @@ class IosRecordingTest {
                 listOf("No barometer readings on iOS (no altimeter, no motion permission or a Core Motion error; IosPressureProvider's line says which); track '${track.id}' reads its heights from smoothed GPS."),
                 rig.infos.value,
                 "the barometer line, worded for iOS, once (RECORD -311)",
+            )
+            assertEquals(emptyList(), rig.warnings.value)
+        } finally {
+            rig.close()
+        }
+    }
+
+    /**
+     * The reviewer's follow-up (RECORD -365): the fixes come before the barometer's first reading. What the product
+     * guarantees in that order, read from the code: a point kept before the first reading carries no pressure (the session
+     * pairs each fix with `latestPressure`, `null` until the barometer's collector sets it: RecordingSession.kt:98 and :85
+     * at the pin); the line is written once, when the collector receives the provider's `null` (:84), whenever that comes
+     * while the recording runs. It is not guaranteed if the recording stops first: the barometer's collector is a child of
+     * the recording's job (IosRecording.kt:129-130) and the stop cancels that job (IosRecording.kt:163), so a stop before the
+     * collector has its first value loses the line. That loss is stated here, not asserted; this test holds the order
+     * "fixes first, then the barometer, then the stop".
+     */
+    @Test
+    fun fixesBeforeTheBarometersFirstReadingCarryNoPressureAndTheLineFollowsOnce() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val gated = object : PressureProvider {
+            override val readings: Flow<PressureReading?> = flow {
+                release.await()
+                emitAll(IosBarometer.readings)
+            }
+        }
+        val rig = Rig("fixes-first", gated).apply { open() }
+        try {
+            val track = rig.holder.start(TrackRecordingMode.HIGH_ACCURACY).getOrThrow()
+            (1..25).forEach { rig.send(it) }
+            waitFor("all 25 fixes taken in and the batch of twenty stored, the barometer held back") {
+                rig.fixesTaken.value == 25 && rig.read(track.id).points.size >= 20
+            }
+            assertEquals(emptyList(), rig.infos.value, "no barometer line before the barometer's first reading")
+            assertTrue(rig.read(track.id).points.all { it.pressureHpa == null }, "the points before the first reading carry no pressure")
+            release.complete(Unit)
+            waitFor("the barometer's line after the fixes") { rig.infos.value.isNotEmpty() }
+            rig.holder.stop().getOrThrow()
+            val read = rig.read(track.id)
+            println("RECORDING ${platform()} fixes first: stored=${read.points.size}, with pressure=${read.points.count { it.pressureHpa != null }}, infos=${rig.infos.value}")
+            assertEquals(25, read.points.size, "every fix kept")
+            assertTrue(read.points.all { it.pressureHpa == null }, "no point carries a pressure")
+            assertEquals(
+                listOf("No barometer readings on iOS (no altimeter, no motion permission or a Core Motion error; IosPressureProvider's line says which); track '${track.id}' reads its heights from smoothed GPS."),
+                rig.infos.value,
+                "the barometer line, once, after the fixes",
             )
             assertEquals(emptyList(), rig.warnings.value)
         } finally {
