@@ -48,8 +48,18 @@ fun sharedTrackDelete(holder: ForagerDatabaseHolder) = TrackDelete { id ->
     )(id)
 }
 
-/** Rename through Forager's shared rule (`RenameTrackUseCase`, c38f2f5e2): the typed text trimmed, a blank one saved as no name. */
-fun sharedTrackRename(holder: ForagerDatabaseHolder) = TrackRename { id, typed -> RenameTrackUseCase(holder.repositories().tracks)(id, typed) }
+/**
+ * Rename through Forager's shared rule (`RenameTrackUseCase`, c38f2f5e2): the typed text trimmed, a blank one saved as no
+ * name; [TrackGone] when the track no longer exists (the follow-up's S2).
+ */
+fun sharedTrackRename(holder: ForagerDatabaseHolder) = TrackRename { id, typed ->
+    val tracks = holder.repositories().tracks
+    // Forager's rename is a one-column UPDATE that reports no row count (TrackDao.updateName; RoomTrackRepository.rename at
+    // c38f2f5e2), so a rename of a deleted track succeeds having written nothing; the track is read back to tell (S2).
+    RenameTrackUseCase(tracks)(id, typed).mapCatching {
+        if (tracks.getById(id).getOrThrow() == null) throw TrackGone(id)
+    }
+}
 
 /**
  * The GPX file through Forager's shared writer (RECORD -348: "Shared writer + own printer", "No heights for now"; Forager

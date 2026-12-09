@@ -94,13 +94,28 @@ class JournalState(
     fun canRename(): Boolean = actions.rename != null && prompt != null
     fun canShare(): Boolean = actions.gpx != null
 
+    /** The generation of the latest read asked for; a dropped read reads again only when it was that latest one. */
+    private var latestRead = 0
+
+    /**
+     * Reads the list. A read that a later write overtook is dropped and, when no newer read was asked for, followed by exactly
+     * one fresh read (the follow-up's S1), so the list catches up: last read wins, and no read repeats itself without a write
+     * in between.
+     */
     fun load(): Job {
         val asked = ++generation
+        latestRead = asked
         return scope.launch {
             source.tracks()
                 .onSuccess { all ->
-                    if (asked == generation) tracks = all.sortedByDescending { it.startedAtEpochMillis }
-                    else log("A read older than a later read or write was dropped")
+                    if (asked == generation) {
+                        tracks = all.sortedByDescending { it.startedAtEpochMillis }
+                    } else if (asked == latestRead) {
+                        log("A read overtaken by a write was dropped; reading again")
+                        load()
+                    } else {
+                        log("A read older than a later read was dropped")
+                    }
                 }
                 .onFailure { log("Couldn't load tracks: $it") }
         }
@@ -142,6 +157,8 @@ class JournalState(
                 .onSuccess {
                     generation++
                     tracks = tracks?.filter { it.id != trackId }
+                    // The follow-up's S1: the list read again after a written delete, so anything else changed meanwhile shows.
+                    load()
                 }
                 .onFailure { error ->
                     log("Couldn't delete track '$trackId': $error")
@@ -152,30 +169,45 @@ class JournalState(
         return job
     }
 
+    /** Bumped by every rename asked for: only the latest one's prompt may come back after a failure. */
+    private var renameSession = 0
+
     fun rename(trackId: String) {
         val writer = actions.rename ?: return
         val ask = prompt ?: return
         val track = track(trackId) ?: return
         val placeholder = texts.dateTime(track.startedAtEpochMillis)
+        val session = ++renameSession
         // The owner, 2026-12-08: "Keep the prompt open, error inside (Recommended)". Apple's alert closes on Save, so a failed
-        // write asks again at once, the typed text kept and "Couldn't rename track." as the alert's message.
+        // write asks again at once, the typed text kept and "Couldn't rename track." as the alert's message, unless (the
+        // follow-up's S2) the track is gone (deleted under the prompt: nothing to rename, its row already gone, the list read
+        // again), it has left the list, or another track's rename was asked for since (its prompt is the one open).
         fun attempt(typed: String) {
             scope.launch {
                 writer.rename(trackId, typed)
                     .onSuccess { load() }
                     .onFailure { error ->
                         log("Couldn't rename track '$trackId': $error")
-                        ask.ask(typed, placeholder, RENAME_FAILED, ::attempt)
+                        when {
+                            error is TrackGone -> load()
+                            track(trackId) == null || trackId in hidden -> log("Not asked again: the track has left the list")
+                            session != renameSession -> log("Not asked again: another rename's prompt is open")
+                            else -> ask.ask(typed, placeholder, RENAME_FAILED, ::attempt)
+                        }
                     }
             }
         }
         ask.ask(track.name.orEmpty(), placeholder, null, ::attempt)
     }
 
+    /** True from Share until the share sheet answers (or the file fails): a second Share meanwhile starts nothing. */
+    private var shareOpen = false
+
     fun share(trackId: String) {
         val writer = actions.gpx ?: return
         val track = track(trackId) ?: return
-        if (sharing != null) return
+        if (sharing != null || shareOpen) return
+        shareOpen = true
         sharing = trackId
         scope.launch {
             val file = try {
@@ -189,6 +221,7 @@ class JournalState(
             }
             when (file) {
                 is GpxFile.NotWritten -> {
+                    shareOpen = false
                     log("Couldn't write the GPX file for track '$trackId': ${file.error}")
                     messages.post(FrameMessage(GPX_NOT_WRITTEN, withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
                 }
@@ -197,6 +230,7 @@ class JournalState(
                         messages.post(FrameMessage(PARTIAL_GPX_MESSAGE, withDismiss = true, duration = FrameMessageDuration.LONG))
                     }
                     share.shareFile(file.path) { result ->
+                        shareOpen = false
                         remover.remove(file.path)
                         if (result == FrameShareResult.FAILED) {
                             log("The share sheet could not open for '${file.path}'.")
