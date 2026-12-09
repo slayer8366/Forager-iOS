@@ -122,3 +122,20 @@ current, and only the ✕ test had one (the ✕ is the bar's own). Of the rest, 
 element is the ✕, the Journal tab and Locate themselves (the probe's 1 pt box sits at the window's top left; the cluster, its
 handles and the strip lie elsewhere). So no larger-than-drawn handler explains them; the touch log (3d74da3) is still the
 evidence to wait for.
+
+## The quick-settings panel and the cluster (2026-12-09): a question, not built
+
+**Read:** the panel and its outside closer are already composed after the frame's chrome (`MapFrame`, `QuickSettingsPanel`
+after the box holding the strip, the cluster, the message bar, the tab bar and the rail), so they are above the cluster, the
+L, the rail and the card; only sheets are above them. In step 2's screenshot (app 48382835924, `0A97E3B2…png`) the
+fullscreen icon inside the panel's corner is pale: the cluster seen through the panel's 0.8 fill, not drawn over it (the
+strip's coordinates show through the panel's top band the same way). Android's menu is the same 0.8 fill
+(`MapQuickSettings.kt:233` to `:236`, "At the map chrome's 80%"), so on Android a cluster under the popup would show through
+it too.
+
+**So the asked pixel test (no cluster pixels inside the panel) contradicts Android's 0.8 fill.** Options for the planner: keep
+Android's 0.8 (the cluster faintly visible under the corner); hide the cluster while the panel is open; or make the panel
+opaque where it overlaps chrome. Not decided here.
+
+**Tested now (84fe9fb, expected green):** with step 2's real panel open, a coordinate tap on the cluster's fullscreen button
+never presses it; outside the panel's bounds the tap closes the panel; inside them it is the panel's, as inside Android's menu.
