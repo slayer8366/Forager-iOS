@@ -208,3 +208,23 @@ The plant is unchanged: Back by's section as if not recording. Predicted, on a f
 - app-ui: red in the same five tests as before, `testPlusOneHourSetsBackByWithTheDotAndClearClearsIt`,
   `testBackBysLineShowsInTheStripUnderThePosition`, `testPickATimeOpensTheWheelsAndSetSetsBackBy`,
   `testN3ShowsWhenBackByIsSetWithNotificationsOff` and `testStep2ScreenshotsInDark`; the other three green.
+
+### 3.2 The zone-switch test's red (push run 48117992852) and its check (48126342504)
+
+- **The red, on 96ce946:** `theClockFollowsAZoneSwitchedMidRun` wrote "6:42 PM" for Denver. That test made one
+  `NSCalendar`, set it to UTC, let the clock read it (the UTC assertions passed), then set the same object's zone to
+  America/Denver and read the clock again.
+- **The check, on b5c8b05 (green):** the test printed "default GMT; a calendar's zone set after making it reads
+  America/Denver; Denver set before the style 12:42 PM, after it 12:42 PM". So neither suspected Foundation step was at
+  fault: a calendar's zone can be changed after it is made, and the formatter's zone works set before or after its style.
+  The clock's `calendar()` call resolves to the calendar given to it (checked with the same shape compiled for the JVM).
+- **The cause is therefore unknown.** The one difference left between the failing test and the passing one is that the
+  failing test changed the zone of a calendar **whose zone had already been read**, and the passing test makes a new
+  calendar per call. That a calendar keeps its first-read zone after a later change is not shown: the check changed a
+  calendar's zone before anything read it. The simulator's default zone is GMT, so the UTC assertions could not tell a
+  clock that follows its calendar from one on the default zone.
+- **The clock change in b5c8b05 was not needed:** setting the zone after the style is equivalent (the check shows both
+  orders give 12:42 PM), and reading the calendar before building the formatter is the same call. It is kept as is.
+- **What production rests on:** `SystemEveningClock` reads `NSCalendar.autoupdatingCurrentCalendar` at each call, the
+  calendar `iosBackByAtFor` reads. Whether it follows a zone change made in Settings while Forager runs is a device check,
+  not shown here.
