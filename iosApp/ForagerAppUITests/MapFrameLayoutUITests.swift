@@ -234,5 +234,13 @@ final class MapFrameLayoutUITests: XCTestCase {
         tapCentre(app, "frame.cluster.minimise")
         XCTAssertTrue(element(app, "frame.cluster.restore").waitForExistence(timeout: 5))
         keepScreenshot("frame-minimised-dark")
+        // Landscape in dark (the rail, the corner strip, the L restored).
+        tapCentre(app, "frame.cluster.restore")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitUntil(10) { safeArea(app).left > 0 || safeArea(app).right > 0 }, "not in landscape")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        XCTAssertTrue(element(app, "frame.rail").waitForExistence(timeout: 5), "no rail in landscape")
+        keepScreenshot("frame-landscape-dark")
+        XCUIDevice.shared.orientation = .portrait
     }
 }

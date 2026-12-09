@@ -405,9 +405,22 @@ jobs:
             com.zynergylabs.forager.app.frame.ClusterPlacementStoreTest \
             com.zynergylabs.forager.app.frame.FrameProcessTest \
             com.zynergylabs.forager.app.frame.FrameSheetSemanticsTest \
+            com.zynergylabs.forager.app.night.UserDefaultsAppThemePreferencesTest \
+            com.zynergylabs.forager.app.night.NightModeRulesTest \
+            com.zynergylabs.forager.app.night.NightModeBlendTest \
+            com.zynergylabs.forager.app.night.NightWindowsTest \
+            com.zynergylabs.forager.app.night.ToolsPagePushTest \
+            com.zynergylabs.forager.app.night.SettingsPageReviewTest \
             com.zynergylabs.forager.app.frame.FrameSheetRestTest \
             com.zynergylabs.forager.app.frame.FrameShareTest \
             com.zynergylabs.forager.app.frame.ClusterSideTest \
+            com.zynergylabs.forager.app.journal.JournalTextsTest \
+            com.zynergylabs.forager.app.journal.JournalStateTest \
+            com.zynergylabs.forager.app.journal.TrackDrawingTest \
+            com.zynergylabs.forager.app.journal.IosTrackActionsTest \
+            com.zynergylabs.forager.app.journal.JournalLifecycleTest \
+            com.zynergylabs.forager.app.journal.TrackRowSemanticsTest \
+            com.zynergylabs.forager.app.data.ForagerDatabaseHolderTest \
             com.zynergylabs.forager.app.frame.MapFrameSlotsTest \
             com.zynergylabs.forager.app.frame.ReadoutsFitBesideTest \
             com.zynergylabs.forager.app.frame.CornerStripWidthTest \
@@ -609,7 +622,7 @@ jobs:
           echo "undefined statfs, fstatfs, statvfs, fstatvfs in the Release device executable: $ds"
           [ "$ds" = 0 ] || { echo "FAIL: the Release device executable calls a disk-space API"; fail=1; }
           echo "== the network tripwire"
-          python3 -I tools/network-tripwire.py --nm build/release-scan/nm.txt --strings build/release-scan/strings.txt || fail=1
+          python3 -I tools/network-tripwire.py --nm build/release-scan/nm.txt --strings build/release-scan/strings.txt --binary "$BIN" || fail=1
           echo "== one SQLite, iOS's"
           def=$(grep -E ' [TDSBC] _sqlite3_' build/release-scan/nm.txt | grep -cvE ' _sqlite3_[A-Za-z0-9_]*_wrapper[0-9]+$' || true)
           und=$(grep -cE '[(]undefined[)] .*external _sqlite3_' build/release-scan/nm-m.txt || true)
@@ -1267,7 +1280,9 @@ jobs:
           # a strings copy with a new URL, an nm copy importing nw_connection_create.
           SRC=(--source app/src/commonMain --source app/src/iosMain --source app/src/iosDatabase --source iosApp --source shared/build/fetched/shared/src/commonMain)
           echo "== the network tripwire"
-          python3 -I tools/network-tripwire.py "${SRC[@]}" "${args[@]}" || fail=1
+          # RECORD -351: the binaries read directly too, their ASCII and UTF-16LE strings (Kotlin/Native's string constants).
+          targs=("${args[@]}"); for f in "$APP/ForagerApp" "$APP/ForagerApp.debug.dylib"; do [ -f "$f" ] && targs+=(--binary "$f"); done
+          python3 -I tools/network-tripwire.py "${SRC[@]}" "${targs[@]}" || fail=1
           tripwire_control() {
             local name=$1; shift
             if python3 -I tools/network-tripwire.py "$@" > "build/privacy/tripwire-control-$name.txt" 2>&1; then
@@ -1284,6 +1299,35 @@ jobs:
           tripwire_control binary-url --strings build/privacy/c-strings-url.txt
           cat build/privacy/nm-ForagerApp.debug.dylib.txt > build/privacy/c-nm-nw.txt; echo "                 U _nw_connection_create" >> build/privacy/c-nm-nw.txt
           tripwire_control binary-import --nm build/privacy/c-nm-nw.txt
+          # RECORD -351's controls: a third URL in GpxEncoder.kt beside the two allowed lines, and a UTF-16LE URL planted in a
+          # copy of the app's code.
+          rm -rf build/privacy/c-gpx && mkdir -p build/privacy/c-gpx && cp shared/build/fetched/shared/src/commonMain/kotlin/com/zynergylabs/forager/app/domain/GpxEncoder.kt build/privacy/c-gpx/
+          echo '    private const val THIRD = "https://tiles.example.org/{z}/{x}/{y}.pbf"' >> build/privacy/c-gpx/GpxEncoder.kt
+          tripwire_control source-third-gpx-url --source build/privacy/c-gpx
+          if grep -qE "GpxEncoder\.kt:[0-9]+: URL scheme 'https://'" build/privacy/tripwire-control-source-third-gpx-url.txt && \
+             [ "$(grep -c 'GpxEncoder.kt:' build/privacy/tripwire-control-source-third-gpx-url.txt)" = 1 ]; then
+            echo "OK: the tripwire control 'source-third-gpx-url' was refused for the third URL alone, the two allowed lines passing"
+          else
+            echo "FAIL: the tripwire control 'source-third-gpx-url' did not name exactly the third URL"; fail=1
+          fi
+          B="$APP/ForagerApp.debug.dylib"; [ -f "$B" ] || B="$APP/ForagerApp"
+          cp "$B" build/privacy/c-binary-utf16
+          python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + "https://tiles.example.org/{z}/{x}/{y}.pbf".encode("utf-16-le") + b"\x00\x00")' build/privacy/c-binary-utf16
+          tripwire_control binary-utf16-url --binary build/privacy/c-binary-utf16
+          # The review's S11: an allowance not seen in the binary scan fails, so a stale one cannot stay on the list.
+          printf 'no strings of note here\n' > build/privacy/c-binary-no-namespaces
+          tripwire_control gpx-namespace-unseen --binary build/privacy/c-binary-no-namespaces
+          if grep -qF "is allowed (RECORD -351) but not seen in the binary scan" build/privacy/tripwire-control-gpx-namespace-unseen.txt; then
+            echo "OK: the tripwire control 'gpx-namespace-unseen' was refused for its unseen allowance"
+          else
+            echo "FAIL: the tripwire control 'gpx-namespace-unseen' did not name an unseen allowance"; fail=1
+          fi
+          # The control counts only if it was refused for the planted URL itself, found as UTF-16LE.
+          if grep -qF "the binary carries the URL 'https://tiles.example.org/{z}/{x}/{y}.pbf'" build/privacy/tripwire-control-binary-utf16-url.txt; then
+            echo "OK: the tripwire control 'binary-utf16-url' was refused for its planted UTF-16LE URL"
+          else
+            echo "FAIL: the tripwire control 'binary-utf16-url' did not name its planted UTF-16LE URL"; fail=1
+          fi
           # Recorded, not gating: where SQLite's statfs and fstatfs live now, iOS's own libsqlite3 (a system library).
           L=$(find /Library/Developer/CoreSimulator -path '*RuntimeRoot/usr/lib/libsqlite3.dylib' 2>/dev/null | head -1 || true)
           if [ -n "$L" ]; then echo "the simulator runtime's $L: undefined statfs/fstatfs: $(nm -u "$L" 2>/dev/null | grep -cE '^_f?statfs$' || true)"; else echo "Recorded: no libsqlite3.dylib file in the simulator runtime's root (its libraries are in the runtime's shared cache)"; fi
@@ -1529,6 +1573,9 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
             -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -skip-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
+            -skip-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
+            -skip-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
             -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
@@ -1541,14 +1588,32 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
             -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -only-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
+            -only-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
             -only-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
+      # The Journal (the review's S13): the largest accessibility text size, set on the simulator as the appearance is (a
+      # launch argument left Compose at its default size), then put back. Light appearance.
+      - name: The Journal's UI test at the largest text size (gating)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          xcrun simctl ui "$UDID" appearance light
+          xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
+          xcrun simctl ui "$UDID" content_size
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-large.xcresult \
+            -only-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-large.log
+          xcrun simctl ui "$UDID" content_size large
       - name: Gating - every planned UI test ran, and none failed or was skipped
         if: ${{ !cancelled() }}
         run: |
           xcrun xcresulttool get test-results tests --path build/ui/frame.xcresult > build/ui/tests.json
           xcrun xcresulttool get test-results tests --path build/ui/frame-dark.xcresult > build/ui/tests-dark.json
-          python3 -I tools/xcresult-tests.py build/ui/tests.json,build/ui/tests-dark.json \
+          xcrun xcresulttool get test-results tests --path build/ui/frame-large.xcresult > build/ui/tests-large.json
+          python3 -I tools/xcresult-tests.py build/ui/tests.json,build/ui/tests-dark.json,build/ui/tests-large.json \
             MapFrameLayoutUITests/testEveryElementIsPresentAndInsideTheSafeAreaInPortrait \
             Step2ScreenUITests/testNotRecordingBackBySaysToStartARecordingAndW6StandsAtTheFoot \
             Step2ScreenUITests/testPlusOneHourSetsBackByWithTheDotAndClearClearsIt \
@@ -1578,6 +1643,13 @@ jobs:
             MapFrameClusterUITests/testResetToNorthTurnsTheMapBackToNorth \
             MapFramePositionUITests/testTheDotFollowsAnInjectedLocation \
             MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome \
+            NightModeUITests/testSystemDefaultIsTheDefaultAndFollowsTheLightAppearance \
+            NightModeUITests/testDarkChosenInALightAppearanceIsShownAndKeptAcrossARelaunch \
+            NightModeUITests/testEveryRowSelectsAtEachPointOfItsBounds \
+            NightModeUITests/testTheBackButtonAndTheEdgeSwipeReturnToToolsAndATabChangeKeepsSettings \
+            NightModeUITests/testAWindowMadeAfterLaunchTakesTheChosenStyle \
+            NightModeUITests/testStep2sPanelFollowsDarkChosenOnALightPhone \
+            NightModeUITests/testNightModeInADarkAppearance \
             MapFrameSeamsUITests/testTheThreeDotButtonIs36PointsInTheStripAndOpensItsPanelAtEveryPoint \
             MapFrameSeamsUITests/testAnEveningLineSitsUnderThePositionInTheStrip \
             MapFrameSeamsUITests/testTheJournalsContentSitsUnderItsTitleAndAboveTheTabBar \
@@ -1605,12 +1677,27 @@ jobs:
             MapFrameSheetScrimUITests/testATapOnTheScrimAboveAHalfSheetClosesItInLandscape \
             MapFrameSheetScrimUITests/testADragFromAHalfSheetsTopEdgeMovesItInPortrait \
             MapFrameSheetScrimUITests/testADragFromAHalfSheetsTopEdgeMovesItInLandscape \
-            MapFrameLayoutUITests/testALaunchWithNoFrameArgumentShowsTheFrame
+            MapFrameLayoutUITests/testALaunchWithNoFrameArgumentShowsTheFrame \
+            JournalUITests/testTheListIsNewestFirstWithItsLinesAndTheTrackLeftOpenIsEnded \
+            JournalUITests/testATapOpensTheSheetAtHalfWithItsMapAndTilesAndItRisesToFull \
+            JournalUITests/testASwipeRevealsDeleteAndUndoBringsTheRowBack \
+            JournalUITests/testAFullSwipeDeletesAndTheBarsEndWritesIt \
+            JournalUITests/testTheLongPressMenuHasShareRenameDeleteAndNoDeleteWhileRecording \
+            JournalUITests/testRenameThroughThePromptAndABlankNameShowsTheStartTime \
+            JournalUITests/testAFailedRenameAsksAgainWithTheTypedNameAndTheLine \
+            JournalUITests/testShareFromTheRowOpensTheShareSheetAndTheFileIsRemovedAfter \
+            JournalUITests/testAPartialFileSaysSoInTheBarAroundTheShareSheet \
+            JournalUITests/testAFileThatCannotBeWrittenSaysSoAndNoShareSheetOpens \
+            JournalUITests/testOfflineMapsShowsItsEmptyLineAndThePartIsKeptAcrossATabChange \
+            JournalUITests/testARowReadsItsTitleAndItsLineToVoiceOver \
+            JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
+            JournalUITests/testJournalScreenshotsInDark
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}
         run: |
           xcrun xcresulttool export attachments --path build/ui/frame.xcresult --output-path build/ui/screenshots || echo "export failed"
           xcrun xcresulttool export attachments --path build/ui/frame-dark.xcresult --output-path build/ui/screenshots-dark || echo "export failed"
+          xcrun xcresulttool export attachments --path build/ui/frame-large.xcresult --output-path build/ui/screenshots-large || echo "export failed"
           ls -la build/ui/screenshots || true
           cat build/ui/screenshots/manifest.json 2>/dev/null || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

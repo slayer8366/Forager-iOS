@@ -8,6 +8,8 @@ import com.zynergylabs.forager.app.location.G_CANCEL_ARGUMENT
 import com.zynergylabs.forager.app.location.G_LOCATION_ARGUMENT
 import com.zynergylabs.forager.app.location.LocationCancelRun
 import com.zynergylabs.forager.app.location.LocationRun
+import com.zynergylabs.forager.app.frame.frameProcess
+import com.zynergylabs.forager.app.journal.installJournal
 import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIViewController
 
@@ -38,7 +40,14 @@ fun MainViewController(): UIViewController {
     val a1Screen = arguments.any { it == A1_ARGUMENT || it == G_LOCATION_ARGUMENT || it == G_CANCEL_ARGUMENT }
     if (!local && a1Screen) return ComposeUIViewController { App() }
     // The map screen's frame, the default launch (part 2's pre-build section 3); `map-frame` names it as before.
-    if (!local) return mapFrameViewController(arguments.map { it.toString() }, processStartEpochMillis)
+    if (!local) {
+        val args = arguments.map { it.toString() }
+        val controller = mapFrameViewController(args, processStartEpochMillis)
+        // Step 4's Journal in the frame's Journal slot (RECORD -345, -348), over the process's one frame holder.
+        val frame = frameProcess(args, processStartEpochMillis)
+        installJournal(args, frame.state, frame.slots)
+        return controller
+    }
     println("A2: launched with $A2_LOCAL_ARGUMENT")
     configureA2LocalRuntime()
     return ComposeUIViewController { A2LocalMap() }

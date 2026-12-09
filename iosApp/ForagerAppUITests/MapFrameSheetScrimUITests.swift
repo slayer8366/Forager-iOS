@@ -37,6 +37,7 @@ final class MapFrameSheetScrimUITests: XCTestCase {
 
     private func tapsOnTheScrimAboveAHalfSheetClose(_ orientation: UIDeviceOrientation, _ name: String) {
         let (first, top) = halfSheet(orientation)
+        keepScreenshot(orientation.isLandscape ? "frame-sheet-half-landscape-light" : "frame-sheet-half-scrim-light")
         let points = scrimPoints(first, sheetTop: top)
         XCTAssertGreaterThan(points.count, 3, "\(name): too few scrim points (sheet top \(top))")
         first.terminate()
