@@ -15,6 +15,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -48,6 +50,11 @@ class JournalState(
     private val log: (String) -> Unit = { println("JOURNAL: $it") },
     /** Where a GPX file is made and written (the review's S4): off the main thread; the share sheet stays on [scope]'s. */
     private val writeContext: CoroutineContext = Dispatchers.Default,
+    /**
+     * A value each time a recording starts or a recording's end is stored, anywhere in the process (Android's `TrackEnds`
+     * report; the follow-up's recording item). Read by [followRecording] while the page is shown.
+     */
+    private val recordingChanges: Flow<Any?> = emptyFlow(),
 ) {
     var part by mutableStateOf(JournalPart.TRACKS)
 
@@ -119,6 +126,12 @@ class JournalState(
                 }
                 .onFailure { log("Couldn't load tracks: $it") }
         }
+    }
+
+    /**
+     * Follows the recording while the page is shown (the follow-up's recording item). Returns only when cancelled.
+     */
+    suspend fun followRecording() {
     }
 
     fun delete(trackId: String) {

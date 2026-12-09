@@ -9,6 +9,8 @@ import com.zynergylabs.forager.app.frame.FrameMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -17,6 +19,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -67,6 +70,8 @@ class JournalStateTest {
         var file: GpxFile = GpxFile.Written("/tmp/t.gpx", fullRecordMissing = false)
         var shareResult = FrameShareResult.CANCELLED
         var writtenIn: String? = null
+        /** A recording started, or a recording's end stored, elsewhere in the process (the follow-up's recording item). */
+        val recordingChanges = MutableSharedFlow<String>()
         val state = JournalState(
             source = JournalTrackSource { reads++; Result.success(slowRead?.let { slowRead = null; it.await() } ?: stored) },
             actions = JournalActions(
@@ -106,6 +111,7 @@ class JournalStateTest {
             scope = scope,
             log = {},
             writeContext = CoroutineName("journal-file-test") + StandardTestDispatcher(scope.testScheduler),
+            recordingChanges = recordingChanges,
         )
     }
 
@@ -493,5 +499,51 @@ class JournalStateTest {
         assertFalse(state.canRename())
         assertFalse(state.canDelete(a))
         assertTrue(trackMenuItems(a, state).isEmpty())
+    }
+
+    // The follow-up's recording item: with the Journal shown, a recording that ends elsewhere (the holder's halt, any end
+    // but Maps' Stop) turns its row from "recording" to its figures, and one that starts adds its "recording" row, without
+    // leaving the tab. Android reloads on the service's report that it stored the end (TrackRecordingViewModel.kt:376-379,
+    // :424-425 at c38f2f5e2).
+    @Test
+    fun aRecordingEndingOrStartingElsewhereWhileShownReadsTheListAgain() = runTest {
+        val rig = Rig(this, listOf(track("a", 1, ended = false), track("b", 0)))
+        rig.state.load(); advanceUntilIdle()
+        val follow = launch { rig.state.followRecording() }
+        advanceUntilIdle()
+        assertEquals(RECORDING_ROW_LINE, trackSubtitle(rig.state.track("a")!!, Texts))
+        rig.stored = listOf(track("a", 1), track("b", 0))
+        rig.recordingChanges.emit("a")
+        advanceUntilIdle()
+        val ended = rig.state.track("a")!!
+        assertNotEquals(RECORDING_ROW_LINE, trackSubtitle(ended, Texts), "the ended recording still reads 'recording'")
+        assertTrue(rig.state.canDelete(ended), "the ended recording still cannot be deleted")
+        rig.stored = listOf(track("c", 2, ended = false)) + rig.stored
+        rig.recordingChanges.emit("c")
+        advanceUntilIdle()
+        assertEquals(listOf("c", "a", "b"), rig.state.shown?.map { it.id }, "the started recording's row was not added")
+        assertEquals(RECORDING_ROW_LINE, trackSubtitle(rig.state.track("c")!!, Texts))
+        follow.cancel()
+    }
+
+    // The same, through S1's last-read-wins path: a read already in flight when the recording ends (the page shown again)
+    // and answering late with the old list does not put "recording" back.
+    @Test
+    fun aRecordingsEndDuringASlowerReadLeavesTheNewerList() = runTest {
+        val rig = Rig(this, listOf(track("a", 1, ended = false)))
+        rig.state.load(); advanceUntilIdle()
+        val follow = launch { rig.state.followRecording() }
+        advanceUntilIdle()
+        val slow = CompletableDeferred<List<Track>>()
+        rig.slowRead = slow
+        rig.state.load()
+        advanceUntilIdle()
+        rig.stored = listOf(track("a", 1))
+        rig.recordingChanges.emit("a")
+        advanceUntilIdle()
+        slow.complete(listOf(track("a", 1, ended = false)))
+        advanceUntilIdle()
+        assertNotEquals(RECORDING_ROW_LINE, trackSubtitle(rig.state.track("a")!!, Texts), "the older read put 'recording' back")
+        follow.cancel()
     }
 }
