@@ -144,3 +144,19 @@ never presses it; outside the panel's bounds the tap closes the panel; inside th
 the panel keeps Android's 0.8 fill (the owner's standing rule, and the owner merged step 2 as is when offered "Change the
 see-through panel"). No pixel test against it. The tap test stays, with a landscape version (the L's fullscreen button with
 the panel open).
+
+## Plants for the check on the merged head (written before they run, 2026-12-09)
+
+Each one change on the branch's head after app a2498d5 merged:
+- **P1, the rail on the left:** as restated above (the rail-side, strip, both-landscapes L, landscape safe-area, message, the
+  landscape drag kept across a relaunch, and the turn-keeps-panel tests red; with the L-limit test, whose left top limit now
+  meets the rail; the rest green). New tests that touch the rail's side may also turn red: the landscape card tests (the card
+  sits in the strip's column, which the rail no longer bounds) and the panel-and-L landscape tap; not predicted either way.
+- **P2, the readout rule without the coordinates:** the three Kotlin cases as before; `FrameStripReadoutTest` green.
+- **P3, the message bar not padded for the rail:** `testTheMessageBarStaysClearOfTheRailInLandscape` and
+  `testTheMessageBarAndTheLandscapeCardTogether` red (both assert the bar clears the rail); the rest green.
+- **P4, the follow re-centre removed:** as the follow report's section 7 (four of seven cases red).
+- **P5, the scrim tap removed** (`FrameSheetHostView`'s tap detector deleted, the drag's scrim guard kept): predicted red
+  `testATapOnTheScrimAboveAHalfSheetClosesItInPortrait` and `...InLandscape` (at the points above the sheet; the points beside
+  the landscape sheet close it through the real scrim), and in the dark pass the Journal's dark test at its tap at y 120;
+  predicted green the two drag tests and the rest.
