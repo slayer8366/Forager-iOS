@@ -1,6 +1,8 @@
 package com.zynergylabs.forager.app.frame
 
 import androidx.compose.ui.window.ComposeUIViewController
+import com.zynergylabs.forager.app.alert.IosAlerts
+import com.zynergylabs.forager.app.step2.installStep2Screen
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSDate
@@ -47,6 +49,8 @@ internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Lo
             },
         )
         probe = if (testing) frameTestMode(arguments, state, slots) else null
+        // Step 2's screen (RECORD -346, C): its slots, panel and sheets, added here by step 2's coder.
+        installStep2Screen(state, slots, IosAlerts.shared, arguments)
     }
 }
 
