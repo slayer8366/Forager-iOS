@@ -420,7 +420,7 @@ jobs:
             com.zynergylabs.forager.app.record.RecordScreenControllerTest \
             com.zynergylabs.forager.app.record.RecordPermissionFlowTest \
             com.zynergylabs.forager.app.record.RecordLabelsTest \
-            com.zynergylabs.forager.app.record.SharedAbandonedTracksTest \
+            com.zynergylabs.forager.app.record.RecordScreenDatabaseTest \
             com.zynergylabs.forager.app.record.AlertsNotificationAccessTest \
             com.zynergylabs.forager.app.record.WayBackLayersTest \
             com.zynergylabs.forager.app.record.RecordFrameSlotsTest

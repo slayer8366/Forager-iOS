@@ -1,7 +1,7 @@
 package com.zynergylabs.forager.app.record
 
 import com.zynergylabs.forager.app.alert.IosAlerts
-import com.zynergylabs.forager.app.data.ForagerRepositories
+import com.zynergylabs.forager.app.data.ForagerDatabaseHolder
 import com.zynergylabs.forager.app.frame.FrameMessage
 import com.zynergylabs.forager.app.frame.FrameMessageDuration
 import com.zynergylabs.forager.app.frame.FrameSheet
@@ -37,7 +37,8 @@ import platform.Foundation.NSProcessInfo
  *   closed by a swipe or the scrim counts as "Keep" (Android's dismiss of its sheet and dialog does the same).
  * - During a recording the frame's dot reads the recording's fixes (`IosRecording.fixes`, RECORD -319), the same fixes the
  *   way back is worked out from; between recordings the frame's own fixes feed it.
- * - The abandoned-track sweep (W5) uses the launch time the frame's holder carries.
+ * - The database and the abandoned-track sweep (W5) are the process's one ([ForagerDatabaseHolder], RECORD -346), the
+ *   Journal's too.
  */
 internal class RecordScreenProcess(private val frame: MapScreenState) {
     private val main = MainScope()
@@ -54,14 +55,16 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
 
     init {
         main.launch {
-            val repositories = ForagerRepositories.open()
+            // The process's one database and one sweep, shared with the Journal (RECORD -346, -348).
+            val database = ForagerDatabaseHolder.of(frame.processStartEpochMillis)
+            val repositories = database.repositories()
             val holder = IosRecording(repositories)
             lateinit var made: RecordScreenController
             made = RecordScreenController(
                 recording = HolderRecordingControl(holder),
                 location = CoreLocationAccess(),
                 notifications = AlertsNotificationAccess(IosAlerts.shared.authorization),
-                abandoned = SharedAbandonedTracks(repositories.tracks, IosAlerts.shared.returnWatch, frame.processStartEpochMillis),
+                abandoned = HolderAbandonedTracks(database),
                 messages = MessagePost { item -> main.launch { post(item) { made.onMessageAction(it) } } },
                 flags = UserDefaultsOnceFlags(),
                 settings = IosSettingsOpener,
