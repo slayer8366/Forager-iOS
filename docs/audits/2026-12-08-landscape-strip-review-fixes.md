@@ -103,3 +103,22 @@ P2 (9ee8aee), P3 (2d63a3c) unchanged; P4 (51ffac5) as the follow report's sectio
    the same location under the same vertical-accuracy rule, "Alt" in whole feet, "Alt unavailable" exactly where Android
    shows it); the barometer steadying later. Not on this branch: its own branch `app-strip-altitude` after this one merges,
    with its own pre-build confirmation, tests and plant. Nothing built for it.
+
+## The sheet's scrim above a half sheet (the Journal coder's finding, 2026-12-09)
+
+**Fault [read]:** `FrameSheetHostView` attaches the drag handler before the offset that moves a two-height sheet down to its
+half rest, so the handler's box is the sheet's full height from the safe top + 16 pt: above a half sheet it covered the dimmed
+map, where a tap did nothing and a drag moved the sheet (the Journal's dark test, app 48243002358, 48282334315, tap at y 120).
+**Android:** Material's modal sheet closes on a scrim tap (`ui/log/RecordDetailsSheet.kt:38`, "Back and a scrim tap dismiss
+it", `:146` to `:149`). **Fix (test-first 75ef5d5, then the code):** in that box, a tap above the drawn sheet closes it; a drag
+that starts there moves nothing; the drag is the sheet itself. Tests sample nine points across the scrim and three across the
+sheet's top edge, portrait and landscape (`MapFrameSheetScrimUITests`). The Journal's test can go back to a tap once this
+merges.
+
+**The three lost taps, checked for an invisible handler [read]:** none of the frame's overlays is composed at those moments.
+The sheet host returns at once with no sheet (`FrameSheetView`, `state.sheet.shown ?: return`); the quick-settings outside box
+exists only while the panel is open (`QuickSettingsPanel`), and no test opened it; the message bar only while a message is
+current, and only the ✕ test had one (the ✕ is the bar's own). Of the rest, at (366, 740), (264, 836) and (370, 489) the topmost
+element is the ✕, the Journal tab and Locate themselves (the probe's 1 pt box sits at the window's top left; the cluster, its
+handles and the strip lie elsewhere). So no larger-than-drawn handler explains them; the touch log (3d74da3) is still the
+evidence to wait for.
