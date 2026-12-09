@@ -10246,3 +10246,19 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **`ci-trim-3` 5538979:** in its own full check 48118523464 the new verdict waited on three unplaced jobs and requested the rerun itself at 21:16:09Z (`github-actions[bot]`); no verdict yet.
 **Landscape (`app-landscape-strip` 256c241):** built as Android today (the rail on the right, the corner strip, one readout line in both orientations, the card at the bottom of the strip's column, the L on the left); no test has run on a Mac; the altitude readout has no source yet.
 **Notes:** Written by the planner session by hand. Next free ID -365.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-365
+**Timestamp:** 2026-12-09T00:02:58Z
+**Continues:** 2026-10-28-364
+**Title:** The proven flaky-test fixes merged to `app` (ba173ce); the owner keeps the re-check rule; Locate's re-centre is now kept while following
+**The owner's words, verbatim choices:** on a piece whose check is green on the previous `app` head, 2026-12-08: **"Keep the rule: re-check on the new head"** (rejected: "Allow one step behind when files don't overlap", "Only for test-and-CI-only branches"). The planner had told the owner that the flaky-test fixes and the height fix touched no file in common; that was wrong (both change `LocationRun.kt` and `tools/g-location-check.py`), and was corrected to the owner. The merge, 2026-12-09: **"Merge, fix the report wording after (Recommended)"** (rejected: "Correct the report first, then merge").
+**Observed by the planner:** full 48177936363 on 3f15840 success with no reruns (app 48177975704, shared 48177921472, brouter 48177922401, every job success); 3f15840 contains `app` 65ef2ab. `app`'s own full check at 65ef2ab, 48175883841: success.
+**Owed:** the report's "green in all 20 repeats" wording (review S1), docs only; a test of the sundown heads-up and an off-track alert together; the barometer's fixes-first order.
+**`ci-trim-3`, live:** in full 48118523464 the verdict logged "not placed on a runner, to be rerun" for four jobs, "rerun 1 of 2" at 21:16:09Z, then "FAIL: app run 48118892518: job app-ui concluded failure" at 21:44:22Z with no second rerun; the failure was `testTheDotFollowsAnInjectedLocation` at line 76.
+**Locate (the dot test, line 76):** the test polled for 10.5 s after the tap and the dot never returned, so the re-centre did not happen in that run; which part failed is unknown. Read in code: Locate issued one `animateCamera`, and a cancelled call left follow on with the camera off the dot until the next fix. Android holds following as a mode (`MapLocationDot.kt:90`, `CameraMode.TRACKING`; only a gesture ends it). Built locally on `app-landscape-strip` (a606d33): `FollowKeeper` re-centres when the camera rests more than 2 pt off the dot while following, at most twice per follow; four tests, plant 4fc8e34; none has run on a Mac. Added to the phone check: Locate re-centres after a pan.
+**The cluster test (`ci-flaky` 51a9691):** three guesses wrong; run 48063000753's per-move log shows the drag taking every other 10 dp move; cause unsettled, no fourth attempt.
+**Order at the Macs now:** `ci-trim-3`, step 2's screen, night mode, the Journal, J, the landscape strip; `ci-msun-retry` alongside.
+**Notes:** Written by the planner session by hand. Next free ID -366.
