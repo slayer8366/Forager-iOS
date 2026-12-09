@@ -394,6 +394,11 @@ jobs:
             com.zynergylabs.forager.app.alert.IosPickATimeTest \
             com.zynergylabs.forager.app.alert.IosSundownPreferencesTest \
             com.zynergylabs.forager.app.recording.IosRecordingStep2Test \
+            com.zynergylabs.forager.app.step2.EveningLineTextTest \
+            com.zynergylabs.forager.app.step2.Step2ScreenModelTest \
+            com.zynergylabs.forager.app.step2.NavigationCardEveningTest \
+            com.zynergylabs.forager.app.step2.Step2RefreshesTest \
+            com.zynergylabs.forager.app.step2.Step2PanelAccessibilityTest \
             com.zynergylabs.forager.app.frame.ClusterBoundsTest \
             com.zynergylabs.forager.app.frame.ShownFramePositionTest \
             com.zynergylabs.forager.app.frame.FrameMessagesTest \
@@ -1526,6 +1531,7 @@ jobs:
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
             -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
             -skip-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
+            -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -1538,6 +1544,7 @@ jobs:
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
             -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
             -only-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
+            -only-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
       - name: Gating - every planned UI test ran, and none failed or was skipped
         if: ${{ !cancelled() }}
@@ -1546,6 +1553,18 @@ jobs:
           xcrun xcresulttool get test-results tests --path build/ui/frame-dark.xcresult > build/ui/tests-dark.json
           python3 -I tools/xcresult-tests.py build/ui/tests.json,build/ui/tests-dark.json \
             MapFrameLayoutUITests/testEveryElementIsPresentAndInsideTheSafeAreaInPortrait \
+            Step2ScreenUITests/testNotRecordingBackBySaysToStartARecordingAndW6StandsAtTheFoot \
+            Step2ScreenUITests/testPlusOneHourSetsBackByWithTheDotAndClearClearsIt \
+            Step2ScreenUITests/testBackBysLineShowsInTheStripUnderThePosition \
+            Step2ScreenUITests/testPickATimeOpensTheWheelsAndSetSetsBackBy \
+            Step2ScreenUITests/testTheSwitchesAndTheMarginChange \
+            Step2ScreenUITests/testN3ShowsWhenBackByIsSetWithNotificationsOff \
+            Step2ScreenUITests/testBackBysTapOpensTheSheetAndImBackClosesIt \
+            Step2ScreenUITests/testStep2ScreenshotsInDark \
+            Step2PanelPixelsUITests/testNoBareMapInsideTheOpenPanel \
+            Step2PanelPixelsUITests/testEachSwitchIsWholeInsideThePanel \
+            Step2PanelPixelsUITests/testNoBareMapBehindTheTimeWheels \
+            Step2PanelPixelsUITests/testTheStripsTextUnderThePanelIsAsUnderOneLayer \
             MapFrameLayoutUITests/testEveryElementIsInsideTheSafeAreaInLandscape \
             MapFrameLayoutUITests/testTabsSwitchAtEveryPointOfEachTab \
             MapFrameLayoutUITests/testFullscreenHidesTheTabBarAndTheClusterStaysAboveTheHomeIndicator \
@@ -1567,6 +1586,7 @@ jobs:
             NightModeUITests/testEveryRowSelectsAtEachPointOfItsBounds \
             NightModeUITests/testTheBackButtonAndTheEdgeSwipeReturnToToolsAndATabChangeKeepsSettings \
             NightModeUITests/testAWindowMadeAfterLaunchTakesTheChosenStyle \
+            NightModeUITests/testStep2sPanelFollowsDarkChosenOnALightPhone \
             NightModeUITests/testNightModeInADarkAppearance \
             MapFrameSeamsUITests/testTheThreeDotButtonIs36PointsInTheStripAndOpensItsPanelAtEveryPoint \
             MapFrameSeamsUITests/testAnEveningLineSitsUnderThePositionInTheStrip \
