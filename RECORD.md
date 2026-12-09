@@ -10323,3 +10323,20 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The planner's calls (not rulings):** the crossed-out compass in the strip's arrow slot until a heading source exists (Android's up arrow would read as north on a phone with no compass), once only in landscape; the strip's altitude starts with each fix's sea-level height from Core Location, Android's no-barometer path, as its own piece after the landscape strip.
 **Next at the Macs, one at a time:** night mode, the landscape strip, J.
 **Notes:** Written by the planner session by hand. Next free ID -370.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-370
+**Timestamp:** 2026-12-09T22:41:13Z
+**Continues:** 2026-10-28-369
+**Title:** Night mode merged to `app` (a2498d5) on the owner's word
+**The owner's words, 2026-12-09, verbatim choice:** **"Merge (Recommended)"** (rejected: "Re-review the small fixes first").
+**Observed by the planner:** full 48398102665 on 72da916 success (app 48398143514, shared 48398148374, brouter 48398152450, every job); 72da916 contains `app` 80e2583; `app`'s own full check at 80e2583, 48350080928: success. The planner looked at the six night screenshots (run 48398143514): Settings with Light, Dark, System Default and a checkmark; the map frame, step 2's panel with its native controls, and the Journal follow the choice in both directions.
+**Reported by the coder:** 261 Kotlin tests and 60 UI tests green; the edge swipe passed at x = 1, 2, 8, 16, 22 pt the first time its job ran in three checks (48244202384, 48382835924, 48398143514); plant a1c841f red in exactly `ToolsPagePushTest.aShortSlowDragFromTheEdgeSpringsBackToZero` (push run 48398103643) and the UI edge-swipe test (48398109146), 59 other UI tests green. Two checks before this were red on the coder's own tests: a cancel test the Compose iOS test harness cannot deliver (`InputDispatcher.skiko.kt:123-125`, read on `jb-main`, not at the 1.12.2 tag; now tested at the decision function `backSwipeEndGoesBack`), and a dark-pass step that left step 2's panel open before a tab tap.
+**Review of 0dc3129:** fix first, small. S2 withdrawn on Android's ruling (-660 item 3, "Fall back and log (Recommended)"); S3 to S5 fixed (d5cebda); the fixes were not re-reviewed. The planner's call: no VoiceOver escape gesture.
+**For the phone check:** a thumb on the edge swipe; a call or Notification Centre during the swipe springs back; the keyboard, share sheet and alerts follow the choice; the appearance changing while Forager runs; rotation with Settings open.
+**Withdrawn:** the planner's "the cluster draws over the open panel" (-368 round): it is the cluster seen through the panel's 0.8 fill, as Android's menu (`MapQuickSettings.kt:233-236`); nothing changed.
+**Journal follow-up, local (`app-journal-followup` c9b76ea, plant ac1a0f8):** a dropped read retried once; a rename against a track that is gone closes the alert; the list reloads when a recording's end is stored (Android: `TrackEnds.kt`, `TrackRecordingViewModel.kt:376-379`, `:424-425`) and, beyond Android, on a start. Nothing run on a simulator.
+**Next at the Macs, one at a time:** the landscape strip, J, the Journal follow-up.
+**Notes:** Written by the planner session by hand. Next free ID -371.
