@@ -2,6 +2,7 @@ package com.zynergylabs.forager.app.frame
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -105,18 +106,32 @@ internal fun BoxScope.FrameSheetView(
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 // The drag is read before the offset, in the host's coordinates, which the sheet's own move does not change.
+                // The host's box is the sheet's full height from its top, before the offset moves the sheet down to its rest, so
+                // above a sheet resting at half it covers the dimmed map (the Journal coder's finding). There it is the scrim:
+                // a tap closes the sheet, as Android's Material sheet's scrim does (Android's RecordDetailsSheet.kt:38, "Back
+                // and a scrim tap dismiss it"), and a drag there does not move the sheet. The sheet's drag is the sheet itself.
+                .pointerInput(Unit) {
+                    detectTapGestures { at -> if (at.y < currentRestOffsetPx + dragPx) state.sheet.dismiss() }
+                }
                 .pointerInput(Unit) {
                     val tracker = VelocityTracker()
+                    // Whether this drag began above the drawn sheet, on the scrim: then it moves nothing.
+                    var onScrim = false
                     // When the finger last moved: a finger that stops before it lifts has no flick, whatever the moves before.
                     var lastMove = TimeSource.Monotonic.markNow()
                     var dragStart = TimeSource.Monotonic.markNow()
                     detectVerticalDragGestures(
-                        onDragStart = {
+                        onDragStart = { at ->
+                            onScrim = at.y < currentRestOffsetPx + dragPx
                             tracker.resetTracking()
                             dragStart = TimeSource.Monotonic.markNow()
                             lastMove = dragStart
                         },
                         onDragEnd = {
+                            if (onScrim) {
+                                onScrim = false
+                                return@detectVerticalDragGestures
+                            }
                             val stillFor = lastMove.elapsedNow().inWholeMilliseconds
                             // The tracker's last speed, or the drag's own average for a flick too short for the tracker's samples
                             // (run 47656489657: a fast 20 pt flick read as none); the larger of the two, up or down.
@@ -140,6 +155,7 @@ internal fun BoxScope.FrameSheetView(
                         },
                         onDragCancel = { dragPx = 0f },
                     ) { change, amount ->
+                        if (onScrim) return@detectVerticalDragGestures
                         tracker.addPosition(change.uptimeMillis, change.position)
                         lastMove = TimeSource.Monotonic.markNow()
                         change.consume()
