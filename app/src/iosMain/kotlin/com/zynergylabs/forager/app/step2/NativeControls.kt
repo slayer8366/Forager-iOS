@@ -72,6 +72,18 @@ private fun FillHost(host: UIView?, behind: Color) {
     SideEffect { host?.backgroundColor = behind.toUIColor() }
 }
 
+/** A switch's size after `sizeToFit`, at least its `intrinsicContentSize`, its frame left at that size at the origin. */
+@OptIn(ExperimentalForeignApi::class)
+private fun switchSize(control: UISwitch): Pair<Double, Double> {
+    control.sizeToFit()
+    val (fw, fh) = control.frame.useContents { size.width to size.height }
+    val (iw, ih) = intrinsicSize(control)
+    val w = maxOf(fw, iw)
+    val h = maxOf(fh, ih)
+    control.setFrame(platform.CoreGraphics.CGRectMake(0.0, 0.0, w, h))
+    return control.frame.useContents { maxOf(w, size.width) to maxOf(h, size.height) }
+}
+
 /** A control's own size in points (`intrinsicContentSize`). */
 @OptIn(ExperimentalForeignApi::class)
 private fun intrinsicSize(view: UIView): Pair<Double, Double> = view.intrinsicContentSize.useContents { width to height }
@@ -84,8 +96,11 @@ private fun intrinsicSize(view: UIView): Pair<Double, Double> = view.intrinsicCo
 @Composable
 fun IosSwitch(checked: Boolean, label: String, onChange: (Boolean) -> Unit, behind: Color, modifier: Modifier = Modifier, resync: Int = 0) {
     val control = remember { UISwitch().also { it.accessibilityLabel = label } }
-    val host = remember { hostOf(control) }
-    val (w, h) = remember { intrinsicSize(control) }
+    // The switch's own frame, not a host's: given a frame, a UISwitch on iOS 26.2 made itself 2 pt wider than asked (51 to
+    // 53 pt, then 61 to 63 pt from `intrinsicContentSize`: runs 48235159856, 48241528595), so it is sized to fit and left
+    // at that size, and its host is made that size.
+    val (w, h) = remember { switchSize(control) }
+    val host = remember { UIView().also { it.addSubview(control) } }
     val shown by rememberUpdatedState(checked)
     val change by rememberUpdatedState(onChange)
     val target = remember { ValueChanged { change(control.isOn()) } }
@@ -96,7 +111,6 @@ fun IosSwitch(checked: Boolean, label: String, onChange: (Boolean) -> Unit, behi
         factory = {
             control.addTarget(target, NSSelectorFromString("changed"), UIControlEventValueChanged)
             control.setOn(checked, animated = false)
-            control.setFrame(host.bounds)
             host
         },
         modifier = modifier.size(w.dp, h.dp),
