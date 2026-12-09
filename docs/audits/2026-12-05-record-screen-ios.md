@@ -569,3 +569,22 @@ tests install test content there.
   compares the card's Back by piece with the strip's line, then again after Back by changes (+1 h a minute later: the
   strip shows Back by only in its last hour, so +2 h would not show there).
 - **The plant** rebuilt on a885e31 (c43033b), predictions as in 13.5 with the renamed prompt test among the greens.
+
+### 13.7 The Journal merged (d584f15); the record screen on the one database (3165b33), locally
+
+- `RecordScreenProcess` opens through `ForagerDatabaseHolder.of(frame.processStartEpochMillis)` and W5 reads its
+  `sweptOnce()` (`HolderAbandonedTracks`); J's own sweep (`SharedAbandonedTracks` and its test) is removed. One database,
+  the sweep before the first read, whoever reads first (-346, -348).
+- `RecordScreenDatabaseTest` (simulator): the record screen and the Journal's `holderTrackSource` over one holder open once
+  and share one sweep; W5 is told of the track a killed earlier process left; the recording started in this process is
+  never ended by the sweep and the Journal lists it with no end ("recording"); after Stop the Journal's next read has it
+  finished.
+- **The Journal's list against a recording, as the code is today** (`JournalPage.kt:67`, `LaunchedEffect(Unit) { state.load() }`;
+  `JournalState.load`; a row reads "recording" while the track has no end, `TrackTexts.kt:34`, `:79`): the list is read
+  once each time the Journal page is composed, which in the frame is each time the Journal tab is entered. Record and Stop are
+  on the Maps tab, so the usual path (record, open Journal: "recording"; back to Maps, Stop, open Journal: finished) works by
+  re-entering the tab. What does not update in place: anything that changes the recording while the Journal tab is open, the
+  recording stopped by a lost location permission (the holder's halt) or by a stop from elsewhere; the row keeps reading
+  "recording" until the tab is entered again. That is the reload-on-change the Journal's coder is fixing on
+  `app-journal-followup`; nothing changed here.
+- **The plant** rebuilt on 3165b33 (a51339f), predictions as before with `RecordScreenDatabaseTest` among the greens.
