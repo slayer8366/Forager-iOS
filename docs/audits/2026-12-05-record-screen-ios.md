@@ -588,3 +588,55 @@ tests install test content there.
   "recording" until the tab is entered again. That is the reload-on-change the Journal's coder is fixing on
   `app-journal-followup`; nothing changed here.
 - **The plant** rebuilt on 3165b33 (a51339f), predictions as before with `RecordScreenDatabaseTest` among the greens.
+
+### 13.8 The independent review of a7e190d, and the owner's S2 and S4 rulings (fd7bddc, f38d50e, c1dc017), locally
+
+Not run yet: no push in this round, so every test below is compiled (the app and its iOS tests compile for the simulator)
+and none has run. Android citations are to Forager pre-main b9f839ca4 as read in earlier rounds, or, where marked, to the
+MGRS worktree's a428fa292 read today (its line numbers differ by about ten in `TrackRecordingViewModel.kt`).
+
+| Item | What Android does today | Built here | Tests |
+|---|---|---|---|
+| S1 failed start | "Couldn't start recording." (`TrackRecordingViewModel.kt:527`; a428fa292 `:516-517`); a second recording refused with `track_recording_already_recording` (`strings.xml:10`; the guard `:477-490`) | the same two strings, the second when the holder has a recording, the first otherwise | `aStartThatFailsSaysSoAndRecordsNothing`, `aStartRefusedBecauseAnotherRecordingRunsSaysAlreadyRecording` |
+| S2 failed end | logs and says nothing (`TrackRecordingService.kt:356-360`) | the owner's ruling, "Tell me, on both phones": the screen shows no recording; one more try at once; if it fails, "Couldn't save the end of your track. It will be saved the next time Forager opens." once; tried again, silently, each time Forager becomes active; kept from W5 (`EndRetries`) | `aStopWhoseEndFailsShowsNoRecordingAndIsEndedOnTheNextTry`, `w5IsNotToldOfATrackWhoseEndFailedAfterAStop`, `aStopWhoseEndCannotBeSavedSaysSoOnceAndIsEndedWhenForagerIsActiveAgain` (the Journal's line then shows its figures), `anEndSavedOnTheTryAtOnceSaysNothing` |
+| S3 another owner's card | (none: Android has one card) | `syncTopCard` sets the slot only when it is empty and clears it only when it holds J's card; the dot's source is put back after a recording; the install gate kept only for the Journal's own test launch (`journal-test`) | `anotherOwnersCardIsLeftAlone` |
+| S4 failed track read | keeps the last track (`TrackRecordingPoller.kt:85-110`, `onSuccess` only) | the same; and the owner's ruling, "Unable to calculate route", on both phones: three failed reads in a row with none ever worked put Android's existing words in the card in place of the dash (no waiting words under them) and in Return's VoiceOver label in place of the waiting words; a read that works clears it (`TrackReadStatus`, a stand-in for :shared's coming rule) | `aFailedReadKeepsTheLastTrack`, `aTrackNeverReadSaysUnableToCalculateRouteUntilARead`, `theTrackReadRule` |
+| S5 fix accuracy | the route's fix passes the mode's accuracy ceiling and a provider that may act (`TrackRecordingLocationFixes.kt:109-116`; `RouteHome.kt:147`, `PathHome.kt:41`); Return's figures from every fix (`:117`) | the same (`WayBackTicks.onFix`, HIGH_ACCURACY as Android's Record, `MainActivity.kt:692`) | `aCoarseFixMovesTheLabelButNotTheWayBack` (500 m fix) |
+| S6 starting | Record waits for the start (`TrackRecordingViewModel.kt:469-530`), nothing drawn | a `starting` state: further taps ignored; Stop while starting stops nothing | `aSecondTapWhileStartingIsIgnored` |
+| S7 sweep failure | a failed sweep tried again by the next screen (`AbandonedTrackSweepOnce.kt`) | cancellation passed on; a failure tried again at the next Record, never "none" | `aFailedSweepIsTriedAgainAtTheNextRecord` |
+| S8 per-fix cost | poll every 15 s (`POLL_INTERVAL_MILLIS`), route every 5 s while returning (`ROUTE_TICK_MILLIS`; a428fa292 `:854`, `:857`; `TrackRecordingRouteTicks.kt:52-66`) | the same (`WayBackTicks`); the GeoJSON and layers made once per route | an 8-hour walk: before, the whole track read on every fix (about 28,800 reads of up to 5,760 rows, and a route search per fix while returning); after, 1,920 reads, and one route search per 5 s while returning |
+| Arrival ring | a ring with a check at the start while "Arrived" holds, the line ahead gone (`RouteHomeLayers.kt:137-150`, `:222`, `:336-361`) | the same (`ArrivedRingPainter`, `WayBackLayers`) | through the arrival test (state); not yet seen in a screenshot |
+| VoiceOver, Stop | Stop in the error colour and a spoken pane title, "Stop recording?", nothing else spoken (`StopRecordingSheet.kt:84-101`, RECORD -2296) | the same: the pane title on the sheet's content, Stop in red; no new spoken words | (none new) |
+| Dynamic Type | (n/a) | the card at the largest accessibility size, its parts inside it | UI `testTheNavigationCardAtTheLargestTextSize` (in the large-text step) |
+
+UI tests added (S9): `testTheStopSheetClosedWithoutAChoiceNeverStopsTheRecording` (scrim taps high up, at the left halfway
+down and just above the sheet's edge; a swipe down from the grabber; a rotation with the sheet up: none stops the recording,
+as Android's `onDismissRequest = onKeep`, `StopRecordingSheet.kt:63-64`); `testRecordReturnAndTheXTakeATouchAnywhereOnThem`
+(each control at its centre and 20 % in from each corner). The way-back test prints `RECORD-SCREEN pixels on <runner>` on a
+pass too; app.yml hands the runner's label in (`TEST_RUNNER_FORAGER_RUNNER_IMAGE`) and prints the lines. Kotlin tests added
+for a halt during a Return (`aHaltDuringAReturnEndsTheReturnAndSaysWhy`) and a second Return after Exit
+(`aSecondReturnAfterExitDrawsTheWayBackAgain`); W5 with the Journal reading first is in `RecordScreenDatabaseTest`. A
+reduced-accuracy start was already covered (`reducedAccuracyAsksForPreciseOnceThenStartsOrSaysW4`).
+
+The route's tick now follows the watch's return (`watchReturn`), not Return's tap, so a screen joining during a return
+(N3's test) draws it too.
+
+**What happens, as read, not tested:**
+
+- *Precise Location turned off during a recording.* The authorization stays allowed, so there is no halt and nothing is
+  said. Core Location's fixes become coarse; the session's sampler drops them for the track (its accuracy ceiling), the way
+  back's dot and route stay at the last fix that passed the gate, and Return's figures and the map's dot move with the
+  coarse fixes. Android's counterpart is the coarse-fix count the Journal shows afterwards ("N more not shown (coarse
+  fixes)"). Inferred from the code, not run; whether the walker should be told is a question for the planner (no words
+  exist for it).
+- *Location lost before J subscribed.* The screen seeds what it has seen with the holder's halts when it starts, so a halt
+  older than the screen is not told. In the app the screen is made with the holder, at the frame's first build, before any
+  recording can start, so no halt can predate it; halts are held in memory only, so a halt in an earlier process is not
+  told at the next launch either (that track was ended by the holder, so W5 does not count it).
+
+**For the shared rule's arrival (S4):** no `when` over `RouteWithheldReason` on this branch's app code; `WayBack.kt:41`
+matches `is RouteHome.Withheld` and reads only its hop band. `TrackReadStatus` is the one place to replace.
+
+**The plant** rebuilt on c1dc017 (96a67ea): predicted red, Kotlin `stopRaisesTheSheetAndOnlyStopRecordingStops`; UI, every
+test that opens the Stop sheet (the three new ones among them). Predicted green: everything else, the new Kotlin review and
+ruling tests among them.
