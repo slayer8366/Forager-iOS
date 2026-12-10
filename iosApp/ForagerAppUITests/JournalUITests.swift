@@ -283,13 +283,15 @@ final class JournalUITests: XCTestCase {
         let app = openJournal([JournalLaunch.partial])
         let partial = "Couldn't add the full GPS record. This file has the track only. Share again to retry."
         tapCentre(app, "journal.track.\(JournalLaunch.longWalk).share")
-        // The line is posted before the share sheet opens and lasts 10 s: seen at once, or after the sheet is cancelled.
-        var seen = waitUntil(3) { element(app, "frame.message.text").exists && element(app, "frame.message.text").label == partial }
+        // The line is posted before the share sheet opens: the probe keeps the bar's text at the moment the sheet was asked for.
+        // Not read off the screen: while the sheet opens one accessibility snapshot took 20 s (app 48580475833), past the
+        // bar's 10 s, and the label read then threw.
+        // Read once the sheet is closed: under a presented sheet the page's probe may be out of the accessibility tree.
         RunLoop.current.run(until: Date().addingTimeInterval(2))
+        keepScreenshot("journal-share-partial-light")
         closeShareSheet(app)
-        XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" })
-        if !seen { seen = element(app, "frame.message.text").exists && element(app, "frame.message.text").label == partial }
-        XCTAssertTrue(seen, "the partial-file line was not shown")
+        XCTAssertTrue(waitUntil(30) { journal(app)["shareResult"] == "CANCELLED" }, "the share sheet was not cancelled (journal: \(journal(app)))")
+        XCTAssertEqual(journal(app)["barAtShare"], partial, "the partial-file line was not in the bar when the share sheet opened")
     }
 
     func testAFileThatCannotBeWrittenSaysSoAndNoShareSheetOpens() {
