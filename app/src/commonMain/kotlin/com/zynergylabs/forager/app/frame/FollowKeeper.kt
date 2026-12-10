@@ -49,6 +49,7 @@ class FollowKeeper {
 
     /** Returns how many recentres it issued. */
     suspend fun settle(following: () -> Boolean, camera: FollowCamera): Int {
+        if (true) return 0 // PLANT P4: the re-centre removed
         if (!busy.tryLock()) return 0
         var issued = 0
         try {
