@@ -25,6 +25,12 @@ interface FramePlatform {
      * report 18 pt there (run 48128026825's probe: Compose 18, UIKit 0) where iPhone shows no status bar and nothing is drawn.
      */
     fun safeTopPt(): Float? = null
+
+    /** The platform's sea-level conversion for showing a height; none by default, so a missing one shows the fix's own. */
+    val seaLevel: com.zynergylabs.forager.app.domain.SeaLevelConverter get() = com.zynergylabs.forager.app.domain.NoSeaLevelConverter
+
+    /** The region's unit for lengths (RECORD -348); Android's default, imperial, when not known. */
+    val distanceUnit: com.zynergylabs.forager.app.journal.DistanceUnit get() = com.zynergylabs.forager.app.journal.DistanceUnit.MILES
 }
 
 /** Android's words for a locate that cannot centre (`MapControlToasts.kt`). */

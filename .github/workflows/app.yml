@@ -427,6 +427,8 @@ jobs:
             com.zynergylabs.forager.app.frame.FollowKeeperTest \
             com.zynergylabs.forager.app.frame.FrameMessageDismissPressTest \
             com.zynergylabs.forager.app.frame.FrameStripReadoutTest \
+            com.zynergylabs.forager.app.frame.FrameAltitudeTest \
+            com.zynergylabs.forager.app.location.IosSeaLevelTest \
             com.zynergylabs.forager.app.frame.FrameSheetTouchTest \
             com.zynergylabs.forager.app.location.EllipsoidHeightTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
@@ -1670,6 +1672,7 @@ jobs:
             MapFrameRailUITests/testATurnKeepsThePanelTheSheetAndTheMinimisedCluster \
             MapFrameRailUITests/testThePortraitStripShowsItsReadoutsOnOneLine \
             MapFrameRailUITests/testWithNoFixTheStripSaysSoOnce \
+            MapFrameRailUITests/testTheStripShowsTheSeaLevelHeight \
             MapFrameRailUITests/testWhileNavigatingInLandscapeTheLIsFixedLeft \
             MapFrameRailUITests/testATallNavigationCardStopsBelowTheDot \
             MapFrameRailUITests/testTheMessageBarAndTheLandscapeCardTogether \

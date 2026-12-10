@@ -75,6 +75,12 @@ class IosFramePlatform : FramePlatform {
         }
     }
 
+    override val seaLevel: com.zynergylabs.forager.app.domain.SeaLevelConverter
+        get() = com.zynergylabs.forager.app.location.IosSeaLevelConverter
+
+    override val distanceUnit: com.zynergylabs.forager.app.journal.DistanceUnit
+        get() = com.zynergylabs.forager.app.journal.IosJournalTexts().unit
+
     @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
     override fun safeTopPt(): Float? =
         UIApplication.sharedApplication.keyWindow?.safeAreaInsets?.useContents { top.toFloat() }
