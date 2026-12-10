@@ -10358,3 +10358,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Known, small:** the coordinates' end nearly touches the three-dot button in the landscape strip (the readout shifts 12 pt toward the menu as Android's does; the strip's width does not include the shift).
 **Next at the Macs, one at a time:** J, then the Journal follow-up.
 **Notes:** Written by the planner session by hand. Next free ID -372.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-372
+**Timestamp:** 2026-12-10T12:05:36Z
+**Continues:** 2026-10-28-371
+**Title:** J's first independent review: fix first; the owner on a failed stop and an unread way back; the frame's probe fix and the strip's altitude run before J
+**Review of `app-record-screen` a7e190d (read in code and CI logs, nothing run):** nothing loses a recording by itself. S1 a failed start only prints; S2 a failed end is dropped and the sheet closes; S3 `syncTopCard` writes the slot whoever owns it, hidden by a test-only gate (d74d78e); S4 a failed way-back read is skipped silently (39cbb89); S5 the way back takes every raw fix where Android takes accuracy-gated ones (`RouteHome.kt:147`, `PathHome.kt:41`); S6 no starting state; S7 W5 and sweep failures swallowed; S8 the whole track read on every fix; S9 no test for the Stop sheet dismissed, a halt in a Return, start and stop failures, a second Return. The notification prompt follows the owner's order; words match Android's; no coordinates logged. The way-back line test is strict and has passed only on macos-15. First full check 48509150681 on 83f3747 failed (a closed database under the screen's work; five frame tests "no top card"; the evening lines in the card).
+**The owner's words, 2026-12-10, verbatim choices (also Forager -2324):** a Stop whose end cannot be saved: **"Tell me, on both phones"**, worded **"Couldn't save the end of your track. It will be saved the next time Forager opens."**; a Return whose track was never read, after about 45 seconds: **"\"Unable to calculate route\", on both phones"**. Android's existing words for S1, found by the coder: "Couldn't start recording." (`TrackRecordingViewModel.kt:527`) and "Forager is already recording a track. Stop it before starting another." (`strings.xml:10`).
+**`app`'s own check at dd46ffd (48508894497):** failed in `testThePortraitStripShowsItsReadoutsOnOneLine`, "no strip measures in the probe". Cause, by the frame coder from the code: since the second review's S4 the strip writes its measures only while `probing` is on, and turning it on redrew nothing on a still map; a fault in the test probe, not in what a person sees. Fixed locally (16f4890, 122d544) on `app-strip-altitude`, which also carries the strip's sea-level altitude (`CLLocation.altitude` beside the stored ellipsoid height; Android's no-barometer path). The planner's spacing call was withdrawn: Android's strip width leaves the readout's shift out on purpose (`CompassStripMeasurement.kt:44-58`).
+**Order at the Macs:** `app-strip-altitude` now, alone; then the Journal follow-up; J when its list is done.
+**Notes:** Written by the planner session by hand. Next free ID -373.
