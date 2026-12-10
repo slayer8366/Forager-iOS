@@ -57,8 +57,6 @@ val STRIP_READOUT_SHIFT_TO_MENU: Dp = (8.dp + ((36.dp - 20.dp) / 2 + 20.dp * (10
 const val STRIP_ALTITUDE_LABEL = "Alt"
 const val STRIP_ALTITUDE_UNAVAILABLE_TEXT = "Alt unavailable"
 
-/** Android's altitude form in its default units (imperial, `AvailabilityUiState.kt:413`): whole feet. */
-internal fun altitudeText(meters: Double): String = "${(meters * 10_000 / 3_048).roundToLong()} ft"
 
 /** The widest altitude the window holds: five figures and a sign, in tabular figures. */
 private const val WIDEST_ALTITUDE = "-00000 ft"
@@ -98,9 +96,9 @@ fun squeezeStripWindows(availablePx: Int, windowsPx: List<Int>, valuesPx: List<I
  * padding, the arrow, the button and the readouts each after a separator; the coordinates alone as the least. With no fix,
  * the no-fix statement alone (:143).
  */
-fun cornerStripNeedPx(chromePx: Int, noFixPx: Int, coordinatesWindowPx: Int, separatorPx: Int, headingPx: Int, altitudeWindowPx: Int, hasFix: Boolean, withHeading: Boolean = true): Pair<Int, Int> =
+fun cornerStripNeedPx(chromePx: Int, noFixPx: Int, coordinatesWindowPx: Int, separatorPx: Int, headingPx: Int, altitudeWindowPx: Int, hasFix: Boolean, withHeading: Boolean = true, shiftPx: Int = 0): Pair<Int, Int> =
     if (!hasFix) (chromePx + noFixPx).let { it to it }
-    else (chromePx + coordinatesWindowPx + (if (withHeading) 2 else 1) * separatorPx + (if (withHeading) headingPx else 0) + altitudeWindowPx) to (chromePx + coordinatesWindowPx)
+    else (chromePx + shiftPx + coordinatesWindowPx + (if (withHeading) 2 else 1) * separatorPx + (if (withHeading) headingPx else 0) + altitudeWindowPx) to (chromePx + shiftPx + coordinatesWindowPx)
 
 /**
  * The strip's one readout line, in both orientations (the owner, 2026-12-08: "All three, as Android", "One line in portrait
@@ -132,7 +130,7 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
     val density = LocalDensity.current
     val coordinates = positionText(shown)
     val dim = shown.look == FramePositionLook.STALE || shown.look == FramePositionLook.LAST_KNOWN
-    val altitude = state.altitudeMeters?.let { altitudeText(it) } ?: STRIP_ALTITUDE_UNAVAILABLE_TEXT
+    val altitude = state.altitudeMeters?.let { altitudeText(it, state.distanceUnit) } ?: STRIP_ALTITUDE_UNAVAILABLE_TEXT
     val altitudeLabel = if (state.altitudeMeters != null) STRIP_ALTITUDE_LABEL else null
     BoxWithConstraints(modifier.testTag("frame.strip.readout"), contentAlignment = Alignment.Center) {
         fun w(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
@@ -241,7 +239,7 @@ internal fun rememberCornerStripNeed(state: MapScreenState, colors: FrameColors,
     val density = LocalDensity.current
     val hasFix = state.position.value != null
     val coordinates = positionText(state.position.value)
-    val altitude = state.altitudeMeters?.let { altitudeText(it) } ?: STRIP_ALTITUDE_UNAVAILABLE_TEXT
+    val altitude = state.altitudeMeters?.let { altitudeText(it, state.distanceUnit) } ?: STRIP_ALTITUDE_UNAVAILABLE_TEXT
     return remember(hasFix, coordinates, altitude, hasQuickSettings, density) {
         fun w(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
         with(density) {
@@ -255,6 +253,9 @@ internal fun rememberCornerStripNeed(state: MapScreenState, colors: FrameColors,
                 altitudeWindowPx = maxOf(w(altitude, valueStyle), w(WIDEST_ALTITUDE, valueStyle)),
                 hasFix = hasFix,
                 withHeading = headingInLine(landscape = true),
+                // The planner's call (2026-12-10): room for the readout's shift toward the dots, so the coordinates never
+                // reach the button. Android measures without it (CompassStripMeasurement.kt:44 to :58, "a placement only").
+                shiftPx = if (hasQuickSettings) STRIP_READOUT_SHIFT_TO_MENU.roundToPx() else 0,
             )
         }
     }

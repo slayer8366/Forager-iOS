@@ -95,6 +95,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
     // The probe's readings are made only under the UI tests (the review's S4).
     val sheetTouchLog = remember(probe != null) { if (probe != null) mutableStateOf("none") else null }
     SideEffect {
+        state.distanceUnit = platform.distanceUnit
         state.readout.probing = probe != null
         state.readout.sheetTouchLog = sheetTouchLog
     }

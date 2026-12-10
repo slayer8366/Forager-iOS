@@ -77,10 +77,15 @@ private fun FramePositionLayer(state: MapScreenState) {
 internal fun FrameCameraEffects(state: MapScreenState, mapState: MapState, platform: FramePlatform) {
     val given = state.positionFixes
     LaunchedEffect(given, platform) {
+        // Each fix shown also sets the strip's altitude (Android's no-barometer path, FrameAltitude.kt).
+        suspend fun show(fix: LocationFix.Update) {
+            state.accept(fix)
+            state.altitudeMeters = frameAltitudeMeters(fix, platform.seaLevel)
+        }
         if (given != null) {
-            given.collect { state.accept(it) }
+            given.collect { show(it) }
         } else {
-            platform.foregroundFixes().collect { if (it is LocationFix.Update) state.accept(it) }
+            platform.foregroundFixes().collect { if (it is LocationFix.Update) show(it) }
         }
     }
     LaunchedEffect(state.fixes) {

@@ -74,6 +74,9 @@ class MapScreenState(
      */
     var altitudeMeters: Double? by mutableStateOf(null)
 
+    /** The unit the strip's altitude is written in: the region's on iPhone (RECORD -348), set by the frame from its platform. */
+    var distanceUnit by mutableStateOf(com.zynergylabs.forager.app.journal.DistanceUnit.MILES)
+
     /** Whether the three-dot button's panel is open (part 2's pre-build 1.2). */
     var isQuickSettingsOpen by mutableStateOf(false)
 
