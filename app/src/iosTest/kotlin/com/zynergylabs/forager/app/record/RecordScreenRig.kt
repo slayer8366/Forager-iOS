@@ -14,6 +14,7 @@ import com.zynergylabs.forager.app.location.IosLocationTracker
 import com.zynergylabs.forager.app.location.LocationAuthorization
 import com.zynergylabs.forager.app.recording.IosRecording
 import com.zynergylabs.forager.app.recording.systemUptimeClock
+import androidx.room3.useWriterConnection
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -135,9 +136,23 @@ class RecordScreenRig(private val name: String) {
         override suspend fun start(mode: com.zynergylabs.forager.app.domain.model.TrackRecordingMode) =
             startFailure?.let { Result.failure(it) } ?: real.start(mode)
 
+        /**
+         * With [stopFails], the stop as when the end's write fails: the recording stops, the track stays open (its end,
+         * written by the holder, is taken out again here) and the failure is returned.
+         */
         override suspend fun stop(): Result<Unit> {
+            val ending = real.recordingTrackId.value
             val stopped = real.stop()
-            return if (stopFails) Result.failure(IllegalStateException("the end could not be written (test)")) else stopped
+            if (!stopFails) return stopped
+            if (ending != null) {
+                repositories.database.useWriterConnection { connection ->
+                    connection.usePrepared("UPDATE tracks SET endedAtEpochMillis = NULL WHERE id = ?") { statement ->
+                        statement.bindText(1, ending)
+                        statement.step()
+                    }
+                }
+            }
+            return Result.failure(IllegalStateException("the end could not be written (test)"))
         }
 
         override suspend fun endAgain(trackId: String): Result<Unit> {
