@@ -10386,3 +10386,19 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Review (read, nothing run):** merge. S1 `fitText` is built on every recomposition in release again (`FrameStripReadouts.kt:166-169`); S2 the altitude's window is "-00000 ft" in every unit where Android's are per unit (`CompassStripWindows.kt:34`); the gap is one process-wide value, so a fix that did not pass through `toUpdate()` (a replay, J's supplied fixes) could take a gap from elsewhere. For the next frame piece.
 **Next at the Macs, one at a time:** the Journal follow-up, then J (review fixes done locally at 62d519f).
 **Notes:** Written by the planner session by hand. Next free ID -374.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-374
+**Timestamp:** 2026-12-10T23:11:15Z
+**Continues:** 2026-10-28-373
+**Title:** The Journal follow-up merged to `app` (e8387378) on the owner's word; J's second review; the verdict's lag gap found
+**The owner's words, 2026-12-10, verbatim choice:** **"Merge, the three small items after (Recommended)"** (rejected: "Fix the three items first").
+**Observed by the planner:** on 5c1c98e (contains `app` ad94b90): app 48599520894, shared 48599526945, brouter 48599532740 success on every job (brouter's iPhone jobs skipped as allowed); full 48599443699 itself ended "FAIL: shared run 48599526945 concluded failure" on jobs no Mac took, rerun by the coder. `app`'s own check at ad94b90, 48555663230: success.
+**What merged:** a list read dropped by the generation counter is read again once, and a read follows a written delete; a rename of a track that is gone closes the alert (`sharedTrackRename` reads the track back; `TrackDao.updateName` returns no row count); the Journal reloads when a recording's end is stored (`IosRecordingWatches.trackEnds`, reported after `EndTrackUseCase` succeeds; Android `TrackEnds.kt`, `TrackRecordingViewModel.kt:376-379`) and, beyond Android by the planner's call, on a start; one share at a time. Two earlier rounds failed on the coder's own test rig and on a 20 s accessibility snapshot around the share sheet (the test now reads the bar recorded when the sheet is asked for).
+**Plant 2f37cda (app 48555952190):** all seven plants red; 16 of 17 predicted Kotlin reds, the miss `aRenamesTitleShowsWhenADeleteIsWrittenDuringItsReload`.
+**Review (read, nothing run): fix first, narrowly.** F1: on the record screen's branch a retried end writes through `endAgain` and never reports to `trackEnds`, so an open Journal keeps "recording"; for J's branch. F2: that missed test cannot go red under its plant (the delete's own reload covers for the dropped-read reload). F3: `shareOpen` stays true if the sheet silently does not present. F5: the full-height check scrolls nothing. F2, F3, F5 are the three small items owed.
+**J (`app-record-screen`):** second review of daad35a: fix first, narrowly (F1 the S2 bar never withdrawn; F2 "starting" held across a permission prompt; F3 two sweeps at once; F4 the retry's end time; F7 read logging and a missing track counted as read). Fixed and pushed at 8cba023, not yet run; it takes the Macs now.
+**The verdict's gap (the CI coder, from full 48599443699's log):** the run read completed failure before the jobs list showed shared-ios as finished, so the unplaced job was never classified; fixed on `ci-trim-4` dfc880a (wait for every job to read completed, 20 minutes at most; 32 cases), not yet checked or reviewed. Proposed, not built: the UI passes reset the stored appearance between tests.
+**Notes:** Written by the planner session by hand. Next free ID -375.
