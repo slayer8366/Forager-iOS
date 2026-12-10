@@ -29,7 +29,7 @@ fun readoutsFitBeside(
     fun fits(labels: Boolean, dropped: Int): Boolean {
         val kept = (dropped until n)
         val separators = if (withCoordinates) kept.count() else (kept.count() - 1).coerceAtLeast(0)
-        val needed = coordinatesPx.toLong() + separators.toLong() * separatorPx +
+        val needed = 0L /* PLANT P2: measured without the coordinates */ + separators.toLong() * separatorPx +
             kept.sumOf { valuesPx[it].toLong() + if (labels) labelsPx[it].toLong() else 0L }
         return needed <= availablePx
     }
