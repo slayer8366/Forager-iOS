@@ -99,25 +99,28 @@ private fun ReturnButton(state: RecordScreenState, colors: FrameColors, onClick:
             .testTag(RETURN_TAG),
         contentAlignment = Alignment.Center,
     ) {
-        if (state.returning) XInCircle(tint) else DirectionsMark(tint)
+        if (state.returning) XInCircle(tint, colors.chrome) else DirectionsMark(tint, colors.chrome)
     }
 }
 
-/** An X in a filled circle (Android's `Icons.Filled.Cancel`). */
+/**
+ * An X in a filled circle (Android's `Icons.Filled.Cancel`), the X cut out in [mark], the chrome's own colour, as Android's
+ * filled icon shows the background through it (run 48509184545's dark screenshots: a white mark on a light tint vanished).
+ */
 @Composable
-internal fun XInCircle(tint: Color) {
+internal fun XInCircle(tint: Color, mark: Color) {
     Canvas(Modifier.size(24.dp)) {
         val u = size.minDimension / 24f
         drawCircle(tint, radius = 10f * u)
         val stroke = Stroke(width = 2.2f * u, cap = StrokeCap.Round)
         val x = Path().apply { moveTo(8.5f * u, 8.5f * u); lineTo(15.5f * u, 15.5f * u); moveTo(15.5f * u, 8.5f * u); lineTo(8.5f * u, 15.5f * u) }
-        drawPath(x, Color.White, style = stroke)
+        drawPath(x, mark, style = stroke)
     }
 }
 
-/** A turn arrow in a diamond (after Android's `Icons.Filled.Directions`). */
+/** A turn arrow in a diamond (after Android's `Icons.Filled.Directions`), the arrow in [mark], as [XInCircle]'s X. */
 @Composable
-private fun DirectionsMark(tint: Color) {
+private fun DirectionsMark(tint: Color, mark: Color) {
     Canvas(Modifier.size(24.dp)) {
         val u = size.minDimension / 24f
         val diamond = Path().apply { moveTo(12f * u, 2f * u); lineTo(22f * u, 12f * u); lineTo(12f * u, 22f * u); lineTo(2f * u, 12f * u); close() }
@@ -127,7 +130,7 @@ private fun DirectionsMark(tint: Color) {
             moveTo(9f * u, 16f * u); lineTo(9f * u, 11.5f * u); lineTo(14.5f * u, 11.5f * u)
             moveTo(12.5f * u, 9f * u); lineTo(15f * u, 11.5f * u); lineTo(12.5f * u, 14f * u)
         }
-        drawPath(arrow, Color.White, style = stroke)
+        drawPath(arrow, mark, style = stroke)
     }
 }
 

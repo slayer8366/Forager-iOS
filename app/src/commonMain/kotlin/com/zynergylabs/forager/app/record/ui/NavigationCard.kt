@@ -91,7 +91,7 @@ fun NavigationCard(state: RecordScreenState, colors: FrameColors, evening: CardE
                     .semantics { contentDescription = RecordWords.LABEL_STOP_NAVIGATING }
                     .testTag(EXIT_TAG),
                 contentAlignment = Alignment.Center,
-            ) { XInCircle(colors.onChromeVariant) }
+            ) { XInCircle(colors.onChromeVariant, colors.chrome) }
         }
         val right: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
