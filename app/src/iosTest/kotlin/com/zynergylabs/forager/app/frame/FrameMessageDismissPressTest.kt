@@ -25,6 +25,8 @@ class FrameMessageDismissPressTest {
     @Test
     fun aPressHeldWhileTheBarRecomposesStillDismissesOnRelease() = runComposeUiTest {
         val state = MapScreenState(MemoryClusterPlacementStore(), { 0L }, 0L)
+        // The tap count is the probe's reading, made only while probing (the review's S4).
+        state.readout.probing = true
         state.messages.post(FrameMessage("held", withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
         var bottom by mutableStateOf(0.dp)
         setContent {
