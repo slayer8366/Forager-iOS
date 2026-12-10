@@ -6,6 +6,7 @@ import com.zynergylabs.forager.app.domain.model.LatLng
 import com.zynergylabs.forager.app.domain.model.Track
 import com.zynergylabs.forager.app.domain.model.TrackPoint
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -231,7 +232,15 @@ class RecordScreenController(
 
     private suspend fun onPosition(current: TrackPoint) {
         val trackId = state.value.recordingTrackId ?: return
-        val track = readTrack(trackId) ?: return
+        // A failed read is said and this fix skipped; the next fix reads again (the collector must not end on it).
+        val track = try {
+            readTrack(trackId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            println("RecordScreen: the track could not be read for the way back: $e")
+            null
+        } ?: return
         val start = startOf(trackId, track) ?: return
         val info = computeReturnToStart(current, start)
         val view = if (state.value.returning) wayBack.next(track, LatLng(current.lat, current.lng)) else null

@@ -19,7 +19,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,8 +115,12 @@ class RecordScreenRig(private val name: String) {
 
     suspend fun read(trackId: String): Track = checkNotNull(repositories.tracks.getById(trackId).getOrThrow()) { "no track $trackId" }
 
-    fun close() {
-        screenScope.cancel()
+    /**
+     * Ends the screen's work before the database closes: run 48509184545 failed stopRaisesTheSheet... with "statement is
+     * closed", a way-back read still running on the screen's scope when the database was closed under it.
+     */
+    suspend fun close() {
+        screenScope.coroutineContext[Job]?.cancelAndJoin()
         holder.close()
         repositories.close()
     }
