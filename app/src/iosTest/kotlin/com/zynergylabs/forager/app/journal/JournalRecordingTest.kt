@@ -98,7 +98,9 @@ class JournalRecordingTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val state = JournalState(
             source = JournalTrackSource { repositories.tracks.getAll() },
-            actions = JournalActions(),
+            // A delete is offered so canDelete says whether the row is still taken for a recording (app run 48556052756: with
+            // no delete action canDelete is false for every track, which the test misread as the end not shown).
+            actions = JournalActions(delete = TrackDelete { Result.success(Unit) }),
             messages = FrameMessages(),
             share = object : FrameShare {
                 override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) = onFinished(FrameShareResult.CANCELLED)
