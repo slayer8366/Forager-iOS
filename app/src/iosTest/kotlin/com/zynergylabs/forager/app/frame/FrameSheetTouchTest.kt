@@ -57,4 +57,51 @@ class FrameSheetTouchTest {
         assertNull(state.sheet.shown, "a tap above the half sheet did not close it")
         assertTrue(told == 1, "the caller was told $told times")
     }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.halfSheet(state: MapScreenState) {
+        state.sheet.show(FrameSheet(heights = FrameSheetHeights.HALF_AND_FULL) { BasicText("a tall sheet") })
+        setContent { Box(Modifier.fillMaxSize()) { FrameSheetView(state, frameColors(), 0.dp, 0.dp, 0.dp, 800f, 40f) } }
+        waitForIdle()
+    }
+
+    /** The rule from half (`sheetRestAfterDrag`): a slow drag down past the close distance closes the sheet. */
+    @Test
+    fun aSlowDragDownFromTheHalfSheetsTopEdgeClosesIt() = runComposeUiTest {
+        val state = state()
+        halfSheet(state)
+        onNodeWithTag("frame.sheet").performTouchInput {
+            down(Offset(centerX, 12f))
+            repeat(30) { moveBy(Offset(0f, 10f), delayMillis = 16) }
+            advanceEventTime(300)
+            up()
+        }
+        waitForIdle()
+        assertNull(state.sheet.shown, "a slow drag down of 300 px from half did not close the sheet")
+    }
+
+    @Test
+    fun aDragThatStartsOnTheScrimMovesNothing() = runComposeUiTest {
+        val state = state()
+        halfSheet(state)
+        val top = state.readout.sheetTopPx
+        onNodeWithTag("frame.sheet").performTouchInput {
+            down(Offset(centerX, -100f))
+            repeat(20) { moveBy(Offset(0f, -10f), delayMillis = 16) }
+            up()
+        }
+        waitForIdle()
+        assertTrue(state.sheet.shown != null, "a drag that started on the scrim closed the sheet")
+        assertEquals(FrameSheetRest.HALF, state.sheet.rest, "a drag on the scrim changed the sheet's rest")
+        assertEquals(top, state.readout.sheetTopPx, "a drag on the scrim moved the sheet")
+    }
+
+    @Test
+    fun aTapOnTheSheetsOwnContentDoesNotCloseIt() = runComposeUiTest {
+        val state = state()
+        halfSheet(state)
+        onNodeWithTag("frame.sheet").performTouchInput { click(Offset(centerX, 80f)) }
+        waitForIdle()
+        assertTrue(state.sheet.shown != null, "a tap on the sheet's content closed it")
+        assertEquals(FrameSheetRest.HALF, state.sheet.rest)
+    }
 }

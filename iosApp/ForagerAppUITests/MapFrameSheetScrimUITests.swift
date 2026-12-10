@@ -38,6 +38,11 @@ final class MapFrameSheetScrimUITests: XCTestCase {
     private func tapsOnTheScrimAboveAHalfSheetClose(_ orientation: UIDeviceOrientation, _ name: String) {
         let (first, top) = halfSheet(orientation)
         keepScreenshot(orientation.isLandscape ? "frame-sheet-half-landscape-light" : "frame-sheet-half-scrim-light")
+        // The content keeps 16 pt from the sheet's side plus only the part of a side inset the sheet reaches (none for a
+        // 640 pt sheet centred in landscape).
+        let sheet = element(first, "frame.sheet").frame, content = element(first, "frame.sheet.content").frame
+        let reached = max(0, safeArea(first).left - sheet.minX)
+        XCTAssertEqual(content.minX - sheet.minX, 16 + reached, accuracy: 1, "\(name): the sheet's content is inset by a side inset it does not reach")
         let points = scrimPoints(first, sheetTop: top)
         XCTAssertGreaterThan(points.count, 3, "\(name): too few scrim points (sheet top \(top))")
         first.terminate()
