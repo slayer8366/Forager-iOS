@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
@@ -103,5 +107,89 @@ class FrameSheetTouchTest {
         waitForIdle()
         assertTrue(state.sheet.shown != null, "a tap on the sheet's content closed it")
         assertEquals(FrameSheetRest.HALF, state.sheet.rest)
+    }
+
+    /**
+     * The review's S1, verified in Compose 1.12.2's `DragGestureDetector.kt:549` to `:565`: `onDragStart` is given the position
+     * where touch slop was crossed, not the down, so a drag up that starts just below the sheet's edge read as "on the scrim".
+     * The side is decided at the down now. Slow drags up from the top, the middle and the bottom of the grabber.
+     */
+    @Test
+    fun aSlowDragUpFromAnywhereOnTheGrabberTakesTheHalfSheetToFull() = runComposeUiTest {
+        val state = state()
+        halfSheetIn(this, state)
+        for (at in listOf(0.1f, 0.5f, 0.9f)) {
+            if (state.sheet.shown == null) {
+                state.sheet.show(FrameSheet(heights = FrameSheetHeights.HALF_AND_FULL) { BasicText("a tall sheet") })
+                waitForIdle()
+            }
+            assertEquals(FrameSheetRest.HALF, state.sheet.rest)
+            onNodeWithTag("frame.sheet.grabber").performTouchInput {
+                down(Offset(centerX, height * at))
+                repeat(30) { moveBy(Offset(0f, -10f), delayMillis = 16) }
+                advanceEventTime(300)
+                up()
+            }
+            waitForIdle()
+            assertEquals(FrameSheetRest.FULL, state.sheet.rest, "a slow drag up from ${(at * 100).toInt()}% down the grabber did not take the sheet to full")
+            state.sheet.dismiss()
+            waitForIdle()
+        }
+    }
+
+    @Test
+    fun aDragOnAScrollingChildAtFullHeightDoesNotMoveTheSheet() = runComposeUiTest {
+        val state = state()
+        state.sheet.show(FrameSheet(heights = FrameSheetHeights.HALF_AND_FULL) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).testTag("test.scroller"),
+            ) { repeat(80) { BasicText("line $it") } }
+        })
+        state.sheet.expand()
+        setContent { Box(Modifier.fillMaxSize()) { FrameSheetView(state, frameColors(), 0.dp, 0.dp, 0.dp, 800f, 40f) } }
+        waitForIdle()
+        val top = state.readout.sheetTopPx
+        onNodeWithTag("test.scroller").performTouchInput {
+            down(center)
+            repeat(20) { moveBy(Offset(0f, -10f), delayMillis = 16) }
+            up()
+        }
+        waitForIdle()
+        assertEquals(FrameSheetRest.FULL, state.sheet.rest)
+        assertEquals(top, state.readout.sheetTopPx, "a scroll in the sheet's content moved the sheet")
+        assertTrue(state.sheet.shown != null)
+    }
+
+    @Test
+    fun aTapAChildTookDoesNotCloseTheSheet() = runComposeUiTest {
+        val state = state()
+        var clicks = 0
+        state.sheet.show(FrameSheet(heights = FrameSheetHeights.HALF_AND_FULL) {
+            BasicText("a button", Modifier.clickable { clicks++ }.testTag("test.button"))
+        })
+        setContent { Box(Modifier.fillMaxSize()) { FrameSheetView(state, frameColors(), 0.dp, 0.dp, 0.dp, 800f, 40f) } }
+        waitForIdle()
+        onNodeWithTag("test.button").performTouchInput { click(center) }
+        waitForIdle()
+        assertEquals(1, clicks, "the child did not get its tap")
+        assertTrue(state.sheet.shown != null, "a tap the child took closed the sheet")
+    }
+
+    /** Landscape: the sheet is 640 wide and centred; a tap on the dimmed map beside it closes it (the scrim's own box). */
+    @Test
+    fun aTapBesideThe640PtSheetClosesIt() = runComposeUiTest {
+        val state = state()
+        state.sheet.show(FrameSheet(heights = FrameSheetHeights.HALF_AND_FULL) { BasicText("a tall sheet") })
+        setContent { Box(Modifier.size(900.dp, 400.dp)) { FrameSheetView(state, frameColors(), 0.dp, 0.dp, 0.dp, 400f, 0f) } }
+        waitForIdle()
+        onNodeWithTag("frame.sheet.scrim").performTouchInput { click(Offset(20f, height - 20f)) }
+        waitForIdle()
+        assertNull(state.sheet.shown, "a tap beside the 640 pt sheet did not close it")
+    }
+
+    private fun halfSheetIn(test: androidx.compose.ui.test.ComposeUiTest, state: MapScreenState) = with(test) {
+        state.sheet.show(FrameSheet(heights = FrameSheetHeights.HALF_AND_FULL) { BasicText("a tall sheet") })
+        setContent { Box(Modifier.fillMaxSize()) { FrameSheetView(state, frameColors(), 0.dp, 0.dp, 0.dp, 800f, 40f) } }
+        waitForIdle()
     }
 }

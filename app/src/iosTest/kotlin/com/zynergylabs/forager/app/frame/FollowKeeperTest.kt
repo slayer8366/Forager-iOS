@@ -1,6 +1,7 @@
 package com.zynergylabs.forager.app.frame
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -102,5 +103,54 @@ class FollowKeeperTest {
         assertEquals(FOLLOW_RECENTRE_ATTEMPTS, camera.recentres, "the recentres were not bounded")
         w.follow()
         assertEquals(2 * FOLLOW_RECENTRE_ATTEMPTS, camera.recentres, "a new fix did not get its own bound")
+    }
+
+    /**
+     * The review's S3: a pan while a settle runs. The camera's recentre waits on the map, as a real one does; the gesture comes
+     * through its own path ([FollowWiring.onGesture]) while the settle is suspended, the map cancels the animation, the camera
+     * comes to rest: follow is off and no second recentre snaps the map back from under the finger.
+     */
+    @Test
+    fun aPanDuringASettleTurnsFollowOffAndNothingRecentresAgain() = runTest {
+        val flag = Flag()
+        val animating = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val still = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var recentres = 0
+        val camera = object : FollowCamera {
+            override fun dotOffCentrePt(): Float = 90f
+            override fun firstZoomOwed() = false
+            override suspend fun recentre() {
+                recentres++
+                animating.await()
+            }
+            override suspend fun awaitStill() = still.await()
+        }
+        val w = FollowWiring({ flag.on }, { flag.on = it }, camera)
+        val settling = launch { w.onCameraStill() }
+        testScheduler.runCurrent()
+        assertEquals(1, recentres)
+        w.onGesture(movingByGesture = true)
+        assertFalse(flag.on, "the pan left follow on")
+        animating.completeExceptionally(CancellationException("the pan cancelled the animation"))
+        still.complete(Unit)
+        settling.join()
+        assertEquals(1, recentres, "a recentre was issued after the pan")
+    }
+
+    /** The review's S3: a camera that never comes to rest (a detached map) does not hold the settle, or its lock, forever. */
+    @Test
+    fun aCameraThatNeverRestsDoesNotHoldTheSettle() = runTest {
+        val camera = object : FollowCamera {
+            var recentres = 0
+            override fun dotOffCentrePt(): Float = 90f
+            override fun firstZoomOwed() = false
+            override suspend fun recentre() { recentres++ }
+            override suspend fun awaitStill() = kotlinx.coroutines.awaitCancellation()
+        }
+        val w = FollowWiring({ true }, {}, camera)
+        w.onCameraStill()
+        assertEquals(FOLLOW_RECENTRE_ATTEMPTS, camera.recentres, "the settle did not go on after the bounded wait")
+        w.follow()
+        assertEquals(2 * FOLLOW_RECENTRE_ATTEMPTS, camera.recentres, "the settle's lock was still held")
     }
 }

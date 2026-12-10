@@ -26,7 +26,8 @@ final class JournalUITests: XCTestCase {
     private func openJournal(_ extra: [String] = []) -> XCUIApplication {
         let app = launchFrame([JournalLaunch.test] + extra)
         tapCentre(app, "frame.tab.journal")
-        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
+        // On a miss the frame's probe says whether the tab's touch reached Compose (touches=) (app 48440957059 lost one here).
+        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page (probe: \(probe(app)))")
         XCTAssertTrue(waitUntil(20) { (journal(app)["rows"] ?? "-1") != "-1" }, "the list was never read (journal: \(journal(app)))")
         return app
     }
