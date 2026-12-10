@@ -201,6 +201,49 @@ final class RecordScreenUITests: XCTestCase {
         stopRecording(app)
     }
 
+    /// Landscape (RECORD -371): the navigation card at the foot of the strip's column, without and with the evening lines
+    /// (Back by +1 h, set in portrait through step 2's panel). Screenshots for the hand-back; the card's presence is the check.
+    func testTheNavigationCardInLandscape() {
+        inject(place(0))
+        let app = launchFrame()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
+        startRecording(app)
+        func turn(_ o: UIDeviceOrientation) {
+            XCUIDevice.shared.orientation = o
+            XCTAssertTrue(waitUntil(10) {
+                let f = app.windows.firstMatch.frame
+                return o == .portrait ? f.height > f.width : f.width > f.height
+            }, "did not turn")
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        }
+        func returnAndShoot(_ shot: String, evening: Bool) {
+            tapCentre(app, "record.return")
+            XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5), "no navigation card in landscape")
+            if evening { XCTAssertTrue(element(app, "step2.card.evening").waitForExistence(timeout: 5), "no evening lines in the card") }
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            keepScreenshot(shot)
+            tapCentre(app, "record.nav.exit")
+            XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
+            tapCentre(app, "record.exit.confirm")
+            XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "Exit did not end navigation")
+        }
+        turn(.landscapeLeft)
+        returnAndShoot("record-card-landscape-light", evening: false)
+        turn(.portrait)
+        tapCentre(app, "frame.strip.quickSettings")
+        XCTAssertTrue(element(app, "frame.quickSettings.panel").waitForExistence(timeout: 5), "no panel")
+        tapCentre(app, "step2.qs.backBy.1h")
+        XCTAssertTrue(element(app, "step2.qs.backBy.set").waitForExistence(timeout: 5), "Back by not set")
+        let window = app.windows.firstMatch.frame
+        tap(app, at: CGPoint(x: window.midX - 60, y: window.midY + 40))
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "the panel did not close")
+        turn(.landscapeLeft)
+        returnAndShoot("record-card-evening-landscape-light", evening: true)
+        turn(.portrait)
+        stopRecording(app)
+    }
+
     /// A short walk out and Return: the way back's line drawn in its colour, the dot, and the distance by trail.
     func testTheWayBackLineAndTheDistanceAreDrawn() {
         inject(place(0))
@@ -264,6 +307,20 @@ final class RecordScreenUITests: XCTestCase {
         let app = launchFrame()
         XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
         startRecording(app)
+        keepScreenshot("record-recording-dark")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        _ = waitUntil(10) { app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height }
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        keepScreenshot("record-recording-landscape-dark")
+        tapCentre(app, "record.return")
+        XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
+        keepScreenshot("record-card-landscape-dark")
+        tapCentre(app, "record.nav.exit")
+        XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
+        tapCentre(app, "record.exit.confirm")
+        XCUIDevice.shared.orientation = .portrait
+        _ = waitUntil(10) { app.windows.firstMatch.frame.height > app.windows.firstMatch.frame.width }
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         tapCentre(app, "record.return")
         XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
         keepScreenshot("record-returning-dark")

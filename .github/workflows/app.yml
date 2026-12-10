@@ -1737,6 +1737,7 @@ jobs:
             RecordScreenUITests/testTheWayBackLineAndTheDistanceAreDrawn \
             RecordScreenUITests/testW5AfterForagerIsClosedDuringARecording \
             RecordScreenUITests/testRecordStartsAndStopsInLandscape \
+            RecordScreenUITests/testTheNavigationCardInLandscape \
             RecordScreenUITests/testTheEveningLinesMoveIntoTheCardDuringAReturn \
             RecordScreenUITests/testRecordScreenshotsInDark
       - name: Recorded, not gating - the screenshots, exported from the result bundle
