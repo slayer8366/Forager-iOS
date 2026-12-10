@@ -134,13 +134,24 @@ final class Step2PanelPixelsUITests: XCTestCase {
     /// contrast. Measured as the luminance spread of the line's band inside the panel against the same band left of it.
     func testTheStripsTextUnderThePanelIsAsUnderOneLayer() {
         let app = launchFrame([Step2Launch.recording])
-        // Read before the panel opens: while it is open its outside closer hides the strip from accessibility.
-        let line = element(app, "frame.strip.position").frame
-        let panel = openPanelWithBackBySet(app)
+        // The strip's readout is one line beside the button since the landscape-strip piece (RECORD -362), so the panel
+        // hangs below it; the line under the panel is the Back by line. It is read with the panel closed (while open, the
+        // outside closer hides the strip from accessibility), then the panel is opened again.
+        _ = openPanelWithBackBySet(app)
+        let window = app.windows.firstMatch.frame
+        tap(app, at: CGPoint(x: window.midX - 60, y: window.midY + 40))
+        let lineElement = element(app, "step2.line.backBy")
+        XCTAssertTrue(lineElement.waitForExistence(timeout: 5), "no Back by line in the strip")
+        let line = lineElement.frame
+        tapCentre(app, "frame.strip.quickSettings")
+        let panelElement = element(app, "frame.quickSettings.panel")
+        XCTAssertTrue(panelElement.waitForExistence(timeout: 5), "no panel")
+        let panel = panelElement.frame
         guard let shot = ShotPixels(XCUIScreen.main.screenshot()) else { return XCTFail("no screenshot pixels") }
         let band = CGRect(x: line.minX, y: line.minY + 2, width: line.width, height: max(0, line.height - 4))
         let under = band.intersection(panel).insetBy(dx: 2, dy: 0)
         let beside = CGRect(x: band.minX, y: band.minY, width: max(0, panel.minX - band.minX - 2), height: band.height)
+        XCTAssertGreaterThan(under.width, 20, "nothing of the line lies under the panel (line \(line), panel \(panel))")
         let a = shot.spread(in: under), b = shot.spread(in: beside)
         print("STEP2PIXELS strip line \(line), panel \(panel): spread under \(a), beside \(b)")
         XCTAssertGreaterThan(b, 40, "the line beside the panel shows no text to compare with")

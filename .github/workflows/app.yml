@@ -405,6 +405,12 @@ jobs:
             com.zynergylabs.forager.app.frame.ClusterPlacementStoreTest \
             com.zynergylabs.forager.app.frame.FrameProcessTest \
             com.zynergylabs.forager.app.frame.FrameSheetSemanticsTest \
+            com.zynergylabs.forager.app.night.UserDefaultsAppThemePreferencesTest \
+            com.zynergylabs.forager.app.night.NightModeRulesTest \
+            com.zynergylabs.forager.app.night.NightModeBlendTest \
+            com.zynergylabs.forager.app.night.NightWindowsTest \
+            com.zynergylabs.forager.app.night.ToolsPagePushTest \
+            com.zynergylabs.forager.app.night.SettingsPageReviewTest \
             com.zynergylabs.forager.app.frame.FrameSheetRestTest \
             com.zynergylabs.forager.app.frame.FrameShareTest \
             com.zynergylabs.forager.app.frame.ClusterSideTest \
@@ -416,6 +422,12 @@ jobs:
             com.zynergylabs.forager.app.journal.TrackRowSemanticsTest \
             com.zynergylabs.forager.app.data.ForagerDatabaseHolderTest \
             com.zynergylabs.forager.app.frame.MapFrameSlotsTest \
+            com.zynergylabs.forager.app.frame.ReadoutsFitBesideTest \
+            com.zynergylabs.forager.app.frame.CornerStripWidthTest \
+            com.zynergylabs.forager.app.frame.FollowKeeperTest \
+            com.zynergylabs.forager.app.frame.FrameMessageDismissPressTest \
+            com.zynergylabs.forager.app.frame.FrameStripReadoutTest \
+            com.zynergylabs.forager.app.frame.FrameSheetTouchTest \
             com.zynergylabs.forager.app.location.EllipsoidHeightTest \
             com.zynergylabs.forager.app.record.RecordScreenControllerTest \
             com.zynergylabs.forager.app.record.RecordPermissionFlowTest \
@@ -1517,7 +1529,7 @@ jobs:
     # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
     # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
     runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
-    timeout-minutes: 60
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -1588,13 +1600,14 @@ jobs:
       # Light, then dark: the appearance is set with simctl, not from the tests (XCUIDevice.appearance left the app light in
       # run 47494244541). The dark test runs alone in the dark pass and is skipped in the light one.
       - name: The map frame's UI tests, light (gating)
-        timeout-minutes: 30
+        timeout-minutes: 40
         run: |
           set -o pipefail
           xcrun simctl ui "$UDID" appearance light
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
             -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -skip-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
             -skip-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
             -skip-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
             -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
@@ -1610,6 +1623,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
             -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
+            -only-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
             -only-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
             -only-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -only-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
@@ -1665,15 +1679,44 @@ jobs:
             MapFrameClusterUITests/testResetToNorthTurnsTheMapBackToNorth \
             MapFramePositionUITests/testTheDotFollowsAnInjectedLocation \
             MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome \
+            NightModeUITests/testSystemDefaultIsTheDefaultAndFollowsTheLightAppearance \
+            NightModeUITests/testDarkChosenInALightAppearanceIsShownAndKeptAcrossARelaunch \
+            NightModeUITests/testEveryRowSelectsAtEachPointOfItsBounds \
+            NightModeUITests/testTheBackButtonAndTheEdgeSwipeReturnToToolsAndATabChangeKeepsSettings \
+            NightModeUITests/testAWindowMadeAfterLaunchTakesTheChosenStyle \
+            NightModeUITests/testStep2sPanelFollowsDarkChosenOnALightPhone \
+            NightModeUITests/testNightModeInADarkAppearance \
             MapFrameSeamsUITests/testTheThreeDotButtonIs36PointsInTheStripAndOpensItsPanelAtEveryPoint \
             MapFrameSeamsUITests/testAnEveningLineSitsUnderThePositionInTheStrip \
             MapFrameSeamsUITests/testTheJournalsContentSitsUnderItsTitleAndAboveTheTabBar \
             MapFrameSeamsUITests/testTheTwoHeightSheetOpensAtHalfGoesToFullAndBackAndCloses \
             MapFrameSeamsUITests/testTheShareSheetIsShownForAFileAndItsCancelIsReported \
+            MapFrameSeamsUITests/testATapOnTheClusterUnderTheOpenPanelClosesThePanelOnly \
+            MapFrameSeamsUITests/testATapOnTheLWithThePanelOpenClosesThePanelOnlyInLandscape \
             MapFrameLandscapeUITests/testTheLShapeBarAboveThePillItsOuterEndFlush \
-            MapFrameLandscapeUITests/testTheLStartsOnTheIslandSideInBothLandscapes \
+            MapFrameLandscapeUITests/testTheLStartsOnTheLeftAndBothLandscapesLookTheSame \
+            MapFrameLandscapeUITests/testOnTheLeftTheLStopsAtTheSafeTopAndAtTheSafeBottom \
             MapFrameLandscapeUITests/testALandscapeDragIsKeptAcrossARelaunchAndApartFromPortrait \
             MapFrameLandscapeUITests/testTheMapTakesADragBesideTheBarAboveReturn \
+            MapFrameRailUITests/testTheRailIsOnTheRightWithToolsJournalMapsFromTheTopInBothLandscapes \
+            MapFrameRailUITests/testTheStripSitsTopRightBesideTheRailAtTheWidthItsReadoutsNeed \
+            MapFrameRailUITests/testTheNavigationCardSitsAtTheBottomOfTheStripsColumnInLandscapeAndInTheStripInPortrait \
+            MapFrameRailUITests/testTheMessageBarStaysClearOfTheRailInLandscape \
+            MapFrameRailUITests/testATurnKeepsThePanelTheSheetAndTheMinimisedCluster \
+            MapFrameRailUITests/testThePortraitStripShowsItsReadoutsOnOneLine \
+            MapFrameRailUITests/testWithNoFixTheStripSaysSoOnce \
+            MapFrameRailUITests/testWhileNavigatingInLandscapeTheLIsFixedLeft \
+            MapFrameRailUITests/testATallNavigationCardStopsBelowTheDot \
+            MapFrameRailUITests/testTheMessageBarAndTheLandscapeCardTogether \
+            MapFrameRailUITests/testATurnKeepsTheTabTheSheetHeightAndFollow \
+            MapFrameSheetScrimUITests/testATapOnTheScrimAboveAHalfSheetClosesItInPortrait \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY30 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY60 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY100 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY150 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapBesideTheSheet \
+            MapFrameSheetScrimUITests/testADragFromAHalfSheetsTopEdgeMovesItInPortrait \
+            MapFrameSheetScrimUITests/testADragFromAHalfSheetsTopEdgeMovesItInLandscape \
             MapFrameLayoutUITests/testALaunchWithNoFrameArgumentShowsTheFrame \
             JournalUITests/testTheListIsNewestFirstWithItsLinesAndTheTrackLeftOpenIsEnded \
             JournalUITests/testATapOpensTheSheetAtHalfWithItsMapAndTilesAndItRisesToFull \

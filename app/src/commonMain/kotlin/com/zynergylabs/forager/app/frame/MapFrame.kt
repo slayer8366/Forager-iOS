@@ -1,20 +1,26 @@
 package com.zynergylabs.forager.app.frame
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -27,6 +33,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.map.MaplibreMap
+
+/** Android's controls padding margin: what keeps the strip, the L and the card off the safe area's edges. */
+internal val CONTROLS_MARGIN = 8.dp
 
 /** How long locate waits for a first fix before Android's "Couldn't determine your location." */
 private const val LOCATE_WAIT_MILLIS = 15_000L
@@ -42,9 +51,9 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val insets = WindowInsets.safeDrawing
-    val safeTopPx = insets.getTop(density).toFloat()
+    val composeSafeTopPx = insets.getTop(density).toFloat()
     val safeBottomPx = insets.getBottom(density).toFloat()
-    val safeTop = with(density) { insets.getTop(density).toDp() }
+    val composeSafeTop = with(density) { insets.getTop(density).toDp() }
     val safeBottom = with(density) { insets.getBottom(density).toDp() }
     val safeLeft = with(density) { insets.getLeft(density, direction).toDp() }
     val safeRight = with(density) { insets.getRight(density, direction).toDp() }
@@ -81,15 +90,47 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // The UI tests' record of what touches reached Compose (FrameTouchLog); none outside them.
+    val touchLog = remember(probe != null) { if (probe != null) FrameTouchLog() else null }
+    // The probe's readings are made only under the UI tests (the review's S4).
+    val sheetTouchLog = remember(probe != null) { if (probe != null) mutableStateOf("none") else null }
+    SideEffect {
+        state.readout.probing = probe != null
+        state.readout.sheetTouchLog = sheetTouchLog
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().then(touchLog?.modifier(density.density) ?: Modifier)) {
         val boxHeightPx = constraints.maxHeight.toFloat()
         val landscape = maxWidth > maxHeight
-        var stripBottomPx by remember { mutableFloatStateOf(0f) }
+        val windowWidth = maxWidth
+        // The safe top: in landscape UIKit's, where Compose's insets keep 18 pt that iPhone does not use (no status bar);
+        // never more than Compose's. Android's controls sit "below the status bar only" (CompactMapTopStrip.kt:108).
+        // Read again whenever Compose's insets or the size change (a turn): Compose takes its insets from UIKit's on the same
+        // change, so UIKit's are current then (the review's S5).
+        val uikitTop = remember(landscape, composeSafeTop, maxWidth, maxHeight) { if (landscape) platform.safeTopPt()?.dp else null }
+        val safeTop = if (uikitTop != null && uikitTop < composeSafeTop) uikitTop else composeSafeTop
+        val safeTopPx = with(density) { safeTop.toPx() }
+        var stripBounds by remember { mutableStateOf(Rect.Zero) }
+        var cardTopPx by remember { mutableFloatStateOf(-1f) }
         var tabBarTopPx by remember { mutableFloatStateOf(0f) }
-        var clusterTopPx by remember { mutableFloatStateOf(-1f) }
-        var clusterBottomPx by remember { mutableFloatStateOf(-1f) }
+        var clusterBounds by remember { mutableStateOf(Rect.Zero) }
+        val clusterTopPx = if (clusterBounds == Rect.Zero) -1f else clusterBounds.top
+        val clusterBottomPx = if (clusterBounds == Rect.Zero) -1f else clusterBounds.bottom
+        // J's card as one movable composition: the portrait strip and the landscape card place the same one, so a turn keeps
+        // what it remembers (the review). J sets the slot only while navigating, so it is also "navigating" here.
+        val slotCard = slots.topCard
+        val topCard = remember(slotCard) { slotCard?.let { c -> movableContentOf { c() } } }
+        val navigating = slotCard != null
         val onMaps = state.tab == FrameTab.MAPS
-        val tabBarShown = !(onMaps && state.isFullscreen)
+        // Android hides its bar and its rail alike in fullscreen on the map.
+        val navigationShown = !(onMaps && state.isFullscreen)
+        // Landscape (RECORD -362, -363): the rail on the screen's right in both rotations, no tab bar.
+        val railShown = landscape && navigationShown
+        val tabBarShown = !landscape && navigationShown
+        // What the controls keep clear of on the right: the side inset and, with the rail, its width.
+        val controlsRight = safeRight + if (railShown) RAIL_WIDTH else 0.dp
+        val tabBarTop = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx else null
+        val aboveBottomBar = if (tabBarTop != null) with(density) { (boxHeightPx - tabBarTop).toDp() } else safeBottom
+        LaunchedEffect(landscape) { if (!landscape) cardTopPx = -1f }
 
         val sheetUp = state.sheet.shown != null
         // While a sheet is up, everything under it is hidden from VoiceOver, so the sheet is all it reaches (the review's S3).
@@ -98,55 +139,86 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, overlay = {})
             }
             if (onMaps) {
-                FrameStrip(state, slots, colors, safeTop, safeLeft, safeRight) { stripBottomPx = it }
+                val stripMargin = CONTROLS_MARGIN
+                if (landscape) {
+                    val roomPx = with(density) { (windowWidth - safeLeft - controlsRight - stripMargin).roundToPx() }
+                    val lColumnPx = with(density) { (CONTROLS_MARGIN + MIN_TOUCH).roundToPx() }
+                    val gapPx = with(density) { CONTROLS_MARGIN.roundToPx() }
+                    FrameCornerStrip(state, slots, colors, safeTop + stripMargin, controlsRight + stripMargin, roomPx, lColumnPx, gapPx) { stripBounds = it }
+                    val stripWidth = with(density) { stripBounds.width.toDp() }
+                    // Placed even before the strip is measured (0 wide for that frame), so J's card is never out of the
+                    // composition for a frame and its remembered state is kept (the review's S6).
+                    if (topCard != null) {
+                        // RECORD -955 C: below the dot (the window's centre with no dot) and, sharing the L's columns, below Reset north.
+                        val dotPx = state.position.value?.let { p -> mapState.cameraPosition.let { mapState.screenLocationFromPosition(p.mapPosition())?.y?.let { y -> with(density) { y.toPx() } } } } ?: (boxHeightPx / 2f)
+                        val sharesColumns = clusterBounds != Rect.Zero && clusterBounds.left < stripBounds.right && stripBounds.left < clusterBounds.right
+                        val limitPx = landscapeCardTopLimitPx(dotPx, with(density) { WALKER_DOT_CLEARANCE.toPx() }, clusterBounds.top.takeIf { clusterBounds != Rect.Zero }, sharesColumns, with(density) { MIN_TOUCH.toPx() })
+                        val maxHeight = with(density) { (boxHeightPx - limitPx).coerceAtLeast(0f).toDp() }
+                        FrameLandscapeCard(topCard, colors, controlsRight + stripMargin, safeBottom, stripWidth, maxHeight) { cardTopPx = it }
+                    }
+                } else {
+                    FrameStrip(state, slots, colors, safeTop, safeLeft, safeRight, topCard) { stripBounds = it }
+                }
+                val safeTopMarginPx = safeTopPx + with(density) { CONTROLS_MARGIN.toPx() }
                 FrameCluster(
                     state, slots, colors,
                     ClusterInputs(
                         boxHeightPx = boxHeightPx,
-                        topLimitPx = maxOf(stripBottomPx, safeTopPx),
-                        tabBarTopPx = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx else null,
+                        // The planner's Q3: on the left in landscape, with no strip above, the safe top and the usual margin.
+                        topLimitPx = if (landscape) safeTopMarginPx else maxOf(stripBounds.bottom, safeTopPx),
+                        rightTopLimitPx = maxOf(stripBounds.bottom, safeTopPx),
+                        rightBottomLimitPx = if (landscape && navigating && cardTopPx > 0f) cardTopPx else null,
+                        tabBarTopPx = tabBarTop,
                         safeBottomPx = safeBottomPx,
                         safeLeft = safeLeft,
-                        safeRight = safeRight,
+                        safeRight = controlsRight,
                         landscape = landscape,
-                        islandOnLeft = if (landscape) platform.islandOnLeft() else null,
                         onToggleFullscreen = { state.isFullscreen = !state.isFullscreen },
                         onNorth = { scope.launch { mapState.animateCamera(CameraUpdate(bearing = 0.0)) } },
                         onLocate = { locate() },
-                        onBoundsMeasured = if (probe != null) { top, bottom -> clusterTopPx = top; clusterBottomPx = bottom } else { _, _ -> },
+                        onBoundsMeasured = { clusterBounds = it },
+                        fixedLeft = landscape && navigating,
                     ),
                 )
             } else if (state.tab == FrameTab.TOOLS && slots.toolsPage != null) {
-                slots.toolsPage?.invoke()
+                // The page under the rail is the page's colour; its own content is kept clear of the rail.
+                Box(Modifier.fillMaxSize().background(colors.page).padding(end = if (railShown) RAIL_WIDTH else 0.dp)) {
+                    slots.toolsPage?.invoke()
+                }
             } else {
-                val aboveTabBar = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
                 val content = if (state.tab == FrameTab.JOURNAL) slots.journal else null
-                FramePage(state.tab, colors, safeTop, safeLeft, safeRight, aboveTabBar, content) { bottom ->
-                    state.readout.journalContentBottomPx = bottom - with(density) { aboveTabBar.toPx() }
+                FramePage(state.tab, colors, safeTop, safeLeft, controlsRight, aboveBottomBar, content) { bottom ->
+                    state.readout.journalContentBottomPx = bottom - with(density) { aboveBottomBar.toPx() }
                 }
             }
-            val messageBottom = if (tabBarShown && tabBarTopPx > 0f) with(density) { (boxHeightPx - tabBarTopPx).toDp() } else safeBottom
-            FrameMessageBar(state, colors, messageBottom, safeLeft, safeRight, paused = sheetUp)
+            // Android's message bar takes the controls padding in landscape (`ScaffoldSnackbarHost.kt:81`): clear of the rail.
+            FrameMessageBar(state, colors, aboveBottomBar, safeLeft, controlsRight, paused = sheetUp)
             if (tabBarShown) FrameTabBar(state, colors, safeBottom, safeLeft, safeRight) { tabBarTopPx = it }
+            if (railShown) FrameRail(state, colors, safeTop, safeBottom, safeRight)
         }
         // The panel's open flag goes when its last section does (the review's S1), so a later section does not open it.
         QuickSettingsOpenReset(state, slots)
         // The three-dot button's panel (part 2's pre-build 1.2), over the frame and under any sheet.
         if (onMaps) QuickSettingsPanel(state, slots, colors, constraints.maxWidth.toFloat())
-        FrameSheetView(state, colors, safeBottom, safeLeft, safeRight, boxHeightPx, safeTopPx)
+        // The sheet is at most 640 wide and centred, so its content keeps only the part of a side inset the sheet reaches.
+        val sheetSideGap = ((windowWidth - 640.dp) / 2).coerceAtLeast(0.dp)
+        FrameSheetView(state, colors, safeBottom, (safeLeft - sheetSideGap).coerceAtLeast(0.dp), (safeRight - sheetSideGap).coerceAtLeast(0.dp), boxHeightPx, safeTopPx)
         if (probe != null) {
             // The layout as Compose placed it, in points: the bounds tests read these. In the planted control's run
             // (47598030443, app-ui) the cluster's handle sat at y 756, its cluster under the tab bar, while the accessibility
             // frames still put the cluster above the tab bar's top.
             val d = density.density
-            val tabTop = if (tabBarShown && tabBarTopPx > 0f) tabBarTopPx / d else -1f
+            val tabTop = tabBarTop?.let { it / d } ?: -1f
             val r = state.readout
-            val layout = "clusterTop=${clusterTopPx / d};clusterBottom=${clusterBottomPx / d};stripBottom=${stripBottomPx / d};tabTop=$tabTop" +
+            val layout = "clusterTop=${clusterTopPx / d};clusterBottom=${clusterBottomPx / d};stripBottom=${stripBounds.bottom / d};tabTop=$tabTop" +
                 ";sheetTop=${if (state.sheet.shown != null) r.sheetTopPx / d else -1f}" +
                 ";quickSettingsWidth=${r.quickSettingsWidthPx / d};quickSettingsHeight=${r.quickSettingsHeightPx / d}" +
                 ";quickSettingsHit=${r.quickSettingsHitWidthPx / d};quickSettingsOpen=${if (state.isQuickSettingsOpen) 1 else 0}" +
                 ";journalContentBottom=${r.journalContentBottomPx / d}" +
-                ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null}"
+                ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null};stripShade=${r.stripShade}" +
+                ";message=${state.messages.current?.message?.text?.replace(';', ',')?.replace('=', '-') ?: "none"}" +
+                ";dismissTaps=${r.messageDismissTaps};stripFit=${r.stripFit};sheetRest=${state.sheet.rest}" +
+                ";touches=${touchLog?.text() ?: "none"};sheetTouch=${sheetTouchLog?.value ?: "none"}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }
     }

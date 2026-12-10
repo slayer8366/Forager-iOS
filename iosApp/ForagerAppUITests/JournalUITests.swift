@@ -26,7 +26,8 @@ final class JournalUITests: XCTestCase {
     private func openJournal(_ extra: [String] = []) -> XCUIApplication {
         let app = launchFrame([JournalLaunch.test] + extra)
         tapCentre(app, "frame.tab.journal")
-        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
+        // On a miss the frame's probe says whether the tab's touch reached Compose (touches=) (app 48440957059 lost one here).
+        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page (probe: \(probe(app)))")
         XCTAssertTrue(waitUntil(20) { (journal(app)["rows"] ?? "-1") != "-1" }, "the list was never read (journal: \(journal(app)))")
         return app
     }
@@ -318,11 +319,10 @@ final class JournalUITests: XCTestCase {
         keepScreenshot("journal-sheet-half-dark")
         // From the window's frame: under a sheet the frame's probe is hidden from the accessibility tree (S3).
         let window = app.windows.firstMatch.frame
-        // Closed by a drag down from the grabber. A tap on the scrim above a two-height sheet at half lands in the sheet's
-        // drag area (the frame's FrameSheetHostView reads the drag before the offset) and does nothing: reported to the planner.
-        let top = CGFloat(probeDouble(app, "sheetTop") ?? Double(window.height / 2))
-        point(app, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(app, window.midX, window.maxY - 6))
-        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a drag down did not close the sheet")
+        // Closed by a tap on the scrim above the half sheet (the frame's sheet host takes a tap there as the scrim's since the
+        // landscape-strip piece, as Android's Material sheet does).
+        tap(app, at: CGPoint(x: window.midX, y: 120))
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a tap on the scrim did not close the half sheet")
         tapCentre(app, "journal.part.offline_maps")
         keepScreenshot("journal-offline-maps-dark")
     }

@@ -2,6 +2,7 @@ package com.zynergylabs.forager.app.frame
 
 import com.zynergylabs.forager.app.domain.LocationFix
 import com.zynergylabs.forager.app.location.IosLocationTracker
+import kotlinx.cinterop.useContents
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -73,6 +74,10 @@ class IosFramePlatform : FramePlatform {
             else -> null
         }
     }
+
+    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+    override fun safeTopPt(): Float? =
+        UIApplication.sharedApplication.keyWindow?.safeAreaInsets?.useContents { top.toFloat() }
 
     /** Whether the app is in front: from its state now, then the background and foreground notifications. */
     private fun inFront(): Flow<Boolean> = callbackFlow {

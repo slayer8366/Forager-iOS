@@ -22,7 +22,8 @@ enum class FrameTab(val label: String, val icon: FrameIcon, val tag: String) {
  */
 class ClusterState(private val store: ClusterPlacementStore) {
     private var portrait by mutableStateOf(store.read(landscape = false) ?: ClusterPlacement())
-    // In landscape the side is "on the island side" (see `clusterScreenLeft`); it starts there, as Android's on the punch-hole side.
+    // In landscape the L starts on the screen's left (RECORD -363, "As Android today: same in both rotations"; Android's
+    // default punch-hole side is that same left since its -956); the stored side is the screen's (`clusterScreenLeft`).
     private var landscape by mutableStateOf(store.read(landscape = true) ?: ClusterPlacement(onLeft = true))
     var isMinimised by mutableStateOf(false)
 
@@ -66,6 +67,12 @@ class MapScreenState(
     /** Whether the camera follows the dot (Android's TRACKING): from the first fix until the person moves the map. */
     var isFollowing by mutableStateOf(true)
         internal set
+
+    /**
+     * The live height for the strip's altitude readout, in metres; null shows Android's "Alt unavailable". The frame has
+     * no height of its own; a piece with one sets it (main thread).
+     */
+    var altitudeMeters: Double? by mutableStateOf(null)
 
     /** Whether the three-dot button's panel is open (part 2's pre-build 1.2). */
     var isQuickSettingsOpen by mutableStateOf(false)
@@ -112,4 +119,14 @@ internal class FrameLayoutReadout {
     var quickSettingsBottomPx by mutableStateOf(-1f)
     var quickSettingsRightPx by mutableStateOf(-1f)
     var journalContentBottomPx by mutableStateOf(-1f)
+    /** Which fill the strip is drawn in: "chrome" (portrait) or "pill" (landscape, Android's lighter shade). */
+    var stripShade by mutableStateOf("")
+    /** How many times the message bar's Dismiss took a touch: the UI tests' evidence that a tap reached its handler. */
+    var messageDismissTaps by mutableStateOf(0)
+    /** The readout line's measures, in pt, for the UI tests to apply Android's fit rule to (`StripReadoutLine`). */
+    var stripFit = ""
+    /** True only under the UI tests' probe: the readings above that cost work are made only then (the review's S4). */
+    var probing = false
+    /** The sheet host's last touch, scrim or sheet and how it ended (the review's S2); only while probing. */
+    var sheetTouchLog: androidx.compose.runtime.MutableState<String>? = null
 }

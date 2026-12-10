@@ -75,7 +75,8 @@ final class Step2ScreenUITests: XCTestCase {
         let line = element(app, "step2.line.backBy")
         XCTAssertTrue(line.waitForExistence(timeout: 5), "no Back by line in the strip (its last hour)")
         XCTAssertTrue(line.label.hasPrefix("Back by "))
-        XCTAssertGreaterThanOrEqual(line.frame.minY, element(app, "frame.strip.position").frame.maxY - 0.5, "not under the position")
+        // Under the strip's readout line (with no fix, Android's one statement, so not the coordinates).
+        XCTAssertGreaterThanOrEqual(line.frame.minY, element(app, "frame.strip.readout").frame.maxY - 0.5, "not under the readout line")
         assertInside(line.frame, element(app, "frame.strip.content").frame, "the Back by line")
         keepScreenshot("step2-strip-back-by-line-light")
     }
