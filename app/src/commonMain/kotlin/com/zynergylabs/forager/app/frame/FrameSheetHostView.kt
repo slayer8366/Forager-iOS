@@ -130,7 +130,7 @@ internal fun BoxScope.FrameSheetView(
                         if (!touch.downOnScrim) return@awaitEachGesture
                         val up = waitForUpOrCancellation(pass = PointerEventPass.Final)
                         log?.let { it.value += if (up != null) ":up=closed" else ":up=consumed-or-out" }
-                        if (up != null) state.sheet.dismiss()
+                        if (up != null) Unit // PLANT P5: the scrim tap removed
                     }
                 }
                 .pointerInput(Unit) {
