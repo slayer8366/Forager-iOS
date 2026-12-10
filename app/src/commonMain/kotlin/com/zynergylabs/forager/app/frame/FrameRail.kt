@@ -54,7 +54,7 @@ internal fun BoxScope.FrameRail(state: MapScreenState, colors: FrameColors, safe
     val shape = RoundedCornerShape(topStart = RAIL_INNER_CORNER, bottomStart = RAIL_INNER_CORNER)
     Box(
         Modifier
-            .align(Alignment.CenterEnd)
+            .align(Alignment.CenterStart) // PLANT P1: the rail on the left
             .fillMaxHeight()
             .width(RAIL_WIDTH + safeRight)
             .semantics { isTraversalGroup = true }
