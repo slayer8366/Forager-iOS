@@ -427,6 +427,8 @@ jobs:
             com.zynergylabs.forager.app.frame.FollowKeeperTest \
             com.zynergylabs.forager.app.frame.FrameMessageDismissPressTest \
             com.zynergylabs.forager.app.frame.FrameStripReadoutTest \
+            com.zynergylabs.forager.app.frame.FrameAltitudeTest \
+            com.zynergylabs.forager.app.location.IosSeaLevelTest \
             com.zynergylabs.forager.app.frame.FrameSheetTouchTest \
             com.zynergylabs.forager.app.location.EllipsoidHeightTest \
             com.zynergylabs.forager.app.record.RecordScreenControllerTest \
@@ -1710,6 +1712,7 @@ jobs:
             MapFrameRailUITests/testATurnKeepsThePanelTheSheetAndTheMinimisedCluster \
             MapFrameRailUITests/testThePortraitStripShowsItsReadoutsOnOneLine \
             MapFrameRailUITests/testWithNoFixTheStripSaysSoOnce \
+            MapFrameRailUITests/testTheStripShowsTheSeaLevelHeight \
             MapFrameRailUITests/testWhileNavigatingInLandscapeTheLIsFixedLeft \
             MapFrameRailUITests/testATallNavigationCardStopsBelowTheDot \
             MapFrameRailUITests/testTheMessageBarAndTheLandscapeCardTogether \

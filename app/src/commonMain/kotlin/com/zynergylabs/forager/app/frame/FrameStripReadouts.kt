@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,8 +58,6 @@ val STRIP_READOUT_SHIFT_TO_MENU: Dp = (8.dp + ((36.dp - 20.dp) / 2 + 20.dp * (10
 const val STRIP_ALTITUDE_LABEL = "Alt"
 const val STRIP_ALTITUDE_UNAVAILABLE_TEXT = "Alt unavailable"
 
-/** Android's altitude form in its default units (imperial, `AvailabilityUiState.kt:413`): whole feet. */
-internal fun altitudeText(meters: Double): String = "${(meters * 10_000 / 3_048).roundToLong()} ft"
 
 /** The widest altitude the window holds: five figures and a sign, in tabular figures. */
 private const val WIDEST_ALTITUDE = "-00000 ft"
@@ -132,7 +131,7 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
     val density = LocalDensity.current
     val coordinates = positionText(shown)
     val dim = shown.look == FramePositionLook.STALE || shown.look == FramePositionLook.LAST_KNOWN
-    val altitude = state.altitudeMeters?.let { altitudeText(it) } ?: STRIP_ALTITUDE_UNAVAILABLE_TEXT
+    val altitude = state.altitudeMeters?.let { altitudeText(it, state.distanceUnit) } ?: STRIP_ALTITUDE_UNAVAILABLE_TEXT
     val altitudeLabel = if (state.altitudeMeters != null) STRIP_ALTITUDE_LABEL else null
     BoxWithConstraints(modifier.testTag("frame.strip.readout"), contentAlignment = Alignment.Center) {
         fun w(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
@@ -163,9 +162,12 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
             add(coordinatesWindowPx to coordinatesPx)
         }
         val squeeze = squeezeStripWindows(available, windows.map { it.first }, windows.map { it.second }, dotPx, gapPx, minGapPx)
-        if (state.readout.probing) state.readout.stripFit = "available=${available / density.density}:coordinates=${coordinatesPx / density.density}" +
+        // Written after composition, only while probing (read here, so turning it on recomposes this line).
+        val probing = state.readout.probing
+        val fitText = "available=${available / density.density}:coordinates=${coordinatesPx / density.density}" +
             ":heading=${headingPx / density.density}:altitude=${altitudePx / density.density}:label=${labelPx / density.density}" +
             ":separator=${(dotPx + 2 * minGapPx) / density.density}"
+        SideEffect { if (probing) state.readout.stripFit = fitText }
         val gap = with(density) { squeeze.gapPx.toDp() }
         val windowDp = with(density) { squeeze.windowsPx.map { it.toDp() } }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
@@ -241,7 +243,7 @@ internal fun rememberCornerStripNeed(state: MapScreenState, colors: FrameColors,
     val density = LocalDensity.current
     val hasFix = state.position.value != null
     val coordinates = positionText(state.position.value)
-    val altitude = state.altitudeMeters?.let { altitudeText(it) } ?: STRIP_ALTITUDE_UNAVAILABLE_TEXT
+    val altitude = state.altitudeMeters?.let { altitudeText(it, state.distanceUnit) } ?: STRIP_ALTITUDE_UNAVAILABLE_TEXT
     return remember(hasFix, coordinates, altitude, hasQuickSettings, density) {
         fun w(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
         with(density) {
@@ -255,6 +257,9 @@ internal fun rememberCornerStripNeed(state: MapScreenState, colors: FrameColors,
                 altitudeWindowPx = maxOf(w(altitude, valueStyle), w(WIDEST_ALTITUDE, valueStyle)),
                 hasFix = hasFix,
                 withHeading = headingInLine(landscape = true),
+                // No room for the readout's shift toward the dots: Android measures without it (CompassStripMeasurement.kt:44
+                // to :58, "a placement only ... At most it overlaps the button's tap target"). The planner's call to add it
+                // (2026-12-10) was withdrawn in favour of Android's.
             )
         }
     }
