@@ -84,6 +84,11 @@ final class MapFrameRailUITests: XCTestCase {
             let readout = element(app, "frame.strip.position").exists ? "frame.strip.position" : "frame.strip.noFix"
             assertInside(element(app, readout).frame, strip, "\(name): the readout \(readout)")
             assertInside(element(app, "frame.strip.quickSettings").frame.insetBy(dx: 4, dy: 4), strip, "\(name): the three-dot button")
+            // The planner's call (2026-12-10): the coordinates end before the button's drawn 36 pt square.
+            if element(app, "frame.strip.position").exists {
+                let button = element(app, "frame.strip.quickSettings").frame
+                XCTAssertLessThanOrEqual(element(app, "frame.strip.position").frame.maxX, button.midX - 18 + 0.5, "\(name): the coordinates reach the three-dot button")
+            }
             XCTAssertEqual(probe(app)["stripShade"], "pill", "\(name): the strip is not in the pill's lighter shade (probe: \(probe(app)))")
             keepScreenshot("frame-strip-\(orientation == .landscapeLeft ? "left" : "right")-light")
         }
@@ -279,5 +284,19 @@ final class MapFrameRailUITests: XCTestCase {
         XCTAssertFalse(element(app, "frame.strip.heading").exists, "a heading fragment beside the no-fix statement")
         XCTAssertFalse(element(app, "frame.strip.altitude").exists, "an altitude fragment beside the no-fix statement")
         keepScreenshot("frame-portrait-no-fix-light")
+    }
+
+    /// The strip's altitude (pre-build docs/audits/2026-12-10-strip-altitude-ios.md): a location injected with a height
+    /// above sea level shows that height, in the region's whole units. The simulator's injected location reads 0.0 as its
+    /// ellipsoid height, so a raw-height strip would show 0 here.
+    func testTheStripShowsTheSeaLevelHeight() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 0.0040, longitude: 0.0018), altitude: 100,
+            horizontalAccuracy: 5, verticalAccuracy: 5, timestamp: Date()))
+        let app = launchFrame()
+        let altitude = element(app, "frame.strip.altitude")
+        XCTAssertTrue(waitUntil(30) { altitude.exists && (altitude.label.contains("328 ft") || altitude.label.contains("100 m")) },
+                      "the strip does not show the sea-level height (altitude: \(altitude.exists ? altitude.label : "none"), probe: \(probe(app)))")
+        keepScreenshot("frame-strip-altitude-light")
     }
 }

@@ -122,4 +122,15 @@ class FrameStripReadoutTest {
         // The window is the current text's own width: no wider class is reserved.
         assertEquals(125, stripCoordinatesWindowPx(coordinatesPx = 125))
     }
+
+    /**
+     * The planner's call (2026-12-10): the corner strip's width adds the readout's shift toward the dots when the button is
+     * there, so the coordinates never reach it. Android does not (`CompassStripMeasurement.kt:44` to `:58`, "a placement only").
+     */
+    @Test
+    fun theCornerStripsWidthAddsTheShiftTowardTheDots() {
+        val plain = cornerStripNeedPx(chromePx = 70, noFixPx = 200, coordinatesWindowPx = 150, separatorPx = 16, headingPx = 20, altitudeWindowPx = 90, hasFix = true)
+        val shifted = cornerStripNeedPx(chromePx = 70, noFixPx = 200, coordinatesWindowPx = 150, separatorPx = 16, headingPx = 20, altitudeWindowPx = 90, hasFix = true, shiftPx = 37)
+        assertEquals(plain.first + 37 to plain.second + 37, shifted)
+    }
 }
