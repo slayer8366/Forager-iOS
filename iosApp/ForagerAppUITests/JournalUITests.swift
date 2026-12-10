@@ -23,10 +23,15 @@ final class JournalUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     private func openJournal(_ extra: [String] = []) -> XCUIApplication {
         let app = launchFrame([JournalLaunch.test] + extra)
         tapCentre(app, "frame.tab.journal")
-        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
+        // On a miss the frame's probe says whether the tab's touch reached Compose (touches=) (app 48440957059 lost one here).
+        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page (probe: \(probe(app)))")
         XCTAssertTrue(waitUntil(20) { (journal(app)["rows"] ?? "-1") != "-1" }, "the list was never read (journal: \(journal(app)))")
         return app
     }
@@ -116,7 +121,55 @@ final class JournalUITests: XCTestCase {
                                                 withVelocity: .slow, thenHoldForDuration: 0.3)
         let full = Double(safeArea(app).top) + 16
         XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - full) < 2 }, "not at full (probe: \(probe(app)))")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
         keepScreenshot("journal-sheet-full-light")
+        // At full height a drag on the sheet's content scrolls it and never moves the sheet (the frame's sheet-touch change,
+        // app ad94b90). Upward only: a downward drag on content at its top may close the sheet, as Android's.
+        let tile = element(app, "journal.sheet.tile.Distance").frame
+        point(app, window.midX, tile.midY).press(forDuration: 0.05, thenDragTo: point(app, window.midX, tile.midY - 200),
+                                                 withVelocity: .slow, thenHoldForDuration: 0.3)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertEqual(probeDouble(app, "sheetTop") ?? -1, full, accuracy: 2,
+                       "a drag on the content at full moved the sheet (sheetTouch=\(probe(app)["sheetTouch"] ?? "none"))")
+        keepScreenshot("journal-sheet-full-scrolled-light")
+    }
+
+    /// The Journal beside the landscape rail (app ad94b90): every row on screen inside the safe area and clear of the rail;
+    /// a row's sheet opens at half beside it and a tap beside the sheet closes it.
+    func testTheJournalBesideTheLandscapeRail() {
+        let app = openJournal()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitUntil(10) {
+            let w = app.windows.firstMatch.frame
+            return w.width > w.height && element(app, "frame.rail").exists
+        }, "no landscape rail (probe: \(probe(app)))")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        let window = app.windows.firstMatch.frame
+        let rail = element(app, "frame.rail").frame
+        var seen = 0
+        for id in (journal(app)["order"] ?? "").split(separator: ",").map(String.init) {
+            let r = row(app, id)
+            guard r.exists, r.frame.minY < window.maxY - 48 else { continue }
+            assertInside(r.frame, safeRect(app), "row \(id) in landscape")
+            XCTAssertFalse(r.frame.intersects(rail), "row \(id) \(r.frame) runs under the rail \(rail)")
+            seen += 1
+        }
+        XCTAssertGreaterThan(seen, 0, "no row on screen in landscape (journal: \(journal(app)))")
+        let segments = element(app, "journal.part.tracks").frame.union(element(app, "journal.part.offline_maps").frame)
+        XCTAssertFalse(segments.intersects(rail), "the segmented control runs under the rail")
+        keepScreenshot("journal-list-landscape-light")
+        let f = row(app, JournalLaunch.shortWalk).frame
+        tap(app, at: CGPoint(x: f.minX + 80, y: f.midY))
+        XCTAssertTrue(element(app, "frame.sheet").waitForExistence(timeout: 5), "no sheet in landscape")
+        XCTAssertTrue(element(app, "journal.sheet.map").waitForExistence(timeout: 5), "no map in the landscape sheet")
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        keepScreenshot("journal-sheet-half-landscape-light")
+        let sheet = element(app, "frame.sheet").frame
+        let beside = CGPoint(x: (window.minX + sheet.minX) / 2, y: window.minY + 100)
+        XCTAssertLessThan(beside.x, sheet.minX, "no room beside the sheet (sheet \(sheet))")
+        tap(app, at: beside)
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists },
+                      "a tap beside the landscape sheet at \(beside) did not close it (sheetTouch=\(probe(app)["sheetTouch"] ?? "none") touches=\(probe(app)["touches"] ?? "none"))")
     }
 
     func testASwipeRevealsDeleteAndUndoBringsTheRowBack() {
@@ -318,11 +371,10 @@ final class JournalUITests: XCTestCase {
         keepScreenshot("journal-sheet-half-dark")
         // From the window's frame: under a sheet the frame's probe is hidden from the accessibility tree (S3).
         let window = app.windows.firstMatch.frame
-        // Closed by a drag down from the grabber. A tap on the scrim above a two-height sheet at half lands in the sheet's
-        // drag area (the frame's FrameSheetHostView reads the drag before the offset) and does nothing: reported to the planner.
-        let top = CGFloat(probeDouble(app, "sheetTop") ?? Double(window.height / 2))
-        point(app, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(app, window.midX, window.maxY - 6))
-        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a drag down did not close the sheet")
+        // Closed by a tap on the scrim above the half sheet (the frame's sheet host takes a tap there as the scrim's since the
+        // landscape-strip piece, as Android's Material sheet does).
+        tap(app, at: CGPoint(x: window.midX, y: 120))
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a tap on the scrim did not close the half sheet")
         tapCentre(app, "journal.part.offline_maps")
         keepScreenshot("journal-offline-maps-dark")
     }

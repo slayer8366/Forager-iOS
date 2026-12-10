@@ -2,35 +2,33 @@ package com.zynergylabs.forager.app.frame
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The landscape side kept as "on the island side" (part 2's pre-build 2; Android's port or punch-hole side): turning from
- * one landscape to the other keeps the cluster on the same edge of the phone; portrait's side is the screen's.
+ * The cluster's side is the screen's in both orientations (RECORD -363, the owner: "As Android today: same in both
+ * rotations", replacing part 2's "on the island side"): the landscape L starts on the screen's left, portrait's cluster on
+ * its right, and a stored side reads back as the same screen side whichever landscape the phone is in.
  */
 class ClusterSideTest {
     @Test
-    fun portraitIsTheScreensSide() {
-        assertEquals(true, clusterScreenLeft(landscape = false, storedOnLeft = true, islandOnLeft = false))
-        assertEquals(false, clusterStoredSide(landscape = false, screenLeft = false, islandOnLeft = true))
+    fun theLandscapeLStartsOnTheLeftAndPortraitOnTheRight() {
+        val cluster = ClusterState(MemoryClusterPlacementStore())
+        assertTrue(cluster.placement(landscape = true).onLeft)
+        assertFalse(cluster.placement(landscape = false).onLeft)
     }
 
     @Test
-    fun onTheIslandSideFollowsTheIslandAcrossATurn() {
-        assertEquals(true, clusterScreenLeft(landscape = true, storedOnLeft = true, islandOnLeft = true))
-        assertEquals(false, clusterScreenLeft(landscape = true, storedOnLeft = true, islandOnLeft = false))
-    }
-
-    @Test
-    fun storingAndReadingBackAgree() {
-        for (island in listOf(true, false, null)) for (left in listOf(true, false)) {
-            val stored = clusterStoredSide(landscape = true, screenLeft = left, islandOnLeft = island)
-            assertEquals(left, clusterScreenLeft(landscape = true, storedOnLeft = stored, islandOnLeft = island), "island $island, left $left")
+    fun aStoredSideIsTheScreensSide() {
+        for (left in listOf(true, false)) {
+            assertEquals(left, clusterScreenLeft(storedOnLeft = left))
         }
     }
 
     @Test
-    fun anUnknownIslandIsTakenAsLeft() {
-        assertTrue(clusterScreenLeft(landscape = true, storedOnLeft = true, islandOnLeft = null))
+    fun aLandscapeSideMovedByADragIsKeptAsThatScreenSide() {
+        val store = MemoryClusterPlacementStore()
+        ClusterState(store).setPlacement(landscape = true, ClusterPlacement(onLeft = false, offsetDp = 0f), keep = true)
+        assertFalse(clusterScreenLeft(ClusterState(store).placement(landscape = true).onLeft))
     }
 }
