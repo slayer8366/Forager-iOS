@@ -48,9 +48,24 @@ object RecordWords {
     const val LOCATION_LOST =
         "Recording stopped because Forager can't use your location. Allow location for Forager in your phone's Settings, then tap Record again."
 
+    /** Android's, a start that failed (`TrackRecordingViewModel.kt:527`, Forager pre-main b9f839ca4; review S1). */
+    const val COULD_NOT_START = "Couldn't start recording."
+
+    /** Android's, Record while a recording runs that this screen does not show (`strings.xml:10`, `TrackRecordingViewModel.kt:483`). */
+    const val ALREADY_RECORDING = "Forager is already recording a track. Stop it before starting another."
+
+    /**
+     * A Stop whose track end could not be written, after one more try at once (review S2; the owner's ruling of 2026-12-10,
+     * "Tell me, on both phones", with these words exactly). Shown once for that track; Android shows the same.
+     */
+    const val END_NOT_SAVED = "Couldn't save the end of your track. It will be saved the next time Forager opens."
+
     /** Android's sheet (Forager `record-stop-confirm`, `strings.xml`; RECORD -305 answer 2, Forager -2288). */
     const val SHEET_STOP = "Stop recording"
     const val SHEET_KEEP = "Keep recording"
+
+    /** Android's spoken title of the sheet, never drawn (`strings.xml:40`, `stop_recording_sheet_pane_title`; RECORD -2296). */
+    const val SHEET_PANE_TITLE = "Stop recording?"
 
     /** Android's prompt (Forager `strings.xml`; RECORD -305 answer 3, Forager -2293: the return only). */
     const val EXIT_TITLE = "Exit navigation?"

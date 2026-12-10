@@ -74,15 +74,16 @@ class RecordScreenDatabaseTest {
             tracks.create(Track("left-by-a-killed-process", null, processStart - 3_600_000L, null, emptyList())).getOrThrow()
             tracks.appendPoints("left-by-a-killed-process", listOf(point(0.001, 0.001, at = processStart - 3_000_000L))).getOrThrow()
 
-            // J starts a recording in this process, then both readers come: J's W5 sweep and the Journal's list.
+            // J starts a recording in this process; then the Journal's tab is opened first (its read runs the one sweep), and
+            // only after it J's W5 asks: J still learns which track the sweep ended (review S9: W5 with the Journal first).
             val live = recording.start(TrackRecordingMode.HIGH_ACCURACY).getOrThrow()
-            val endedForW5 = HolderAbandonedTracks(database).endLeftOpen()
             val journal = holderTrackSource(database).tracks().getOrThrow()
+            val endedForW5 = HolderAbandonedTracks(database).endLeftOpen().getOrThrow()
             println("RECORD-SCREEN ${platform()} one database: opens=$opens, ended for W5=$endedForW5, journal=${journal.map { it.id to it.endedAtEpochMillis }}")
 
             assertEquals(1, opens, "one open database for the record screen and the Journal")
             assertSame(repositories, database.repositories(), "the same repositories")
-            assertEquals(1, endedForW5, "W5 told of the track the killed process left")
+            assertEquals(listOf("left-by-a-killed-process"), endedForW5, "W5 told of the track the killed process left, the Journal having swept first")
             assertSame(database.sweptOnce().getOrThrow(), database.sweptOnce().getOrThrow(), "one sweep, the same result for every caller")
             assertEquals(processStart - 3_000_000L, journal.single { it.id == "left-by-a-killed-process" }.endedAtEpochMillis)
             assertNull(journal.single { it.id == live.id }.endedAtEpochMillis, "the Journal lists the live recording as recording")

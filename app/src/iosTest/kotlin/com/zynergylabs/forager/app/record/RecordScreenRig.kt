@@ -44,7 +44,18 @@ import platform.Foundation.NSTemporaryDirectory
 class RecordScreenRig(private val name: String) {
     val location = FakeLocationAccess()
     val notifications = FakeNotificationAccess()
-    var abandonedEnded = 0
+    /** The ids the sweep ended, for W5; a failure while [sweepFails] is above zero (each call takes one). */
+    var abandonedEnded: List<String> = emptyList()
+    var sweepFails = 0
+
+    /** Failures injected into the holder's start, stop and second end (review S1, S2). */
+    var startFailure: Throwable? = null
+    var stopFails = false
+    var endAgainFails = 0
+    val endAgainCalls = MutableStateFlow(0)
+
+    /** Track reads that fail before the real one is read (review S4). */
+    var readFailures = 0
 
     /** When set, W5's sweep is this one (the shared sweep's adapter) instead of [abandonedEnded]. */
     var abandonedPort: AbandonedTracks? = null
@@ -90,20 +101,60 @@ class RecordScreenRig(private val name: String) {
 
     /** A second screen over the same holder and watch (a relaunch's controller, for the "once" flags). */
     fun newScreen(sharedFlags: OnceFlags, arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS) = RecordScreenController(
-        recording = HolderRecordingControl(holder),
+        recording = InjectedFailures(HolderRecordingControl(holder, repositories.tracks)),
         location = location,
         notifications = notifications,
-        abandoned = abandonedPort ?: AbandonedTracks { abandonedEnded },
+        abandoned = abandonedPort ?: AbandonedTracks {
+            if (sweepFails > 0) {
+                sweepFails--
+                Result.failure(IllegalStateException("the sweep could not read the tracks (test)"))
+            } else {
+                Result.success(abandonedEnded)
+            }
+        },
         messages = { item -> posted.update { it + item } },
         flags = sharedFlags,
         settings = settings,
         returnWatch = returnWatch,
-        readTrack = { id -> repositories.tracks.getById(id).getOrThrow() },
+        readTrack = { id ->
+            if (readFailures > 0) {
+                readFailures--
+                Result.failure(IllegalStateException("the track could not be read (test)"))
+            } else {
+                repositories.tracks.getById(id)
+            }
+        },
         scope = screenScope,
         arrivalHoldMillis = arrivalHoldMillis,
+        pollMillis = TEST_POLL_MILLIS,
+        tickMillis = TEST_TICK_MILLIS,
     )
 
+    /** The holder's control with this rig's injected failures (review S1, S2). */
+    private inner class InjectedFailures(private val real: RecordingControl) : RecordingControl by real {
+        override suspend fun start(mode: com.zynergylabs.forager.app.domain.model.TrackRecordingMode) =
+            startFailure?.let { Result.failure(it) } ?: real.start(mode)
+
+        override suspend fun stop(): Result<Unit> {
+            val stopped = real.stop()
+            return if (stopFails) Result.failure(IllegalStateException("the end could not be written (test)")) else stopped
+        }
+
+        override suspend fun endAgain(trackId: String): Result<Unit> {
+            endAgainCalls.update { it + 1 }
+            if (endAgainFails > 0) {
+                endAgainFails--
+                return Result.failure(IllegalStateException("the end could not be written again (test)"))
+            }
+            return real.endAgain(trackId)
+        }
+    }
+
     fun texts(): List<String> = posted.value.map { it.text }
+
+    /** A fix at [lat], [lng] with [accuracy] metres, stamped as fix [i] would be: a coarse one for the gate (review S5). */
+    fun sendCoarse(lat: Double, lng: Double, i: Int, accuracy: Double) =
+        check(events.trySend(CoreLocationEvent.Fix(reading(i).copy(lat = lat, lng = lng, horizontalAccuracyMeters = accuracy))).isSuccess)
 
     fun send(i: Int) = check(events.trySend(CoreLocationEvent.Fix(reading(i))).isSuccess)
 
@@ -127,6 +178,10 @@ class RecordScreenRig(private val name: String) {
 
     companion object {
         const val T0 = 1_790_000_000_000L
+
+        /** The way back's cadence in the tests: Android's 15 s poll and 5 s tick, scaled down (the same order of events). */
+        const val TEST_POLL_MILLIS = 150L
+        const val TEST_TICK_MILLIS = 50L
 
         /** Fix [i]: 10 s and 0.001 degree north (about 111 m), near 0,0 (synthetic, RECORD -331) after fix i - 1, 4 m accuracy: every mode keeps it. */
         fun reading(i: Int) = CoreLocationReading(
@@ -179,8 +234,12 @@ class FakeLocationAccess : LocationAccess {
 
     override fun state() = current
 
+    /** Runs while the when-in-use prompt is up, before its answer (review S6: a second tap, another recording). */
+    var whileAsking: suspend () -> Unit = {}
+
     override suspend fun requestWhenInUse(): LocationState {
         asked += "when-in-use"
+        whileAsking()
         current = answerToWhenInUse
         return current
     }
@@ -220,6 +279,10 @@ class MemoryOnceFlags : OnceFlags {
 
     override fun set(name: String) {
         set += name
+    }
+
+    override fun clear(name: String) {
+        set -= name
     }
 }
 

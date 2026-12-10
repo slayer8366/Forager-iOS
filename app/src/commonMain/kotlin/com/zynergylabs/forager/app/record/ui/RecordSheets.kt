@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,7 +32,12 @@ import com.zynergylabs.forager.app.record.RecordWords
  */
 @Composable
 fun StopSheetContent(colors: FrameColors, onStop: () -> Unit, onKeep: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Android's spoken title on the sheet's own content (`StopRecordingSheet.kt:78-90`; RECORD -2296, the owner: "Set Stop apart
+    // + spoken title"): read as the sheet opens, never drawn; Stop in the error colour marks it as the destructive choice.
+    Column(
+        Modifier.fillMaxWidth().semantics { paneTitle = RecordWords.SHEET_PANE_TITLE }.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         SheetButton(RecordWords.SHEET_STOP, signalRed(colors.dark), colors, STOP_SHEET_STOP_TAG, onStop)
         SheetButton(RecordWords.SHEET_KEEP, colors.onChrome, colors, STOP_SHEET_KEEP_TAG, onKeep)
     }

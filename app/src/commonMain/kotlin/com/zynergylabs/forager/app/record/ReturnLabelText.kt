@@ -17,9 +17,12 @@ private const val FEET_PER_METER = 3.28084
 private const val METERS_PER_FOOT = 0.3048
 
 /** Android's `returnControlDescription`, with the units fixed to miles. */
-fun returnControlLabel(isReturning: Boolean, isRecording: Boolean, info: ReturnToStartInfo?): String =
+fun returnControlLabel(isReturning: Boolean, isRecording: Boolean, info: ReturnToStartInfo?, trackNotRead: Boolean = false): String =
     if (isReturning) {
         RecordWords.LABEL_STOP_NAVIGATING
+    } else if (isRecording && info == null && trackNotRead) {
+        // The owner's S4 ruling: while the track cannot be read, not the waiting words (the card's words, the same).
+        RecordWords.ROUTE_UNAVAILABLE
     } else {
         returnToStartText(isRecording, info).ifBlank { RecordWords.LABEL_RETURN_NOT_RECORDING }
     }

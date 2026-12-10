@@ -120,7 +120,7 @@ class RecordPermissionFlowTest {
         } finally {
             none.close()
         }
-        val left = RecordScreenRig("w5-left").apply { abandonedEnded = 1 }
+        val left = RecordScreenRig("w5-left").apply { abandonedEnded = listOf("left-by-a-killed-process") }
         left.open()
         try {
             waitFor("W5") { left.posted.value.isNotEmpty() }

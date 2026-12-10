@@ -1,0 +1,143 @@
+package com.zynergylabs.forager.app.record
+
+import com.zynergylabs.forager.app.domain.LocationFix
+import com.zynergylabs.forager.app.domain.LocationSampler
+import com.zynergylabs.forager.app.domain.mayAct
+import com.zynergylabs.forager.app.domain.model.LatLng
+import com.zynergylabs.forager.app.domain.model.Track
+import com.zynergylabs.forager.app.domain.model.TrackPoint
+import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Android's track poll while recording (`TrackRecordingViewModel.POLL_INTERVAL_MILLIS`, `TrackRecordingPoller.kt:85-110`). */
+const val TRACK_POLL_MILLIS = 15_000L
+
+/** Android's route tick while returning (`TrackRecordingViewModel.ROUTE_TICK_MILLIS`, `TrackRecordingRouteTicks.kt:52-66`). */
+const val ROUTE_TICK_MILLIS = 5_000L
+
+/**
+ * The way back's inputs and cadence, as Android's ViewModel has them (review S4, S5, S8):
+ *
+ * - **The track**, polled every [TRACK_POLL_MILLIS] while recording, and at once when a return begins (Android restarts its
+ *   poll in `startReturn`, `TrackRecordingViewModel.kt:738-760`). Only a read that succeeds replaces the last track; a failed
+ *   one is logged and the last good track kept, as Android's `onSuccess` does. [reads] counts them ([TrackReadStatus]).
+ * - **The fix**, the last one that passes Android's gate (`TrackRecordingLocationFixes.kt:109-116`): the recording mode's
+ *   accuracy ceiling (`LocationSampler.shouldAccept` with no last point) and a provider that may act. Every other fix moves
+ *   the dot only.
+ * - **The route**, worked out at once and then every [ROUTE_TICK_MILLIS] while returning, from those two, never per fix.
+ *
+ * Cost for an 8-hour walk at HIGH_ACCURACY (a point kept at most every 5 s: up to 5,760 stored points). Before: the whole
+ * track read from the database on every fix (about 1 a second: 28,800 reads of up to 5,760 rows, and a route search on each
+ * fix while returning). After: one read every 15 s (1,920 reads), and while returning one route search every 5 s.
+ */
+internal class WayBackTicks(
+    private val readTrack: suspend (String) -> Result<Track?>,
+    private val scope: CoroutineScope,
+    private val pollMillis: Long,
+    private val tickMillis: Long,
+    /** A track was read: the controller hands its start point to the watch, as Android's poll does. */
+    private val onTrack: (Track) -> Unit,
+    /** A route was worked out while returning. */
+    private val onRoute: (WayBackView) -> Unit,
+    /** The reads of this recording's track so far (review S4). */
+    private val onReads: (TrackReadStatus) -> Unit = {},
+    private val log: (String) -> Unit = { println("RecordScreen: $it") },
+) {
+    private val tracker = WayBackTracker()
+    private var pollJob: Job? = null
+    private var tickJob: Job? = null
+
+    var lastPolledTrack: Track? = null
+        private set
+    var lastGatedFix: TrackPoint? = null
+        private set
+    var reads = TrackReadStatus()
+        private set
+
+    /** The recording [trackId] began, or a return began on it: read now, then every [pollMillis]. */
+    fun beginPolling(trackId: String) {
+        pollJob?.cancel()
+        pollJob = scope.launch {
+            while (true) {
+                poll(trackId)
+                delay(pollMillis)
+            }
+        }
+    }
+
+    private suspend fun poll(trackId: String) {
+        val read = try {
+            readTrack(trackId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+        read.onSuccess { track ->
+            reads = reads.readWorked()
+            if (track != null && track.id == trackId) {
+                lastPolledTrack = track
+                onTrack(track)
+            }
+        }.onFailure {
+            reads = reads.readFailed()
+            log("the track could not be read for the way back (${reads.failedInRow} in a row): $it")
+        }
+        onReads(reads)
+    }
+
+    /** A fix from the recording: kept as the route's fix only if it passes Android's gate for [mode]. */
+    fun onFix(fix: LocationFix.Update, mode: TrackRecordingMode) {
+        val point = fix.toTrackPoint()
+        if (fix.provider.mayAct && LocationSampler(mode).shouldAccept(lastAccepted = null, candidate = point)) lastGatedFix = point
+    }
+
+    /** A return began: the route at once and then every [tickMillis]; the track read again now. */
+    fun beginReturn(trackId: String) {
+        tracker.clear()
+        beginPolling(trackId)
+        tickJob?.cancel()
+        tickJob = scope.launch {
+            while (true) {
+                tick()
+                delay(tickMillis)
+            }
+        }
+    }
+
+    private fun tick() {
+        val track = lastPolledTrack ?: return
+        val fix = lastGatedFix ?: return
+        onRoute(tracker.next(track, LatLng(fix.lat, fix.lng)))
+    }
+
+    fun endReturn() {
+        tickJob?.cancel()
+        tickJob = null
+        tracker.clear()
+    }
+
+    /** The recording ended: everything stops and is forgotten. */
+    fun endRecording() {
+        endReturn()
+        pollJob?.cancel()
+        pollJob = null
+        lastPolledTrack = null
+        lastGatedFix = null
+        reads = TrackReadStatus()
+    }
+}
+
+internal fun LocationFix.Update.toTrackPoint() = TrackPoint(
+    lat = lat,
+    lng = lng,
+    altitude = altitude,
+    accuracyMeters = accuracyMeters,
+    timestampEpochMillis = timestampEpochMillis,
+    speedMetersPerSecond = speedMetersPerSecond,
+    speedAccuracyMetersPerSecond = speedAccuracyMetersPerSecond,
+)

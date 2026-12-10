@@ -1601,6 +1601,9 @@ jobs:
       # run 47494244541). The dark test runs alone in the dark pass and is skipped in the light one.
       - name: The map frame's UI tests, light (gating)
         timeout-minutes: 40
+        # The runner's label, handed to the UI tests (TEST_RUNNER_ prefix): the way-back pixel line names it (review).
+        env:
+          TEST_RUNNER_FORAGER_RUNNER_IMAGE: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }} ${{ env.ImageOS }} ${{ env.ImageVersion }}
         run: |
           set -o pipefail
           xcrun simctl ui "$UDID" appearance light
@@ -1612,6 +1615,7 @@ jobs:
             -skip-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
             -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -skip-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
+            -skip-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -1641,6 +1645,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-large.xcresult \
             -only-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
+            -only-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-large.log
           xcrun simctl ui "$UDID" content_size large
       - name: Gating - every planned UI test ran, and none failed or was skipped
@@ -1739,7 +1744,13 @@ jobs:
             RecordScreenUITests/testRecordStartsAndStopsInLandscape \
             RecordScreenUITests/testTheNavigationCardInLandscape \
             RecordScreenUITests/testTheEveningLinesMoveIntoTheCardDuringAReturn \
-            RecordScreenUITests/testRecordScreenshotsInDark
+            RecordScreenUITests/testRecordScreenshotsInDark \
+            RecordScreenUITests/testTheStopSheetClosedWithoutAChoiceNeverStopsTheRecording \
+            RecordScreenUITests/testRecordReturnAndTheXTakeATouchAnywhereOnThem \
+            RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize
+      - name: Recorded, not gating - the record screen's UI lines (J), the way-back pixel counts with the runner's label
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'RECORD-SCREEN [^<]*' build/ui/test.log build/ui/test-large.log 2>/dev/null || echo "no RECORD-SCREEN line"
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}
         run: |

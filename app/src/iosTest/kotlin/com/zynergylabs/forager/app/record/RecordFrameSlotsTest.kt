@@ -45,4 +45,23 @@ class RecordFrameSlotsTest {
         }
         assertEquals(emptyList(), slots.refusals, "the same card put back is never refused")
     }
+
+    /** Review S3: another owner's card in the slot is never taken out by J, shown or hidden; J's goes in only when it is free. */
+    @Test
+    fun anotherOwnersCardIsLeftAlone() {
+        val slots = MapFrameSlots()
+        val card = installRecordSlots(slots, MutableStateFlow(null), MainScope(), probe = null)
+        val foreign: @androidx.compose.runtime.Composable () -> Unit = {}
+        slots.topCard = foreign
+        syncTopCard(slots, card, navigationShown = false)
+        assertSame(foreign, slots.topCard, "J not navigating takes out no one else's card")
+        syncTopCard(slots, card, navigationShown = true)
+        assertSame(foreign, slots.topCard, "J navigating does not replace another owner's card")
+        syncTopCard(slots, card, navigationShown = false)
+        assertSame(foreign, slots.topCard, "and leaves it when navigation ends")
+        slots.topCard = null
+        syncTopCard(slots, card, navigationShown = true)
+        assertSame(card, slots.topCard, "the slot free: J's card")
+        println("RECORD-SCREEN foreign top card: refusals=${slots.refusals}")
+    }
 }

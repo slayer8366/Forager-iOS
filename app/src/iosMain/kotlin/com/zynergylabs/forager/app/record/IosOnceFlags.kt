@@ -7,4 +7,6 @@ class UserDefaultsOnceFlags(private val defaults: NSUserDefaults = NSUserDefault
     override fun isSet(name: String): Boolean = defaults.boolForKey(name)
 
     override fun set(name: String) = defaults.setBool(true, forKey = name)
+
+    override fun clear(name: String) = defaults.removeObjectForKey(name)
 }

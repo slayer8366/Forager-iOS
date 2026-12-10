@@ -275,6 +275,9 @@ final class RecordScreenUITests: XCTestCase {
         let line = lineLikePixels(in: shot, around: centre, halfSide: 120)
         let passed = lineLikePixels(in: shot, around: centre, halfSide: 120, grey: true)
         let points = label(app, "record.probe")
+        // Printed on a pass too (the review): the runner's label is app.yml's, handed in as TEST_RUNNER_FORAGER_RUNNER_IMAGE.
+        let runner = ProcessInfo.processInfo.environment["FORAGER_RUNNER_IMAGE"] ?? "runner not named"
+        print("RECORD-SCREEN pixels on \(runner) (\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)): ahead blue \(line) (before Return \(before)), at-Return grey \(passed) (before Return \(greyBefore)); layers given \(points)")
         // Strict on any runner (the line drew on macos-15 and never on macos-26, cause unproven, report 13.2): both lines'
         // colours above a floor, neither there before Return.
         XCTAssertLessThan(before, 20, "line-like pixels before Return: the check cannot tell the line apart (\(before))")
@@ -335,5 +338,118 @@ final class RecordScreenUITests: XCTestCase {
         keepScreenshot("record-stop-sheet-dark")
         tapCentre(app, "record.sheet.stop")
         XCTAssertTrue(waitUntil(10) { label(app, "record.record") == "Start recording track" })
+    }
+
+    /// The Stop sheet closed without a choice (review S9): a tap on the scrim at three places, a swipe down from the grabber,
+    /// and a rotation with the sheet up. None of them stops the recording; the closings are "Keep recording", as Android's
+    /// sheet's `onDismissRequest = onKeep` (`StopRecordingSheet.kt:63-64`).
+    func testTheStopSheetClosedWithoutAChoiceNeverStopsTheRecording() {
+        inject(place(0))
+        let app = launchFrame()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
+        startRecording(app)
+        func openSheet() -> CGRect {
+            tapCentre(app, "record.record")
+            XCTAssertTrue(element(app, "record.sheet.keep").waitForExistence(timeout: 5), "a tap on Stop raised no sheet")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+            return element(app, "frame.sheet").frame
+        }
+        func stillRecording(_ how: String) {
+            XCTAssertTrue(waitUntil(5) { !element(app, "record.sheet.keep").exists }, "\(how) did not close the sheet")
+            XCTAssertEqual(label(app, "record.record"), "Stop recording track", "\(how) stopped the recording")
+        }
+        let window = app.windows.firstMatch.frame
+        var sheet = openSheet()
+        tap(app, at: CGPoint(x: window.midX, y: window.minY + 120))
+        stillRecording("a scrim tap high up")
+        sheet = openSheet()
+        tap(app, at: CGPoint(x: window.minX + 30, y: sheet.minY / 2))
+        stillRecording("a scrim tap at the left, halfway down")
+        sheet = openSheet()
+        tap(app, at: CGPoint(x: window.maxX - 30, y: sheet.minY - 12))
+        stillRecording("a scrim tap just above the sheet's edge")
+
+        sheet = openSheet()
+        let grabber = element(app, "frame.sheet.grabber").frame
+        let from = point(app, grabber.midX, grabber.midY)
+        from.press(forDuration: 0.05, thenDragTo: point(app, grabber.midX, min(window.maxY - 4, grabber.midY + 400)))
+        stillRecording("a swipe down from the grabber")
+
+        _ = openSheet()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitUntil(10) { app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height }, "not in landscape")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        keepScreenshot("record-stop-sheet-rotated-light")
+        if element(app, "record.sheet.keep").exists { tapCentre(app, "record.sheet.keep") }
+        stillRecording("a rotation with the sheet up")
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(waitUntil(10) { app.windows.firstMatch.frame.height > app.windows.firstMatch.frame.width }, "not back in portrait")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertEqual(label(app, "record.record"), "Stop recording track", "the turn back stopped the recording")
+        stopRecording(app)
+    }
+
+    /// "A touch here reaches this control" at several places on each (review S9), not only the centre: Record, Return, and
+    /// the navigation display's X, each at its centre and at four points 20 % in from its corners.
+    func testRecordReturnAndTheXTakeATouchAnywhereOnThem() {
+        inject(place(0))
+        let app = launchFrame()
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
+        startRecording(app)
+        func places(_ f: CGRect) -> [CGPoint] {
+            [CGPoint(x: f.midX, y: f.midY)] + [(0.2, 0.2), (0.8, 0.2), (0.2, 0.8), (0.8, 0.8)].map {
+                CGPoint(x: f.minX + f.width * $0.0, y: f.minY + f.height * $0.1)
+            }
+        }
+        for p in places(element(app, "record.record").frame) {
+            tap(app, at: p)
+            XCTAssertTrue(element(app, "record.sheet.keep").waitForExistence(timeout: 5), "a touch at \(p) on Stop raised no sheet")
+            tapCentre(app, "record.sheet.keep")
+            XCTAssertTrue(waitUntil(5) { !element(app, "record.sheet.keep").exists })
+        }
+        for p in places(element(app, "record.return").frame) {
+            tap(app, at: p)
+            XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5), "a touch at \(p) on Return began no return")
+            tapCentre(app, "record.nav.exit")
+            XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
+            tapCentre(app, "record.exit.confirm")
+            XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "Exit did not end navigation")
+        }
+        tapCentre(app, "record.return")
+        XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
+        for p in places(element(app, "record.nav.exit").frame) {
+            tap(app, at: p)
+            XCTAssertTrue(element(app, "record.exit.keep").waitForExistence(timeout: 5), "a touch at \(p) on the X did not ask")
+            tapCentre(app, "record.exit.keep")
+            XCTAssertTrue(waitUntil(5) { !element(app, "record.exit.keep").exists })
+        }
+        tapCentre(app, "record.nav.exit")
+        XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
+        tapCentre(app, "record.exit.confirm")
+        stopRecording(app)
+    }
+
+    /// Dynamic Type (the review): at the largest accessibility size, set by app.yml with simctl as for the Journal, the
+    /// navigation card's figure, status and X stay inside the card and the card inside the window. Its screenshot is kept.
+    func testTheNavigationCardAtTheLargestTextSize() {
+        inject(place(0))
+        let app = launchFrame()
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
+        startRecording(app)
+        tapCentre(app, "record.return")
+        XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        keepScreenshot("record-card-largest-text-light")
+        let card = element(app, "record.nav.card").frame
+        assertInside(card, app.windows.firstMatch.frame, "the card")
+        assertInside(element(app, "record.nav.distance").frame, card, "the figure")
+        assertInside(element(app, "record.nav.exit").frame, card, "the X")
+        if element(app, "record.nav.status").exists { assertInside(element(app, "record.nav.status").frame, card, "the status") }
+        print("RECORD-SCREEN largest text: card \(card), figure \(element(app, "record.nav.distance").frame)")
+        tapCentre(app, "record.nav.exit")
+        XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
+        tapCentre(app, "record.exit.confirm")
+        stopRecording(app)
     }
 }

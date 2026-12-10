@@ -82,16 +82,24 @@ fun installRecordSlots(
     }
     slots.addMapLayers(RECORD_MAP_LAYERS_KEY, 0) {
         val (_, state) = screenState(controller)
-        WayBackLayers(state.value.wayBack, frameColors().dark) { atReturn, ahead ->
+        WayBackLayers(state.value.wayBack, state.value.arrivedAt, frameColors().dark) { atReturn, ahead ->
             probe?.value = "atReturn=$atReturn;ahead=$ahead"
         }
     }
     return card
 }
 
-/** The card in `topCard` while [navigationShown], out of it otherwise; always [card] itself. Main thread only. */
+/**
+ * The card in `topCard` while [navigationShown], out of it otherwise; always [card] itself. Only J's own card is ever taken
+ * out, and J's card is put in only into an empty slot, so another owner's card is never replaced or wiped (review S3).
+ * Main thread only.
+ */
 fun syncTopCard(slots: MapFrameSlots, card: @Composable () -> Unit, navigationShown: Boolean) {
-    slots.topCard = if (navigationShown) card else null
+    if (navigationShown) {
+        if (slots.topCard == null) slots.topCard = card
+    } else if (slots.topCard === card) {
+        slots.topCard = null
+    }
 }
 
 /** The UI tests' readout of the way back's layers (under `frame-ui-test` only). */

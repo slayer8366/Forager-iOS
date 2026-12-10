@@ -1,5 +1,6 @@
 package com.zynergylabs.forager.app.record
 
+import com.zynergylabs.forager.app.domain.model.LatLng
 import com.zynergylabs.forager.app.domain.model.ReturnToStartInfo
 
 /**
@@ -22,6 +23,12 @@ data class RecordScreenState(
     val exitPromptShown: Boolean = false,
     val returnToStart: ReturnToStartInfo? = null,
     val wayBack: WayBackView? = null,
+    /** Where the arrival ring stands while "Arrived" is held: the start (Android's `arrivedAt`); else `null`. */
+    val arrivedAt: LatLng? = null,
+    /** A Record tap is starting a recording (permission prompts, the start's write): further taps wait (review S6). */
+    val starting: Boolean = false,
+    /** No read of the recording's track has worked and three in a row have failed (review S4, [TrackReadStatus]). */
+    val trackNotRead: Boolean = false,
 ) {
     val isRecording: Boolean get() = recordingTrackId != null
 
@@ -33,5 +40,5 @@ data class RecordScreenState(
 
     val recordLabel: String get() = recordControlLabel(isRecording)
 
-    val returnLabel: String get() = returnControlLabel(isReturning = returning, isRecording = isRecording, info = returnToStart)
+    val returnLabel: String get() = returnControlLabel(isReturning = returning, isRecording = isRecording, info = returnToStart, trackNotRead = trackNotRead)
 }

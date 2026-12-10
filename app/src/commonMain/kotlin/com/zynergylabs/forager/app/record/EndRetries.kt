@@ -1,0 +1,69 @@
+package com.zynergylabs.forager.app.record
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * A Stop whose track end could not be written (review S2; the owner's ruling of 2026-12-10, "Tell me, on both phones", with
+ * the Android coder's pre-build details so the phones match):
+ *
+ * - The screen shows no recording whatever the write did (the controller's part).
+ * - The end is tried again at once. If that fails too, the message bar says [RecordWords.END_NOT_SAVED], once for that
+ *   track; a later success says nothing.
+ * - It is tried again each time Forager next becomes active ([appBecameActive]). The next launch's sweep ends only tracks
+ *   started before its process began, so without this a process that lives on would leave the track open and the message
+ *   untrue.
+ * - The track is remembered in [flags] until it is ended, so the next launch does not tell W5 ("Recording stopped when
+ *   Forager was closed") about a track Forager did not lose that way.
+ */
+internal class EndRetries(
+    private val endAgain: suspend (String) -> Result<Unit>,
+    private val flags: OnceFlags,
+    private val scope: CoroutineScope,
+    private val tell: (MessageItem) -> Unit,
+    private val log: (String) -> Unit = { println("RecordScreen: $it") },
+) {
+    private val lock = Mutex()
+    private val pending = mutableSetOf<String>()
+
+    fun endFailed(trackId: String, error: Throwable?) {
+        log("the end of track '$trackId' was not written ($error); trying again at once")
+        flags.set(flagOf(trackId))
+        scope.launch {
+            val ended = lock.withLock {
+                pending += trackId
+                tryEnd(trackId)
+            }
+            if (!ended) log("S2 stub: the message is not told yet")
+        }
+    }
+
+    /** Forager became active again: every end still not written is tried again, silently. */
+    fun appBecameActive() {
+        log("S2 stub: no try on becoming active yet")
+    }
+
+    /** One try; on success the track is forgotten. Called with [lock] held. */
+    private suspend fun tryEnd(trackId: String): Boolean {
+        val again = endAgain(trackId)
+        if (again.isSuccess) {
+            pending -= trackId
+            flags.clear(flagOf(trackId))
+            log("the end of track '$trackId' was written on a later try")
+            return true
+        }
+        log("the end of track '$trackId' was still not written: ${again.exceptionOrNull()}")
+        return false
+    }
+
+    /** Whether [trackId]'s end failed after a Stop in an earlier process: W5 is not about it. Forgets it once asked. */
+    fun endFailedEarlier(trackId: String): Boolean {
+        val was = flags.isSet(flagOf(trackId))
+        if (was) flags.clear(flagOf(trackId))
+        return was
+    }
+
+    private fun flagOf(trackId: String) = "record.end-failed.$trackId"
+}

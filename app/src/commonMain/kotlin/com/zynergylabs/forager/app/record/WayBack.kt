@@ -18,6 +18,8 @@ data class WayBackView(
     val line: RouteLine?,
     val dot: LatLng,
     val distanceHomeMeters: Double?,
+    /** Counts the routes worked out on this return: the map's layers are made again only when it changes (review S8). */
+    val version: Long = 0,
 ) {
     val isWithheld: Boolean get() = distanceHomeMeters == null
 }
@@ -30,6 +32,7 @@ data class WayBackView(
 class WayBackTracker {
     private var line: RouteLine? = null
     private var hop: HopBand = HopBand.NONE
+    private var version = 0L
 
     fun next(track: Track, current: LatLng): WayBackView {
         val home = routeHome(track, current, origin = null, previousHopBand = hop)
@@ -38,7 +41,9 @@ class WayBackTracker {
             is RouteHome.Withheld -> home.hopBand ?: hop
         }
         line = nextRouteLine(line, home)
-        return WayBackView(line = line, dot = current, distanceHomeMeters = (home as? RouteHome.Ahead)?.routeMeters)
+        val next = WayBackView(line = line, dot = current, distanceHomeMeters = (home as? RouteHome.Ahead)?.routeMeters, version = version + 1)
+        version = next.version
+        return next
     }
 
     fun clear() {

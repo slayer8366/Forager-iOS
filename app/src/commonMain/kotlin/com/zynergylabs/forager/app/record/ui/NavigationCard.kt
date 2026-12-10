@@ -55,18 +55,25 @@ typealias CardEveningSlot = @Composable (partsPx: Int, dividerPx: Int, leftNeedP
 @Composable
 fun NavigationCard(state: RecordScreenState, colors: FrameColors, evening: CardEveningSlot? = null, onExit: () -> Unit) {
     val view = state.wayBack
+    // The owner's S4 ruling (2026-12-10): the track never read, three reads in a row failed: Android's "Unable to calculate
+    // route" in place of the dash, and no waiting words under it. A read that works clears it.
+    val notRead = !state.arrivedHeld && view == null && state.trackNotRead
     val figure = when {
         state.arrivedHeld -> RecordWords.ARRIVED
         view?.distanceHomeMeters != null -> "${formatDistanceMiles(view.distanceHomeMeters)} ${DistanceKind.BY_TRAIL.words}"
+        notRead -> RecordWords.ROUTE_UNAVAILABLE
         else -> "—"
     }
     val status = when {
-        state.arrivedHeld -> ""
+        state.arrivedHeld || notRead -> ""
         view == null -> RecordWords.LABEL_RETURN_WAITING
         view.isWithheld -> RecordWords.ROUTE_UNAVAILABLE
         else -> ""
     }
     val figureStyle = TextStyle(color = colors.onChrome, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+    // The words in the figure's place are a sentence, not a figure: the status words' size, on up to two lines.
+    val shownStyle = if (notRead) figureStyle.copy(fontSize = 16.sp) else figureStyle
+    val figureLines = if (notRead) 2 else 1
     // Android's `labelMedium` with tabular figures for the evening lines, and `labelMedium` for the status words.
     val eveningStyle = TextStyle(color = colors.onChrome, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
     val statusStyle = TextStyle(color = colors.onChromeVariant, fontSize = 12.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
@@ -103,7 +110,7 @@ fun NavigationCard(state: RecordScreenState, colors: FrameColors, evening: CardE
             // Side by side, as Android's card: the left part at its widest need, the divider, the right part, the X.
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(with(density) { leftNeedPx.toDp() })) {
-                    BasicText(figure, Modifier.testTag(DISTANCE_TAG), style = figureStyle, maxLines = 1)
+                    BasicText(figure, Modifier.testTag(DISTANCE_TAG), style = shownStyle, maxLines = figureLines)
                 }
                 Box(Modifier.padding(horizontal = DIVIDER_GAP).width(DIVIDER_WIDTH).fillMaxHeight().background(colors.hairline))
                 right(Modifier.weight(1f))
@@ -115,7 +122,7 @@ fun NavigationCard(state: RecordScreenState, colors: FrameColors, evening: CardE
             // few letters wide (run 48509184545's landscape screenshot).
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { BasicText(figure, Modifier.testTag(DISTANCE_TAG), style = figureStyle, maxLines = 1) }
+                    Box(Modifier.weight(1f)) { BasicText(figure, Modifier.testTag(DISTANCE_TAG), style = shownStyle, maxLines = figureLines) }
                     exit()
                 }
                 Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(DIVIDER_WIDTH).background(colors.hairline))

@@ -1,7 +1,7 @@
 package com.zynergylabs.forager.app.record
 
 import com.zynergylabs.forager.app.domain.model.Track
-import com.zynergylabs.forager.app.domain.model.TrackPoint
+import com.zynergylabs.forager.app.domain.LocationFix
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,14 +18,18 @@ interface RecordingControl {
     val halts: StateFlow<List<String>>
 
     /**
-     * The running recording's raw fixes, nothing between recordings (RECORD -319: `IosRecording.fixes`, no replay). The way
-     * back reads these, so its line and the dot come from the same fixes.
+     * The running recording's raw fixes, nothing between recordings (RECORD -319: `IosRecording.fixes`, no replay). The dot
+     * reads these; the way back takes the ones that pass Android's gate (review S5).
      */
-    val fixes: Flow<TrackPoint>
+    val fixes: Flow<LocationFix.Update>
 
     suspend fun start(mode: TrackRecordingMode): Result<Track>
 
+    /** Ends the recording; a failure means the track's end was not written (the recording itself has stopped). */
     suspend fun stop(): Result<Unit>
+
+    /** Writes [trackId]'s end again after a [stop] whose end failed (review S2): `endIfOpen`, so an end already there stays. */
+    suspend fun endAgain(trackId: String): Result<Unit>
 }
 
 /** What Core Location says about location for Forager, in the screen's terms (section 3's table). */
@@ -67,11 +71,11 @@ interface NotificationAccess {
 }
 
 /**
- * Ends the tracks an earlier process left open (Android's abandoned-track sweep, to move into `:shared`, RECORD -313).
- * Returns how many it ended; never a track started in this process.
+ * Ends the tracks an earlier process left open (the process's one sweep, RECORD -346, -348). The ids of the tracks it ended,
+ * never one started in this process; a failure when the sweep could not run (review S7: never shown as "none ended").
  */
 fun interface AbandonedTracks {
-    suspend fun endLeftOpen(): Int
+    suspend fun endLeftOpen(): Result<List<String>>
 }
 
 /** A button on a message bar item and what it does. */
@@ -99,6 +103,8 @@ interface OnceFlags {
     fun isSet(name: String): Boolean
 
     fun set(name: String)
+
+    fun clear(name: String)
 }
 
 /** Opens Forager's pages in the iPhone's Settings. */

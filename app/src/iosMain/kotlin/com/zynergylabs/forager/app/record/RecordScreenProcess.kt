@@ -24,7 +24,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSProcessInfo
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
 
 /**
  * J's process-level parts on the frame (RECORD -340): made once, at the frame's first build, and kept for the process, as
@@ -61,7 +63,7 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
             val holder = IosRecording(repositories)
             lateinit var made: RecordScreenController
             made = RecordScreenController(
-                recording = HolderRecordingControl(holder),
+                recording = HolderRecordingControl(holder, repositories.tracks),
                 location = CoreLocationAccess(),
                 notifications = AlertsNotificationAccess(IosAlerts.shared.authorization),
                 abandoned = HolderAbandonedTracks(database),
@@ -69,9 +71,14 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
                 flags = UserDefaultsOnceFlags(),
                 settings = IosSettingsOpener,
                 returnWatch = IosAlerts.shared.returnWatch,
-                readTrack = { id -> repositories.tracks.getById(id).getOrNull() },
+                readTrack = { id -> repositories.tracks.getById(id) },
                 scope = work,
             )
+            // Forager back in front: an end that failed after a Stop is tried again (review S2, the owner's 2026-12-10
+            // ruling). Kept for the process, as this object is.
+            NSNotificationCenter.defaultCenter.addObserverForName(UIApplicationDidBecomeActiveNotification, `object` = null, queue = null) { _ ->
+                made.appBecameActive()
+            }
             bindSheets(made)
             bindDot(made, holder)
             ready.value = made
@@ -140,11 +147,23 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
         }
     }
 
-    /** During a recording the dot reads the recording's fixes; otherwise the frame's own. */
+    /**
+     * During a recording the dot reads the recording's fixes; when it ends, the dot goes back to whatever fed it before
+     * (the frame's own fixes, or another owner's source), never to a source J did not take over (review S3).
+     */
     private fun bindDot(controller: RecordScreenController, holder: IosRecording) {
         main.launch {
+            var before: kotlinx.coroutines.flow.Flow<com.zynergylabs.forager.app.domain.LocationFix.Update>? = null
+            var taken = false
             controller.state.map { it.isRecording }.distinctUntilChanged().collect { recording ->
-                frame.usePositionFixes(if (recording) holder.fixes else null)
+                if (recording && !taken) {
+                    before = frame.positionFixes
+                    frame.usePositionFixes(holder.fixes)
+                    taken = true
+                } else if (!recording && taken) {
+                    if (frame.positionFixes === holder.fixes) frame.usePositionFixes(before)
+                    taken = false
+                }
             }
         }
     }
@@ -164,9 +183,10 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
 fun installRecordScreen(frame: MapScreenState, slots: MapFrameSlots) {
     if (installed) return
     installed = true
-    // The frame's and the Journal's own UI tests own what J would touch (their test cards and slots, the dot's no-fix source,
-    // the Journal's seeded database and its one sweep): J stays out of those launches, as step 2 and the Journal do
-    // (run 48509184545: the frame's rail tests found no top card, the Journal's test found its sweep run before its seeding).
+    // The Journal's own UI tests seed a database and run the process's one sweep after seeding: J's W5 sweep at launch would
+    // run it first, on the unseeded file (run 48509184545). J stays out of those launches only. The frame's test launches no
+    // longer need this (review S3): J's card only fills an empty slot and only takes out its own, and the dot's source is
+    // only taken over while J records and given back after.
     val arguments = NSProcessInfo.processInfo.arguments.map { it.toString() }
     if (UI_TEST_ARGUMENT in arguments && arguments.any { it in OTHER_PIECES_TEST_ARGUMENTS }) return
     val process = RecordScreenProcess.of(frame)
@@ -182,7 +202,5 @@ private var installed = false
 /** The frame's UI-test argument (`MapFrameLaunch.kt`'s probe argument), read here for J's own readout. */
 private const val UI_TEST_ARGUMENT = "frame-ui-test"
 
-/** The frame's and the Journal's test arguments under which J installs nothing (they own the slots or the database). */
-private val OTHER_PIECES_TEST_ARGUMENTS = setOf(
-    "frame-test-slots", "frame-test-top-card", "frame-test-tall-top-card", "frame-no-fix", "journal-test",
-)
+/** The Journal's test argument under which J installs nothing (the Journal owns that launch's database and its one sweep). */
+private val OTHER_PIECES_TEST_ARGUMENTS = setOf("journal-test")
