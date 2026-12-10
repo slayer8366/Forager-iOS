@@ -327,7 +327,7 @@ class RecordScreenController(
                 seen += it
                 say(MessageItem(RecordWords.LOCATION_LOST, MessageAction.OPEN_SETTINGS, staysUntilDismissed = true))
                 val haltedAt = now()
-                log("test-first stub: the halt's end is not checked yet ($haltedAt)")
+                scope.launch { checkHaltEnded(it, haltedAt) }
             }
         }
     }

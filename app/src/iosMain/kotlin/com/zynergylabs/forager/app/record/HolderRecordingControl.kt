@@ -35,7 +35,7 @@ class HolderRecordingControl(
      * that is gone has nothing to end. An end stored here is reported, so an open Journal turns the row to its figures.
      */
     override suspend fun endAgain(trackId: String, endedAtEpochMillis: Long): Result<Unit> = try {
-        tracks.endIfOpen(trackId, endedAtEpochMillis).getOrThrow()
+        if (tracks.endIfOpen(trackId, endedAtEpochMillis).getOrThrow()) reportEnded(trackId)
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e
