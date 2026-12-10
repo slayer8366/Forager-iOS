@@ -132,4 +132,20 @@ class FrameStripReadoutTest {
         val need = cornerStripNeedPx(chromePx = 70, noFixPx = 200, coordinatesWindowPx = 150, separatorPx = 16, headingPx = 20, altitudeWindowPx = 90, hasFix = true, withHeading = false)
         assertEquals(70 + 150 + 16 + 90 to 70 + 150, need)
     }
+
+    /**
+     * The probe's strip measures (app 48508894325: "no strip measures in the probe" for 5 s on a still map): the frame turns
+     * probing on after its first composition, and the strip must then write its measures without waiting for some other
+     * change to recompose it. Probing turned on after the content is set, as `MapFrame`'s SideEffect does; nothing else moves.
+     */
+    @Test
+    fun theStripWritesItsMeasuresOnceProbingTurnsOnWithNothingElseChanging() = runComposeUiTest {
+        val state = MapScreenState(MemoryClusterPlacementStore(), { now }, 0L).also { it.accept(fixAt(0.004, 0.0018)) }
+        setContent { Box(Modifier.width(400.dp)) { StripReadoutLine(state, frameColors(), landscape = false) } }
+        waitForIdle()
+        assertEquals("", state.readout.stripFit, "measures written before probing was on")
+        state.readout.probing = true
+        waitForIdle()
+        assertTrue(state.readout.stripFit.startsWith("available="), "no strip measures after probing turned on: '${state.readout.stripFit}'")
+    }
 }
