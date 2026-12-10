@@ -10340,3 +10340,21 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Journal follow-up, local (`app-journal-followup` c9b76ea, plant ac1a0f8):** a dropped read retried once; a rename against a track that is gone closes the alert; the list reloads when a recording's end is stored (Android: `TrackEnds.kt`, `TrackRecordingViewModel.kt:376-379`, `:424-425`) and, beyond Android, on a start. Nothing run on a simulator.
 **Next at the Macs, one at a time:** the landscape strip, J, the Journal follow-up.
 **Notes:** Written by the planner session by hand. Next free ID -371.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-371
+**Timestamp:** 2026-12-10T08:53:01Z
+**Continues:** 2026-10-28-370
+**Title:** The landscape layout merged to `app` (dd46ffd) on the owner's word
+**The owner's words, 2026-12-10, verbatim choice:** **"Merge (Recommended)"** (rejected: "Third review of the last fixes first", "Fix the coordinates spacing first"). The owner was told: six rounds; the fixes after the second review were not reviewed again; four lost taps unexplained; the coordinates sit close to the three-dot button in the landscape strip; the strip shows "Alt unavailable" and a crossed-out compass until those pieces exist.
+**Observed by the planner:** full 48498866638 on 3aedbb2 success (app 48498896655, shared 48498866663, brouter 48498900501 with its iPhone jobs skipped as allowed); 3aedbb2 contains `app` a2498d5; `app`'s own check at a2498d5, 48422852592: success. The planner looked at the landscape dark, portrait one-line and both rail screenshots.
+**What merged, as Android today (the owner's rulings of -363):** the rail on the screen's right (Tools, Journal, Maps from the top), the strip top-right, the L on the left, the same in both landscapes; one readout line in both orientations by a copy of `readoutsFitBeside`, centred toward the menu, tabular figures, the coordinates' window the current position's own width (Android -987); one no-fix statement; the navigation card at the bottom of the strip's column, capped, the L fixed left while navigating (Android -955), the card one movable composition across a turn. Beyond the landscape: `FollowKeeper` and `FollowWiring` (a re-centre while following when the camera rests off the dot, the first zoom kept, a gesture ends following on its own path); the sheet's scrim tap and grabber; the dot test no longer passing on a white screen; a root touch log and `dismissTaps` in UI-test mode; the light UI step's limit 30 to 40 minutes (measured: 77 tests in 32 minutes).
+**Causes found on the way, each confirmed in Compose 1.12.2's source by the coder:** a drag's start is reported where touch slop was crossed, not at the down (`DragGestureDetector.kt:549-565`), so a half sheet could not be dragged up by its grabber; `waitForUpOrCancellation(Final)` takes the next event as its consume check, so an `Unknown` event between the down and the lift (seen at y 30, 60, 100 in landscape) swallowed the lift. Compose reports an 18 pt safe top in landscape where UIKit reports 0.
+**Reviews:** the first (0db4a33) and second (456c77a) both said fix first; their items are fixed (the second's S1 to S6 at 132bf78 and after). Plants P1 to P5 red as predicted (P1 with reds beyond the prediction, each explained).
+**The lost taps, still open:** four in two days (the message bar's ✕ twice, a tab twice counting the Journal tab after a relaunch, Locate). Ruled out by reading or test: a main-thread stall; the bar recomposing mid-press (`FrameMessageDismissPressTest`); a native view under the touch (the map is placed non-interactive, `IosMapView.kt:45-51`). Open lead: another gesture recogniser beginning during the tap (Compose's back swipe, the system's edge gestures). The touch log's `consumedUps` will say on the next loss.
+**The planner's calls (not rulings):** the crossed-out compass in the arrow slot until a heading source exists, once only in landscape; the altitude from each fix's sea-level height as its own piece.
+**Known, small:** the coordinates' end nearly touches the three-dot button in the landscape strip (the readout shifts 12 pt toward the menu as Android's does; the strip's width does not include the shift).
+**Next at the Macs, one at a time:** J, then the Journal follow-up.
+**Notes:** Written by the planner session by hand. Next free ID -372.
