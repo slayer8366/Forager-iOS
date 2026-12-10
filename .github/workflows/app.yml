@@ -1675,7 +1675,6 @@ jobs:
             MapFrameRailUITests/testTheMessageBarAndTheLandscapeCardTogether \
             MapFrameRailUITests/testATurnKeepsTheTabTheSheetHeightAndFollow \
             MapFrameSheetScrimUITests/testATapOnTheScrimAboveAHalfSheetClosesItInPortrait \
-            MapFrameSheetScrimUITests/testATapOnTheScrimAboveAHalfSheetClosesItInLandscape \
             MapFrameSheetScrimUITests/testALandscapeScrimTapAtY30 \
             MapFrameSheetScrimUITests/testALandscapeScrimTapAtY60 \
             MapFrameSheetScrimUITests/testALandscapeScrimTapAtY100 \

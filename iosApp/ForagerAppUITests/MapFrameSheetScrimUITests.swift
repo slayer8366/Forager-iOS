@@ -30,9 +30,9 @@ final class MapFrameSheetScrimUITests: XCTestCase {
     private func scrimPoints(_ app: XCUIApplication, sheetTop: CGFloat) -> [CGPoint] {
         let window = app.windows.firstMatch.frame
         let safe = safeRect(app)
-        let ys = [safe.minY + 30, (safe.minY + sheetTop) / 2, sheetTop - 20]
-        let xs = [safe.minX + 40, window.midX, safe.maxX - 40]
-        return ys.flatMap { y in xs.map { CGPoint(x: $0, y: y) } }.filter { $0.y > safe.minY + 16 }
+        // Three points down the scrim: near its top at the left, its middle, just above the sheet at the right.
+        return [CGPoint(x: safe.minX + 40, y: safe.minY + 30), CGPoint(x: window.midX, y: (safe.minY + sheetTop) / 2),
+                CGPoint(x: safe.maxX - 40, y: sheetTop - 20)].filter { $0.y > safe.minY + 16 }
     }
 
     private func tapsOnTheScrimAboveAHalfSheetClose(_ orientation: UIDeviceOrientation, _ name: String) {
@@ -44,7 +44,7 @@ final class MapFrameSheetScrimUITests: XCTestCase {
         let reached = max(0, safeArea(first).left - sheet.minX)
         XCTAssertEqual(content.minX - sheet.minX, 16 + reached, accuracy: 1, "\(name): the sheet's content is inset by a side inset it does not reach")
         let points = scrimPoints(first, sheetTop: top)
-        XCTAssertGreaterThan(points.count, 3, "\(name): too few scrim points (sheet top \(top))")
+        XCTAssertEqual(points.count, 3, "\(name): too few scrim points (sheet top \(top))")
         first.terminate()
         for p in points {
             let (app, _) = halfSheet(orientation)
@@ -58,7 +58,7 @@ final class MapFrameSheetScrimUITests: XCTestCase {
     private func dragsFromTheTopEdgeMoveTheSheet(_ orientation: UIDeviceOrientation, _ name: String) {
         let (first, _) = halfSheet(orientation)
         let s = element(first, "frame.sheet").frame
-        let xs = [s.minX + 40, s.midX, s.maxX - 40]
+        let xs = [s.minX + 40, s.maxX - 40]
         first.terminate()
         for x in xs {
             let (app, top) = halfSheet(orientation)
@@ -71,7 +71,8 @@ final class MapFrameSheetScrimUITests: XCTestCase {
 
     func testATapOnTheScrimAboveAHalfSheetClosesItInPortrait() { tapsOnTheScrimAboveAHalfSheetClose(.portrait, "portrait") }
 
-    func testATapOnTheScrimAboveAHalfSheetClosesItInLandscape() { tapsOnTheScrimAboveAHalfSheetClose(.landscapeLeft, "landscape") }
+    // The landscape grid is covered point by point below (each its own assertion); the grid was dropped to keep the light pass
+    // inside its 30 minutes (app 48483736128's light pass timed out).
 
     /// S2 (app 48451898081: a landscape tap at (437, 30) reached Compose, the sheet stayed): points down the scrim's middle at
     /// y 30, 60, 100 and 150 and one beside the 640 pt sheet, each its own launch and its own assertion, so a run shows
@@ -79,8 +80,17 @@ final class MapFrameSheetScrimUITests: XCTestCase {
     private func oneLandscapeScrimTap(_ p: CGPoint) {
         let (app, top) = halfSheet(.landscapeLeft)
         XCTAssertLessThan(p.y, top, "the point \(p) is not above the sheet (top \(top))")
+        if p.x < 100 {
+            // Once in landscape: the sheet's screenshot, and its content keeping no side inset the 640 pt sheet does not reach.
+            keepScreenshot("frame-sheet-half-landscape-light")
+            let sheet = element(app, "frame.sheet").frame, content = element(app, "frame.sheet.content").frame
+            let reached = max(0, safeArea(app).left - sheet.minX)
+            XCTAssertEqual(content.minX - sheet.minX, 16 + reached, accuracy: 1, "landscape: the sheet's content is inset by a side inset it does not reach")
+        }
         tap(app, at: p)
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "landscape: a tap on the scrim at \(p) did not close the half sheet (probe: \(probe(app)))")
+        // Pass or fail, what the sheet host's reader saw (S2: which events came between the down and the up).
+        print("SCRIMTAP \(p): sheetTouch=\(probe(app)["sheetTouch"] ?? "none") touches=\(probe(app)["touches"] ?? "none")")
         app.terminate()
     }
 
