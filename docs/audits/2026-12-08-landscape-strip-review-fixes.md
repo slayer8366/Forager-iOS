@@ -216,3 +216,9 @@ Each one change on the branch's head after app a2498d5 merged:
   ("Restarting after unexpected exit, crash, or test timeout", 02:57:23) before the test set System Default back. Step 2's
   test launched at 02:57:24 without Night Mode's reset, under the stored Light: `uikitStyle=UIUserInterfaceStyleLight`. For
   the CI coder: the night test's crash, and that step 2's dark test depends on the stored choice.
+
+**On the S2 change's timing (recorded at the planner's request):** the scrim reader's behaviour was changed (e9be2e9) before
+its event log had been read, against the brief's "no behaviour change yet", because Compose's source settled the cause
+(`waitForUpOrCancellation` called with the Final pass takes the next event as its consume check). On e9be2e9 all five
+landscape points and both orientations passed. The event log is printed from f1a3add on, pass or fail, to show which event
+came between the down and the lift.
