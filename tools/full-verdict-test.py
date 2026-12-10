@@ -105,7 +105,9 @@ def fake8(runs, reruns, stale=0):
         if path.endswith("/jobs?per_page=100"):
             return json.dumps({"jobs": [{"id": f"{rid}-{at[rid]}-{k}", "name": n, "status": st, "conclusion": c,
                                          "run_attempt": attempt[rid]} for k, (n, st, c, _) in enumerate(jobs)]})
-        if status != "completed":
+        # Time passes for a run still going, and for one whose jobs do not all read completed yet (part 9: the jobs
+        # endpoint lagging the run's).
+        if status != "completed" or any(st != "completed" for _, st, _, _ in jobs):
             advance.add(rid)
         return json.dumps({"name": name, "head_sha": SHA, "status": status, "conclusion": conclusion,
                            "run_attempt": attempt[rid]})
@@ -166,6 +168,15 @@ cases8 = [
                                                           "2": ("shared", [("completed", "failure",
                                                                             [j8("shared-ios", "failure")])])}, False, 1, 0),
     ("unplaced, checked with --once", {"1": ("app", [RED_UNP, GREEN])}, True, 3, 0),
+    ("part 9: the run reads completed failure while its unplaced job still reads queued (full 48599443699's shared run)",
+     {"1": ("shared", [("completed", "failure", [j8("shared-linux", "success"), j8("shared-ios", None, status="queued")]),
+                       ("completed", "failure", [j8("shared-linux", "success"),
+                                                 j8("shared-ios", "cancelled", ("failure", UNPLACED), NOTE)]),
+                       ("completed", "success", [j8("shared-linux", "success"), j8("shared-ios", "success")])])},
+     False, 0, 1),
+    ("part 9: the same lag beside a real failure in another job of the run",
+     {"1": ("app", [("completed", "failure", [j8("app-framework", "failure"), j8("app-ui", None, status="queued")]),
+                    GREEN])}, False, 1, 0),
     ("unplaced, then the API lists the old attempt twice more after the rerun", {"1": ("app", [RED_UNP, GREEN])}, False, 0, 1,
      2),
 ]
@@ -177,6 +188,20 @@ for name, runs, once, want, want_reruns, *stale in cases8:
     bad += not ok
     print(f"{'OK' if ok else 'FAIL'}: {name}: exit {code} (predicted {want}), reruns {len(reruns)} (predicted {want_reruns}): "
           f"{shown[0]}")
+
+# Part 9: a lag that never settles fails after the grace, naming the job (grace 0 here).
+LAGGING = ("completed", "failure", [j8("shared-linux", "success"), j8("shared-ios", None, status="queued")])
+saved = getattr(v, "LAG_GRACE_SECONDS", None)
+v.LAG_GRACE_SECONDS = 0
+code, out, reruns = run8({"1": ("shared", [LAGGING, LAGGING, LAGGING])})
+if saved is not None:
+    v.LAG_GRACE_SECONDS = saved
+want_text = "shared-ios"
+ok = code == 1 and not reruns and "not yet" in out and want_text in out
+bad += not ok
+shown = [l for l in out.splitlines() if l.startswith("FAIL")][:1] or ["(no FAIL line)"]
+print(f"{'OK' if ok else 'FAIL'}: part 9: the lag never settles (grace 0): exit {code} (predicted 1), reruns {len(reruns)} "
+      f"(predicted 0), naming shared-ios as not yet completed: {shown[0][:160]}")
 
 # The review's S1, S3, S4: faults below api(), at the `gh` command itself, so the retry in full-verdict.py is what is tested.
 import subprocess
