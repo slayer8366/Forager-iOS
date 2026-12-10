@@ -140,7 +140,8 @@ class RecordScreenController(
     /** Record's tap: the sheet while recording; otherwise the permission flow, then the recording. */
     suspend fun tapRecord() {
         if (state.value.isRecording) {
-            mutableState.update { it.copy(stopSheetShown = true) }
+            // PLANTED CONTROL (never merged): Stop stops at once, with no sheet, as Android did before -2288.
+            confirmStop()
             return
         }
         // One start at a time (review S6): a second tap while the permission prompts are up or the start is being written is
