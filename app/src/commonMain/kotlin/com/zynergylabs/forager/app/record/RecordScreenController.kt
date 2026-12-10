@@ -10,6 +10,13 @@ import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -76,12 +83,19 @@ class RecordScreenController(
         log = log,
     )
     private val endRetries = EndRetries(recording::endAgain, flags, scope, tell = { messages.post(it) }, log = log)
-    private var startPoint: Pair<String, TrackPoint>? = null
-    private var arrivalHold: Job? = null
-    private var started = false
+    // Read and written from the main thread (taps) and the scope's threads (fixes, polls): volatile, the second review's note.
+    @Volatile private var startPoint: Pair<String, TrackPoint>? = null
+    @Volatile private var arrivalHold: Job? = null
+    @Volatile private var started = false
 
     /** The sweep for W5 has not run yet (it failed, review S7): tried again at the next Record. */
-    private var sweepPending = true
+    @Volatile private var sweepPending = true
+
+    /** One sweep at a time (the second review's F3): a Record tap's sweep waits for the launch's and then finds it done. */
+    private val sweepLock = Mutex()
+
+    /** The permission prompt a start is waiting on, if any (the second review's F2). */
+    @Volatile private var permissionWait: Deferred<*>? = null
 
     /** Whether the navigation display is up, changing only when that does (the frame's top card follows it). */
     fun navigationShownFlow(): Flow<Boolean> = state.map { it.navigationShown }.distinctUntilChanged()
@@ -103,8 +117,8 @@ class RecordScreenController(
      * (`AbandonedTrackSweepOnce.kt`, a failed sweep tried again by the next screen). A track whose end failed after a Stop in an
      * earlier process ([EndRetries]) is not counted: Forager was not closed on it.
      */
-    private suspend fun sweepForW5() {
-        if (!sweepPending) return
+    private suspend fun sweepForW5() = sweepLock.withLock {
+        if (!sweepPending) return@withLock
         val ended = try {
             abandoned.endLeftOpen()
         } catch (e: CancellationException) {
@@ -115,7 +129,7 @@ class RecordScreenController(
         ended.onSuccess { ids ->
             sweepPending = false
             val closed = ids.filterNot { endRetries.endFailedEarlier(it) }
-            if (closed.isNotEmpty()) messages.post(MessageItem(RecordWords.W5_CLOSED_DURING_RECORDING, staysUntilDismissed = true))
+            if (closed.isNotEmpty()) say(MessageItem(RecordWords.W5_CLOSED_DURING_RECORDING, staysUntilDismissed = true))
         }.onFailure { log("the abandoned-track sweep could not run; W5 waits for the next try: $it") }
     }
 
@@ -128,26 +142,58 @@ class RecordScreenController(
         // One start at a time (review S6): a second tap while the permission prompts are up or the start is being written is
         // ignored, so the first start's prompt keeps its delegate and its answer. Android has no starting state to show;
         // its Record waits for the start the same way (`TrackRecordingViewModel.kt:469-530`), so nothing new is drawn.
-        if (state.value.starting) return
-        mutableState.update { it.copy(starting = true) }
-        try {
+        while (true) {
+            val now = mutableState.value
+            if (now.starting || now.isRecording) return
+            if (mutableState.compareAndSet(now, now.copy(starting = true))) break
+        }
+        val asking = try {
             startRecording()
         } finally {
+            // As soon as the start is written (or refused), not after the notification prompt's answer (the second review's
+            // F2): an unanswered prompt must not leave Record dead.
             mutableState.update { it.copy(starting = false) }
+        }
+        if (asking != NOT_STARTED) afterStart(asking)
+    }
+
+    /**
+     * Waits for a permission prompt's answer, which Forager becoming active again can drop ([appBecameActive]): `null` when it
+     * was dropped, so the start ends quietly and Record takes the next tap.
+     */
+    private suspend fun <T> answerOf(ask: suspend () -> T): T? {
+        val waiting = scope.async { ask() }
+        permissionWait = waiting
+        return try {
+            waiting.await()
+        } catch (e: CancellationException) {
+            if (waiting.isCancelled && currentCoroutineContext().isActive) {
+                log("a permission prompt was given up after Forager became active again with no answer")
+                null
+            } else {
+                throw e
+            }
+        } finally {
+            if (permissionWait === waiting) permissionWait = null
         }
     }
 
-    private suspend fun startRecording() {
+    /**
+     * The permission flow and the start's write. Returns the notification prompt's job for [afterStart] (`null` when it is not
+     * asked), or [NOT_STARTED].
+     */
+    private suspend fun startRecording(): Job? {
         if (sweepPending) scope.launch { sweepForW5() }
         var access = location.state()
-        if (access == LocationState.NOT_DETERMINED) access = location.requestWhenInUse()
+        if (access == LocationState.NOT_DETERMINED) access = answerOf { location.requestWhenInUse() } ?: return NOT_STARTED
         when (access) {
-            LocationState.NOT_DETERMINED -> return
-            LocationState.DENIED -> return say(MessageItem(RecordWords.NEEDS_LOCATION, MessageAction.OPEN_SETTINGS))
-            LocationState.RESTRICTED -> return say(MessageItem(RecordWords.W3_RESTRICTED))
-            LocationState.SERVICES_OFF -> return say(MessageItem(RecordWords.W2_SERVICES_OFF))
-            LocationState.ALLOWED_REDUCED -> if (!location.requestPreciseOnce(RecordWords.PRECISE_PURPOSE_KEY)) {
-                return say(MessageItem(RecordWords.W4_PRECISE_DECLINED, MessageAction.OPEN_SETTINGS))
+            LocationState.NOT_DETERMINED -> return NOT_STARTED
+            LocationState.DENIED -> return refused(MessageItem(RecordWords.NEEDS_LOCATION, MessageAction.OPEN_SETTINGS))
+            LocationState.RESTRICTED -> return refused(MessageItem(RecordWords.W3_RESTRICTED))
+            LocationState.SERVICES_OFF -> return refused(MessageItem(RecordWords.W2_SERVICES_OFF))
+            LocationState.ALLOWED_REDUCED -> {
+                val precise = answerOf { location.requestPreciseOnce(RecordWords.PRECISE_PURPOSE_KEY) } ?: return NOT_STARTED
+                if (!precise) return refused(MessageItem(RecordWords.W4_PRECISE_DECLINED, MessageAction.OPEN_SETTINGS))
             }
             LocationState.ALLOWED_PRECISE -> Unit
         }
@@ -157,14 +203,20 @@ class RecordScreenController(
             // (`TrackRecordingViewModel.kt:477-490`); any other failure is "Couldn't start recording." (`:527`).
             log("the recording did not start: $it")
             val running = recording.recordingTrackId.value != null
-            return say(MessageItem(if (running) RecordWords.ALREADY_RECORDING else RecordWords.COULD_NOT_START))
+            return refused(MessageItem(if (running) RecordWords.ALREADY_RECORDING else RecordWords.COULD_NOT_START))
         }
         // The notification prompt at the first Record, after the recording has started (-305 answer 4, the owner's word):
         // requested in the same turn as the start completing, not awaited, so the recording does not wait for the answer. The
         // system's alert is modal, so step 2's panel (Back by) cannot be reached under it.
         val asking = if (notAskedYet) scope.launch(start = CoroutineStart.UNDISPATCHED) { notifications.request() } else null
         mutableState.update { it.copy(recordingTrackId = track.id) }
-        afterStart(asking)
+        return asking
+    }
+
+    /** A start refused with [item] in the bar. */
+    private fun refused(item: MessageItem): Job {
+        say(item)
+        return NOT_STARTED
     }
 
     /** After the notification prompt's answer (asked in [tapRecord]): W6 once (-313), W7 while notifications are off. */
@@ -177,6 +229,20 @@ class RecordScreenController(
         }
         if (told == NotificationState.OFF) {
             messages.post(MessageItem(RecordWords.W7_NOTIFICATIONS_OFF, MessageAction.OPEN_NOTIFICATION_SETTINGS))
+        }
+    }
+
+    /**
+     * Forager became active again (the app's notification): an end that failed after a Stop is tried again (review S2); and a
+     * start still waiting on a permission prompt after [promptGraceMillis] is given up, since the prompt is no longer up
+     * (the system's alert makes Forager inactive while it shows), so Record takes the next tap (the second review's F2).
+     */
+    fun appBecameActive() {
+        endRetries.appBecameActive()
+        val waiting = permissionWait ?: return
+        scope.launch {
+            delay(promptGraceMillis)
+            if (permissionWait === waiting && waiting.isActive) waiting.cancel()
         }
     }
 
@@ -194,9 +260,6 @@ class RecordScreenController(
         val stoppedAt = now()
         recording.stop().onFailure { endRetries.endFailed(ending, stoppedAt, it) }
     }
-
-    /** Forager became active again (the app's notification): an end that failed after a Stop is tried again (review S2). */
-    fun appBecameActive() = endRetries.appBecameActive()
 
     /** "Keep recording", or the sheet swiped away. */
     fun keepRecording() = mutableState.update { it.copy(stopSheetShown = false) }
@@ -334,6 +397,9 @@ class RecordScreenController(
     companion object {
         /** Android's Record (`MainActivity.kt:692`, `startRecording(TrackRecordingMode.HIGH_ACCURACY)`). */
         val RECORDING_MODE = TrackRecordingMode.HIGH_ACCURACY
+
+        /** [startRecording]'s "no recording was started" (refused, or a prompt given up). */
+        private val NOT_STARTED: Job = Job().apply { complete() }
 
         /** The flag that W6 has been shown on this iPhone. */
         const val W6_SHOWN = "record.w6-shown"

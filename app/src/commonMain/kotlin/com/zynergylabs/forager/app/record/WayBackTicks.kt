@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 
 /** Android's track poll while recording (`TrackRecordingViewModel.POLL_INTERVAL_MILLIS`, `TrackRecordingPoller.kt:85-110`). */
 const val TRACK_POLL_MILLIS = 15_000L
@@ -48,14 +49,16 @@ internal class WayBackTicks(
     private val log: (String) -> Unit = { println("RecordScreen: $it") },
 ) {
     private val tracker = WayBackTracker()
-    private var pollJob: Job? = null
-    private var tickJob: Job? = null
+    // Written by the poll, the tick and the fix collector, on the scope's threads, and by taps on the main one: volatile.
+    @Volatile private var pollJob: Job? = null
+    @Volatile private var tickJob: Job? = null
+    @Volatile private var lastReadError: Throwable? = null
 
-    var lastPolledTrack: Track? = null
+    @Volatile var lastPolledTrack: Track? = null
         private set
-    var lastGatedFix: TrackPoint? = null
+    @Volatile var lastGatedFix: TrackPoint? = null
         private set
-    var reads = TrackReadStatus.START
+    @Volatile var reads = TrackReadStatus.START
         private set
 
     /** The recording [trackId] began, or a return began on it: read now, then every [pollMillis]. */
@@ -77,15 +80,24 @@ internal class WayBackTicks(
         } catch (e: Throwable) {
             Result.failure(e)
         }
+        // Android's poller (`TrackRecordingPoller.kt:109-131`): only a read that finds the track is a success; a read that
+        // finds none is neither. Failures are logged the first, the third, then every 20th time; the recovery once.
         read.onSuccess { track ->
-            reads = reads.afterRead()
             if (track != null && track.id == trackId) {
+                val failedBefore = reads.failuresInARow
+                reads = reads.afterRead()
+                lastReadError?.takeIf { failedBefore > 0 }?.let { last ->
+                    log("track '$trackId' read again after $failedBefore failed reads in a row; the last failure: $last")
+                }
+                lastReadError = null
                 lastPolledTrack = track
                 onTrack(track)
             }
         }.onFailure {
             reads = reads.afterFailedRead()
-            log("the track could not be read for the way back (${reads.failuresInARow} in a row): $it")
+            lastReadError = it
+            val n = reads.failuresInARow
+            if (shouldLogFailedRead(n)) log("the track could not be read for the way back ($n in a row): $it")
         }
         onReads(reads)
     }
@@ -129,6 +141,7 @@ internal class WayBackTicks(
         lastPolledTrack = null
         lastGatedFix = null
         reads = TrackReadStatus.START
+        lastReadError = null
     }
 }
 

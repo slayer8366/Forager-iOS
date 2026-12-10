@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.withLock
  *
  * - The screen shows no recording whatever the write did (the controller's part).
  * - The end is tried again at once. If that fails too, the message bar says [RecordWords.END_NOT_SAVED], once for that
- *   track, until dismissed; a later success says nothing.
+ *   track, until dismissed; a later success says nothing and takes that bar down.
  * - It is tried again each time Forager next becomes active ([appBecameActive]). The next launch's sweep ends only tracks
  *   started before its process began, so without this a process that lives on would leave the track open and the message
  *   untrue.
@@ -32,6 +32,9 @@ internal class EndRetries(
     /** The tracks the bar has been told of: never twice for one track, whatever calls this again. */
     private val told = mutableSetOf<String>()
 
+    /** The bar told for each track, taken down when its end is saved later (the second review's F1). */
+    private val bars = mutableMapOf<String, PostedMessage>()
+
     fun endFailed(trackId: String, stoppedAtEpochMillis: Long, error: Throwable?) {
         log("the end of track '$trackId' was not written ($error); trying again at once")
         flags.set(flagOf(trackId))
@@ -43,7 +46,10 @@ internal class EndRetries(
                 !tryEnd(trackId) && told.add(trackId)
             }
             // Until dismissed (the planner, 2026-12-10): a failure the walker must not miss, as Android's dismissible notice.
-            if (tellNow) tell(MessageItem(RecordWords.END_NOT_SAVED, staysUntilDismissed = true))
+            // Told and kept under the lock, so a save on becoming active cannot run between them and miss the bar.
+            if (tellNow) lock.withLock {
+                if (trackId in pending) bars[trackId] = tell(MessageItem(RecordWords.END_NOT_SAVED, staysUntilDismissed = true))
+            }
         }
     }
 
@@ -60,6 +66,9 @@ internal class EndRetries(
         if (again.isSuccess) {
             pending -= trackId
             flags.clear(flagOf(trackId))
+            // Words already up no longer hold: taken down, as Android's `trackEndFailedNoticeWithdrawn`
+            // (`TrackRecordingEndFailures.kt:59-61`); a bar already dismissed is left as it is.
+            bars.remove(trackId)?.withdraw()
             log("the end of track '$trackId' was written on a later try")
             return true
         }
