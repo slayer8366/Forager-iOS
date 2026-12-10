@@ -160,3 +160,30 @@ Each one change on the branch's head after app a2498d5 merged:
   `testATapOnTheScrimAboveAHalfSheetClosesItInPortrait` and `...InLandscape` (at the points above the sheet; the points beside
   the landscape sheet close it through the real scrim), and in the dark pass the Journal's dark test at its tap at y 120;
   predicted green the two drag tests and the rest.
+
+## The second review (2026-12-10), after full 48440912231 on 456c77a
+
+- **S1, the half sheet would not rise [verified in the source]:** Compose 1.12.2's `detectVerticalDragGestures`
+  (`foundation/gestures/DragGestureDetector.kt:549` to `:565`) calls `onDragStart(drag.position)`, the position where touch
+  slop was crossed, not the down. The host decided "on the scrim" there: a finger landing 12 pt below the edge and moving up
+  past slop read as above the edge, and the drag was ignored (probe in all three failures: `downs=1:ups=1:lastPressMs=1616`,
+  `sheetRest=HALF`). My first diagnosis (the tap detector consuming the down) was wrong; the Final-pass change did not touch
+  the cause. Now the scrim's reader records at the DOWN whether the touch came down on the scrim, and the drag reads that.
+  `FrameSheetTouchTest` predicted red on 456c77a for this reason (`aSlowDragUpFromTheHalfSheetsTopEdgeTakesItToFull`, and the
+  new grabber drags), green after.
+- **S2, the landscape scrim tap at (437, 30) [not explained yet]:** by reading, nothing is drawn above the sheet host there
+  (the sheet host is composed after the strip, the rail and the card; the panel was closed); the point lies in the host's box
+  (16 pt below the window's top, the sheet's column 117 to 757) and above its half rest (201). No code change for it; the
+  probe now reports the host's last touch (`sheetTouch=down=x,y:edge=…:onScrim=…:up=closed|consumed-or-out`).
+- **S3:** the gesture rule now has its own collector and `FollowWiring.onGesture`, so a pan during a suspended settle ends
+  follow at once; the settle checks follow before every recentre and waits at most 3 s for the camera to be still.
+- **S4:** `stripFit`, `stripShade`, `messageDismissTaps` and the sheet's touch log are made only while the probe exists.
+- **S5:** UIKit's top is read again whenever Compose's insets or the size change; Compose takes its insets from UIKit's on
+  the same change.
+- **S6:** J's card is composed in landscape before the strip is measured (0 wide for that frame).
+- **The stored cluster side:** the landscape side stored by app before this branch meant "on the island side"; it now means
+  the screen's side. A device that stored a landscape side on app (a test device; the app is not released) may see its L on
+  the other side once; nothing migrates it.
+- **`JournalUITests.testASwipeRevealsDeleteAndUndoBringsTheRowBack`, line 29 (app 48440957059):** the test relaunches and taps
+  the Journal tab at (201, 808); the app answered idle 0.4 s later and no Journal page came in 10 s. A fourth "tap delivered,
+  nothing happened"; that assertion did not print the probe, so the touch log is not known. It prints it now.
