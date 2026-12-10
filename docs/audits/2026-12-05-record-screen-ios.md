@@ -650,6 +650,6 @@ location-lost bar. S2's bar posted while an Undo bar shows waits for that bar's 
 **For the shared rule's arrival (S4):** no `when` over `RouteWithheldReason` on this branch's app code; `WayBack.kt:41`
 matches `is RouteHome.Withheld` and reads only its hop band. `TrackReadStatus` is the one place to replace.
 
-**The plant** rebuilt on c1dc017 (96a67ea): predicted red, Kotlin `stopRaisesTheSheetAndOnlyStopRecordingStops`; UI, every
+**The plant** rebuilt on 62d519f (f9dffe2): predicted red, Kotlin `stopRaisesTheSheetAndOnlyStopRecordingStops`; UI, every
 test that opens the Stop sheet (the three new ones among them). Predicted green: everything else, the new Kotlin review and
 ruling tests among them.
