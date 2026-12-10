@@ -192,7 +192,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 }
             }
             // Android's message bar takes the controls padding in landscape (`ScaffoldSnackbarHost.kt:81`): clear of the rail.
-            FrameMessageBar(state, colors, aboveBottomBar, safeLeft, controlsRight, paused = sheetUp)
+            FrameMessageBar(state, colors, aboveBottomBar, safeLeft, safeRight, paused = sheetUp) // PLANT P3
             if (tabBarShown) FrameTabBar(state, colors, safeBottom, safeLeft, safeRight) { tabBarTopPx = it }
             if (railShown) FrameRail(state, colors, safeTop, safeBottom, safeRight)
         }
