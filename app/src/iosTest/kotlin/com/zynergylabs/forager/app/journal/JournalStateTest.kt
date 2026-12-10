@@ -368,13 +368,16 @@ class JournalStateTest {
     fun aRenamesTitleShowsWhenADeleteIsWrittenDuringItsReload() = runTest {
         val rig = Rig(this, listOf(track("a", 1, name = "Old"), track("b", 2)))
         rig.state.load(); advanceUntilIdle()
-        rig.deleteFails = true
-        rig.state.delete("b")
         val slow = CompletableDeferred<List<Track>>()
         rig.slowRead = slow
         rig.typed = "New"
         rig.maxPrompts = 1
         rig.state.rename("a")
+        advanceUntilIdle()
+        // The delete asked only once the rename's read is out, so its write starts after that read whether it is written at
+        // its bar's end or at once (plant 1): with plant 1 in the same plant, an earlier delete never overtook the read.
+        rig.deleteFails = true
+        rig.state.delete("b")
         advanceUntilIdle()
         rig.messages.current?.let { rig.messages.expire(it) }
         advanceUntilIdle()
