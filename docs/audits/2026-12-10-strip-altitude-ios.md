@@ -54,3 +54,15 @@ no-barometer path; the barometer steadying is a later piece. Android read at pre
   (`CLLocation(coordinate:altitude:horizontalAccuracy:verticalAccuracy:...)` takes one altitude), so the injected location
   cannot state both heights; if the simulator reports the ellipsoid height equal to the given altitude, the plant's UI half
   passes and only the Kotlin case is red.
+
+## 5. "No strip measures in the probe" on app dd46ffd (app 48508894325) [read in its log and the code]
+
+`testThePortraitStripShowsItsReadoutsOnOneLine` found the probe at 8.3 s and the coordinates at 9.4 s, then waited 5 s for
+`stripFit` and saw none (failed at 15.8 s). Cause: since the review's S4 the strip writes its measures only while
+`state.readout.probing` is on, and `MapFrame` turns that on in a `SideEffect` after its first composition; `probing` and
+`stripFit` were plain fields, so turning probing on recomposed nothing, and on a still map (fix steady, camera at rest)
+nothing else recomposed the strip or the probe's label: the measures never appeared. On the branch's own checks other
+recompositions (the camera settling, a fix arriving) came by chance. Not the test reading before layout. Fixed: `probing`
+and `stripFit` are snapshot state, the strip reads `probing` in composition and writes its measures after it (the shade
+the same way), so turning probing on recomposes the strip and then the probe. Test-first: `FrameStripReadoutTest`'s
+probing-turns-on case (16f4890), red on the plain fields by reading.

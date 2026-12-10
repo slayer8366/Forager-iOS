@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -161,9 +162,12 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
             add(coordinatesWindowPx to coordinatesPx)
         }
         val squeeze = squeezeStripWindows(available, windows.map { it.first }, windows.map { it.second }, dotPx, gapPx, minGapPx)
-        if (state.readout.probing) state.readout.stripFit = "available=${available / density.density}:coordinates=${coordinatesPx / density.density}" +
+        // Written after composition, only while probing (read here, so turning it on recomposes this line).
+        val probing = state.readout.probing
+        val fitText = "available=${available / density.density}:coordinates=${coordinatesPx / density.density}" +
             ":heading=${headingPx / density.density}:altitude=${altitudePx / density.density}:label=${labelPx / density.density}" +
             ":separator=${(dotPx + 2 * minGapPx) / density.density}"
+        SideEffect { if (probing) state.readout.stripFit = fitText }
         val gap = with(density) { squeeze.gapPx.toDp() }
         val windowDp = with(density) { squeeze.windowsPx.map { it.toDp() } }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {

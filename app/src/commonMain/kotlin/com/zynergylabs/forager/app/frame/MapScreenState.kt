@@ -127,9 +127,12 @@ internal class FrameLayoutReadout {
     /** How many times the message bar's Dismiss took a touch: the UI tests' evidence that a tap reached its handler. */
     var messageDismissTaps by mutableStateOf(0)
     /** The readout line's measures, in pt, for the UI tests to apply Android's fit rule to (`StripReadoutLine`). */
-    var stripFit = ""
-    /** True only under the UI tests' probe: the readings above that cost work are made only then (the review's S4). */
-    var probing = false
+    var stripFit by mutableStateOf("")
+    /**
+     * True only under the UI tests' probe: the readings above that cost work are made only then (the review's S4). State, so
+     * turning it on after the first composition recomposes the readers (app 48508894325: on a still map nothing else did).
+     */
+    var probing by mutableStateOf(false)
     /** The sheet host's last touch, scrim or sheet and how it ended (the review's S2); only while probing. */
     var sheetTouchLog: androidx.compose.runtime.MutableState<String>? = null
 }
