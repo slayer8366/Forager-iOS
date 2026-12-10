@@ -53,7 +53,8 @@ fun journalPartTag(part: JournalPart) = "journal.part.${part.name.lowercase()}"
 
 /**
  * The Journal tab's content, under the frame's "Journal" title (part 2's seam; -338 Q1 "Tracks + offline maps"; RECORD
- * -348 "Segmented control"): the two-part control, then the chosen part. The list is read each time the page is shown.
+ * -348 "Segmented control"): the two-part control, then the chosen part. The list is read each time the page is shown, and
+ * while it is shown on each recording start and each stored end.
  * Which part is chosen lives in [JournalState], so it survives a tab change.
  */
 @Composable
@@ -64,7 +65,12 @@ fun JournalPage(
     probe: (() -> String)? = null,
     onOpenDetails: (String) -> Unit,
 ) {
-    LaunchedEffect(Unit) { state.load() }
+    // Read on each showing, then again whenever a recording starts or its end is stored until the page leaves (the
+    // follow-up's recording item; Android's TrackEnds).
+    LaunchedEffect(Unit) {
+        state.load()
+        state.followRecording()
+    }
     val direction = LocalLayoutDirection.current
     val sides = Modifier.padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
     Column(Modifier.fillMaxSize().testTag(JOURNAL_TAG)) {

@@ -23,6 +23,10 @@ final class JournalUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
+    override func tearDown() {
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     private func openJournal(_ extra: [String] = []) -> XCUIApplication {
         let app = launchFrame([JournalLaunch.test] + extra)
         tapCentre(app, "frame.tab.journal")
@@ -117,7 +121,55 @@ final class JournalUITests: XCTestCase {
                                                 withVelocity: .slow, thenHoldForDuration: 0.3)
         let full = Double(safeArea(app).top) + 16
         XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - full) < 2 }, "not at full (probe: \(probe(app)))")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
         keepScreenshot("journal-sheet-full-light")
+        // At full height a drag on the sheet's content scrolls it and never moves the sheet (the frame's sheet-touch change,
+        // app ad94b90). Upward only: a downward drag on content at its top may close the sheet, as Android's.
+        let tile = element(app, "journal.sheet.tile.Distance").frame
+        point(app, window.midX, tile.midY).press(forDuration: 0.05, thenDragTo: point(app, window.midX, tile.midY - 200),
+                                                 withVelocity: .slow, thenHoldForDuration: 0.3)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertEqual(probeDouble(app, "sheetTop") ?? -1, full, accuracy: 2,
+                       "a drag on the content at full moved the sheet (sheetTouch=\(probe(app)["sheetTouch"] ?? "none"))")
+        keepScreenshot("journal-sheet-full-scrolled-light")
+    }
+
+    /// The Journal beside the landscape rail (app ad94b90): every row on screen inside the safe area and clear of the rail;
+    /// a row's sheet opens at half beside it and a tap beside the sheet closes it.
+    func testTheJournalBesideTheLandscapeRail() {
+        let app = openJournal()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitUntil(10) {
+            let w = app.windows.firstMatch.frame
+            return w.width > w.height && element(app, "frame.rail").exists
+        }, "no landscape rail (probe: \(probe(app)))")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        let window = app.windows.firstMatch.frame
+        let rail = element(app, "frame.rail").frame
+        var seen = 0
+        for id in (journal(app)["order"] ?? "").split(separator: ",").map(String.init) {
+            let r = row(app, id)
+            guard r.exists, r.frame.minY < window.maxY - 48 else { continue }
+            assertInside(r.frame, safeRect(app), "row \(id) in landscape")
+            XCTAssertFalse(r.frame.intersects(rail), "row \(id) \(r.frame) runs under the rail \(rail)")
+            seen += 1
+        }
+        XCTAssertGreaterThan(seen, 0, "no row on screen in landscape (journal: \(journal(app)))")
+        let segments = element(app, "journal.part.tracks").frame.union(element(app, "journal.part.offline_maps").frame)
+        XCTAssertFalse(segments.intersects(rail), "the segmented control runs under the rail")
+        keepScreenshot("journal-list-landscape-light")
+        let f = row(app, JournalLaunch.shortWalk).frame
+        tap(app, at: CGPoint(x: f.minX + 80, y: f.midY))
+        XCTAssertTrue(element(app, "frame.sheet").waitForExistence(timeout: 5), "no sheet in landscape")
+        XCTAssertTrue(element(app, "journal.sheet.map").waitForExistence(timeout: 5), "no map in the landscape sheet")
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        keepScreenshot("journal-sheet-half-landscape-light")
+        let sheet = element(app, "frame.sheet").frame
+        let beside = CGPoint(x: (window.minX + sheet.minX) / 2, y: window.minY + 100)
+        XCTAssertLessThan(beside.x, sheet.minX, "no room beside the sheet (sheet \(sheet))")
+        tap(app, at: beside)
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists },
+                      "a tap beside the landscape sheet at \(beside) did not close it (sheetTouch=\(probe(app)["sheetTouch"] ?? "none") touches=\(probe(app)["touches"] ?? "none"))")
     }
 
     func testASwipeRevealsDeleteAndUndoBringsTheRowBack() {
@@ -231,13 +283,15 @@ final class JournalUITests: XCTestCase {
         let app = openJournal([JournalLaunch.partial])
         let partial = "Couldn't add the full GPS record. This file has the track only. Share again to retry."
         tapCentre(app, "journal.track.\(JournalLaunch.longWalk).share")
-        // The line is posted before the share sheet opens and lasts 10 s: seen at once, or after the sheet is cancelled.
-        var seen = waitUntil(3) { element(app, "frame.message.text").exists && element(app, "frame.message.text").label == partial }
+        // The line is posted before the share sheet opens: the probe keeps the bar's text at the moment the sheet was asked for.
+        // Not read off the screen: while the sheet opens one accessibility snapshot took 20 s (app 48580475833), past the
+        // bar's 10 s, and the label read then threw.
+        // Read once the sheet is closed: under a presented sheet the page's probe may be out of the accessibility tree.
         RunLoop.current.run(until: Date().addingTimeInterval(2))
+        keepScreenshot("journal-share-partial-light")
         closeShareSheet(app)
-        XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" })
-        if !seen { seen = element(app, "frame.message.text").exists && element(app, "frame.message.text").label == partial }
-        XCTAssertTrue(seen, "the partial-file line was not shown")
+        XCTAssertTrue(waitUntil(30) { journal(app)["shareResult"] == "CANCELLED" }, "the share sheet was not cancelled (journal: \(journal(app)))")
+        XCTAssertEqual(journal(app)["barAtShare"], partial, "the partial-file line was not in the bar when the share sheet opened")
     }
 
     func testAFileThatCannotBeWrittenSaysSoAndNoShareSheetOpens() {

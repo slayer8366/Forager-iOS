@@ -15,6 +15,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -25,7 +27,8 @@ enum class JournalPart { TRACKS, OFFLINE_MAPS }
  * The Journal's state, one per process (kept above the tabs, so the part chosen and the list survive a tab change; field
  * rule 5). Main thread only: [scope] is the main thread's, as the frame's messages and share seam require.
  *
- * - **The list** is read on [load] (the page calls it each time it is shown); until a read has succeeded nothing is listed
+ * - **The list** is read on [load] (the page calls it each time it is shown, and again on each recording change while it is
+ *   shown: [followRecording]); until a read has succeeded nothing is listed
  *   and no empty line shown, so a failed read never reads as "No recorded tracks yet" (it is logged, as Android logs it).
  * - **Delete** (-245, -338 Q4): the row leaves at once and the message bar says "Track deleted" with "Undo" for its long
  *   time; the delete is written when the bar ends any other way ([FrameMessage.onEnded], RECORD -346). A second delete
@@ -48,6 +51,11 @@ class JournalState(
     private val log: (String) -> Unit = { println("JOURNAL: $it") },
     /** Where a GPX file is made and written (the review's S4): off the main thread; the share sheet stays on [scope]'s. */
     private val writeContext: CoroutineContext = Dispatchers.Default,
+    /**
+     * A value each time a recording starts or a recording's end is stored, anywhere in the process (Android's `TrackEnds`
+     * report; the follow-up's recording item). Read by [followRecording] while the page is shown.
+     */
+    private val recordingChanges: Flow<Any?> = emptyFlow(),
 ) {
     var part by mutableStateOf(JournalPart.TRACKS)
 
@@ -94,15 +102,44 @@ class JournalState(
     fun canRename(): Boolean = actions.rename != null && prompt != null
     fun canShare(): Boolean = actions.gpx != null
 
+    /** The generation of the latest read asked for; a dropped read reads again only when it was that latest one. */
+    private var latestRead = 0
+
+    /**
+     * Reads the list. A read that a later write overtook is dropped and, when no newer read was asked for, followed by exactly
+     * one fresh read (the follow-up's S1), so the list catches up: last read wins, and no read repeats itself without a write
+     * in between.
+     */
     fun load(): Job {
         val asked = ++generation
+        latestRead = asked
         return scope.launch {
             source.tracks()
                 .onSuccess { all ->
-                    if (asked == generation) tracks = all.sortedByDescending { it.startedAtEpochMillis }
-                    else log("A read older than a later read or write was dropped")
+                    if (asked == generation) {
+                        tracks = all.sortedByDescending { it.startedAtEpochMillis }
+                    } else if (asked == latestRead) {
+                        log("A read overtaken by a write was dropped; reading again")
+                        load()
+                    } else {
+                        log("A read older than a later read was dropped")
+                    }
                 }
                 .onFailure { log("Couldn't load tracks: $it") }
+        }
+    }
+
+    /**
+     * Follows the recording while the page is shown (the follow-up's recording item): each value from [recordingChanges] reads
+     * the list again through [load], so a recording that ends elsewhere (the holder's halt) turns its row from "recording"
+     * to its figures and one that starts adds its row, without leaving the tab. Android reloads Records the same way, on the
+     * service's report that it stored a track's end (TrackRecordingViewModel.kt:376-379, :424-425 at c38f2f5e2). Through
+     * [load], last read wins: an older read answering late is dropped. Returns only when cancelled.
+     */
+    suspend fun followRecording() {
+        recordingChanges.collect {
+            log("A recording started or its end was stored; reading again")
+            load()
         }
     }
 
@@ -142,6 +179,8 @@ class JournalState(
                 .onSuccess {
                     generation++
                     tracks = tracks?.filter { it.id != trackId }
+                    // The follow-up's S1: the list read again after a written delete, so anything else changed meanwhile shows.
+                    load()
                 }
                 .onFailure { error ->
                     log("Couldn't delete track '$trackId': $error")
@@ -152,30 +191,45 @@ class JournalState(
         return job
     }
 
+    /** Bumped by every rename asked for: only the latest one's prompt may come back after a failure. */
+    private var renameSession = 0
+
     fun rename(trackId: String) {
         val writer = actions.rename ?: return
         val ask = prompt ?: return
         val track = track(trackId) ?: return
         val placeholder = texts.dateTime(track.startedAtEpochMillis)
+        val session = ++renameSession
         // The owner, 2026-12-08: "Keep the prompt open, error inside (Recommended)". Apple's alert closes on Save, so a failed
-        // write asks again at once, the typed text kept and "Couldn't rename track." as the alert's message.
+        // write asks again at once, the typed text kept and "Couldn't rename track." as the alert's message, unless (the
+        // follow-up's S2) the track is gone (deleted under the prompt: nothing to rename, its row already gone, the list read
+        // again), it has left the list, or another track's rename was asked for since (its prompt is the one open).
         fun attempt(typed: String) {
             scope.launch {
                 writer.rename(trackId, typed)
                     .onSuccess { load() }
                     .onFailure { error ->
                         log("Couldn't rename track '$trackId': $error")
-                        ask.ask(typed, placeholder, RENAME_FAILED, ::attempt)
+                        when {
+                            error is TrackGone -> load()
+                            track(trackId) == null || trackId in hidden -> log("Not asked again: the track has left the list")
+                            session != renameSession -> log("Not asked again: another rename's prompt is open")
+                            else -> ask.ask(typed, placeholder, RENAME_FAILED, ::attempt)
+                        }
                     }
             }
         }
         ask.ask(track.name.orEmpty(), placeholder, null, ::attempt)
     }
 
+    /** True from Share until the share sheet answers (or the file fails): a second Share meanwhile starts nothing. */
+    private var shareOpen = false
+
     fun share(trackId: String) {
         val writer = actions.gpx ?: return
         val track = track(trackId) ?: return
-        if (sharing != null) return
+        if (sharing != null || shareOpen) return
+        shareOpen = true
         sharing = trackId
         scope.launch {
             val file = try {
@@ -189,6 +243,7 @@ class JournalState(
             }
             when (file) {
                 is GpxFile.NotWritten -> {
+                    shareOpen = false
                     log("Couldn't write the GPX file for track '$trackId': ${file.error}")
                     messages.post(FrameMessage(GPX_NOT_WRITTEN, withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
                 }
@@ -197,6 +252,7 @@ class JournalState(
                         messages.post(FrameMessage(PARTIAL_GPX_MESSAGE, withDismiss = true, duration = FrameMessageDuration.LONG))
                     }
                     share.shareFile(file.path) { result ->
+                        shareOpen = false
                         remover.remove(file.path)
                         if (result == FrameShareResult.FAILED) {
                             log("The share sheet could not open for '${file.path}'.")
