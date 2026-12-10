@@ -598,7 +598,7 @@ MGRS worktree's a428fa292 read today (its line numbers differ by about ten in `T
 | Item | What Android does today | Built here | Tests |
 |---|---|---|---|
 | S1 failed start | "Couldn't start recording." (`TrackRecordingViewModel.kt:527`; a428fa292 `:516-517`); a second recording refused with `track_recording_already_recording` (`strings.xml:10`; the guard `:477-490`) | the same two strings, the second when the holder has a recording, the first otherwise | `aStartThatFailsSaysSoAndRecordsNothing`, `aStartRefusedBecauseAnotherRecordingRunsSaysAlreadyRecording` |
-| S2 failed end | logs and says nothing (`TrackRecordingService.kt:356-360`) | the owner's ruling, "Tell me, on both phones": the screen shows no recording; one more try at once; if it fails, "Couldn't save the end of your track. It will be saved the next time Forager opens." once; tried again, silently, each time Forager becomes active; kept from W5 (`EndRetries`) | `aStopWhoseEndFailsShowsNoRecordingAndIsEndedOnTheNextTry`, `w5IsNotToldOfATrackWhoseEndFailedAfterAStop`, `aStopWhoseEndCannotBeSavedSaysSoOnceAndIsEndedWhenForagerIsActiveAgain` (the Journal's line then shows its figures), `anEndSavedOnTheTryAtOnceSaysNothing` |
+| S2 failed end | logs and says nothing (`TrackRecordingService.kt:356-360`) | the owner's ruling, "Tell me, on both phones": the screen shows no recording; one more try at once; if it fails, "Couldn't save the end of your track. It will be saved the next time Forager opens." once for that track (never twice, however often the failure is reported), in a bar that stays until dismissed (the planner, 2026-12-10); tried again, silently, each time Forager becomes active; kept from W5 (`EndRetries`) | `aStopWhoseEndFailsShowsNoRecordingAndIsEndedOnTheNextTry`, `w5IsNotToldOfATrackWhoseEndFailedAfterAStop`, `aStopWhoseEndCannotBeSavedSaysSoOnceAndIsEndedWhenForagerIsActiveAgain` (the Journal's line then shows its figures), `anEndSavedOnTheTryAtOnceSaysNothing`, `theEndNotSavedBarIsToldExactlyOnceAndStays` |
 | S3 another owner's card | (none: Android has one card) | `syncTopCard` sets the slot only when it is empty and clears it only when it holds J's card; the dot's source is put back after a recording; the install gate kept only for the Journal's own test launch (`journal-test`) | `anotherOwnersCardIsLeftAlone` |
 | S4 failed track read | keeps the last track (`TrackRecordingPoller.kt:85-110`, `onSuccess` only) | the same; and the owner's ruling, "Unable to calculate route", on both phones: three failed reads in a row with none ever worked put Android's existing words in the card in place of the dash (no waiting words under them) and in Return's VoiceOver label in place of the waiting words; a read that works clears it (`TrackReadStatus`, a stand-in for :shared's coming rule) | `aFailedReadKeepsTheLastTrack`, `aTrackNeverReadSaysUnableToCalculateRouteUntilARead`, `theTrackReadRule` |
 | S5 fix accuracy | the route's fix passes the mode's accuracy ceiling and a provider that may act (`TrackRecordingLocationFixes.kt:109-116`; `RouteHome.kt:147`, `PathHome.kt:41`); Return's figures from every fix (`:117`) | the same (`WayBackTicks.onFix`, HIGH_ACCURACY as Android's Record, `MainActivity.kt:692`) | `aCoarseFixMovesTheLabelButNotTheWayBack` (500 m fix) |
@@ -612,7 +612,7 @@ MGRS worktree's a428fa292 read today (its line numbers differ by about ten in `T
 UI tests added (S9): `testTheStopSheetClosedWithoutAChoiceNeverStopsTheRecording` (scrim taps high up, at the left halfway
 down and just above the sheet's edge; a swipe down from the grabber; a rotation with the sheet up: none stops the recording,
 as Android's `onDismissRequest = onKeep`, `StopRecordingSheet.kt:63-64`); `testRecordReturnAndTheXTakeATouchAnywhereOnThem`
-(each control at its centre and 20 % in from each corner). The way-back test prints `RECORD-SCREEN pixels on <runner>` on a
+(each control at its centre and 4 pt in from each corner, the frame's `samplePoints`). The way-back test prints `RECORD-SCREEN pixels on <runner>` on a
 pass too; app.yml hands the runner's label in (`TEST_RUNNER_FORAGER_RUNNER_IMAGE`) and prints the lines. Kotlin tests added
 for a halt during a Return (`aHaltDuringAReturnEndsTheReturnAndSaysWhy`) and a second Return after Exit
 (`aSecondReturnAfterExitDrawsTheWayBackAgain`); W5 with the Journal reading first is in `RecordScreenDatabaseTest`. A
@@ -623,16 +623,29 @@ The route's tick now follows the watch's return (`watchReturn`), not Return's ta
 
 **What happens, as read, not tested:**
 
-- *Precise Location turned off during a recording.* The authorization stays allowed, so there is no halt and nothing is
-  said. Core Location's fixes become coarse; the session's sampler drops them for the track (its accuracy ceiling), the way
-  back's dot and route stay at the last fix that passed the gate, and Return's figures and the map's dot move with the
-  coarse fixes. Android's counterpart is the coarse-fix count the Journal shows afterwards ("N more not shown (coarse
-  fixes)"). Inferred from the code, not run; whether the walker should be told is a question for the planner (no words
-  exist for it).
+- *Precise Location turned off during a recording.* Android's code has no path for a drop from fine to coarse: its
+  permission check passes with either (`LocationPermission.kt:27-31`, a428fa292), the tracker checks it only when it
+  registers (`AndroidLocationTracker.kt:65-68`), and the recording stops for the permission only on `PermissionDenied`
+  (`TrackRecordingService.kt:203`). So Android's app says nothing. (Android's system ends an app's process when a
+  permission is revoked in Settings, which would end that recording; that is platform behaviour, not in Forager's code,
+  and not observed here.) On iPhone the authorization stays allowed, so there is no halt and, as on Android, nothing is
+  said: Core Location's fixes become coarse; the session's sampler drops them for the track (its accuracy ceiling); the way
+  back's dot and route stay at the last fix that passed the gate; Return's figures and the map's dot move with the coarse
+  fixes; the Journal later counts the dropped ones ("N more not shown (coarse fixes)"). Inferred from the code, not run.
+  **For the owner's list:** whether the walker should be told on either phone (no words exist for it; none added).
 - *Location lost before J subscribed.* The screen seeds what it has seen with the holder's halts when it starts, so a halt
   older than the screen is not told. In the app the screen is made with the holder, at the frame's first build, before any
   recording can start, so no halt can predate it; halts are held in memory only, so a halt in an earlier process is not
   told at the next launch either (that track was ended by the holder, so W5 does not count it).
+
+**S2's bar and the Journal's Undo** (the frame's queue, `FrameMessages.kt:40-50`; the Journal's `JournalState.kt:64-70`,
+`:111-127`). A bar that stays until dismissed holds the queue. A delete made while S2's bar shows waits behind it: its row
+stays in the list (only a pending delete whose own bar is showing is hidden) and nothing is deleted until S2's bar is
+dismissed, after which "Track deleted" with Undo shows for its own long time and the delete is written when it ends. If
+Forager is closed first, the waiting delete is never written and the track is still there at the next launch (the queue's
+stated rule, settled by its owner). Nothing is lost and the person always sees the Undo before a delete is written; what
+they see is a delete that does not happen until they dismiss the S2 bar. The same is already true behind W5 and the
+location-lost bar. S2's bar posted while an Undo bar shows waits for that bar's time.
 
 **For the shared rule's arrival (S4):** no `when` over `RouteWithheldReason` on this branch's app code; `WayBack.kt:41`
 matches `is RouteHome.Withheld` and reads only its hop band. `TrackReadStatus` is the one place to replace.
