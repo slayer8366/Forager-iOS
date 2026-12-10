@@ -40,7 +40,7 @@ class RecordOwnerRulingsTest {
             waitFor("recording") { rig.screen.state.value.isRecording }
             val id = rig.screen.state.value.recordingTrackId!!
             (1..3).forEach { rig.send(it) }
-            waitFor("points stored") { rig.read(id).points.size >= 3 }
+            rig.takeInFixes() // three points are written only at the Stop or the halt (the 20-point or 30 s flush)
             rig.screen.tapRecord()
             rig.screen.confirmStop()
             waitFor("not recording") { !rig.screen.state.value.isRecording }

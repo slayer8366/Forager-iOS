@@ -86,6 +86,9 @@ class RecordScreenController(
     private val endRetries = EndRetries(recording::endAgain, flags, scope, tell = { messages.post(it) }, log = log)
     // Read and written from the main thread (taps) and the scope's threads (fixes, polls): volatile, the second review's note.
     @Volatile private var startPoint: Pair<String, TrackPoint>? = null
+
+    /** The newest fix of the recording, any accuracy: Return's label is worked out from it when the start becomes known. */
+    @Volatile private var lastFix: Pair<String, LocationFix.Update>? = null
     @Volatile private var arrivalHold: Job? = null
     @Volatile private var started = false
 
@@ -400,18 +403,28 @@ class RecordScreenController(
      */
     private fun onFix(fix: LocationFix.Update) {
         val trackId = state.value.recordingTrackId ?: return
+        lastFix = trackId to fix
         ticks.onFix(fix, RECORDING_MODE)
+        labelFrom(trackId, fix)
+    }
+
+    /** Return's bearing, distance and height from [fix] to the start, once the start is known. */
+    private fun labelFrom(trackId: String, fix: LocationFix.Update) {
         val start = startPoint?.takeIf { it.first == trackId }?.second ?: return
         val info = computeReturnToStart(fix.toTrackPoint(), start)
         mutableState.update { if (it.recordingTrackId != trackId) it else it.copy(returnToStart = info) }
     }
 
-    /** The track's first stored point, given to the watch once, as Android's ViewModel gives its start point. */
+    /**
+     * The track's first stored point, given to the watch once, as Android's ViewModel gives its start point. When it first
+     * becomes known (the 15 s poll, S8), Return's label is worked out at once from the newest fix, not left for the next one.
+     */
     private fun startOf(trackId: String, track: Track): TrackPoint? {
         startPoint?.takeIf { it.first == trackId }?.let { return it.second }
         val first = track.points.firstOrNull() ?: return null
         startPoint = trackId to first
         returnWatch.setStartPoint(trackId, first)
+        lastFix?.takeIf { it.first == trackId }?.let { labelFrom(trackId, it.second) }
         return first
     }
 

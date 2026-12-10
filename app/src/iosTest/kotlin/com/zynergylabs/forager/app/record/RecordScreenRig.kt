@@ -206,6 +206,9 @@ class RecordScreenRig(private val name: String) {
     fun sendCoarse(lat: Double, lng: Double, i: Int, accuracy: Double) =
         check(events.trySend(CoreLocationEvent.Fix(reading(i).copy(lat = lat, lng = lng, horizontalAccuracyMeters = accuracy))).isSuccess)
 
+    /** Real time for the fixes sent to be taken in by the session (not written: it writes every 20 points or 30 s). */
+    suspend fun takeInFixes() = withContext(Dispatchers.Default) { delay(300L) }
+
     fun send(i: Int) = check(events.trySend(CoreLocationEvent.Fix(reading(i))).isSuccess)
 
     /** A fix at [lat], [lng], stamped as fix [i] would be (so after every earlier one). */

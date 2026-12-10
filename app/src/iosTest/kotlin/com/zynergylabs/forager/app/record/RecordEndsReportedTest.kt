@@ -70,7 +70,7 @@ class RecordEndsReportedTest {
             waitFor("recording") { rig.screen.state.value.isRecording }
             val id = rig.screen.state.value.recordingTrackId!!
             (1..3).forEach { rig.send(it) }
-            waitFor("points stored") { rig.read(id).points.size >= 3 }
+            rig.takeInFixes() // three points are written only at the Stop or the halt (the 20-point or 30 s flush)
             waitFor("the Journal's row reads recording") { line(id) == RECORDING_ROW_LINE }
             rig.screen.tapRecord()
             rig.screen.confirmStop()
@@ -96,7 +96,7 @@ class RecordEndsReportedTest {
             waitFor("recording") { rig.screen.state.value.isRecording }
             val id = rig.screen.state.value.recordingTrackId!!
             (1..3).forEach { rig.send(it) }
-            waitFor("points stored") { rig.read(id).points.size >= 3 }
+            rig.takeInFixes() // three points are written only at the Stop or the halt (the 20-point or 30 s flush)
             rig.deny()
             waitFor("told why") { RecordWords.LOCATION_LOST in rig.texts() }
             waitFor("not recording") { !rig.screen.state.value.isRecording }
