@@ -46,10 +46,19 @@ final class MapFramePositionUITests: XCTestCase {
         }, "following, the dot is not at the screen's centre (probe: \(probe(app)))")
         // The map draws the dot a moment after the probe has it; on the macOS 15 runners that moment was longer than one
         // screenshot's wait (full check app 48014720360), so the ring is looked for for up to 10 s.
-        XCTAssertTrue(waitUntil(10) { whitePixels(in: XCUIScreen.main.screenshot(), around: dotPoint(app), halfSide: 14) > 20 },
-                      "no dot drawn where the probe puts it")
-        XCTAssertEqual(whitePixels(in: XCUIScreen.main.screenshot(), around: CGPoint(x: centre.x - 120, y: centre.y), halfSide: 14), 0,
-                       "near-white on bare map: the ring check cannot tell the dot apart")
+        // The ring and the bare map are read from the same screenshot, and the ring counts only once the bare map is drawn
+        // (no near-white there): the step-2 run's final check (48192803485) took a screenshot white across the window right
+        // after launch, map not yet drawn, where a ring check alone passes on nothing.
+        let bare = CGPoint(x: centre.x - 120, y: centre.y)
+        var lastBare = -1, lastRing = -1
+        let drawn = waitUntil(10) {
+            let shot = XCUIScreen.main.screenshot()
+            lastBare = whitePixels(in: shot, around: bare, halfSide: 14)
+            lastRing = whitePixels(in: shot, around: dotPoint(app), halfSide: 14)
+            return lastBare == 0 && lastRing > 20
+        }
+        if !drawn { keepScreenshot("frame-dot-not-drawn-light") }
+        XCTAssertTrue(drawn, "no dot drawn on a drawn map: near-white on bare map \(lastBare), around the dot \(lastRing) (probe: \(probe(app)))")
         keepScreenshot("frame-dot-following-light")
 
         inject(second)
@@ -71,12 +80,16 @@ final class MapFramePositionUITests: XCTestCase {
                       "no dot drawn where the probe puts it after the pan")
         keepScreenshot("frame-dot-panned-light")
 
-        // Center on my location brings the follow back.
+        // Center on my location brings the follow back. Polled for up to 10 s, well past the camera's ease (run 48118892518
+        // polled 10.5 s and never saw it); on a miss the probe and a screenshot say which part failed: the follow flag, the
+        // camera, or the dot's screen point.
         tapCentre(app, "frame.cluster.locate")
-        XCTAssertTrue(waitUntil(10) {
+        let recentred = waitUntil(10) {
             let p = dotPoint(app)
             return probe(app)["follow"] == "1" && abs(p.x - centre.x) < 3 && abs(p.y - centre.y) < 3
-        }, "Center on my location did not bring the dot back to the centre")
+        }
+        if !recentred { keepScreenshot("frame-dot-locate-missed-light") }
+        XCTAssertTrue(recentred, "Center on my location did not bring the dot back to the centre \(centre) (probe: \(probe(app)))")
         XCTAssertTrue(element(app, "frame.strip.position").label.contains("0.00400"), "the strip does not show the dot's position")
     }
 

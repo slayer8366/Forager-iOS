@@ -2,11 +2,14 @@ package com.zynergylabs.forager.app.frame
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import com.zynergylabs.forager.app.A2_LOCAL_STYLE_JSON
 import com.zynergylabs.forager.app.domain.LocationFix
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlin.math.hypot
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.maplibre.compose.camera.CameraMoveReason
 import org.maplibre.compose.camera.CameraUpdate
@@ -87,17 +90,50 @@ internal fun FrameCameraEffects(state: MapScreenState, mapState: MapState, platf
             state.tick()
         }
     }
-    LaunchedEffect(mapState) {
+    // Following holds the camera on the dot (Android's TRACKING): one wiring for both rules, fed every change of the camera's
+    // motion in order, so a gesture's follow-off is handled before its rest (FollowWiring).
+    val camera = remember(mapState, state) { MapFollowCamera(mapState, state) }
+    val wiring = remember(camera) { FollowWiring({ state.isFollowing }, { state.isFollowing = it }, camera) }
+    // Two collectors (the review's S3): a gesture ends follow at once, even while a settle below is suspended.
+    LaunchedEffect(wiring) {
         snapshotFlow { mapState.isCameraMoving && mapState.cameraMoveReason == CameraMoveReason.Gesture }
             .distinctUntilChanged()
-            .collect { byGesture -> if (byGesture) state.isFollowing = false }
+            .collect { wiring.onGesture(it) }
+    }
+    LaunchedEffect(wiring) {
+        snapshotFlow { mapState.isCameraMoving }
+            .distinctUntilChanged()
+            .collect { moving -> if (!moving) wiring.onCameraStill() }
     }
     val fix = state.position.value
     LaunchedEffect(fix?.fix?.lat, fix?.fix?.lng, state.isFollowing) {
-        val shown = fix ?: return@LaunchedEffect
-        if (!state.isFollowing) return@LaunchedEffect
+        if (fix == null || !state.isFollowing) return@LaunchedEffect
+        wiring.follow()
+    }
+}
+
+/** The frame's camera as [FollowKeeper] sees it: the dot measured against the camera's centre on screen. */
+private class MapFollowCamera(private val mapState: MapState, private val state: MapScreenState) : FollowCamera {
+    override fun dotOffCentrePt(): Float? {
+        val dot = state.position.value ?: return null
+        return runCatching {
+            val a = mapState.screenLocationFromPosition(dot.mapPosition()) ?: return null
+            val b = mapState.screenLocationFromPosition(mapState.cameraPosition.center) ?: return null
+            hypot((a.x - b.x).value, (a.y - b.y).value)
+        }.getOrNull()
+    }
+
+    override fun firstZoomOwed(): Boolean = !state.zoomedToPosition
+
+    override suspend fun recentre() {
+        val dot = state.position.value ?: return
         val zoom = if (state.zoomedToPosition) null else FIRST_POSITION_ZOOM
+        mapState.animateCamera(CameraUpdate(center = dot.mapPosition(), zoom = zoom))
+        // Only once an animation carrying the zoom has landed: a cancelled one leaves it owed (the review's S2).
         state.zoomedToPosition = true
-        mapState.animateCamera(CameraUpdate(center = shown.mapPosition(), zoom = zoom))
+    }
+
+    override suspend fun awaitStill() {
+        snapshotFlow { mapState.isCameraMoving }.first { !it }
     }
 }

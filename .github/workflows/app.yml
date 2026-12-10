@@ -422,6 +422,12 @@ jobs:
             com.zynergylabs.forager.app.journal.TrackRowSemanticsTest \
             com.zynergylabs.forager.app.data.ForagerDatabaseHolderTest \
             com.zynergylabs.forager.app.frame.MapFrameSlotsTest \
+            com.zynergylabs.forager.app.frame.ReadoutsFitBesideTest \
+            com.zynergylabs.forager.app.frame.CornerStripWidthTest \
+            com.zynergylabs.forager.app.frame.FollowKeeperTest \
+            com.zynergylabs.forager.app.frame.FrameMessageDismissPressTest \
+            com.zynergylabs.forager.app.frame.FrameStripReadoutTest \
+            com.zynergylabs.forager.app.frame.FrameSheetTouchTest \
             com.zynergylabs.forager.app.location.EllipsoidHeightTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
@@ -1490,7 +1496,7 @@ jobs:
     # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
     # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
     runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
-    timeout-minutes: 60
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -1561,7 +1567,7 @@ jobs:
       # Light, then dark: the appearance is set with simctl, not from the tests (XCUIDevice.appearance left the app light in
       # run 47494244541). The dark test runs alone in the dark pass and is skipped in the light one.
       - name: The map frame's UI tests, light (gating)
-        timeout-minutes: 30
+        timeout-minutes: 40
         run: |
           set -o pipefail
           xcrun simctl ui "$UDID" appearance light
@@ -1650,10 +1656,32 @@ jobs:
             MapFrameSeamsUITests/testTheJournalsContentSitsUnderItsTitleAndAboveTheTabBar \
             MapFrameSeamsUITests/testTheTwoHeightSheetOpensAtHalfGoesToFullAndBackAndCloses \
             MapFrameSeamsUITests/testTheShareSheetIsShownForAFileAndItsCancelIsReported \
+            MapFrameSeamsUITests/testATapOnTheClusterUnderTheOpenPanelClosesThePanelOnly \
+            MapFrameSeamsUITests/testATapOnTheLWithThePanelOpenClosesThePanelOnlyInLandscape \
             MapFrameLandscapeUITests/testTheLShapeBarAboveThePillItsOuterEndFlush \
-            MapFrameLandscapeUITests/testTheLStartsOnTheIslandSideInBothLandscapes \
+            MapFrameLandscapeUITests/testTheLStartsOnTheLeftAndBothLandscapesLookTheSame \
+            MapFrameLandscapeUITests/testOnTheLeftTheLStopsAtTheSafeTopAndAtTheSafeBottom \
             MapFrameLandscapeUITests/testALandscapeDragIsKeptAcrossARelaunchAndApartFromPortrait \
             MapFrameLandscapeUITests/testTheMapTakesADragBesideTheBarAboveReturn \
+            MapFrameRailUITests/testTheRailIsOnTheRightWithToolsJournalMapsFromTheTopInBothLandscapes \
+            MapFrameRailUITests/testTheStripSitsTopRightBesideTheRailAtTheWidthItsReadoutsNeed \
+            MapFrameRailUITests/testTheNavigationCardSitsAtTheBottomOfTheStripsColumnInLandscapeAndInTheStripInPortrait \
+            MapFrameRailUITests/testTheMessageBarStaysClearOfTheRailInLandscape \
+            MapFrameRailUITests/testATurnKeepsThePanelTheSheetAndTheMinimisedCluster \
+            MapFrameRailUITests/testThePortraitStripShowsItsReadoutsOnOneLine \
+            MapFrameRailUITests/testWithNoFixTheStripSaysSoOnce \
+            MapFrameRailUITests/testWhileNavigatingInLandscapeTheLIsFixedLeft \
+            MapFrameRailUITests/testATallNavigationCardStopsBelowTheDot \
+            MapFrameRailUITests/testTheMessageBarAndTheLandscapeCardTogether \
+            MapFrameRailUITests/testATurnKeepsTheTabTheSheetHeightAndFollow \
+            MapFrameSheetScrimUITests/testATapOnTheScrimAboveAHalfSheetClosesItInPortrait \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY30 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY60 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY100 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY150 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapBesideTheSheet \
+            MapFrameSheetScrimUITests/testADragFromAHalfSheetsTopEdgeMovesItInPortrait \
+            MapFrameSheetScrimUITests/testADragFromAHalfSheetsTopEdgeMovesItInLandscape \
             MapFrameLayoutUITests/testALaunchWithNoFrameArgumentShowsTheFrame \
             JournalUITests/testTheListIsNewestFirstWithItsLinesAndTheTrackLeftOpenIsEnded \
             JournalUITests/testATapOpensTheSheetAtHalfWithItsMapAndTilesAndItRisesToFull \
