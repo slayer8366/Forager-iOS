@@ -16,11 +16,9 @@ const val TRACK_NOT_READ_AFTER_FAILED_POLLS = 3
  * `RouteWithheldReason.TRACK_NOT_READ`, being added for Android) at the next pin move.
  */
 data class TrackReadStatus(val failedInRow: Int = 0, val anyRead: Boolean = false) {
-    val trackNotRead: Boolean get() = TODO_S4_STUB
+    val trackNotRead: Boolean get() = !anyRead && failedInRow >= TRACK_NOT_READ_AFTER_FAILED_POLLS
 
     fun readFailed() = copy(failedInRow = failedInRow + 1)
 
     fun readWorked() = TrackReadStatus(failedInRow = 0, anyRead = true)
 }
-
-private const val TODO_S4_STUB = false

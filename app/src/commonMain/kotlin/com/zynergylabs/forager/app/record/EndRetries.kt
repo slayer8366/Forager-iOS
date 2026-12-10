@@ -36,13 +36,15 @@ internal class EndRetries(
                 pending += trackId
                 tryEnd(trackId)
             }
-            if (!ended) log("S2 stub: the message is not told yet")
+            if (!ended) tell(MessageItem(RecordWords.END_NOT_SAVED))
         }
     }
 
     /** Forager became active again: every end still not written is tried again, silently. */
     fun appBecameActive() {
-        log("S2 stub: no try on becoming active yet")
+        scope.launch {
+            lock.withLock { pending.toList().forEach { tryEnd(it) } }
+        }
     }
 
     /** One try; on success the track is forgotten. Called with [lock] held. */
