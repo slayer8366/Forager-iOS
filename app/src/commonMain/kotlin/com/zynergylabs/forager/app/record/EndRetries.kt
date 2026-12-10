@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.withLock
  *
  * - The screen shows no recording whatever the write did (the controller's part).
  * - The end is tried again at once. If that fails too, the message bar says [RecordWords.END_NOT_SAVED], once for that
- *   track; a later success says nothing.
+ *   track, until dismissed; a later success says nothing.
  * - It is tried again each time Forager next becomes active ([appBecameActive]). The next launch's sweep ends only tracks
  *   started before its process began, so without this a process that lives on would leave the track open and the message
  *   untrue.
@@ -28,15 +28,20 @@ internal class EndRetries(
     private val lock = Mutex()
     private val pending = mutableSetOf<String>()
 
+    /** The tracks the bar has been told of: never twice for one track, whatever calls this again. */
+    private val told = mutableSetOf<String>()
+
     fun endFailed(trackId: String, error: Throwable?) {
         log("the end of track '$trackId' was not written ($error); trying again at once")
         flags.set(flagOf(trackId))
         scope.launch {
-            val ended = lock.withLock {
-                pending += trackId
-                tryEnd(trackId)
+            val tellNow = lock.withLock {
+                // Already being tried again: no second try at once and no second message.
+                if (!pending.add(trackId)) return@withLock false
+                !tryEnd(trackId) && told.add(trackId)
             }
-            if (!ended) tell(MessageItem(RecordWords.END_NOT_SAVED))
+            // Until dismissed (the planner, 2026-12-10): a failure the walker must not miss, as Android's dismissible notice.
+            if (tellNow) tell(MessageItem(RecordWords.END_NOT_SAVED, staysUntilDismissed = true))
         }
     }
 
