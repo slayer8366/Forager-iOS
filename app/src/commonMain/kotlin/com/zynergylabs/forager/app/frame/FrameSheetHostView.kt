@@ -2,7 +2,10 @@ package com.zynergylabs.forager.app.frame
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -111,7 +114,15 @@ internal fun BoxScope.FrameSheetView(
                 // a tap closes the sheet, as Android's Material sheet's scrim does (Android's RecordDetailsSheet.kt:38, "Back
                 // and a scrim tap dismiss it"), and a drag there does not move the sheet. The sheet's drag is the sheet itself.
                 .pointerInput(Unit) {
-                    detectTapGestures { at -> if (at.y < currentRestOffsetPx + dragPx) state.sheet.dismiss() }
+                    // Read in the Final pass and never consumed, so the sheet's own drag below sees every event as before
+                    // (a tap detector here consumed the down and stopped the half sheet rising to full: app 48423279527);
+                    // only a touch that starts above the drawn sheet and lifts unconsumed closes it.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+                        if (down.position.y >= currentRestOffsetPx + dragPx) return@awaitEachGesture
+                        val up = waitForUpOrCancellation(pass = PointerEventPass.Final)
+                        if (up != null) state.sheet.dismiss()
+                    }
                 }
                 .pointerInput(Unit) {
                     val tracker = VelocityTracker()
