@@ -28,8 +28,11 @@ interface RecordingControl {
     /** Ends the recording; a failure means the track's end was not written (the recording itself has stopped). */
     suspend fun stop(): Result<Unit>
 
-    /** Writes [trackId]'s end again after a [stop] whose end failed (review S2): `endIfOpen`, so an end already there stays. */
-    suspend fun endAgain(trackId: String): Result<Unit>
+    /**
+     * Writes [trackId]'s end again, at [endedAtEpochMillis] (the time of the Stop, as Android's retry,
+     * `TrackRecordingEndFailures.kt:57`), after a [stop] whose end failed (review S2): `endIfOpen`, so an end already there stays.
+     */
+    suspend fun endAgain(trackId: String, endedAtEpochMillis: Long): Result<Unit>
 }
 
 /** What Core Location says about location for Forager, in the screen's terms (section 3's table). */
@@ -93,9 +96,14 @@ data class MessageItem(
     val buttonLabel: String? get() = action?.let { RecordWords.W1_SETTINGS }
 }
 
-/** The frame's message bar post call (section 11.2, seam 3). */
+/** A bar that was posted: [withdraw] takes it down, showing or still waiting; nothing once it has gone. */
+fun interface PostedMessage {
+    fun withdraw()
+}
+
+/** The frame's message bar post call (section 11.2, seam 3); the bar posted, to withdraw it later (the second review's F1). */
 fun interface MessagePost {
-    fun post(item: MessageItem)
+    fun post(item: MessageItem): PostedMessage
 }
 
 /** Flags kept across launches. */

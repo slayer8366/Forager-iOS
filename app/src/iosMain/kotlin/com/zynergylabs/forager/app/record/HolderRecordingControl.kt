@@ -25,7 +25,7 @@ class HolderRecordingControl(private val holder: IosRecording, private val track
      * The end written again after a Stop whose end failed (review S2), at the track's last stored point (its start with none),
      * as the shared abandoned-track sweep ends a track; `endIfOpen`, so an end already written stays.
      */
-    override suspend fun endAgain(trackId: String): Result<Unit> = try {
+    override suspend fun endAgain(trackId: String, endedAtEpochMillis: Long): Result<Unit> = try {
         val track = tracks.getById(trackId).getOrThrow()
         if (track != null) {
             val lastPoint = tracks.getFullRecord(trackId).getOrThrow().maxOfOrNull { it.point.timestampEpochMillis }

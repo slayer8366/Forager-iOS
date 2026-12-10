@@ -55,7 +55,7 @@ internal class WayBackTicks(
         private set
     var lastGatedFix: TrackPoint? = null
         private set
-    var reads = TrackReadStatus()
+    var reads = TrackReadStatus.START
         private set
 
     /** The recording [trackId] began, or a return began on it: read now, then every [pollMillis]. */
@@ -78,14 +78,14 @@ internal class WayBackTicks(
             Result.failure(e)
         }
         read.onSuccess { track ->
-            reads = reads.readWorked()
+            reads = reads.afterRead()
             if (track != null && track.id == trackId) {
                 lastPolledTrack = track
                 onTrack(track)
             }
         }.onFailure {
-            reads = reads.readFailed()
-            log("the track could not be read for the way back (${reads.failedInRow} in a row): $it")
+            reads = reads.afterFailedRead()
+            log("the track could not be read for the way back (${reads.failuresInARow} in a row): $it")
         }
         onReads(reads)
     }
@@ -128,7 +128,7 @@ internal class WayBackTicks(
         pollJob = null
         lastPolledTrack = null
         lastGatedFix = null
-        reads = TrackReadStatus()
+        reads = TrackReadStatus.START
     }
 }
 

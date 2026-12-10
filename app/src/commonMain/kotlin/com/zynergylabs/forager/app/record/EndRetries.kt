@@ -19,25 +19,27 @@ import kotlinx.coroutines.sync.withLock
  *   Forager was closed") about a track Forager did not lose that way.
  */
 internal class EndRetries(
-    private val endAgain: suspend (String) -> Result<Unit>,
+    private val endAgain: suspend (trackId: String, endedAtEpochMillis: Long) -> Result<Unit>,
     private val flags: OnceFlags,
     private val scope: CoroutineScope,
-    private val tell: (MessageItem) -> Unit,
+    private val tell: (MessageItem) -> PostedMessage,
     private val log: (String) -> Unit = { println("RecordScreen: $it") },
 ) {
     private val lock = Mutex()
-    private val pending = mutableSetOf<String>()
+    /** Each track whose end is still to be written, with the time of its Stop: the end the retry writes (F4). */
+    private val pending = mutableMapOf<String, Long>()
 
     /** The tracks the bar has been told of: never twice for one track, whatever calls this again. */
     private val told = mutableSetOf<String>()
 
-    fun endFailed(trackId: String, error: Throwable?) {
+    fun endFailed(trackId: String, stoppedAtEpochMillis: Long, error: Throwable?) {
         log("the end of track '$trackId' was not written ($error); trying again at once")
         flags.set(flagOf(trackId))
         scope.launch {
             val tellNow = lock.withLock {
                 // Already being tried again: no second try at once and no second message.
-                if (!pending.add(trackId)) return@withLock false
+                if (pending.containsKey(trackId)) return@withLock false
+                pending[trackId] = stoppedAtEpochMillis
                 !tryEnd(trackId) && told.add(trackId)
             }
             // Until dismissed (the planner, 2026-12-10): a failure the walker must not miss, as Android's dismissible notice.
@@ -48,13 +50,13 @@ internal class EndRetries(
     /** Forager became active again: every end still not written is tried again, silently. */
     fun appBecameActive() {
         scope.launch {
-            lock.withLock { pending.toList().forEach { tryEnd(it) } }
+            lock.withLock { pending.keys.toList().forEach { tryEnd(it) } }
         }
     }
 
     /** One try; on success the track is forgotten. Called with [lock] held. */
     private suspend fun tryEnd(trackId: String): Boolean {
-        val again = endAgain(trackId)
+        val again = endAgain(trackId, pending.getValue(trackId))
         if (again.isSuccess) {
             pending -= trackId
             flags.clear(flagOf(trackId))

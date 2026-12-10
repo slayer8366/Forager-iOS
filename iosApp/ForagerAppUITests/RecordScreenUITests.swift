@@ -341,7 +341,8 @@ final class RecordScreenUITests: XCTestCase {
     }
 
     /// The Stop sheet closed without a choice (review S9): a tap on the scrim at three places, a swipe down from the grabber,
-    /// and a rotation with the sheet up. None of them stops the recording; the closings are "Keep recording", as Android's
+    /// and a rotation with the sheet up (the sheet stays up, as Android's). None of them stops the recording; the closings
+    /// are "Keep recording", as Android's
     /// sheet's `onDismissRequest = onKeep` (`StopRecordingSheet.kt:63-64`).
     func testTheStopSheetClosedWithoutAChoiceNeverStopsTheRecording() {
         inject(place(0))
@@ -381,8 +382,12 @@ final class RecordScreenUITests: XCTestCase {
         XCTAssertTrue(waitUntil(10) { app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height }, "not in landscape")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         keepScreenshot("record-stop-sheet-rotated-light")
-        if element(app, "record.sheet.keep").exists { tapCentre(app, "record.sheet.keep") }
-        stillRecording("a rotation with the sheet up")
+        // Android keeps the sheet up through a rotation (its activity is not recreated, RecordingStopConfirm.kt:19-20):
+        // the same here. The sheet is up only while recording (the controller closes it when a recording ends), and the
+        // frame hides what is under it from accessibility, so the recording is read once Keep has closed it.
+        XCTAssertTrue(element(app, "record.sheet.keep").exists, "the rotation closed the Stop sheet; Android keeps it up")
+        tapCentre(app, "record.sheet.keep")
+        stillRecording("a rotation with the sheet up, then Keep recording")
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(waitUntil(10) { app.windows.firstMatch.frame.height > app.windows.firstMatch.frame.width }, "not back in portrait")
         RunLoop.current.run(until: Date().addingTimeInterval(1))

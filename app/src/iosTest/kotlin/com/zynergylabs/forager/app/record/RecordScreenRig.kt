@@ -58,6 +58,24 @@ class RecordScreenRig(private val name: String) {
     /** Track reads that fail before the real one is read (review S4). */
     var readFailures = 0
 
+    /** Track reads that find no track, before [readFailures] are used (the second review's F7). */
+    var readMissing = 0
+
+    /** Every read of a track the screen asked for. */
+    val reads = MutableStateFlow(0)
+
+    /** How long the W5 sweep takes (the second review's F3). */
+    var sweepDelayMillis = 0L
+
+    /** The screen's clock, for the Stop's time (F4); `null` is the real time. */
+    var screenNow: Long? = null
+
+    /** The screen's log lines. */
+    val logLines = MutableStateFlow<List<String>>(emptyList())
+
+    /** The indexes in [posted] of the bars withdrawn (F1). */
+    val withdrawn = MutableStateFlow<List<Int>>(emptyList())
+
     /** When set, W5's sweep is this one (the shared sweep's adapter) instead of [abandonedEnded]. */
     var abandonedPort: AbandonedTracks? = null
     val posted = MutableStateFlow<List<MessageItem>>(emptyList())
@@ -106,6 +124,7 @@ class RecordScreenRig(private val name: String) {
         location = location,
         notifications = notifications,
         abandoned = abandonedPort ?: AbandonedTracks {
+            if (sweepDelayMillis > 0) delay(sweepDelayMillis)
             if (sweepFails > 0) {
                 sweepFails--
                 Result.failure(IllegalStateException("the sweep could not read the tracks (test)"))
@@ -113,12 +132,20 @@ class RecordScreenRig(private val name: String) {
                 Result.success(abandonedEnded)
             }
         },
-        messages = { item -> posted.update { it + item } },
+        messages = { item ->
+            var index = -1
+            posted.update { index = it.size; it + item }
+            PostedMessage { withdrawn.update { it + index } }
+        },
         flags = sharedFlags,
         settings = settings,
         returnWatch = returnWatch,
         readTrack = { id ->
-            if (readFailures > 0) {
+            reads.update { it + 1 }
+            if (readMissing > 0) {
+                readMissing--
+                Result.success(null)
+            } else if (readFailures > 0) {
                 readFailures--
                 Result.failure(IllegalStateException("the track could not be read (test)"))
             } else {
@@ -129,6 +156,9 @@ class RecordScreenRig(private val name: String) {
         arrivalHoldMillis = arrivalHoldMillis,
         pollMillis = TEST_POLL_MILLIS,
         tickMillis = TEST_TICK_MILLIS,
+        promptGraceMillis = 100L,
+        now = { screenNow ?: epochMillisNow() },
+        log = { line -> println("RecordScreen: $line"); logLines.update { it + line } },
     )
 
     /** The holder's control with this rig's injected failures (review S1, S2). */
@@ -155,17 +185,20 @@ class RecordScreenRig(private val name: String) {
             return Result.failure(IllegalStateException("the end could not be written (test)"))
         }
 
-        override suspend fun endAgain(trackId: String): Result<Unit> {
+        override suspend fun endAgain(trackId: String, endedAtEpochMillis: Long): Result<Unit> {
             endAgainCalls.update { it + 1 }
             if (endAgainFails > 0) {
                 endAgainFails--
                 return Result.failure(IllegalStateException("the end could not be written again (test)"))
             }
-            return real.endAgain(trackId)
+            return real.endAgain(trackId, endedAtEpochMillis)
         }
     }
 
     fun texts(): List<String> = posted.value.map { it.text }
+
+    /** The bars posted and not withdrawn. */
+    fun showing(): List<String> = posted.value.filterIndexed { i, _ -> i !in withdrawn.value }.map { it.text }
 
     /** A fix at [lat], [lng] with [accuracy] metres, stamped as fix [i] would be: a coarse one for the gate (review S5). */
     fun sendCoarse(lat: Double, lng: Double, i: Int, accuracy: Double) =

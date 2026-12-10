@@ -22,6 +22,12 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** How long a start waits for a permission answer after Forager is active again (the second review's F2). */
+const val PROMPT_GRACE_MILLIS = 1_500L
+
+@OptIn(kotlin.time.ExperimentalTime::class)
+internal fun epochMillisNow(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
+
 /** Android's hold of "Arrived" before the display closes by itself (`TrackRecordingConstants.kt`, RECORD -845). */
 const val ARRIVAL_HOLD_MILLIS = 10_000L
 
@@ -49,6 +55,10 @@ class RecordScreenController(
     private val arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS,
     pollMillis: Long = TRACK_POLL_MILLIS,
     tickMillis: Long = ROUTE_TICK_MILLIS,
+    /** How long a start waits, after Forager becomes active again, for a permission answer before it is dropped (F2). */
+    private val promptGraceMillis: Long = PROMPT_GRACE_MILLIS,
+    /** The time now, for the Stop's time (F4). */
+    private val now: () -> Long = ::epochMillisNow,
     private val log: (String) -> Unit = { println("RecordScreen: $it") },
 ) {
     private val mutableState = MutableStateFlow(RecordScreenState())
@@ -62,7 +72,7 @@ class RecordScreenController(
         tickMillis = tickMillis,
         onTrack = { track -> startOf(track.id, track) },
         onRoute = { view -> mutableState.update { if (it.returning) it.copy(wayBack = view) else it } },
-        onReads = { reads -> mutableState.update { it.copy(trackNotRead = reads.trackNotRead) } },
+        onReads = { reads -> mutableState.update { it.copy(trackNotRead = reads.routeUnavailable) } },
         log = log,
     )
     private val endRetries = EndRetries(recording::endAgain, flags, scope, tell = { messages.post(it) }, log = log)
@@ -133,11 +143,11 @@ class RecordScreenController(
         if (access == LocationState.NOT_DETERMINED) access = location.requestWhenInUse()
         when (access) {
             LocationState.NOT_DETERMINED -> return
-            LocationState.DENIED -> return messages.post(MessageItem(RecordWords.NEEDS_LOCATION, MessageAction.OPEN_SETTINGS))
-            LocationState.RESTRICTED -> return messages.post(MessageItem(RecordWords.W3_RESTRICTED))
-            LocationState.SERVICES_OFF -> return messages.post(MessageItem(RecordWords.W2_SERVICES_OFF))
+            LocationState.DENIED -> return say(MessageItem(RecordWords.NEEDS_LOCATION, MessageAction.OPEN_SETTINGS))
+            LocationState.RESTRICTED -> return say(MessageItem(RecordWords.W3_RESTRICTED))
+            LocationState.SERVICES_OFF -> return say(MessageItem(RecordWords.W2_SERVICES_OFF))
             LocationState.ALLOWED_REDUCED -> if (!location.requestPreciseOnce(RecordWords.PRECISE_PURPOSE_KEY)) {
-                return messages.post(MessageItem(RecordWords.W4_PRECISE_DECLINED, MessageAction.OPEN_SETTINGS))
+                return say(MessageItem(RecordWords.W4_PRECISE_DECLINED, MessageAction.OPEN_SETTINGS))
             }
             LocationState.ALLOWED_PRECISE -> Unit
         }
@@ -147,7 +157,7 @@ class RecordScreenController(
             // (`TrackRecordingViewModel.kt:477-490`); any other failure is "Couldn't start recording." (`:527`).
             log("the recording did not start: $it")
             val running = recording.recordingTrackId.value != null
-            return messages.post(MessageItem(if (running) RecordWords.ALREADY_RECORDING else RecordWords.COULD_NOT_START))
+            return say(MessageItem(if (running) RecordWords.ALREADY_RECORDING else RecordWords.COULD_NOT_START))
         }
         // The notification prompt at the first Record, after the recording has started (-305 answer 4, the owner's word):
         // requested in the same turn as the start completing, not awaited, so the recording does not wait for the answer. The
@@ -170,13 +180,19 @@ class RecordScreenController(
         }
     }
 
+    /** A bar the screen never withdraws. */
+    private fun say(item: MessageItem) {
+        messages.post(item)
+    }
+
     /** "Stop recording" on the sheet. */
     suspend fun confirmStop() {
         mutableState.update { it.copy(stopSheetShown = false) }
         val ending = state.value.recordingTrackId ?: recording.recordingTrackId.value ?: return
         endReturnOf(ending)
         // The recording stops whatever the end write does; an end not written is tried again and kept from W5 (review S2).
-        recording.stop().onFailure { endRetries.endFailed(ending, it) }
+        val stoppedAt = now()
+        recording.stop().onFailure { endRetries.endFailed(ending, stoppedAt, it) }
     }
 
     /** Forager became active again (the app's notification): an end that failed after a Stop is tried again (review S2). */

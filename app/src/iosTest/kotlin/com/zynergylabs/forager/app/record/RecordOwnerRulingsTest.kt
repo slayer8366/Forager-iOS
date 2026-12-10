@@ -75,14 +75,14 @@ class RecordOwnerRulingsTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val retries = EndRetries(
-                endAgain = { Result.failure(IllegalStateException("the end could not be written (test)")) },
+                endAgain = { _, _ -> Result.failure(IllegalStateException("the end could not be written (test)")) },
                 flags = MemoryOnceFlags(),
                 scope = scope,
-                tell = { item -> told.update { it + item } },
+                tell = { item -> told.update { it + item }; PostedMessage {} },
                 log = {},
             )
             repeat(3) {
-                retries.endFailed("one-track", null)
+                retries.endFailed("one-track", 5_000L, null)
                 retries.appBecameActive()
             }
             settle()
@@ -141,16 +141,16 @@ class RecordOwnerRulingsTest {
     /** S4's rule alone (the stand-in for :shared's `TrackReadStatus`): three failed reads with none worked; one read clears. */
     @Test
     fun theTrackReadRule() {
-        var s = TrackReadStatus()
-        repeat(2) { s = s.readFailed() }
-        assertFalse(s.trackNotRead, "two failed reads")
-        s = s.readFailed()
-        assertTrue(s.trackNotRead, "three failed reads, none worked")
-        s = s.readWorked()
-        assertFalse(s.trackNotRead)
-        repeat(10) { s = s.readFailed() }
-        assertFalse(s.trackNotRead, "after a read has worked, the last track is kept: no words")
-        assertEquals(TRACK_NOT_READ_AFTER_FAILED_POLLS, 3)
+        var s = TrackReadStatus.START
+        repeat(2) { s = s.afterFailedRead() }
+        assertFalse(s.routeUnavailable, "two failed reads")
+        s = s.afterFailedRead()
+        assertTrue(s.routeUnavailable, "three failed reads, none worked")
+        s = s.afterRead()
+        assertFalse(s.routeUnavailable)
+        repeat(10) { s = s.afterFailedRead() }
+        assertFalse(s.routeUnavailable, "after a read has worked, the last track is kept: no words")
+        assertEquals(TRACK_READ_FAILURES_BEFORE_UNAVAILABLE, 3)
     }
 
     private suspend fun settle() = withContext(Dispatchers.Default) { delay(400L) }

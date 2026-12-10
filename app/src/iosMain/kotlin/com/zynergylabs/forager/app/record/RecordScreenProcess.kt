@@ -4,6 +4,7 @@ import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.data.ForagerDatabaseHolder
 import com.zynergylabs.forager.app.frame.FrameMessage
 import com.zynergylabs.forager.app.frame.FrameMessageDuration
+import com.zynergylabs.forager.app.frame.FrameMessageHandle
 import com.zynergylabs.forager.app.frame.FrameSheet
 import com.zynergylabs.forager.app.frame.MapFrameSlots
 import com.zynergylabs.forager.app.frame.MapScreenState
@@ -67,7 +68,7 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
                 location = CoreLocationAccess(),
                 notifications = AlertsNotificationAccess(IosAlerts.shared.authorization),
                 abandoned = HolderAbandonedTracks(database),
-                messages = MessagePost { item -> main.launch { post(item) { made.onMessageAction(it) } } },
+                messages = MessagePost { item -> postOnMain(item) { made.onMessageAction(it) } },
                 flags = UserDefaultsOnceFlags(),
                 settings = IosSettingsOpener,
                 returnWatch = IosAlerts.shared.returnWatch,
@@ -86,9 +87,19 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
         }
     }
 
-    private fun post(item: MessageItem, onAction: (MessageAction) -> Unit) {
+    /**
+     * Posts [item] on the main thread (the frame's rule) and hands back what withdraws it (F1). Both run on the main
+     * thread in order, so a withdraw always finds the handle of the post before it.
+     */
+    private fun postOnMain(item: MessageItem, onAction: (MessageAction) -> Unit): PostedMessage {
+        var handle: FrameMessageHandle? = null
+        main.launch { handle = post(item, onAction) }
+        return PostedMessage { main.launch { handle?.dismiss() } }
+    }
+
+    private fun post(item: MessageItem, onAction: (MessageAction) -> Unit): FrameMessageHandle {
         val action = item.action
-        frame.messages.post(
+        return frame.messages.post(
             FrameMessage(
                 text = item.text,
                 actionLabel = item.buttonLabel,
