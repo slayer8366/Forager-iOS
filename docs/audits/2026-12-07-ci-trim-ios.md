@@ -763,3 +763,69 @@ turned the red green.
 
 `app` has since moved to `65ef2ab` (the height fix); the owner kept the rule "Keep the rule: re-check on the new head". It is
 merged here locally and not pushed: the planner sequences ci-flaky-proven first, which will move `app` again.
+
+## Part 9. A run that finished before its unplaced job read as finished (pre-build)
+
+Branch `ci-trim-4`, from `app` at `ad94b90`. Seen on 2026-12-10: `full` 48599443699 on app-journal-followup `5c1c98e` ended red
+on a run whose only failure was a job GitHub never placed; the coder reran by hand and all three runs went green.
+
+### 9.1 The evidence (read)
+
+The verdict step's lines, verbatim:
+
+    2026-12-10T17:07:39.6189029Z waiting: app run 48599520894: queued, 3 of 6 jobs done
+    2026-12-10T17:18:02.6813815Z waiting: app run 48599520894: queued, 4 of 6 jobs done; not placed on a runner, to be rerun: app-bundle
+    2026-12-10T17:18:02.6814475Z FAIL: shared run 48599526945 concluded failure
+
+The runs' first attempts as the API gives them now (`/runs/<id>/attempts/1/jobs`, and each job's check-run annotations):
+- shared 48599526945, attempt 1 `completed failure`, updated 17:17:47Z: shared-linux `success` (17:10:26Z); shared-ios
+  `cancelled`, completed_at 17:14:04Z, no runner, annotations "The job was not acquired by Runner of type hosted even after
+  multiple attempts" (`failure`) and the capacity `notice`.
+- app 48599520894, attempt 1: app-ui and app-bundle `cancelled`, completed_at 17:14:02Z, no runner, the same annotations;
+  app-release-device ran 17:09–17:37Z; the run finished 17:37:47Z.
+
+Why the verdict said "concluded failure". `check()` (`tools/full-verdict.py`, at `ad94b90`) returns that text only from its
+line `if run["conclusion"] != "success": return "fail", f"… concluded {run['conclusion']}"`, which it reaches only when no
+job in the jobs list is completed and not `success`. With shared-linux `success`, that means shared-ios was *not* listed as
+completed at 17:18:02Z, although the run read `completed failure` (if it had been listed `cancelled` with the annotation the
+verdict would have said "to be rerun: shared-ios"; listed `cancelled` without it, or `failure`, the FAIL would have named
+the job). The same read shows the lag on the app side: app-ui's completed_at is 17:14:02Z, yet at 17:18:02Z the app run
+counted 4 of 6 jobs done (png-region, app-klibs, app-framework, app-bundle) and app-ui was not among the jobs to rerun, so it
+too was not yet listed as completed. So: the run's record finished before its unplaced job's record did (the jobs endpoint
+lagged the run endpoint by minutes for jobs GitHub cancels for want of a runner), and `check()` took the run-level
+conclusion as final. This is read from the log, the code and today's API answers; the lagging job record itself was not
+captured at 17:18:02Z (the API now shows the settled values). Not shared.yml's shape, and the unplaced job's conclusion is
+`cancelled`, not `failure`.
+
+### 9.2 The proposal
+
+In `check()`, a run that reads `completed` while one of its jobs does not yet read `completed` is treated as still going:
+"waiting: … run reads completed but job(s) X not yet; waiting for them to settle". Only when every job reads completed is the
+run-level conclusion used, as today. If the jobs still have not settled after `LAG_GRACE_SECONDS` (20 minutes) of reads, it
+is a FAIL naming them. Unchanged: a job that reads `failure` (or cancelled without the annotation, or skipped and not
+allowed) is a FAIL at once and never rerun; at most two reruns per run; `--once` never reruns.
+
+Test first, in `tools/full-verdict-test.py`, with the shape of 9.1: a shared run that reads `completed failure` with
+shared-linux `success` and shared-ios still `queued`, then shared-ios `cancelled` with the annotation, then green after a
+rerun. Predicted before the change: "FAIL: shared run 1 concluded failure", no rerun (the live failure); after: green, one
+rerun. And: the same lag never settling, with a grace of 0: red, naming shared-ios; a lagging run beside a real failure in
+another job: red at once.
+
+### 9.3 Step 2's dark screenshot after a crashed Night Mode test (a proposal, not built)
+
+App run 48451898081: in the dark pass (app.yml, "The map frame's UI tests, dark"), NightModeUITests'
+`testNightModeInADarkAppearance` taps Light partway (`settings.night.light`), and its `tearDown()` clears the stored choice by
+launching with `night-mode-reset` (`NightModeUITests.swift`, `tearDown`). When the test crashed mid-test that launch did not
+clear it, the stored "LIGHT" (`UserDefaultsAppThemePreferences.KEY`, `forager.theme.mode`) outlived it, and
+`Step2ScreenUITests.testStep2ScreenshotsInDark` (`launchFrame([...])`, no reset) drew light in a dark simulator. Proposal:
+1. Every UI test starts from a known appearance choice, not from the previous test's: `launchFrame` appends
+   `night-mode-reset` by default, as it already appends `FrameLaunch.resetPlacement` (`resetNight: Bool = true`), and the one
+   test that needs a stored choice to survive a relaunch (`testDarkChosenInALightAppearanceIsShownAndKeptAcrossARelaunch`)
+   passes `resetNight: false` for that relaunch only.
+2. app.yml clears the key before each pass as well, so even a test that launches the app another way starts clean:
+   `xcrun simctl spawn "$UDID" defaults delete com.zynergylabs.forager.ios.dev forager.theme.mode || true` before the light
+   pass, the dark pass and the large-text pass.
+3. The Night Mode dark test runs last in the dark pass (its own `-only-testing` call after the screenshot tests), so a crash in
+   it cannot touch the screenshots.
+Control: a planted stored "LIGHT" (`simctl spawn … defaults write … forager.theme.mode LIGHT`) before the dark pass; predicted
+today: Step 2's dark test red ("not dark"); after 1 and 2: green.
