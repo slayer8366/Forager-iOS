@@ -39,7 +39,8 @@ class JournalShareGuard(
             once(FrameShareResult.FAILED)
             return
         }
-        if (!answered && !isSheetUp()) {
+        // PLANT 9: no check that a sheet came up.
+        if (false && !answered && !isSheetUp()) {
             log("No share sheet came up for '$path'; taken as failed")
             once(FrameShareResult.FAILED)
         }

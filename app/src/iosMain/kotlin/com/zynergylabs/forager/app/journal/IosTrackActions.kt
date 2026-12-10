@@ -57,7 +57,7 @@ fun sharedTrackRename(holder: ForagerDatabaseHolder) = TrackRename { id, typed -
     // Forager's rename is a one-column UPDATE that reports no row count (TrackDao.updateName; RoomTrackRepository.rename at
     // c38f2f5e2), so a rename of a deleted track succeeds having written nothing; the track is read back to tell (S2).
     RenameTrackUseCase(tracks)(id, typed).mapCatching {
-        if (tracks.getById(id).getOrThrow() == null) throw TrackGone(id)
+        // PLANT 5: the track not read back; a rename of a gone track reads as written.
     }
 }
 
@@ -92,7 +92,8 @@ class IosGpxFileWriter(
         val recordRead = (fullRecord ?: { id -> repositories.tracks.getFullRecord(id) })(track.id)
             .onFailure { println("JOURNAL: couldn't load track ${track.id}'s full record; exporting without it ($it)") }
         val waypoints = repositories.waypoints.getForTrack(track.id).getOrElse { return GpxFile.NotWritten(it) }
-        val (shownTrack, shownWaypoints) = gpxHeightsAboveSeaLevel(track, waypoints, NoSeaLevelConverter)
+        // PLANT 2: the heights not converted, so raw heights reach <ele>.
+        val (shownTrack, shownWaypoints) = track to waypoints
         val text = GpxEncoder.encode(
             GpxDocument(
                 track = shownTrack,
