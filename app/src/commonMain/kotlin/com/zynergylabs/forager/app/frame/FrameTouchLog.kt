@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 
 /**
@@ -20,11 +21,13 @@ internal class FrameTouchLog {
     // Snapshot state, so the probe's label is rebuilt when a touch arrives even if nothing else changes.
     private var downs by mutableIntStateOf(0)
     private var ups by mutableIntStateOf(0)
+    // Lifts already consumed when the root saw them (a cancel, or a child took it), apart from the ups above.
+    private var consumedUps by mutableIntStateOf(0)
     private var downAt = 0L
     private var lastPressMillis by mutableLongStateOf(-1L)
     private var lastDown by mutableStateOf("")
 
-    fun text() = "downs=$downs:ups=$ups:lastPressMs=$lastPressMillis:lastDown=$lastDown"
+    fun text() = "downs=$downs:ups=$ups:consumedUps=$consumedUps:lastPressMs=$lastPressMillis:lastDown=$lastDown"
 
     fun modifier(density: Float): Modifier = Modifier.pointerInput(this) {
         awaitPointerEventScope {
@@ -36,6 +39,7 @@ internal class FrameTouchLog {
                         downAt = change.uptimeMillis
                         lastDown = "${(change.position.x / density).toInt()},${(change.position.y / density).toInt()}"
                     }
+                    if (change.changedToUpIgnoreConsumed() && change.isConsumed) consumedUps++
                     if (change.changedToUp()) {
                         ups++
                         lastPressMillis = change.uptimeMillis - downAt

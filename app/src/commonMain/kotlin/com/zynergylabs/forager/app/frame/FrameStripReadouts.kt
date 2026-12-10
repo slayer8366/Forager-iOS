@@ -63,8 +63,13 @@ internal fun altitudeText(meters: Double): String = "${(meters * 10_000 / 3_048)
 /** The widest altitude the window holds: five figures and a sign, in tabular figures. */
 private const val WIDEST_ALTITUDE = "-00000 ft"
 
-/** The widest coordinates the window holds (decimal degrees at five places, signs on both), in tabular figures. */
-private const val WIDEST_COORDINATES = "-00.00000, -000.00000"
+/**
+ * The coordinates' window, Android's (RECORD -987; `CompassStripMeasurement.kt:160`, `coordinatesBothFormsWidthPx`, used at
+ * `AvailabilityMapControlsUi.kt:392` and in the landscape need at `:150`): the current position's own form(s) measured in
+ * tabular figures, the wider when there are two. The iPhone shows one form, so the window is its width: a changing digit
+ * moves nothing (tabular figures), and the window follows the position's width class (a sign or an integer digit).
+ */
+fun stripCoordinatesWindowPx(coordinatesPx: Int): Int = coordinatesPx
 
 internal fun readoutStyle(colors: FrameColors) = TextStyle(color = colors.onChrome, fontSize = READOUT_FONT, lineHeight = READOUT_LINE, fontWeight = FontWeight.Medium)
 
@@ -139,7 +144,7 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
         val headingPx = if (landscape) iconPx else w(STRIP_NO_COMPASS_TEXT, labelStyle)
         val altitudePx = w(altitude, valueStyle)
         val coordinatesPx = w(coordinates, valueStyle)
-        val coordinatesWindowPx = maxOf(coordinatesPx, w(WIDEST_COORDINATES, valueStyle))
+        val coordinatesWindowPx = stripCoordinatesWindowPx(coordinatesPx)
         val altitudeWindowPx = maxOf(altitudePx, w(WIDEST_ALTITUDE, valueStyle))
         val labelPx = altitudeLabel?.let { w(it, labelStyle) + labelGapPx } ?: 0
         val available = constraints.maxWidth
@@ -235,15 +240,16 @@ internal fun rememberCornerStripNeed(state: MapScreenState, colors: FrameColors,
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val hasFix = state.position.value != null
+    val coordinates = positionText(state.position.value)
     val altitude = state.altitudeMeters?.let { altitudeText(it) } ?: STRIP_ALTITUDE_UNAVAILABLE_TEXT
-    return remember(hasFix, altitude, hasQuickSettings, density) {
+    return remember(hasFix, coordinates, altitude, hasQuickSettings, density) {
         fun w(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
         with(density) {
             val chrome = 2 * STRIP_LINE_PADDING.roundToPx() + STRIP_NEEDLE_SIZE.roundToPx() + (if (hasQuickSettings) 36.dp.roundToPx() else 0)
             cornerStripNeedPx(
                 chromePx = chrome,
                 noFixPx = w(STRIP_NO_FIX_TEXT, labelStyle),
-                coordinatesWindowPx = w(WIDEST_COORDINATES, valueStyle),
+                coordinatesWindowPx = stripCoordinatesWindowPx(w(coordinates, valueStyle)),
                 separatorPx = w("·", labelStyle) + 2 * SEPARATOR_GAP.roundToPx(),
                 headingPx = READOUT_LINE.roundToPx(),
                 altitudeWindowPx = maxOf(w(altitude, valueStyle), w(WIDEST_ALTITUDE, valueStyle)),

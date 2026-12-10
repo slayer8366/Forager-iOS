@@ -4,7 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.util.fastAll
+import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -128,9 +129,24 @@ internal fun BoxScope.FrameSheetView(
                         val log = state.readout.sheetTouchLog
                         log?.let { it.value = "down=${down.position.x.toInt()},${down.position.y.toInt()}:edge=${edge.toInt()}:onScrim=${touch.downOnScrim}" }
                         if (!touch.downOnScrim) return@awaitEachGesture
-                        val up = waitForUpOrCancellation(pass = PointerEventPass.Final)
-                        log?.let { it.value += if (up != null) ":up=closed" else ":up=consumed-or-out" }
-                        if (up != null) state.sheet.dismiss()
+                        // Not Compose's waitForUpOrCancellation(Final): after any event that is not the up it awaits the NEXT
+                        // event's Final pass as its consume check (TapGestureDetector.kt in Compose 1.12.2, the second
+                        // awaitPointerEvent in waitForUpOrCancellation), so when one event comes between the down and the up the
+                        // up is taken as that check and the wait never ends: the landscape tap at (437, 30) (app 48451898081,
+                        // sheetTouch showed the down and nothing after). Every event is read here, once.
+                        var closed = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Final)
+                            val c = event.changes.first()
+                            log?.let { it.value += ":${event.type}/p=${c.pressed}/c=${c.isConsumed}/${c.position.x.toInt()},${c.position.y.toInt()}/t=${c.uptimeMillis - down.uptimeMillis}" }
+                            if (event.changes.fastAll { !it.pressed }) {
+                                closed = event.changes.fastAll { !it.isConsumed }
+                                break
+                            }
+                            if (event.changes.fastAny { it.isConsumed || it.position.x < 0f || it.position.y < 0f || it.position.x > size.width || it.position.y > size.height }) break
+                        }
+                        log?.let { it.value += if (closed) ":closed" else ":not-closed" }
+                        if (closed) state.sheet.dismiss()
                     }
                 }
                 .pointerInput(Unit) {
