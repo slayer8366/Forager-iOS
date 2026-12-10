@@ -10,6 +10,7 @@ enum JournalLaunch {
     static let partial = "journal-partial"
     static let unwritable = "journal-unwritable"
     static let renameFails = "journal-rename-fails"
+    static let longName = "journal-long-name"
     static let longWalk = "ui-long-walk"
     static let shortWalk = "ui-short-walk"
     static let recording = "ui-recording"
@@ -123,14 +124,36 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - full) < 2 }, "not at full (probe: \(probe(app)))")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         keepScreenshot("journal-sheet-full-light")
-        // At full height a drag on the sheet's content scrolls it and never moves the sheet (the frame's sheet-touch change,
-        // app ad94b90). Upward only: a downward drag on content at its top may close the sheet, as Android's.
+    }
+
+    /// F5 (RECORD -374): at full height a drag on the sheet's content scrolls the content and never moves the sheet (the
+    /// frame's sheet-touch change, app ad94b90). The short walk is seeded with a long name (journal-long-name), so the
+    /// content is taller than the full sheet and has somewhere to scroll; the check fails when it fits (as before F5).
+    /// Upward only: a downward drag on content at its top may close the sheet, as Android's.
+    func testAtFullHeightADragOnTheContentScrollsItAndTheSheetStays() {
+        let app = openJournal([JournalLaunch.longName])
+        let f = row(app, JournalLaunch.shortWalk).frame
+        tap(app, at: CGPoint(x: f.minX + 80, y: f.midY))
+        XCTAssertTrue(element(app, "frame.sheet").waitForExistence(timeout: 5), "no sheet")
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - Double(window.height / 2)) < 2 }, "not at half (probe: \(probe(app)))")
+        let top = CGFloat(probeDouble(app, "sheetTop") ?? 0)
+        point(app, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(app, window.midX, top - 300),
+                                                withVelocity: .slow, thenHoldForDuration: 0.3)
+        let full = Double(safeArea(app).top) + 16
+        XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - full) < 2 }, "not at full (probe: \(probe(app)))")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        keepScreenshot("journal-sheet-full-long-light")
+        let content = element(app, "frame.sheet.content").frame
         let tile = element(app, "journal.sheet.tile.Distance").frame
-        point(app, window.midX, tile.midY).press(forDuration: 0.05, thenDragTo: point(app, window.midX, tile.midY - 200),
+        XCTAssertLessThan(tile.midY, content.maxY - 40, "the Distance tile is not on screen to drag (tile \(tile), content \(content))")
+        point(app, window.midX, tile.midY).press(forDuration: 0.05, thenDragTo: point(app, window.midX, tile.midY - 250),
                                                  withVelocity: .slow, thenHoldForDuration: 0.3)
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCTAssertEqual(probeDouble(app, "sheetTop") ?? -1, full, accuracy: 2,
                        "a drag on the content at full moved the sheet (sheetTouch=\(probe(app)["sheetTouch"] ?? "none"))")
+        let moved = tile.minY - element(app, "journal.sheet.tile.Distance").frame.minY
+        XCTAssertGreaterThan(moved, 50, "the content did not scroll: the tile moved \(moved) pt (sheetTouch=\(probe(app)["sheetTouch"] ?? "none"))")
         keepScreenshot("journal-sheet-full-scrolled-light")
     }
 
