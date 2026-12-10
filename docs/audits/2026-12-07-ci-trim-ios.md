@@ -829,3 +829,24 @@ clear it, the stored "LIGHT" (`UserDefaultsAppThemePreferences.KEY`, `forager.th
    it cannot touch the screenshots.
 Control: a planted stored "LIGHT" (`simctl spawn … defaults write … forager.theme.mode LIGHT`) before the dark pass; predicted
 today: Step 2's dark test red ("not dark"); after 1 and 2: green.
+
+### 9.4 What was built, and the controls
+
+`tools/full-verdict.py`, `check()`: after the per-job pass (unchanged: a job reading `failure`, `cancelled` without the
+annotation, or skipped and not allowed, fails at once), if the run reads `completed` but any job does not, the run is
+"going": "<run> reads completed failure, but job(s) X not yet completed; waiting for them to settle". The run's own
+conclusion is used only once every job reads completed. If the jobs have not settled after `LAG_GRACE_SECONDS` (20 minutes,
+counted per run attempt) it fails: "… not yet completed after 20 minutes of reads". Reruns (at most two), `--once` (never
+reruns) and the API retries are as in part 8.
+
+Test first: the two new cases were run against `ad94b90`'s verdict and were red for the live reason:
+"FAIL: shared run 1 concluded failure", no rerun, in both. After the change, all 32 cases as predicted (29 from part 8, 3
+new):
+
+| Case | Predicted | Seen |
+|---|---|---|
+| the run reads `completed failure` while shared-ios still reads `queued`, then `cancelled` with the annotation (9.1's data) | green, 1 rerun | exit 0, 1 rerun |
+| the same lag beside a real failure (app-framework `failure`) | red at once, no rerun | exit 1, 0, "job app-framework concluded failure" |
+| the lag never settles (grace 0) | red, naming the job, no rerun | exit 1, 0, "shared run 1 reads completed failure, but job(s) shared-ios not yet completed after 0 minutes of reads" |
+
+Pushed once; no full check dispatched (the Macs are taken one piece at a time). 9.3 is a proposal only.
