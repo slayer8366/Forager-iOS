@@ -84,10 +84,12 @@ final class MapFrameRailUITests: XCTestCase {
             let readout = element(app, "frame.strip.position").exists ? "frame.strip.position" : "frame.strip.noFix"
             assertInside(element(app, readout).frame, strip, "\(name): the readout \(readout)")
             assertInside(element(app, "frame.strip.quickSettings").frame.insetBy(dx: 4, dy: 4), strip, "\(name): the three-dot button")
-            // The planner's call (2026-12-10): the coordinates end before the button's drawn 36 pt square.
+            // Android's rule (CompassStripMeasurement.kt:44 to :58): the shift toward the dots is a placement only, so the
+            // coordinates may overlap the button's tap target; they stay inside the strip and whole (no "…").
             if element(app, "frame.strip.position").exists {
-                let button = element(app, "frame.strip.quickSettings").frame
-                XCTAssertLessThanOrEqual(element(app, "frame.strip.position").frame.maxX, button.midX - 18 + 0.5, "\(name): the coordinates reach the three-dot button")
+                let position = element(app, "frame.strip.position")
+                assertInside(position.frame, strip, "\(name): the coordinates")
+                XCTAssertFalse(position.label.contains("…"), "\(name): the coordinates were cut: \(position.label)")
             }
             XCTAssertEqual(probe(app)["stripShade"], "pill", "\(name): the strip is not in the pill's lighter shade (probe: \(probe(app)))")
             keepScreenshot("frame-strip-\(orientation == .landscapeLeft ? "left" : "right")-light")

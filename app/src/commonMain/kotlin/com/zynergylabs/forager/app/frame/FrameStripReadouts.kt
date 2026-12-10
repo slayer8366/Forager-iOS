@@ -96,9 +96,9 @@ fun squeezeStripWindows(availablePx: Int, windowsPx: List<Int>, valuesPx: List<I
  * padding, the arrow, the button and the readouts each after a separator; the coordinates alone as the least. With no fix,
  * the no-fix statement alone (:143).
  */
-fun cornerStripNeedPx(chromePx: Int, noFixPx: Int, coordinatesWindowPx: Int, separatorPx: Int, headingPx: Int, altitudeWindowPx: Int, hasFix: Boolean, withHeading: Boolean = true, shiftPx: Int = 0): Pair<Int, Int> =
+fun cornerStripNeedPx(chromePx: Int, noFixPx: Int, coordinatesWindowPx: Int, separatorPx: Int, headingPx: Int, altitudeWindowPx: Int, hasFix: Boolean, withHeading: Boolean = true): Pair<Int, Int> =
     if (!hasFix) (chromePx + noFixPx).let { it to it }
-    else (chromePx + shiftPx + coordinatesWindowPx + (if (withHeading) 2 else 1) * separatorPx + (if (withHeading) headingPx else 0) + altitudeWindowPx) to (chromePx + shiftPx + coordinatesWindowPx)
+    else (chromePx + coordinatesWindowPx + (if (withHeading) 2 else 1) * separatorPx + (if (withHeading) headingPx else 0) + altitudeWindowPx) to (chromePx + coordinatesWindowPx)
 
 /**
  * The strip's one readout line, in both orientations (the owner, 2026-12-08: "All three, as Android", "One line in portrait
@@ -253,9 +253,9 @@ internal fun rememberCornerStripNeed(state: MapScreenState, colors: FrameColors,
                 altitudeWindowPx = maxOf(w(altitude, valueStyle), w(WIDEST_ALTITUDE, valueStyle)),
                 hasFix = hasFix,
                 withHeading = headingInLine(landscape = true),
-                // The planner's call (2026-12-10): room for the readout's shift toward the dots, so the coordinates never
-                // reach the button. Android measures without it (CompassStripMeasurement.kt:44 to :58, "a placement only").
-                shiftPx = if (hasQuickSettings) STRIP_READOUT_SHIFT_TO_MENU.roundToPx() else 0,
+                // No room for the readout's shift toward the dots: Android measures without it (CompassStripMeasurement.kt:44
+                // to :58, "a placement only ... At most it overlaps the button's tap target"). The planner's call to add it
+                // (2026-12-10) was withdrawn in favour of Android's.
             )
         }
     }

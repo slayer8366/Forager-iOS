@@ -124,13 +124,12 @@ class FrameStripReadoutTest {
     }
 
     /**
-     * The planner's call (2026-12-10): the corner strip's width adds the readout's shift toward the dots when the button is
-     * there, so the coordinates never reach it. Android does not (`CompassStripMeasurement.kt:44` to `:58`, "a placement only").
+     * Android's rule (`CompassStripMeasurement.kt:44` to `:58`): the readout's shift toward the dots is a placement only; the
+     * corner strip's width is the readouts' need without it (the planner's call to add it, 2026-12-10, withdrawn).
      */
     @Test
-    fun theCornerStripsWidthAddsTheShiftTowardTheDots() {
-        val plain = cornerStripNeedPx(chromePx = 70, noFixPx = 200, coordinatesWindowPx = 150, separatorPx = 16, headingPx = 20, altitudeWindowPx = 90, hasFix = true)
-        val shifted = cornerStripNeedPx(chromePx = 70, noFixPx = 200, coordinatesWindowPx = 150, separatorPx = 16, headingPx = 20, altitudeWindowPx = 90, hasFix = true, shiftPx = 37)
-        assertEquals(plain.first + 37 to plain.second + 37, shifted)
+    fun theCornerStripsWidthLeavesTheShiftOutAsAndroidDoes() {
+        val need = cornerStripNeedPx(chromePx = 70, noFixPx = 200, coordinatesWindowPx = 150, separatorPx = 16, headingPx = 20, altitudeWindowPx = 90, hasFix = true, withHeading = false)
+        assertEquals(70 + 150 + 16 + 90 to 70 + 150, need)
     }
 }

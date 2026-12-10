@@ -36,9 +36,12 @@ no-barometer path; the barometer steadying is a later piece. Android read at pre
   height, `Unsupported` before any reading carried both (then Android's rule shows the fix's own height).
 - The frame: on every fix it shows (the frame's own or J's), `altitudeMeters = liveHeightToShowMeters(shown, fix.altitude)`
   with `shown` from the converter, as Android's no-barometer path; the strip formats it by the region's unit.
-- The coordinates' spacing: the corner strip's width adds the readout's 12 pt shift toward the dots when the three-dot
-  button is there. Android does not (`CompassStripMeasurement.kt:44` to `:58`: "A placement only: nothing is measured
-  differently ... At most it overlaps the button's tap target"); the planner's call, so the coordinates never touch the dots.
+- The coordinates' spacing: **as Android, unchanged.** The planner first asked the corner strip's width to add the readout's
+  12 pt shift toward the dots; Android's width deliberately does not (`CompassStripMeasurement.kt:44` to `:58`: "A placement
+  only: nothing is measured differently ... At most it overlaps the button's tap target"), and the planner withdrew the call
+  in favour of Android's (2026-12-10). Tested instead: the need leaves the shift out; in landscape the coordinates stay
+  inside the strip and whole. If on iPhone the text meets the dots' drawn glyph where Android's does not, the two
+  screenshots go to the planner for the owner.
 
 ## 4. Tests and plant (predictions written before they run)
 
@@ -47,4 +50,7 @@ no-barometer path; the barometer steadying is a later piece. Android read at pre
   height reads 0.0 on the simulator, so the shown figure is the sea-level one); in landscape the coordinates end before the
   three-dot button's square.
 - **Plant P6, the raw height shown** (the converter ignored): predicted red the Kotlin Known case and the UI height test;
-  green the rest.
+  green the rest. The UI half rests on the simulator: Core Location has no initializer that sets `ellipsoidalAltitude`
+  (`CLLocation(coordinate:altitude:horizontalAccuracy:verticalAccuracy:...)` takes one altitude), so the injected location
+  cannot state both heights; if the simulator reports the ellipsoid height equal to the given altitude, the plant's UI half
+  passes and only the Kotlin case is red.
