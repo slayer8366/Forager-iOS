@@ -653,3 +653,37 @@ matches `is RouteHome.Withheld` and reads only its hop band. `TrackReadStatus` i
 **The plant** rebuilt on 62d519f (f9dffe2): predicted red, Kotlin `stopRaisesTheSheetAndOnlyStopRecordingStops`; UI, every
 test that opens the Stop sheet (the three new ones among them). Predicted green: everything else, the new Kotlin review and
 ruling tests among them.
+
+### 13.9 The second independent review (of daad35a), locally: e83bb81 (tests first), 7e38fba
+
+Not run yet: compiled only (the app and its iOS tests), as in 13.8. Android citations are to Forager `stop-end-route`
+c5d4fb5c3 (the Android side of the owner's S2 and S4 rulings) unless marked.
+
+| Item | Android | Built here | Tests (`RecordSecondReviewTest` unless named) |
+|---|---|---|---|
+| F1 the S2 bar after a later save | withdraws its notice (`TrackRecordingEndFailures.kt:59-61`) | the bar's handle kept per track and withdrawn when the end is saved; nothing is said | `theEndNotSavedBarIsWithdrawnWhenTheEndIsSavedLater` |
+| F2 `starting` held too long | (no starting state) | cleared as soon as the start is written, before the notification prompt's answer; a when-in-use or precise prompt still unanswered 1.5 s after Forager becomes active again is given up (the system's alert makes Forager inactive while it shows), so Record takes the next tap | `aPromptThatNeverAnswersDoesNotLeaveRecordDead`, `anAnswerAfterBecomingActiveStillStartsAndTapsMeanwhileAreIgnored`, `startingEndsWhenTheStartIsWrittenNotAfterTheNotificationPrompt` |
+| F3 two sweeps at once | one sweep (`AbandonedTrackSweepOnce.kt`) | one at a time behind a lock; the second finds it done | `aSecondSweepWhileTheFirstRunsTellsW5Once`, `aSecondSweepNeverTellsW5OfATrackWhoseEndFailedAfterAStop` |
+| F4 the retry's end time | the Stop's time (`TrackRecordingEndFailures.kt:57`; taken at `TrackRecordingService.kt:364-365`) | the Stop's time taken in `confirmStop` and written by `endAgain` (`endIfOpen`) | `theRetryEndsTheTrackAtTheTimeOfTheStop`, `theHoldersEndAgainWritesTheGivenEndOnlyIfOpen` (the real control on a real database) |
+| F7 read logging and a missing track | logs the first, the third, every 20th failure and the recovery (`TrackRecordingPoller.kt:116-131`, `:165-173`); only a read that finds the track counts (`:121`) | the same; `TrackReadStatus` now has Android's names and shape | `failedReadsAreLoggedTheFirstTheThirdAndEveryTwentiethThenTheRecovery`, `aReadThatFindsNoTrackIsNotASuccess` |
+
+- **F1's seam** needed no frame change. J's own port changed: `MessagePost.post` returns a `PostedMessage` with `withdraw()`.
+  `RecordScreenProcess` posts on the main thread and withdraws there through the frame's existing `FrameMessageHandle.dismiss()`,
+  which does nothing for a bar already gone. A bar still waiting behind another is taken out of the queue.
+- **F7, a missing track:** on Android a read that finds no track changes nothing, neither success nor failure. So a track
+  that is missing, with no failed read, never reaches "Unable to calculate route" there, and the same is true here. The test
+  shows a missing track does not count as read, so failures after it still reach the words.
+- **Missing tests added:**
+  - `aPermissionHaltTellsOnlyWhyItStopped`: no end bar after a halt.
+  - `anHourIs240ReadsAndAnHourReturning720Routes`: `WayBackTicks` on virtual time, a fix every second; 240 reads an hour, and while returning 240 reads and 720 routes.
+  - The UI test's rotation step is now strict. Android keeps the Stop sheet up through a rotation, because its activity is not
+    recreated (`RecordingStopConfirm.kt:19-20`), so the test asserts the sheet is still up. It then taps Keep and checks the
+    recording runs (the frame hides what is under a sheet from accessibility).
+- The fields shared between the main thread and the scope's threads (`startPoint`, the sweep flag, the waiting prompt,
+  the ticks' last track, fix, read status and jobs) are `@Volatile`.
+
+**For the owner's list (no change, as the planner said):** a permission halt whose end cannot be written. On iPhone the
+holder logs it, there is no retry and nothing is said; the next launch's sweep ends the track, and W5 then says
+"Recording stopped when Forager was closed", which is not what happened. Android pre-main logs it only
+(`TrackRecordingService.kt:305-308`, a428fa292). The Android S2 branch keeps it for its silent foreground retry
+(`TrackRecordingService.kt:310-315`, c5d4fb5c3), and iPhone could do the same through `EndRetries` with no message.
