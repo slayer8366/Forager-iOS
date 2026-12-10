@@ -10371,3 +10371,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **`app`'s own check at dd46ffd (48508894497):** failed in `testThePortraitStripShowsItsReadoutsOnOneLine`, "no strip measures in the probe". Cause, by the frame coder from the code: since the second review's S4 the strip writes its measures only while `probing` is on, and turning it on redrew nothing on a still map; a fault in the test probe, not in what a person sees. Fixed locally (16f4890, 122d544) on `app-strip-altitude`, which also carries the strip's sea-level altitude (`CLLocation.altitude` beside the stored ellipsoid height; Android's no-barometer path). The planner's spacing call was withdrawn: Android's strip width leaves the readout's shift out on purpose (`CompassStripMeasurement.kt:44-58`).
 **Order at the Macs:** `app-strip-altitude` now, alone; then the Journal follow-up; J when its list is done.
 **Notes:** Written by the planner session by hand. Next free ID -373.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-373
+**Timestamp:** 2026-12-10T13:23:04Z
+**Continues:** 2026-10-28-372
+**Title:** The strip's altitude and the probe fix merged to `app` (ad94b90) on the owner's word
+**The owner's words, 2026-12-10, verbatim choice:** **"Merge, small items next (Recommended)"** (rejected: "Fix the two small items first").
+**Observed by the planner:** full 48541166204 on 122d544 success (app 48541250854, shared 48541167208, brouter 48541254651); 122d544 contains `app` dd46ffd; the planner looked at the landscape screenshot (the coordinates end about 3 pt from the three dots, not touching).
+**What merged:** the reading carries `CLLocation.altitude` beside the ellipsoid height under the same vertical-accuracy rule; `IosSeaLevel` keeps the gap; the strip shows each fix's sea-level height by Android's no-barometer path (`AvailabilityUiState.kt:467`, `LiveHeight.kt:38`, `:73`), whole feet or metres by region; a recorded point still stores the ellipsoid height (asserted). The strip's measures and shade follow `probing` as observable state (the cause of `app`'s failed check at dd46ffd, -372). The strip's width as Android's (the shift a placement only). The write-up of Compose's iOS touch cancels.
+**Reported by the coder:** a 100 m test location reads "328 ft"; plant 6880a86 red in exactly `FrameAltitudeTest.aKnownSeaLevelHeightIsShown` and `testTheStripShowsTheSeaLevelHeight` ("altitude: 0 ft"; the simulator reports 0.0 for the ellipsoid height); no lost tap in the run. The probe test was not seen red on a simulator; its failing case is by reading and by run 48508894325.
+**Review (read, nothing run):** merge. S1 `fitText` is built on every recomposition in release again (`FrameStripReadouts.kt:166-169`); S2 the altitude's window is "-00000 ft" in every unit where Android's are per unit (`CompassStripWindows.kt:34`); the gap is one process-wide value, so a fix that did not pass through `toUpdate()` (a replay, J's supplied fixes) could take a gap from elsewhere. For the next frame piece.
+**Next at the Macs, one at a time:** the Journal follow-up, then J (review fixes done locally at 62d519f).
+**Notes:** Written by the planner session by hand. Next free ID -374.
