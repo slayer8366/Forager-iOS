@@ -187,3 +187,32 @@ Each one change on the branch's head after app a2498d5 merged:
 - **`JournalUITests.testASwipeRevealsDeleteAndUndoBringsTheRowBack`, line 29 (app 48440957059):** the test relaunches and taps
   the Journal tab at (201, 808); the app answered idle 0.4 s later and no Journal page came in 10 s. A fourth "tap delivered,
   nothing happened"; that assertion did not print the probe, so the touch log is not known. It prints it now.
+
+## S2 read in Compose's source, the coordinates' window, the dark-pass light run (2026-12-10)
+
+- **S2 [verified in the source]:** the scrim reader used `waitForUpOrCancellation(PointerEventPass.Final)`. In Compose 1.12.2
+  (`foundation/gestures/TapGestureDetector.kt`, `waitForUpOrCancellation`), after any event that is not the up it awaits
+  `awaitPointerEvent(PointerEventPass.Final)` as a consume check; called with the Final pass already, that await is the NEXT
+  event, so when one event comes between the down and the up, the up is taken as the check and the loop waits for an event
+  that never comes. The probe in app 48451898081 showed exactly that: `sheetTouch=down=…:onScrim=true` and nothing after,
+  while the root's log saw the 66 ms lift. The reader now reads each event once in the Final pass and logs it
+  (`type/pressed/consumed/position/time`). Why an event came between in landscape near the top edge and not in portrait is
+  not established: Compose's iOS input (`ui/window/InputViews.ios.kt`, `TouchesGestureRecognizer`, `delaysTouchesBegan`,
+  `touchesMoved` from `:182`) forwards any UIKit move; the log will show it. The landscape test now taps y 30, 60, 100, 150
+  and beside the sheet, each asserted.
+- **One mechanism for the lost ✕ press?** Not this one: the ✕ is a `clickable`, which waits in the Main pass and checks the
+  same event's Final pass, so a move between down and up does not hang it. Compose's iOS input does turn a lift into a cancel
+  in one case: `TouchesGestureRecognizer.touchesEnded` (`InputViews.ios.kt:216` to `:247`), when the recognizer is still
+  "possible" (a tap with no consumed move) and the touch's UIKit hit test found an interop subview, calls
+  `cancelAllTrackedTouches()`; a cancel reaches pointer input as a synthetic event whose lift is already consumed
+  (`SuspendingPointerInputFilter.kt`, `onCancelPointerInput`), which ends a press with no click. The root's touch log now
+  counts consumed lifts separately (`consumedUps`), so the next lost press says whether it was a cancel.
+- **The coordinates' window:** Android's (RECORD -987; `CompassStripMeasurement.kt:160`, `AvailabilityMapControlsUi.kt:392`):
+  the current position's own form(s) in tabular figures. The iPhone has one form, so the window is its own width; the
+  widest-anywhere window is gone, with it the gap beside short coordinates. Tested: a changed last digit moves nothing beside.
+- **`Step2ScreenUITests.testStep2ScreenshotsInDark` saw a light simulator (app 48451898081), not this branch's:** the dark
+  pass set the appearance at 02:54:23; two dark tests passed at 02:55 and 02:56. `NightModeUITests.testNightModeInADarkAppearance`
+  started at 02:56:41, chose Light (02:56:55), then, waiting for `frame.strip.quickSettings` (02:57:00), the runner restarted
+  ("Restarting after unexpected exit, crash, or test timeout", 02:57:23) before the test set System Default back. Step 2's
+  test launched at 02:57:24 without Night Mode's reset, under the stored Light: `uikitStyle=UIUserInterfaceStyleLight`. For
+  the CI coder: the night test's crash, and that step 2's dark test depends on the stored choice.
