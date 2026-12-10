@@ -189,7 +189,9 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         QuickSettingsOpenReset(state, slots)
         // The three-dot button's panel (part 2's pre-build 1.2), over the frame and under any sheet.
         if (onMaps) QuickSettingsPanel(state, slots, colors, constraints.maxWidth.toFloat())
-        FrameSheetView(state, colors, safeBottom, safeLeft, safeRight, boxHeightPx, safeTopPx)
+        // The sheet is at most 640 wide and centred, so its content keeps only the part of a side inset the sheet reaches.
+        val sheetSideGap = ((windowWidth - 640.dp) / 2).coerceAtLeast(0.dp)
+        FrameSheetView(state, colors, safeBottom, (safeLeft - sheetSideGap).coerceAtLeast(0.dp), (safeRight - sheetSideGap).coerceAtLeast(0.dp), boxHeightPx, safeTopPx)
         if (probe != null) {
             // The layout as Compose placed it, in points: the bounds tests read these. In the planted control's run
             // (47598030443, app-ui) the cluster's handle sat at y 756, its cluster under the tab bar, while the accessibility
