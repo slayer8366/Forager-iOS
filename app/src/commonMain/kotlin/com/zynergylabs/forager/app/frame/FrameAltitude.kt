@@ -15,6 +15,7 @@ import kotlin.math.roundToLong
  * unavailable"); the fix's own height when the converter cannot convert, as Android's rule shows it.
  */
 suspend fun frameAltitudeMeters(fix: LocationFix.Update, converter: SeaLevelConverter): Double? {
+    if (true) return fix.altitude // PLANT P6: the raw (ellipsoid) height shown, the converter ignored
     val shown = when (val sea = converter.seaLevel(fix.lat, fix.lng, fix.altitude)) {
         is SeaLevelHeight.Known -> ShownHeight.Known(sea.meters, sea.aboveRawMeters)
         SeaLevelHeight.Unsupported, SeaLevelHeight.NoHeight -> ShownHeight.Unavailable
