@@ -173,7 +173,7 @@ class RecordSecondReviewTest {
             val tracks = rig.repositories.tracks
             tracks.create(Track("open-track", null, T0, null, emptyList())).getOrThrow()
             tracks.appendPoints("open-track", listOf(point(0.001, 0.001, at = T0 + 10_000L))).getOrThrow()
-            val control = HolderRecordingControl(rig.holder, tracks)
+            val control = HolderRecordingControl(rig.holder, tracks, rig.alerts.watches::reportEnded)
             assertTrue(control.endAgain("open-track", T0 + 60_000L).isSuccess)
             assertEquals(T0 + 60_000L, rig.read("open-track").endedAtEpochMillis)
             assertTrue(control.endAgain("open-track", T0 + 90_000L).isSuccess)

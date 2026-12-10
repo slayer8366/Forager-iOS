@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -324,9 +325,29 @@ class RecordScreenController(
         recording.halts.collect { halts ->
             halts.filter { it !in seen }.forEach {
                 seen += it
-                messages.post(MessageItem(RecordWords.LOCATION_LOST, MessageAction.OPEN_SETTINGS, staysUntilDismissed = true))
+                say(MessageItem(RecordWords.LOCATION_LOST, MessageAction.OPEN_SETTINGS, staysUntilDismissed = true))
+                val haltedAt = now()
+                log("test-first stub: the halt's end is not checked yet ($haltedAt)")
             }
         }
+    }
+
+    /**
+     * After a halt has finished (the holder no longer records [trackId]), a track left open goes on [EndRetries]'s silent
+     * retry, so its end is written when Forager is next active and the next launch's W5 is not told of it. A track that is
+     * gone has nothing to end.
+     */
+    private suspend fun checkHaltEnded(trackId: String, haltedAt: Long) {
+        recording.recordingTrackId.first { it != trackId }
+        val read = try {
+            readTrack(trackId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+        val open = read.fold(onSuccess = { it != null && it.endedAtEpochMillis == null }, onFailure = { true })
+        if (open) endRetries.haltEndFailed(trackId, haltedAt)
     }
 
     private suspend fun watchReturn() {

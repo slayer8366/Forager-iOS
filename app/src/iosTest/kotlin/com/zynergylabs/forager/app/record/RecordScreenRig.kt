@@ -25,6 +25,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -57,6 +60,9 @@ class RecordScreenRig(private val name: String) {
 
     /** Track reads that fail before the real one is read (review S4). */
     var readFailures = 0
+
+    /** A permission halt whose end is not written: [deny] makes the holder's end write fail for the recording track. */
+    var haltEndFails = false
 
     /** Track reads that find no track, before [readFailures] are used (the second review's F7). */
     var readMissing = 0
@@ -120,7 +126,7 @@ class RecordScreenRig(private val name: String) {
 
     /** A second screen over the same holder and watch (a relaunch's controller, for the "once" flags). */
     fun newScreen(sharedFlags: OnceFlags, arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS) = RecordScreenController(
-        recording = InjectedFailures(HolderRecordingControl(holder, repositories.tracks)),
+        recording = InjectedFailures(HolderRecordingControl(holder, repositories.tracks, alerts.watches::reportEnded)),
         location = location,
         notifications = notifications,
         abandoned = abandonedPort ?: AbandonedTracks {
@@ -167,22 +173,18 @@ class RecordScreenRig(private val name: String) {
             startFailure?.let { Result.failure(it) } ?: real.start(mode)
 
         /**
-         * With [stopFails], the stop as when the end's write fails: the recording stops, the track stays open (its end,
-         * written by the holder, is taken out again here) and the failure is returned.
+         * With [stopFails], the holder's own end write fails (a database trigger refuses it): the recording stops, the track
+         * stays open, nothing is reported to the watches, and the holder's failure is returned.
          */
         override suspend fun stop(): Result<Unit> {
             val ending = real.recordingTrackId.value
-            val stopped = real.stop()
-            if (!stopFails) return stopped
-            if (ending != null) {
-                repositories.database.useWriterConnection { connection ->
-                    connection.usePrepared("UPDATE tracks SET endedAtEpochMillis = NULL WHERE id = ?") { statement ->
-                        statement.bindText(1, ending)
-                        statement.step()
-                    }
-                }
+            if (!stopFails || ending == null) return real.stop()
+            refuseEndOf(ending)
+            try {
+                return real.stop()
+            } finally {
+                allowEnds()
             }
-            return Result.failure(IllegalStateException("the end could not be written (test)"))
         }
 
         override suspend fun endAgain(trackId: String, endedAtEpochMillis: Long): Result<Unit> {
@@ -210,7 +212,32 @@ class RecordScreenRig(private val name: String) {
     fun sendAt(lat: Double, lng: Double, i: Int) =
         check(events.trySend(CoreLocationEvent.Fix(reading(i).copy(lat = lat, lng = lng))).isSuccess)
 
-    fun deny() = check(events.trySend(CoreLocationEvent.Denied(LocationAuthorization.DENIED)).isSuccess)
+    suspend fun deny() {
+        val halting = holder.recordingTrackId.value
+        if (haltEndFails && halting != null) {
+            refuseEndOf(halting)
+            holderScope.launch {
+                holder.recordingTrackId.first { it != halting }
+                allowEnds()
+            }
+        }
+        check(events.trySend(CoreLocationEvent.Denied(LocationAuthorization.DENIED)).isSuccess)
+    }
+
+    /** From now until [allowEnds], the database refuses to write [trackId]'s end, as a failed end write. */
+    suspend fun refuseEndOf(trackId: String) = execute(
+        "CREATE TRIGGER IF NOT EXISTS record_test_end_refused BEFORE UPDATE OF endedAtEpochMillis ON tracks " +
+            "WHEN OLD.id = '$trackId' AND NEW.endedAtEpochMillis IS NOT NULL " +
+            "BEGIN SELECT RAISE(ABORT, 'the end could not be written (test)'); END",
+    )
+
+    suspend fun allowEnds() = execute("DROP TRIGGER IF EXISTS record_test_end_refused")
+
+    private suspend fun execute(sql: String) {
+        repositories.database.useWriterConnection { connection ->
+            connection.usePrepared(sql) { statement -> statement.step() }
+        }
+    }
 
     suspend fun read(trackId: String): Track = checkNotNull(repositories.tracks.getById(trackId).getOrThrow()) { "no track $trackId" }
 

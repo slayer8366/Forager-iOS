@@ -53,6 +53,19 @@ internal class EndRetries(
         }
     }
 
+    /**
+     * A permission halt whose end was not written: kept for the retry when Forager next becomes active, with no try at once
+     * and nothing said (the halt's bar has said why), and kept from W5; as Android's halt (`TrackRecordingService.kt:310-315`
+     * at Forager `stop-end-route` c5d4fb5c3, `reportFailed(..., tellPerson = false)`).
+     */
+    fun haltEndFailed(trackId: String, haltedAtEpochMillis: Long) {
+        log("the end of halted track '$trackId' was not written; it is tried again when Forager is next active")
+        flags.set(flagOf(trackId))
+        scope.launch {
+            lock.withLock { if (!pending.containsKey(trackId)) pending[trackId] = haltedAtEpochMillis }
+        }
+    }
+
     /** Forager became active again: every end still not written is tried again, silently. */
     fun appBecameActive() {
         scope.launch {

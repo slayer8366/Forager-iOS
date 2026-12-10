@@ -64,7 +64,7 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
             val holder = IosRecording(repositories)
             lateinit var made: RecordScreenController
             made = RecordScreenController(
-                recording = HolderRecordingControl(holder, repositories.tracks),
+                recording = HolderRecordingControl(holder, repositories.tracks, IosAlerts.shared.watches::reportEnded),
                 location = CoreLocationAccess(),
                 notifications = AlertsNotificationAccess(IosAlerts.shared.authorization),
                 abandoned = HolderAbandonedTracks(database),
