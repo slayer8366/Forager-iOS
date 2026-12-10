@@ -73,6 +73,23 @@ final class MapFrameSheetScrimUITests: XCTestCase {
 
     func testATapOnTheScrimAboveAHalfSheetClosesItInLandscape() { tapsOnTheScrimAboveAHalfSheetClose(.landscapeLeft, "landscape") }
 
+    /// S2 (app 48451898081: a landscape tap at (437, 30) reached Compose, the sheet stayed): points down the scrim's middle at
+    /// y 30, 60, 100 and 150 and one beside the 640 pt sheet, each its own launch and its own assertion, so a run shows
+    /// whether a miss is "near the top edge" or "landscape"; on a miss the probe's sheetTouch log says what the reader saw.
+    private func oneLandscapeScrimTap(_ p: CGPoint) {
+        let (app, top) = halfSheet(.landscapeLeft)
+        XCTAssertLessThan(p.y, top, "the point \(p) is not above the sheet (top \(top))")
+        tap(app, at: p)
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "landscape: a tap on the scrim at \(p) did not close the half sheet (probe: \(probe(app)))")
+        app.terminate()
+    }
+
+    func testALandscapeScrimTapAtY30() { oneLandscapeScrimTap(CGPoint(x: 437, y: 30)) }
+    func testALandscapeScrimTapAtY60() { oneLandscapeScrimTap(CGPoint(x: 437, y: 60)) }
+    func testALandscapeScrimTapAtY100() { oneLandscapeScrimTap(CGPoint(x: 437, y: 100)) }
+    func testALandscapeScrimTapAtY150() { oneLandscapeScrimTap(CGPoint(x: 437, y: 150)) }
+    func testALandscapeScrimTapBesideTheSheet() { oneLandscapeScrimTap(CGPoint(x: 90, y: 100)) }
+
     func testADragFromAHalfSheetsTopEdgeMovesItInPortrait() { dragsFromTheTopEdgeMoveTheSheet(.portrait, "portrait") }
 
     func testADragFromAHalfSheetsTopEdgeMovesItInLandscape() { dragsFromTheTopEdgeMoveTheSheet(.landscapeLeft, "landscape") }

@@ -1676,6 +1676,11 @@ jobs:
             MapFrameRailUITests/testATurnKeepsTheTabTheSheetHeightAndFollow \
             MapFrameSheetScrimUITests/testATapOnTheScrimAboveAHalfSheetClosesItInPortrait \
             MapFrameSheetScrimUITests/testATapOnTheScrimAboveAHalfSheetClosesItInLandscape \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY30 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY60 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY100 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapAtY150 \
+            MapFrameSheetScrimUITests/testALandscapeScrimTapBesideTheSheet \
             MapFrameSheetScrimUITests/testADragFromAHalfSheetsTopEdgeMovesItInPortrait \
             MapFrameSheetScrimUITests/testADragFromAHalfSheetsTopEdgeMovesItInLandscape \
             MapFrameLayoutUITests/testALaunchWithNoFrameArgumentShowsTheFrame \

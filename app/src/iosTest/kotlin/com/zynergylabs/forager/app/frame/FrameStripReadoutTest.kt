@@ -94,4 +94,32 @@ class FrameStripReadoutTest {
         // Android's stripReadoutShiftToMenu: (Spacing.sm + the dots' inset in the 36 pt button) / 2, not navigating.
         assertTrue(kotlin.math.abs(STRIP_READOUT_SHIFT_TO_MENU.value - (8f + 8f + 20f * 10f / 24f) / 2f) < 0.01f)
     }
+
+    private fun fixAt(lat: Double, lng: Double) =
+        LocationFix.Update(lat = lat, lng = lng, altitude = null, accuracyMeters = 5f, timestampEpochMillis = now, provider = FixProvider.CORE_LOCATION)
+
+    /**
+     * Android's coordinates window (RECORD -987; `CompassStripMeasurement.kt:160`, used at `AvailabilityMapControlsUi.kt:392`):
+     * sized from the current position's own form(s) in tabular figures, so a changing digit moves nothing beside it, and the
+     * window follows the position's width class (a sign or another integer digit widens it). Was sized for the widest pair
+     * anywhere, which left a wide gap beside short coordinates (app 48451898081's screenshot).
+     */
+    @Test
+    fun aChangingLastDigitMovesNothingBesideTheCoordinates() = runComposeUiTest {
+        val state = MapScreenState(MemoryClusterPlacementStore(), { now }, 0L).also { it.accept(fixAt(0.004, 0.0018)) }
+        setContent { Box(Modifier.width(400.dp)) { StripReadoutLine(state, frameColors(), landscape = false) } }
+        waitForIdle()
+        val altitudeBefore = onNodeWithTag("frame.strip.altitude").fetchSemanticsNode().boundsInRoot
+        val coordinatesBefore = onNodeWithTag("frame.strip.position").fetchSemanticsNode().boundsInRoot
+        state.accept(fixAt(0.00401, 0.00189))
+        waitForIdle()
+        assertEquals(altitudeBefore, onNodeWithTag("frame.strip.altitude").fetchSemanticsNode().boundsInRoot, "a changed last digit moved the altitude")
+        assertEquals(coordinatesBefore.width, onNodeWithTag("frame.strip.position").fetchSemanticsNode().boundsInRoot.width, "a changed last digit changed the coordinates' width")
+    }
+
+    @Test
+    fun theCoordinatesWindowFollowsThePositionsWidthClassNotTheWidestAnywhere() {
+        // The window is the current text's own width: no wider class is reserved.
+        assertEquals(125, stripCoordinatesWindowPx(coordinatesPx = 125))
+    }
 }
