@@ -164,6 +164,11 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
 fun installRecordScreen(frame: MapScreenState, slots: MapFrameSlots) {
     if (installed) return
     installed = true
+    // The frame's and the Journal's own UI tests own what J would touch (their test cards and slots, the dot's no-fix source,
+    // the Journal's seeded database and its one sweep): J stays out of those launches, as step 2 and the Journal do
+    // (run 48509184545: the frame's rail tests found no top card, the Journal's test found its sweep run before its seeding).
+    val arguments = NSProcessInfo.processInfo.arguments.map { it.toString() }
+    if (UI_TEST_ARGUMENT in arguments && arguments.any { it in OTHER_PIECES_TEST_ARGUMENTS }) return
     val process = RecordScreenProcess.of(frame)
     val card = installRecordSlots(slots, process.controller, process.actions, process.probe, recordCardEvening())
     // The card follows the display, on the main thread: in `topCard` only while it is up (the planner, after part 2).
@@ -176,3 +181,8 @@ private var installed = false
 
 /** The frame's UI-test argument (`MapFrameLaunch.kt`'s probe argument), read here for J's own readout. */
 private const val UI_TEST_ARGUMENT = "frame-ui-test"
+
+/** The frame's and the Journal's test arguments under which J installs nothing (they own the slots or the database). */
+private val OTHER_PIECES_TEST_ARGUMENTS = setOf(
+    "frame-test-slots", "frame-test-top-card", "frame-test-tall-top-card", "frame-no-fix", "journal-test",
+)

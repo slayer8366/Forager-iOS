@@ -163,7 +163,9 @@ final class RecordScreenUITests: XCTestCase {
         func returnAndCompare(_ strip: String, _ shot: String?) {
             tapCentre(app, "record.return")
             XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5), "no navigation card")
-            XCTAssertTrue(element(app, "step2.card.evening").waitForExistence(timeout: 5), "no evening lines in the card")
+            // Kept before the check: in run 48509184545 the second return found no evening lines, and no screenshot showed why.
+            keepScreenshot("record-card-evening-check-\(strip)")
+            XCTAssertTrue(element(app, "step2.card.evening").waitForExistence(timeout: 5), "no evening lines in the card (strip: \(strip); message: \(element(app, "frame.message.text").exists ? element(app, "frame.message.text").label : "none"); sheet up: \(probe(app)["sheetTop"] ?? "?"))")
             XCTAssertTrue(waitUntil(5) { !element(app, "step2.line.backBy").exists }, "the strip kept its Back by line during the return")
             XCTAssertEqual(cardBackBy(), strip, "the card's Back by is not the strip's")
             if let shot = shot { keepScreenshot(shot) }

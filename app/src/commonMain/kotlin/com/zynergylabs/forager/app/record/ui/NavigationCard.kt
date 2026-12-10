@@ -76,18 +76,14 @@ fun NavigationCard(state: RecordScreenState, colors: FrameColors, evening: CardE
     val leftNeedPx = remember(measurer, figureStyle) {
         WIDEST_FIGURES.maxOf { measurer.measure(it, figureStyle, maxLines = 1, softWrap = false).size.width }
     }
+    // The right part's narrowest useful width: the widest evening piece once broken (Android's `brokenPx`).
+    val rightNeedPx = remember(measurer, eveningStyle) {
+        WIDEST_EVENING_PIECES.maxOf { measurer.measure(it, eveningStyle, maxLines = 1, softWrap = false).size.width }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().testTag(CARD_TAG)) {
         val dividerPx = with(density) { (DIVIDER_GAP * 2 + DIVIDER_WIDTH).roundToPx() }
         val partsPx = constraints.maxWidth - with(density) { MIN_TOUCH.roundToPx() }
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(with(density) { leftNeedPx.toDp() })) {
-                BasicText(figure, Modifier.testTag(DISTANCE_TAG), style = figureStyle, maxLines = 1)
-            }
-            Box(Modifier.padding(horizontal = DIVIDER_GAP).width(DIVIDER_WIDTH).fillMaxHeight().background(colors.hairline))
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                evening?.invoke(partsPx, dividerPx, leftNeedPx, eveningStyle)
-                if (status.isNotEmpty()) BasicText(status, Modifier.fillMaxWidth().testTag(STATUS_TAG), style = statusStyle)
-            }
+        val exit: @Composable () -> Unit = {
             Box(
                 Modifier
                     .size(MIN_TOUCH)
@@ -97,10 +93,41 @@ fun NavigationCard(state: RecordScreenState, colors: FrameColors, evening: CardE
                 contentAlignment = Alignment.Center,
             ) { XInCircle(colors.onChromeVariant) }
         }
+        val right: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+                evening?.invoke(partsPx, dividerPx, leftNeedPx, eveningStyle)
+                if (status.isNotEmpty()) BasicText(status, Modifier.fillMaxWidth().testTag(STATUS_TAG), style = statusStyle)
+            }
+        }
+        if (partsPx >= leftNeedPx + dividerPx + rightNeedPx) {
+            // Side by side, as Android's card: the left part at its widest need, the divider, the right part, the X.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(with(density) { leftNeedPx.toDp() })) {
+                    BasicText(figure, Modifier.testTag(DISTANCE_TAG), style = figureStyle, maxLines = 1)
+                }
+                Box(Modifier.padding(horizontal = DIVIDER_GAP).width(DIVIDER_WIDTH).fillMaxHeight().background(colors.hairline))
+                right(Modifier.weight(1f))
+                exit()
+            }
+        } else {
+            // Too narrow for both beside each other (the landscape card, capped at the foot of the strip's column): the
+            // figure and the X on one line, the evening lines and the status under a line, whole, rather than a right part a
+            // few letters wide (run 48509184545's landscape screenshot).
+            Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { BasicText(figure, Modifier.testTag(DISTANCE_TAG), style = figureStyle, maxLines = 1) }
+                    exit()
+                }
+                Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(DIVIDER_WIDTH).background(colors.hairline))
+                right(Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 
 /** The figures at their widest, for the left part's width (Android's `longestCardFigurePx`, in miles and feet). */
+private val WIDEST_EVENING_PIECES = listOf("Sunset: 12:58 PM", "Back by 12:58 PM", "Dark since 12:58 PM")
+
 private val WIDEST_FIGURES = listOf("1319 ft ${DistanceKind.BY_TRAIL.words}", "88.8 mi ${DistanceKind.BY_TRAIL.words}", RecordWords.ARRIVED)
 
 private val DIVIDER_GAP = 8.dp
