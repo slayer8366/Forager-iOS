@@ -12,7 +12,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -41,6 +46,7 @@ class RecordOwnerRulingsTest {
             waitFor("not recording") { !rig.screen.state.value.isRecording }
             waitFor("the try at once") { rig.endAgainCalls.value >= 1 }
             waitFor("the ruled words") { RecordWords.END_NOT_SAVED in rig.texts() }
+            assertTrue(rig.posted.value.single { it.text == RecordWords.END_NOT_SAVED }.staysUntilDismissed, "the bar stays until dismissed")
             assertNull(rig.read(id).endedAtEpochMillis, "still open after the failed tries")
             val texts = IosJournalTexts()
             assertEquals(RECORDING_ROW_LINE, trackSubtitle(rig.read(id), texts), "the Journal reads it as recording")
@@ -56,6 +62,33 @@ class RecordOwnerRulingsTest {
             assertEquals(1, rig.texts().count { it == RecordWords.END_NOT_SAVED }, "once; the later success says nothing")
         } finally {
             rig.close()
+        }
+    }
+
+    /**
+     * S2, "exactly once": however often the same track's end is reported failed, and Forager becomes active between, the bar
+     * is told once, and that bar stays until dismissed (the planner, 2026-12-10).
+     */
+    @Test
+    fun theEndNotSavedBarIsToldExactlyOnceAndStays() = runTest {
+        val told = MutableStateFlow<List<MessageItem>>(emptyList())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val retries = EndRetries(
+                endAgain = { Result.failure(IllegalStateException("the end could not be written (test)")) },
+                flags = MemoryOnceFlags(),
+                scope = scope,
+                tell = { item -> told.update { it + item } },
+                log = {},
+            )
+            repeat(3) {
+                retries.endFailed("one-track", null)
+                retries.appBecameActive()
+            }
+            settle()
+            assertEquals(listOf(MessageItem(RecordWords.END_NOT_SAVED, staysUntilDismissed = true)), told.value)
+        } finally {
+            scope.cancel()
         }
     }
 

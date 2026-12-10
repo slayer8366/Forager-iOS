@@ -360,17 +360,17 @@ final class RecordScreenUITests: XCTestCase {
             XCTAssertEqual(label(app, "record.record"), "Stop recording track", "\(how) stopped the recording")
         }
         let window = app.windows.firstMatch.frame
-        var sheet = openSheet()
+        _ = openSheet()
         tap(app, at: CGPoint(x: window.midX, y: window.minY + 120))
         stillRecording("a scrim tap high up")
-        sheet = openSheet()
+        var sheet = openSheet()
         tap(app, at: CGPoint(x: window.minX + 30, y: sheet.minY / 2))
         stillRecording("a scrim tap at the left, halfway down")
         sheet = openSheet()
         tap(app, at: CGPoint(x: window.maxX - 30, y: sheet.minY - 12))
         stillRecording("a scrim tap just above the sheet's edge")
 
-        sheet = openSheet()
+        _ = openSheet()
         let grabber = element(app, "frame.sheet.grabber").frame
         let from = point(app, grabber.midX, grabber.midY)
         from.press(forDuration: 0.05, thenDragTo: point(app, grabber.midX, min(window.maxY - 4, grabber.midY + 400)))
@@ -391,17 +391,15 @@ final class RecordScreenUITests: XCTestCase {
     }
 
     /// "A touch here reaches this control" at several places on each (review S9), not only the centre: Record, Return, and
-    /// the navigation display's X, each at its centre and at four points 20 % in from its corners.
+    /// the navigation display's X, each at its centre and at four points 4 pt in from its corners.
     func testRecordReturnAndTheXTakeATouchAnywhereOnThem() {
         inject(place(0))
         let app = launchFrame()
         XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
         startRecording(app)
-        func places(_ f: CGRect) -> [CGPoint] {
-            [CGPoint(x: f.midX, y: f.midY)] + [(0.2, 0.2), (0.8, 0.2), (0.2, 0.8), (0.8, 0.8)].map {
-                CGPoint(x: f.minX + f.width * $0.0, y: f.minY + f.height * $0.1)
-            }
-        }
+        // The frame's own sampling rule (FrameUITestSupport's samplePoints): the centre and 4 pt in from each corner.
+        let window = app.windows.firstMatch.frame
+        func places(_ f: CGRect) -> [CGPoint] { samplePoints(f, window: window) }
         for p in places(element(app, "record.record").frame) {
             tap(app, at: p)
             XCTAssertTrue(element(app, "record.sheet.keep").waitForExistence(timeout: 5), "a touch at \(p) on Stop raised no sheet")
