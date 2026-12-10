@@ -38,7 +38,7 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
     val source = JournalTrackSource {
         seeded.withLock {
             if (!seedDone) {
-                seedTracks(holder, frame.processStartEpochMillis)
+                seedTracks(holder, frame.processStartEpochMillis, longName = "journal-long-name" in arguments)
                 seedDone = true
             }
         }
@@ -64,7 +64,7 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
         source = source,
         actions = actions,
         messages = frame.messages,
-        share = RecordingShare(frame.share, frame.messages),
+        share = RecordingShare(JournalShareGuard(frame.share), frame.messages),
         remover = IosSharedFiles,
         prompt = IosRenamePrompt(),
         texts = texts,
@@ -109,8 +109,10 @@ internal const val TEST_COARSE = "ui-coarse"
  * - [TEST_RECORDING]: started after this launch and still open (reads "recording");
  * - [TEST_LEFT_OPEN]: started before this launch and left open, which the sweep ends at its last point;
  * - [TEST_COARSE]: finished, 12 stored points of which 10 carry milliseconds (coarse fixes), so its note shows.
+ *
+ * With `journal-long-name` the short walk is given a long name (F5).
  */
-private suspend fun seedTracks(holder: ForagerDatabaseHolder, processStart: Long) {
+private suspend fun seedTracks(holder: ForagerDatabaseHolder, processStart: Long, longName: Boolean = false) {
     val tracks = holder.repositories().tracks
     val day = (processStart / 86_400_000L - 1) * 86_400_000L + 9 * 3_600_000L
     suspend fun put(id: String, start: Long, end: Long?, points: List<TrackPoint>) {
@@ -141,4 +143,10 @@ private suspend fun seedTracks(holder: ForagerDatabaseHolder, processStart: Long
         TrackPoint(lat = 0.005, lng = 0.005 + i * 0.0002, altitude = null, accuracyMeters = 5f, timestampEpochMillis = leftStart + i * 60_000L)
     })
     put(TEST_RECORDING, processStart + 1_000L, null, emptyList())
+    // F5 (journal-long-name): a name long enough that the short walk's sheet is taller than the full sheet, so the
+    // full-height check has content to scroll.
+    if (longName) tracks.rename(TEST_SHORT_WALK, LONG_TEST_NAME).getOrThrow()
 }
+
+/** About 390 characters: some twelve lines in the sheet's title at the default text size. */
+private val LONG_TEST_NAME = List(12) { "Ridge loop past the old mill" }.joinToString(" and ")
