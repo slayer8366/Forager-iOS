@@ -687,3 +687,21 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
 "Recording stopped when Forager was closed", which is not what happened. Android pre-main logs it only
 (`TrackRecordingService.kt:305-308`, a428fa292). The Android S2 branch keeps it for its silent foreground retry
 (`TrackRecordingService.kt:310-315`, c5d4fb5c3), and iPhone could do the same through `EndRetries` with no message.
+
+### 13.10 The Journal follow-up merged (e838737): ends stored later reported; a halt's failed end retried (dec3d7c, 47e4f88)
+
+- **The Journal reviewer's F1 for J.** An end written by J's retry (`HolderRecordingControl.endAgain`, `endIfOpen`) is now
+  reported through the process's watches (`IosRecordingWatches.reportEnded`, handed to the control), so an open Journal
+  turns the row from "recording" to its figures without leaving the tab. Android reports an end stored later the same way
+  (`TrackRecordingService.kt:311`, `:375`; `TrackEnds.reportEndedLater` from `TrackRecordingEndFailures.kt:59`, Forager
+  `stop-end-route` c5d4fb5c3). Only an end this call wrote is reported (`endIfOpen` returned true).
+- **A halt whose end is not written** (taken from the owner's list in 13.9: Android now does it, `TrackRecordingService.kt:310-315`
+  there). When the holder has finished a halt, J reads the track; if it is still open (or cannot be read) it goes on
+  `EndRetries` at the time J saw the halt, with no try at once and no message, is kept from the next launch's W5, and is
+  written, silently, and reported, when Forager is next active.
+- **The test rig's failed end** is now real: a database trigger refuses the holder's own end write for that track, so
+  nothing is reported for it, as in a real failure (before, the rig let the end be written and took it out again, which
+  reported an end that then did not exist).
+- Tests (`RecordEndsReportedTest`, simulator): `anEndStoredLaterTurnsTheOpenJournalsRowToItsFigures` (a real `JournalState`
+  following the watches as the app wires it), `aHaltWhoseEndIsNotWrittenIsEndedSilentlyWhenForagerIsActiveAgain`,
+  `aHaltedTracksEndIsWrittenOnBecomingActive`; dec3d7c predicted them red.
