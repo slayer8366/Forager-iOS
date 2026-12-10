@@ -52,6 +52,20 @@ class IosRecordingWatches(
     /** The same, as state a screen collects (step 2's screen: the evening lines and Back by's section show while recording). */
     val recordingTrack: StateFlow<String?> = recordingTrackFlow.asStateFlow()
 
+    private val storedEnds = MutableStateFlow<String?>(null)
+
+    /**
+     * The last track whose end the holder stored, as Android's `TrackEnds` (dispatch 2026-10-21-02): reported only after the
+     * end's write succeeded, so a reload it starts never finds the track still open (the Journal's follow-up). A failed write
+     * reports nothing; the holder logs it.
+     */
+    val trackEnds: StateFlow<String?> = storedEnds.asStateFlow()
+
+    /** The holder stored the end of [trackId]. Call only after the write has succeeded. */
+    fun reportEnded(trackId: String) {
+        storedEnds.value = trackId
+    }
+
     private val publishedFixes = MutableSharedFlow<LocationFix.Update>(
         extraBufferCapacity = FIX_BUFFER,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,

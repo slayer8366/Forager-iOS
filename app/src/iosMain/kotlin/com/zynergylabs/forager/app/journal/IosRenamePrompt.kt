@@ -24,6 +24,12 @@ class IosRenamePrompt : RenamePrompt {
             return
         }
         while (true) top = top.presentedViewController ?: break
+        // Never one rename alert over another (the follow-up): an older one still up is closed first, without its Save.
+        if (top is UIAlertController && top.title == RENAME_TITLE) {
+            val under = top.presentingViewController
+            top.dismissViewControllerAnimated(false, null)
+            if (under != null) top = under
+        }
         // A failed save comes back with the message under the title (the owner, 2026-12-08: "Keep the prompt open, error inside").
         val alert = UIAlertController.alertControllerWithTitle(RENAME_TITLE, error, UIAlertControllerStyleAlert)
         alert.addTextFieldWithConfigurationHandler { field: UITextField? ->

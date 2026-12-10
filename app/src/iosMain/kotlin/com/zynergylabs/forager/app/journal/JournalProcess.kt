@@ -2,11 +2,16 @@
 
 package com.zynergylabs.forager.app.journal
 
+import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.data.ForagerDatabaseHolder
 import com.zynergylabs.forager.app.frame.MapFrameSlots
 import com.zynergylabs.forager.app.frame.MapScreenState
 import com.zynergylabs.forager.app.frame.PROBE_ARGUMENT
+import com.zynergylabs.forager.app.recording.IosRecordingWatches
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.merge
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
 
@@ -63,11 +68,23 @@ fun installJournal(arguments: List<String>, frame: MapScreenState, slots: MapFra
             prompt = IosRenamePrompt(),
             texts = texts,
             scope = scope,
+            recordingChanges = journalRecordingChanges(IosAlerts.shared.watches),
         )
     }
     installed = state
     slots.journal = journalSlot(state, frame, if (testing) ::journalTestProbe else null)
 }
+
+/**
+ * What the Journal follows while it is shown: a value each time a recording starts or a recording's end is stored
+ * (the follow-up's recording item). The start is the watches' [IosRecordingWatches.recordingTrack] turning to a track,
+ * which the holder does after making the row; the end is [IosRecordingWatches.trackEnds], reported only after the end is
+ * written (Android's `TrackEnds`), not the watch's own end, which comes before the flush and the write. Each flow's
+ * current value is not skipped: `merge` subscribes to them after the call returns, so a start or an end in between would
+ * be lost with it. The cost is at most one read more as the page is shown, which last-read-wins absorbs.
+ */
+fun journalRecordingChanges(watches: IosRecordingWatches): Flow<String> =
+    merge(watches.recordingTrack.filterNotNull(), watches.trackEnds.filterNotNull())
 
 /** Tracks from [holder]'s database, after its sweep; a failed sweep is logged (by the holder) and the read goes on. */
 fun holderTrackSource(holder: ForagerDatabaseHolder) = JournalTrackSource {

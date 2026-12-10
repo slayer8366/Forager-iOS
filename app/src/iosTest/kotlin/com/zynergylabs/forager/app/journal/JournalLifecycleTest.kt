@@ -4,6 +4,7 @@ import com.zynergylabs.forager.app.domain.model.Track
 import com.zynergylabs.forager.app.frame.FrameMessages
 import com.zynergylabs.forager.app.frame.FrameShare
 import com.zynergylabs.forager.app.frame.FrameShareResult
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import platform.Foundation.NSNotificationCenter
@@ -28,23 +29,56 @@ class JournalLifecycleTest {
         override val decimalSeparator = '.'
     }
 
+    /**
+     * What the product does when a pending delete's time runs out while the app is in the background: the Journal has no
+     * timer of its own; the bar's 10 s are the frame's (`FrameMessageBar`, a coroutine delay on the main thread), which runs
+     * while the process runs and, if iOS suspends the app, resumes on return. When the bar's time ends, by its timer here, the
+     * delete is written, once; on return the Undo is gone with its bar. Nothing is written by leaving or returning itself.
+     */
+    private fun state(messages: FrameMessages, deleted: MutableList<String>, scope: TestScope) = JournalState(
+        source = JournalTrackSource {
+            Result.success(listOf(Track("a", null, 1L, 2L, emptyList()), Track("b", null, 3L, 4L, emptyList())).filter { it.id !in deleted })
+        },
+        actions = JournalActions(delete = TrackDelete { id -> deleted += id; Result.success(Unit) }),
+        messages = messages,
+        share = object : FrameShare {
+            override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) = onFinished(FrameShareResult.CANCELLED)
+        },
+        remover = SharedFileRemover { },
+        prompt = null,
+        texts = Texts,
+        scope = scope,
+        log = {},
+    )
+
+    @Test
+    fun aDeletesTimeEndingWhileAwayWritesItOnceAndUndoIsGoneOnReturn() = runTest {
+        val deleted = mutableListOf<String>()
+        val messages = FrameMessages()
+        val state = state(messages, deleted, this)
+        state.load(); advanceUntilIdle()
+        state.delete("a")
+        val centre = NSNotificationCenter.defaultCenter
+        centre.postNotificationName(UIApplicationWillResignActiveNotification, null)
+        centre.postNotificationName(UIApplicationDidEnterBackgroundNotification, null)
+        advanceUntilIdle()
+        assertTrue(deleted.isEmpty())
+        messages.current?.let { messages.expire(it) } // the bar's own time ending while the app is away
+        advanceUntilIdle()
+        assertEquals(listOf("a"), deleted)
+        centre.postNotificationName(UIApplicationWillEnterForegroundNotification, null)
+        centre.postNotificationName(UIApplicationDidBecomeActiveNotification, null)
+        advanceUntilIdle()
+        assertEquals(null, messages.current, "an Undo bar is still offered for a written delete")
+        assertEquals(listOf("b"), state.shown?.map { it.id })
+        assertEquals(listOf("a"), deleted, "written more than once")
+    }
+
     @Test
     fun resigningAndGoingToTheBackgroundWriteNothingAndUndoWorksOnReturn() = runTest {
         val deleted = mutableListOf<String>()
         val messages = FrameMessages()
-        val state = JournalState(
-            source = JournalTrackSource { Result.success(listOf(Track("a", null, 1L, 2L, emptyList()), Track("b", null, 3L, 4L, emptyList()))) },
-            actions = JournalActions(delete = TrackDelete { id -> deleted += id; Result.success(Unit) }),
-            messages = messages,
-            share = object : FrameShare {
-                override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) = onFinished(FrameShareResult.CANCELLED)
-            },
-            remover = SharedFileRemover { },
-            prompt = null,
-            texts = Texts,
-            scope = this,
-            log = {},
-        )
+        val state = state(messages, deleted, this)
         state.load(); advanceUntilIdle()
         state.delete("a")
         val centre = NSNotificationCenter.defaultCenter
