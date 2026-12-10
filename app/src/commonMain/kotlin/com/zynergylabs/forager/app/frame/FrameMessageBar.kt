@@ -98,7 +98,7 @@ internal fun BoxScope.FrameMessageBar(
                 Box(
                     Modifier
                         .size(48.dp)
-                        .clickable(role = Role.Button) { state.readout.messageDismissTaps++; shown.handle.dismiss() }
+                        .clickable(role = Role.Button) { if (state.readout.probing) state.readout.messageDismissTaps++; shown.handle.dismiss() }
                         .semantics { contentDescription = "Dismiss" }
                         .testTag("frame.message.dismiss"),
                     contentAlignment = Alignment.Center,

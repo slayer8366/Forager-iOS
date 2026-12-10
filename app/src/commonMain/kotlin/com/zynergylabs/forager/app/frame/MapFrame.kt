@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.movableContentOf
@@ -91,13 +92,21 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
 
     // The UI tests' record of what touches reached Compose (FrameTouchLog); none outside them.
     val touchLog = remember(probe != null) { if (probe != null) FrameTouchLog() else null }
+    // The probe's readings are made only under the UI tests (the review's S4).
+    val sheetTouchLog = remember(probe != null) { if (probe != null) mutableStateOf("none") else null }
+    SideEffect {
+        state.readout.probing = probe != null
+        state.readout.sheetTouchLog = sheetTouchLog
+    }
     BoxWithConstraints(Modifier.fillMaxSize().then(touchLog?.modifier(density.density) ?: Modifier)) {
         val boxHeightPx = constraints.maxHeight.toFloat()
         val landscape = maxWidth > maxHeight
         val windowWidth = maxWidth
         // The safe top: in landscape UIKit's, where Compose's insets keep 18 pt that iPhone does not use (no status bar);
         // never more than Compose's. Android's controls sit "below the status bar only" (CompactMapTopStrip.kt:108).
-        val uikitTop = if (landscape) platform.safeTopPt()?.dp else null
+        // Read again whenever Compose's insets or the size change (a turn): Compose takes its insets from UIKit's on the same
+        // change, so UIKit's are current then (the review's S5).
+        val uikitTop = remember(landscape, composeSafeTop, maxWidth, maxHeight) { if (landscape) platform.safeTopPt()?.dp else null }
         val safeTop = if (uikitTop != null && uikitTop < composeSafeTop) uikitTop else composeSafeTop
         val safeTopPx = with(density) { safeTop.toPx() }
         var stripBounds by remember { mutableStateOf(Rect.Zero) }
@@ -137,7 +146,9 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                     val gapPx = with(density) { CONTROLS_MARGIN.roundToPx() }
                     FrameCornerStrip(state, slots, colors, safeTop + stripMargin, controlsRight + stripMargin, roomPx, lColumnPx, gapPx) { stripBounds = it }
                     val stripWidth = with(density) { stripBounds.width.toDp() }
-                    if (stripBounds.width > 0f && topCard != null) {
+                    // Placed even before the strip is measured (0 wide for that frame), so J's card is never out of the
+                    // composition for a frame and its remembered state is kept (the review's S6).
+                    if (topCard != null) {
                         // RECORD -955 C: below the dot (the window's centre with no dot) and, sharing the L's columns, below Reset north.
                         val dotPx = state.position.value?.let { p -> mapState.cameraPosition.let { mapState.screenLocationFromPosition(p.mapPosition())?.y?.let { y -> with(density) { y.toPx() } } } } ?: (boxHeightPx / 2f)
                         val sharesColumns = clusterBounds != Rect.Zero && clusterBounds.left < stripBounds.right && stripBounds.left < clusterBounds.right
@@ -207,7 +218,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null};stripShade=${r.stripShade}" +
                 ";message=${state.messages.current?.message?.text?.replace(';', ',')?.replace('=', '-') ?: "none"}" +
                 ";dismissTaps=${r.messageDismissTaps};stripFit=${r.stripFit};sheetRest=${state.sheet.rest}" +
-                ";touches=${touchLog?.text() ?: "none"}"
+                ";touches=${touchLog?.text() ?: "none"};sheetTouch=${sheetTouchLog?.value ?: "none"}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }
     }

@@ -95,6 +95,8 @@ internal fun BoxScope.FrameSheetView(
         val closePx = if (sheetHeightPx > 0f) minOf(closeMaxPx, sheetHeightPx / 3f) else closeMaxPx
         val currentClosePx by rememberUpdatedState(closePx)
         var dragPx by remember { mutableFloatStateOf(0f) }
+        // Where the current touch came down, scrim or sheet: set by the scrim's reader at the down, read by the drag.
+        val touch = remember { SheetTouch() }
         // Two heights (part 2's pre-build 1.4): as tall as the window under the safe top and 16 pt; resting at half or full.
         val twoHeights = sheet.heights == FrameSheetHeights.HALF_AND_FULL
         val tallPx = (windowHeightPx - safeTopPx - with(LocalDensity.current) { 16.dp.toPx() }).coerceAtLeast(0f)
@@ -114,13 +116,20 @@ internal fun BoxScope.FrameSheetView(
                 // a tap closes the sheet, as Android's Material sheet's scrim does (Android's RecordDetailsSheet.kt:38, "Back
                 // and a scrim tap dismiss it"), and a drag there does not move the sheet. The sheet's drag is the sheet itself.
                 .pointerInput(Unit) {
-                    // Read in the Final pass and never consumed, so the sheet's own drag below sees every event as before
-                    // (a tap detector here consumed the down and stopped the half sheet rising to full: app 48423279527);
-                    // only a touch that starts above the drawn sheet and lifts unconsumed closes it.
+                    // Read in the Final pass and never consumed, so the sheet's own drag sees every event. Where the touch
+                    // came down decides scrim or sheet, for this tap and for the drag below: Compose gives the drag's start
+                    // where touch slop was crossed, not the down (DragGestureDetector.kt:549 to :565 in Compose 1.12.2), so a
+                    // drag up from just below the sheet's edge was read as on the scrim (the review's S1). A touch that
+                    // comes down above the drawn sheet and lifts unconsumed closes it.
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
-                        if (down.position.y >= currentRestOffsetPx + dragPx) return@awaitEachGesture
+                        val edge = currentRestOffsetPx + dragPx
+                        touch.downOnScrim = down.position.y < edge
+                        val log = state.readout.sheetTouchLog
+                        log?.let { it.value = "down=${down.position.x.toInt()},${down.position.y.toInt()}:edge=${edge.toInt()}:onScrim=${touch.downOnScrim}" }
+                        if (!touch.downOnScrim) return@awaitEachGesture
                         val up = waitForUpOrCancellation(pass = PointerEventPass.Final)
+                        log?.let { it.value += if (up != null) ":up=closed" else ":up=consumed-or-out" }
                         if (up != null) state.sheet.dismiss()
                     }
                 }
@@ -132,8 +141,8 @@ internal fun BoxScope.FrameSheetView(
                     var lastMove = TimeSource.Monotonic.markNow()
                     var dragStart = TimeSource.Monotonic.markNow()
                     detectVerticalDragGestures(
-                        onDragStart = { at ->
-                            onScrim = at.y < currentRestOffsetPx + dragPx
+                        onDragStart = {
+                            onScrim = touch.downOnScrim
                             tracker.resetTracking()
                             dragStart = TimeSource.Monotonic.markNow()
                             lastMove = dragStart
@@ -214,4 +223,9 @@ internal fun BoxScope.FrameSheetView(
             }
         }
     }
+}
+
+/** Where the sheet host's current touch came down (the review's S1). */
+private class SheetTouch {
+    var downOnScrim = false
 }

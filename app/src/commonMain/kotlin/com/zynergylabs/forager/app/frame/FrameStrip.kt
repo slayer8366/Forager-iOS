@@ -56,7 +56,7 @@ internal fun BoxScope.FrameStrip(
     onBounds: (Rect) -> Unit,
 ) {
     val shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
-    SideEffect { state.readout.stripShade = "chrome" }
+    SideEffect { if (state.readout.probing) state.readout.stripShade = "chrome" }
     Box(
         Modifier
             .align(Alignment.TopCenter)
@@ -129,7 +129,7 @@ internal fun BoxScope.FrameCornerStrip(
     val density = LocalDensity.current
     val (fullNeed, coordinatesOnly) = rememberCornerStripNeed(state, colors, slots.quickSettingsSections.isNotEmpty())
     val widthPx = cornerStripWidthPx(fullNeed, coordinatesOnly, roomPx, lColumnPx, gapPx)
-    SideEffect { state.readout.stripShade = "pill" }
+    SideEffect { if (state.readout.probing) state.readout.stripShade = "pill" }
     Box(
         Modifier
             .align(Alignment.TopEnd)

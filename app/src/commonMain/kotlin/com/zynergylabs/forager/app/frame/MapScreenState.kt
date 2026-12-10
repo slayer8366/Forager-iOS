@@ -125,4 +125,8 @@ internal class FrameLayoutReadout {
     var messageDismissTaps by mutableStateOf(0)
     /** The readout line's measures, in pt, for the UI tests to apply Android's fit rule to (`StripReadoutLine`). */
     var stripFit = ""
+    /** True only under the UI tests' probe: the readings above that cost work are made only then (the review's S4). */
+    var probing = false
+    /** The sheet host's last touch, scrim or sheet and how it ended (the review's S2); only while probing. */
+    var sheetTouchLog: androidx.compose.runtime.MutableState<String>? = null
 }

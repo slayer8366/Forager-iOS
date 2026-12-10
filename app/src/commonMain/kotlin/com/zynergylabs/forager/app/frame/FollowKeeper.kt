@@ -4,9 +4,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** How many recentres one fix (or one Locate) may issue to a camera that keeps resting off the dot. */
 const val FOLLOW_RECENTRE_ATTEMPTS = 2
+
+/** The longest a settle waits for the camera to be still (a detached map, the app in the background, never is). */
+const val FOLLOW_STILL_WAIT_MILLIS = 3_000L
 
 /** How far off the dot, in pt, a resting camera may be and still count as on it. */
 const val FOLLOW_ON_DOT_TOLERANCE_PT = 2f
@@ -60,7 +64,8 @@ class FollowKeeper {
                     // The map cancelled it; checked again below. A cancellation of the caller itself goes on.
                     currentCoroutineContext().ensureActive()
                 }
-                camera.awaitStill()
+                // Bounded (the review's S3): a map that never comes to rest must not hold the settle, or its lock.
+                withTimeoutOrNull(FOLLOW_STILL_WAIT_MILLIS) { camera.awaitStill() }
             }
         } finally {
             busy.unlock()
@@ -70,9 +75,9 @@ class FollowKeeper {
 }
 
 /**
- * The follow's wiring, one place for both rules, fed every change of the camera's motion in order: a gesture ends follow
- * (MapLibre's TRACKING dismissal on Android) before the rest that follows it is handled; every rest is settled; a new fix
- * or Locate is [follow].
+ * The follow's wiring. Two paths, so neither waits on the other (the review's S3): [onGesture] is fed every change of "the
+ * camera moves by a gesture" and ends follow at once, as MapLibre's TRACKING dismissal does on Android, even while a settle is
+ * suspended; [onCameraStill] settles each rest. A settle checks follow before every recentre, so a pan during one stops it.
  */
 class FollowWiring(
     private val following: () -> Boolean,
@@ -80,9 +85,18 @@ class FollowWiring(
     private val camera: FollowCamera,
     private val keeper: FollowKeeper = FollowKeeper(),
 ) {
+    fun onGesture(movingByGesture: Boolean) {
+        if (movingByGesture && following()) setFollowing(false)
+    }
+
+    suspend fun onCameraStill() {
+        keeper.settle(following, camera)
+    }
+
+    /** Both, in order: the tests' single feed. */
     suspend fun onCameraMove(moving: Boolean, byGesture: Boolean) {
-        if (moving && byGesture && following()) setFollowing(false)
-        if (!moving) keeper.settle(following, camera)
+        onGesture(moving && byGesture)
+        if (!moving) onCameraStill()
     }
 
     /** A new fix while following, or Locate: the bound starts again and the camera is brought to the dot. */

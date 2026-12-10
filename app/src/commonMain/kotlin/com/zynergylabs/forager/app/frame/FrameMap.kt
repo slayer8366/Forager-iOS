@@ -94,10 +94,16 @@ internal fun FrameCameraEffects(state: MapScreenState, mapState: MapState, platf
     // motion in order, so a gesture's follow-off is handled before its rest (FollowWiring).
     val camera = remember(mapState, state) { MapFollowCamera(mapState, state) }
     val wiring = remember(camera) { FollowWiring({ state.isFollowing }, { state.isFollowing = it }, camera) }
+    // Two collectors (the review's S3): a gesture ends follow at once, even while a settle below is suspended.
     LaunchedEffect(wiring) {
-        snapshotFlow { mapState.isCameraMoving to (mapState.isCameraMoving && mapState.cameraMoveReason == CameraMoveReason.Gesture) }
+        snapshotFlow { mapState.isCameraMoving && mapState.cameraMoveReason == CameraMoveReason.Gesture }
             .distinctUntilChanged()
-            .collect { (moving, byGesture) -> wiring.onCameraMove(moving, byGesture) }
+            .collect { wiring.onGesture(it) }
+    }
+    LaunchedEffect(wiring) {
+        snapshotFlow { mapState.isCameraMoving }
+            .distinctUntilChanged()
+            .collect { moving -> if (!moving) wiring.onCameraStill() }
     }
     val fix = state.position.value
     LaunchedEffect(fix?.fix?.lat, fix?.fix?.lng, state.isFollowing) {

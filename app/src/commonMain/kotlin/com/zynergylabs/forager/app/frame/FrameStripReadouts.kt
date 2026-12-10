@@ -158,7 +158,7 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
             add(coordinatesWindowPx to coordinatesPx)
         }
         val squeeze = squeezeStripWindows(available, windows.map { it.first }, windows.map { it.second }, dotPx, gapPx, minGapPx)
-        state.readout.stripFit = "available=${available / density.density}:coordinates=${coordinatesPx / density.density}" +
+        if (state.readout.probing) state.readout.stripFit = "available=${available / density.density}:coordinates=${coordinatesPx / density.density}" +
             ":heading=${headingPx / density.density}:altitude=${altitudePx / density.density}:label=${labelPx / density.density}" +
             ":separator=${(dotPx + 2 * minGapPx) / density.density}"
         val gap = with(density) { squeeze.gapPx.toDp() }
