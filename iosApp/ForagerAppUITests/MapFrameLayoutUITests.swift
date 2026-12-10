@@ -53,14 +53,27 @@ final class MapFrameLayoutUITests: XCTestCase {
         keepScreenshot("frame-portrait-light")
     }
 
+    /// Landscape (RECORD -362, -363): the rail in place of the tab bar, every control inside the safe area in both rotations.
     func testEveryElementIsInsideTheSafeAreaInLandscape() {
         let app = launchFrame()
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(waitUntil(10) { safeArea(app).left > 0 || safeArea(app).right > 0 },
-                      "landscape: the probe reports no side inset")
-        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        assertChromeInsideSafeArea(app, "landscape")
-        keepScreenshot("frame-landscape-light")
+        for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight] {
+            let name = orientation == .landscapeLeft ? "landscape left" : "landscape right"
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(waitUntil(10) { safeArea(app).left > 0 || safeArea(app).right > 0 }, "\(name): the probe reports no side inset")
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            let safe = safeRect(app)
+            XCTAssertFalse(element(app, "frame.tabbar").exists, "\(name): a tab bar in landscape")
+            for id in ["frame.strip", "frame.strip.content", "frame.cluster", "frame.cluster.fullscreen", "frame.cluster.north",
+                       "frame.cluster.locate", "frame.rail.content", "frame.tab.maps", "frame.tab.journal", "frame.tab.tools"] {
+                let e = element(app, id)
+                XCTAssertTrue(e.waitForExistence(timeout: 10), "\(name): no \(id)")
+                assertInside(e.frame, safe, "\(name): \(id)")
+            }
+            let f = element(app, "frame.cluster.minimise").frame
+            assertInside(CGRect(x: f.midX - 10, y: f.minY, width: 20, height: f.height), safe, "\(name): the handle's own 20 pt box")
+            XCTAssertLessThanOrEqual(element(app, "frame.cluster").frame.maxX, element(app, "frame.rail").frame.minX + 0.5, "\(name): the L reaches under the rail")
+            keepScreenshot(orientation == .landscapeLeft ? "frame-landscape-light" : "frame-landscape-right-light")
+        }
     }
 
     func testTabsSwitchAtEveryPointOfEachTab() {
@@ -70,14 +83,14 @@ final class MapFrameLayoutUITests: XCTestCase {
         let maps = element(app, "frame.tab.maps").frame
         for p in samplePoints(journal, window: app.windows.firstMatch.frame) {
             tap(app, at: p)
-            XCTAssertTrue(element(app, "frame.page.journal").waitForExistence(timeout: 5), "Journal not shown after a touch at \(p)")
+            XCTAssertTrue(element(app, "frame.page.journal").waitForExistence(timeout: 5), "Journal not shown after a touch at \(p) (probe: \(probe(app)))")
             XCTAssertFalse(element(app, "frame.cluster").exists, "the map's cluster still shown on Journal")
             tap(app, at: CGPoint(x: maps.midX, y: maps.midY))
             XCTAssertTrue(element(app, "frame.cluster").waitForExistence(timeout: 5))
         }
         for p in samplePoints(tools, window: app.windows.firstMatch.frame) {
             tap(app, at: p)
-            XCTAssertTrue(element(app, "frame.page.tools").waitForExistence(timeout: 5), "Tools not shown after a touch at \(p)")
+            XCTAssertTrue(element(app, "frame.page.tools").waitForExistence(timeout: 5), "Tools not shown after a touch at \(p) (probe: \(probe(app)))")
             XCTAssertFalse(element(app, "frame.strip").exists, "the map's strip still shown on Tools")
             tap(app, at: CGPoint(x: maps.midX, y: maps.midY))
             XCTAssertTrue(element(app, "frame.strip").waitForExistence(timeout: 5))
@@ -128,7 +141,12 @@ final class MapFrameLayoutUITests: XCTestCase {
         XCTAssertTrue(bar.exists, "a message posted until dismissed went by itself")
         keepScreenshot("frame-message-light")
         tapCentre(app, "frame.message.dismiss")
-        XCTAssertTrue(waitUntil(5) { !element(app, "frame.message").exists }, "Dismiss did not dismiss")
+        // Runs 48192803485 and 48227368824 found the bar's element still there 5 s after a tap on the ✕'s centre. On a miss
+        // the probe says which: dismissTaps 0 (the touch never reached the handler), or 1 with message=none (the queue
+        // emptied; the accessibility tree kept the bar), or 1 with the message still current (dismiss did not end it).
+        let gone = waitUntil(5) { !element(app, "frame.message").exists }
+        if !gone { keepScreenshot("frame-message-dismiss-missed-light") }
+        XCTAssertTrue(gone, "Dismiss did not dismiss (probe: \(probe(app)))")
     }
 
     func testAShortMessageGoesByItself() {
@@ -216,5 +234,13 @@ final class MapFrameLayoutUITests: XCTestCase {
         tapCentre(app, "frame.cluster.minimise")
         XCTAssertTrue(element(app, "frame.cluster.restore").waitForExistence(timeout: 5))
         keepScreenshot("frame-minimised-dark")
+        // Landscape in dark (the rail, the corner strip, the L restored).
+        tapCentre(app, "frame.cluster.restore")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(waitUntil(10) { safeArea(app).left > 0 || safeArea(app).right > 0 }, "not in landscape")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        XCTAssertTrue(element(app, "frame.rail").waitForExistence(timeout: 5), "no rail in landscape")
+        keepScreenshot("frame-landscape-dark")
+        XCUIDevice.shared.orientation = .portrait
     }
 }
