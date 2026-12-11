@@ -3,17 +3,21 @@ package com.zynergylabs.forager.app.frame
 
 /**
  * The text of the UIKit touch watcher (option A, docs/audits/2026-12-11-lost-tap-ios.md): the last [keep] touches, each as
- * "x,y/active|inactive/inset|safe:phase@ms[recognisers]", the phase `ended`, `cancelled` or `open`, the time from its down,
+ * "#n x,y/active|inactive/inset|safe:phase@ms[recognisers]" (n counts every touch of the run), the phase `ended`, `cancelled` or `open`, the time from its down,
  * and the recognisers attached to the touch as UIKit reported them where it ended (class and state). No `;` (the probe's
  * separator).
  */
-class UiKitTouchLog(private val keep: Int = 3) {
+class UiKitTouchLog(private val keep: Int = 12) {
     private class Touch(val id: Long, val head: String, val downAt: Long, var tail: String = "open")
+
+    /** Every touch's number in the run, kept or not, so a reader can tell which tap is which. */
+    private var seq = 0
 
     private val touches = ArrayDeque<Touch>()
 
     fun began(id: Long, x: Double, y: Double, atMillis: Long, active: Boolean, inInset: Boolean) {
-        val head = "${x.toInt()},${y.toInt()}/${if (active) "active" else "inactive"}/${if (inInset) "inset" else "safe"}"
+        seq++
+        val head = "#$seq ${x.toInt()},${y.toInt()}/${if (active) "active" else "inactive"}/${if (inInset) "inset" else "safe"}"
         touches.addLast(Touch(id, head, atMillis))
         while (touches.size > keep) touches.removeFirst()
     }

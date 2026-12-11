@@ -11,7 +11,7 @@ enum Step2Launch {
     static let backByTap = "step2-test-backby-tap"
 }
 
-final class Step2ScreenUITests: XCTestCase {
+final class Step2ScreenUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait

@@ -3,7 +3,7 @@
 // in test mode only (launch argument frame-test-slots). Every touch at screen coordinates. Simulator-checked only.
 import XCTest
 
-final class MapFrameSeamsUITests: XCTestCase {
+final class MapFrameSeamsUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait

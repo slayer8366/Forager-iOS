@@ -4,7 +4,7 @@
 // Simulator-checked only.
 import XCTest
 
-final class MapFrameLandscapeUITests: XCTestCase {
+final class MapFrameLandscapeUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait

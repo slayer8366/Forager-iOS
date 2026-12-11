@@ -162,3 +162,29 @@ extension XCTestCase {
         return count
     }
 }
+
+/// The UI tests' base class (the review, 2026-12-11): every failure carries the frame's probe as it stood when the failure
+/// was recorded (its Compose touch line and the UIKit watcher's `:uikit=` entries), without each assertion asking for it.
+/// Reading the probe never fails inside the failure path: an app not running or a probe not there reads "probe: unavailable".
+class FrameUITestCase: XCTestCase {
+    private var recording = false
+
+    override func record(_ issue: XCTIssue) {
+        guard !recording else { return super.record(issue) }
+        recording = true
+        defer { recording = false }
+        var withProbe = issue
+        withProbe.compactDescription += " [probe at failure: \(probeAtFailure())]"
+        super.record(withProbe)
+    }
+
+    private func probeAtFailure() -> String {
+        let app = XCUIApplication()
+        guard app.state == .runningForeground || app.state == .runningBackground else {
+            return "probe: unavailable (app state \(app.state.rawValue))"
+        }
+        let probe = app.descendants(matching: .any).matching(identifier: "frame.probe").firstMatch
+        guard probe.exists else { return "probe: unavailable" }
+        return probe.label
+    }
+}

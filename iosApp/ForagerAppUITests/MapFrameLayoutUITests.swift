@@ -2,7 +2,7 @@
 // 2026-12-05-map-frame-ios; pre-build section 6, tests 1 to 3, 6, 8 and 9). Simulator-checked only.
 import XCTest
 
-final class MapFrameLayoutUITests: XCTestCase {
+final class MapFrameLayoutUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait

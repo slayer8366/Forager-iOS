@@ -4,7 +4,7 @@
 // scrim and across the sheet's top edge, in portrait and in landscape; every touch at screen coordinates. Simulator-checked.
 import XCTest
 
-final class MapFrameSheetScrimUITests: XCTestCase {
+final class MapFrameSheetScrimUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait

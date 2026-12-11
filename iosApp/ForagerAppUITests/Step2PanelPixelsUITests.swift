@@ -66,7 +66,7 @@ struct ShotPixels {
     }
 }
 
-final class Step2PanelPixelsUITests: XCTestCase {
+final class Step2PanelPixelsUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = true
         XCUIDevice.shared.orientation = .portrait

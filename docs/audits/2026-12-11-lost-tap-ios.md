@@ -56,10 +56,13 @@ to `:52`), and the landscape need measuring the altitude as drawn (`CompassStrip
   probe already asserts). Swift, because Kotlin/Native does not expose UIKit's recogniser-subclass methods (the first build
   in Kotlin did not compile: `touchesBegan` "overrides nothing").
 - **It logs** each touch's down (point, the app's active state, whether the point lies in a safe-area inset), and where it
-  ends or is cancelled, the time from its down and the recognisers attached to the touch (class and state); the last three
-  touches join the probe's touch line as `:uikit=…`, so every failure message that prints `touches` carries it.
-- **It cannot change delivery:** `cancelsTouchesInView`, `delaysTouchesBegan`, `delaysTouchesEnded` are false; it never sets
-  a state, so it stays `.possible`: it never begins or recognises; `canPrevent` and `canBePrevented` are false. Compose's
+  ends or is cancelled, the time from its down and the recognisers attached to the touch (class and state); the last twelve
+  touches, each numbered in the run (`#n`), join the probe's touch line as `:uikit=…`; since `app-probe-on-failure` every UI
+  test failure carries the probe (`FrameUITestCase.record`). The probe's copy lags UIKit by one main-queue turn (S3: the
+  watcher publishes on the next turn), so a probe read in the same turn as a touch's end may not show that end yet (review F1).
+- **It cannot change delivery:** `cancelsTouchesInView`, `delaysTouchesBegan`, `delaysTouchesEnded` are false; it goes from
+  `.possible` to `.failed` when a sequence's last touch is gone (section 6, S1), so it never begins or recognises;
+  `canPrevent` and `canBePrevented` are false (review F5: this line said it never sets a state). Compose's
   recogniser cancels its touches for another recogniser only when that one is ongoing, began or changed
   (`InputViews.ios.kt:294` to `:298`); this one never is, so it cannot itself become cancel path (d).
 - **Reading the next loss (inference about UIKit, not documented behaviour):** Compose's root saw a consumed lift (`consumedUps`) and UIKit's line says `ended` with a
@@ -99,3 +102,29 @@ So the inset is not the common factor; (d) or (e) remain, and the watcher is to 
   yes, the row can ask for more than the strip was sized for; then the squeeze tightens the dots' gaps from 8 to 4 and, past
   that, shrinks each window to what it shows (`squeezeStripWindows`), which by construction fits what the strip was sized
   for. Android's line does the same (its H7 squeeze, `CompassStripWindows.kt`, `squeezeStripWindows`).
+
+## 7. The third lost tap, read through the watcher (app 48865739780, attempt 2, job 150295335154)
+
+`RecordScreenUITests.testTheWayBackLineAndTheDistanceAreDrawn`, line 299: after `tapCentre(app, "record.return")`, no
+`record.nav.card` in 5 s; the assertion has no message, so the failure carried no probe.
+- **Observed:** the log shows the tap synthesised at (370, 547) at t 79.85 s, the app idle at 80.38 s, the card absent at every
+  check to 85.49 s. The failure's own "App UI hierarchy" attachment (taken at the failure) holds the probe element's label,
+  so the watcher's line survived there: `touches=downs=2:ups=1:consumedUps=1:lastPressMs=66:lastDown=370,547:uikit=
+  370,495/active/safe:ended@66ms[…,ForagerApp_kobjc12=ended,…,_UISystemGestureGateGestureRecognizer=possible]|
+  370,547/active/safe:cancelled@186ms[UIScrollViewPanGestureRecognizer=possible,ForagerApp_kobjc12=failed,
+  _UIDragLiftGestureRecognizer=failed,_UIRelationshipGestureRecognizer=possible,_UIRelationshipGestureRecognizer=possible]`.
+  SpringBoard's hierarchy at the failure shows no alert.
+- **Read:** the watcher's `touchesCancelled` is UIKit's own cancel of the touch, delivered to every recogniser on it.
+- **Inferred:** the Return tap was cancelled by UIKit itself (path (e)), 186 ms after its down, although the synthesised tap
+  lifts after about 50 ms: no lift was delivered; a cancel came instead, with the app active and the point inside the safe
+  area. The system edge gate was no longer attached to the touch then. What made UIKit cancel it (a view leaving the window, a
+  scene change, a system gesture) is not in this evidence; the next step is to log, at a cancel, the app's state again and
+  whether the touch's view is still in a window.
+
+## 8. Review F2: the probe gate on FrameProcess's real path
+
+Not tested through `FrameProcess` itself: constructing one makes the process-wide platform (a `CLLocationManager`) and installs
+step 2's screen on the process's slots, which is what app 48784050861's record-screen test timed out after. The gate is the
+one function `FrameProcess` calls (`frameProbeRequested`, `MapFrameLaunch.kt`), tested both ways, and `frameTestMode` is tested
+to ask for the watcher. Holding the real path would need `FrameProcess` to take its platform and its screen installers as
+parameters (a seam), a product change I did not make here.

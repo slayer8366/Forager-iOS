@@ -4,7 +4,7 @@
 // one, the dark pass runs the dark one alone. Simulator-checked only.
 import XCTest
 
-final class NightModeUITests: XCTestCase {
+final class NightModeUITests: FrameUITestCase {
     static let reset = "night-mode-reset"
 
     /// Android's page colours (FrameTheme.kt's `page`): light FAF8F3, dark 1B1B1B.
