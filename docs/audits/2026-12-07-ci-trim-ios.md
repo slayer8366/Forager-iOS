@@ -840,8 +840,8 @@ counted per run attempt) it fails: "… not yet completed after 20 minutes of re
 reruns) and the API retries are as in part 8.
 
 Test first: the two new cases were run against `ad94b90`'s verdict and were red for the live reason:
-"FAIL: shared run 1 concluded failure", no rerun, in both. After the change, all 32 cases as predicted (29 from part 8, 3
-new):
+"FAIL: shared run 1 concluded failure", no rerun, in both. After the change, all 32 cases as predicted (29 from part 8, and 3
+new: two in the rerun table `cases8`, one in a block of its own, the grace case; the wording corrected after the review):
 
 | Case | Predicted | Seen |
 |---|---|---|
@@ -850,3 +850,21 @@ new):
 | the lag never settles (grace 0) | red, naming the job, no rerun | exit 1, 0, "shared run 1 reads completed failure, but job(s) shared-ios not yet completed after 0 minutes of reads" |
 
 Pushed once; no full check dispatched (the Macs are taken one piece at a time). 9.3 is a proposal only.
+
+### 9.5 The review of `ci-trim-4`: L1 to L3 (predictions written before the runs)
+
+The independent review of `dfc880a`: "merge", low-severity items only. `origin/app` (`a3db60ee`, the record screen) merged in
+first (`0d6fb21`).
+- **L1, the grace's edge.** A new case with a nonzero grace (300 s) and an injected clock (`sleep()` advances it by the poll,
+  1 s; no real sleeping): the run reads `completed failure` with shared-ios `queued` on every read. Predicted: at t = 299 s
+  the run is still "going" ("… not yet completed; waiting for them to settle"), at t = 300 s it is a FAIL ("… not yet
+  completed after 5 minutes of reads"), exit 1, no rerun. Revert check: with the comparison made strict (`>` for `>=`) the
+  case must go red (still going at 300 s); with the lag handling of `16acc30` removed it must go red ("concluded failure"
+  at t = 0).
+- **L2.** `LAG_SINCE` (and `ATTEMPT`) are cleared at the start of each test case, so one case's lag clock cannot carry into
+  the next.
+- **L3, a known gap, not built and not observed.** If a job reads `completed` + `cancelled` before its annotation is
+  readable through the check-run annotations API, `unplaced()` returns false and the verdict fails at once on "job …
+  concluded cancelled", with no rerun. That errs red, never green: a person reruns by hand, as before part 8. Not seen in any
+  run so far (in every unplaced job read, the annotation was there when the job read cancelled); a fix would treat a
+  cancelled job with no annotations at all as "not settled" for the same grace, and is left until it is seen.
