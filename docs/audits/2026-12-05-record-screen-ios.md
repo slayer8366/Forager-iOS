@@ -772,3 +772,32 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
     any recording can run.
   - *Fixed:* the screen hears the watch's state and the recording id together (`combine`). A test forces the bad order,
     handing the id to a joined screen only after it has heard the watch (predicted red at 4658449 before the fix; not run).
+
+### 13.13 `app-record-small` at the Macs (b0cb81f): two UI flakes, read, observed, inferred (41238208, 82658af4, local)
+
+- **The grey line at Return counted 0** (app run 48726565840, attempt 1).
+  - *Observed:* "ahead blue 2501 ... at-Return grey 0; layers given atReturn=5;ahead=6". The green runs gave 6 and
+    4 or 6.
+  - *Read:* the line at Return is the route as it was at Return. The line ahead runs from the newest stored point
+    (`RouteHome.kt`, "at the most recent stored point, never projected"). The recording writes every 30 s; the screen
+    reads every 15 s.
+  - *Inferred:* the line at Return was given to its layer (atReturn=5) and drawn, but the line ahead, starting from a
+    stored point at or beyond the walker, still covered all of it. Not a product fault: on Android the passed line is
+    under the line ahead in the same way until a write takes in the walk back. The count was taken at a moment when
+    there was nothing grey to see. The 5 rather than 6 points suggests the first fix at the start was not taken in
+    after Record (the simulator's location had not changed); that is not proven.
+  - *Fixed in the test:* it counts once the probe shows a line ahead shorter than the line at Return, the state the
+    count needs, within one write and one read.
+- **Back by gone from the evening tests** (run 48743786288, `testTheEveningLinesMoveIntoTheCardDuringAReturn`: "no
+  Back by line in the strip" after Exit; `testTheNavigationCardInLandscape`: "no evening lines in the card").
+  - *Observed:* Back by was in the card during the first return. After Exit the strip had no evening line and the
+    hierarchy showed no Back by anywhere. The plant run passed the same steps.
+  - *Read:* the shared Back by watch ends Back by when, during a return, the walker's fix is within 15 m of the start
+    (`BackByWatch.kt:216-219`, `:245-261`; `ARRIVAL_MIN_RADIUS_METERS`), at its 15 s tick. Both tests returned from the
+    start itself.
+  - *Inferred:* the line went whenever a tick fell inside a return. That is Android's rule, not a fault, and not this
+    branch's change (the card's evening lines do not read the strip's rule).
+  - *Fixed in the test:* they walk 50 m out before any Return.
+- **The arrival screenshot cannot show the line once in the morning:** both runs were at about 09:00 to 10:00 UTC, when
+  the sundown line is outside its window, and Back by ends on arrival. So the strip-free check in the way-back test held
+  with no line at all. The rule is held by step 2's model test; on screen it needs an evening run.
