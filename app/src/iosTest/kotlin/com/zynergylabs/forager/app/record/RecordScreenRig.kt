@@ -136,6 +136,8 @@ class RecordScreenRig(private val name: String) {
         arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS,
         /** The recording's id as this screen hears it, when a test orders its arrival (the joined screen's race). */
         recordingIdHeard: StateFlow<String?>? = null,
+        /** The screen's own scope, so a test can close a second screen; the rig's otherwise. */
+        scope: CoroutineScope = screenScope,
     ) = RecordScreenController(
         recording = InjectedFailures(HolderRecordingControl(holder, repositories.tracks, alerts.watches::reportEnded), recordingIdHeard),
         location = location,
@@ -169,7 +171,7 @@ class RecordScreenRig(private val name: String) {
                 repositories.tracks.getById(id)
             }
         },
-        scope = screenScope,
+        scope = scope,
         arrivalHoldMillis = arrivalHoldMillis,
         pollMillis = TEST_POLL_MILLIS,
         tickMillis = TEST_TICK_MILLIS,

@@ -18,3 +18,11 @@ object RecordNavigation {
         mutableShown.value = shown
     }
 }
+
+/**
+ * Reports [controller]'s navigation display for the process ([RecordNavigation]) and hands each value to [onEach] (the
+ * card's slot), in one collector, so the strip and the card follow the same value in the same turn. Returns when cancelled.
+ */
+suspend fun followNavigationDisplay(controller: RecordScreenController, onEach: (Boolean) -> Unit = {}) {
+    controller.navigationShownFlow().collect { onEach(it) }
+}
