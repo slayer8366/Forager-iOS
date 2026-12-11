@@ -960,3 +960,33 @@ logged; not committed, as it needs PyYAML, which the runner's `python3 -I` does 
 - (c) a dispatch on `app` with that push full completed: proceeds and dispatches the three. (In the harness the head is this
   branch's, one docs commit past `app`, so `brouter-ios` read "skip"; on `app` itself the diff is empty and reads "run".)
 Local only: not pushed, no full check dispatched; the `full_run_id`/`run-name` matching stays a proposal.
+
+### 10.2 The review of `ci-trim-5` (at `1b5dda9`): "merge, with one doc fix first"
+
+**What the refusal does not close.** It narrows the race of 9.6; it does not close it.
+- If the push-started `full` is not yet visible to the API when the dispatched one lists `full.yml`'s push runs (GitHub can
+  take seconds to list a run a push has just started), the refusal does not fire, and the two fulls can still cross as on
+  `a3db60ee`: each takes the oldest dispatched run since its start, so both may read the same app run.
+- Dispatch first, push second is not guarded at all: a push-started `full` never takes this step, so it starts beside a
+  dispatched one already running on the same head.
+- What would close it is the matching left as a proposal in 9.6: each dispatched run carries the dispatching `full`'s run ID
+  (a `full_run_id` input in its `run-name`), and each `full` reads only its own.
+- "Nothing is cancelled or dispatched on a refusal" rests on two things only: the step's place in `full.yml` (first after
+  the checkout, before the controls and before the step that cancels and dispatches; a failed step ends the job), and the
+  local, uncommitted harness of 10.1, which ran the steps in order with `gh` stubbed and saw no `gh run cancel` and no
+  `gh workflow run`. No committed test holds the order.
+
+**Two changes, test first.**
+- The listing runs on `app` only. The step's condition becomes `github.event_name == 'workflow_dispatch' && github.ref ==
+  'refs/heads/app'`, so a feature branch's dispatch never calls the API here and a transient API error cannot block it for
+  nothing. On `app` it keeps failing closed: if `gh api` fails, the step fails (bash `-e`) and the dispatch is red, with a
+  comment saying so. A case in `tools/full-plan-test.py` reads `full.yml` as text and requires that condition on that step;
+  predicted red against `1b5dda9` (its condition names only the event).
+- A case pinning the filter beyond the usage error: a live push full listed at *another* commit (a different `head_sha`)
+  must give "proceed" (the commit filter). Then each part of the rule is held by a named case, shown by mutation
+  (predicted: each mutation turns exactly the cases named red):
+  - live statuses only: "app, a push full completed (success)" and "(failure)" (mutation: count completed runs as live);
+  - not this run: "app, only this run listed" (mutation: ignore the own run ID);
+  - the same commit only: the new "app, a live push full at another commit" (mutation: drop the `head_sha` filter);
+  - app only: "a feature branch, a push full in progress listed" (mutation: drop the ref check);
+  - refuse when live: "in progress", "queued", "one finished and one in progress" (mutation: never refuse).
