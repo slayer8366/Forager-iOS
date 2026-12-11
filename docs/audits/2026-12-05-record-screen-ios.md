@@ -705,3 +705,38 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
 - Tests (`RecordEndsReportedTest`, simulator): `anEndStoredLaterTurnsTheOpenJournalsRowToItsFigures` (a real `JournalState`
   following the watches as the app wires it), `aHaltWhoseEndIsNotWrittenIsEndedSilentlyWhenForagerIsActiveAgain`,
   `aHaltedTracksEndIsWrittenOnBecomingActive`; dec3d7c predicted them red.
+
+### 13.11 At the Macs (2026-12-10/11), simulator-checked: full green on df8249e
+
+- **Verdict** (full.yml run 48701893831 on df8249ed, macos-15 runner image macos15 20261207.0585.1): "OK: all 3 runs on
+  df8249ed32e90af4577ecdd337da3dedc321cc0e concluded success, every job success" and "OK:
+  df8249ed32e90af4577ecdd337da3dedc321cc0e contains app's head e83873786c3ae9bd132870e3eb2c999c46d2edbc". Two earlier
+  dispatches failed and each found a fault, fixed before the next:
+  - 47e4f88 (run 48670424193): four new Kotlin tests waited for three points to be written, which happens only at a Stop
+    (the session writes every 20 points or 30 s); and Return's label waited for the next fix when the start became known
+    by the 15 s poll (`whileArrivedIsHeld...` timed out). Fixed in 7d07956. The light UI pass also ran out of its
+    40 minutes with the new tests, and the dark pass then could not launch the app: 60 minutes since 702d4fd.
+  - 702d4fd (run 48685124273): the line at Return counted 0 grey. At Return the line ahead lies over it, and it is drawn
+    at 0.6 opacity. The test now walks back at walking pace, waits for the route to move on, and counts the blended grey
+    (df8249e).
+- **Pixel line** (run 48701921610): "RECORD-SCREEN pixels on macos-15 macos15 20261207.0585.1 (iOS 26.2): ahead blue 5254
+  (before Return 0), at-Return grey 660 (before Return 0); layers given atReturn=6;ahead=6; status after walking back
+  (none)". The plant run on macos15 20261130.0572.1 counted grey 1524.
+- **The plant**, rebuilt on each head:
+  - Kotlin on 702d4fd and df8249e: exactly the two predicted, `stopRaisesTheSheetAndOnlyStopRecordingStops` and
+    `startingEndsWhenTheStartIsWrittenNotAfterTheNotificationPrompt`, 378 tests. On 47e4f88 there were five more, the
+    faults above.
+  - UI on df8249e: exactly the ten predicted.
+  - On 702d4fd one unpredicted red: `Step2ScreenUITests/testTheSwitchesAndTheMarginChange` ("Sundown alerts did not
+    change from 1"). It was green on the main head and in the next plant run; cause not proven (the plant leaves
+    recordings running when its tests cannot stop them).
+- **Seen in the screenshots:**
+  - While "Arrived" is held, the evening line shows twice, in the strip and in the card (`record-arrived-light`). The
+    strip gives it up only during the return itself. This is a fault, not fixed here; step 2's strip and J's card need
+    one rule for the arrival hold.
+  - The arrival ring stands at the start under the dot, as Android draws it; its check is hidden by the dot.
+  - Walking back 50 m at 2.5 m/s, the route was withheld ("Unable to calculate route", the line faded). This is the
+    shared hop rule: beyond 50 m of the newest stored point, which lags up to 30 s plus a 15 s poll. Android has the same
+    rule; on a phone, at walking pace, it may show briefly. For the device list.
+  - The Stop sheet stays up through a rotation, as Android's does.
+  - The largest-text card keeps its parts inside it.
