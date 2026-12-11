@@ -128,3 +128,35 @@ step 2's screen on the process's slots, which is what app 48784050861's record-s
 one function `FrameProcess` calls (`frameProbeRequested`, `MapFrameLaunch.kt`), tested both ways, and `frameTestMode` is tested
 to ask for the watcher. Holding the real path would need `FrameProcess` to take its platform and its screen installers as
 parameters (a seam), a product change I did not make here.
+
+## 9. The watcher's next fields, and what changes under the finger at Return (2026-12-11)
+
+**Built** (test mode only, listening only, as before): at a cancel the touch's entry carries
+`{app=active|inactive|background,view=<class>/inWindow|noWindow|noView,phase=<n>,taps=<n>}`, and the app's
+`willResignActive`/`didBecomeActive` and the scene's `willDeactivate`/`didActivate` are logged after a `~`, timed on the
+touches' clock (`iosApp/ForagerApp/TouchWatch.swift`, `frame/UiKitTouchWatch.kt`).
+
+**What sits at the Return button, and what a press of it changes (read):**
+- Return is a Compose `Box` with `clickable(enabled = returnEnabled)` in J's pill (`record/ui/RecordPill.kt:94` to `:103`),
+  in the cluster's pill slot (`record/ui/RecordFrameSlots.kt:61` to `:70`). `clickable` runs `onClick` on the lift; the down
+  only starts a press interaction (its indication is drawn, no layout). The swap to the X (`RecordPill.kt:102`) and the
+  navigation card (`RecordFrameSlots.kt:71` to `:82`) follow `tapReturn()`, i.e. only after a lift that never came.
+- The touch's UIKit view is not the button: it is Compose's `OverlayInputView`, a `UIScrollView` (Compose 1.12.2
+  `ui/window/InputViews.ios.kt:345`, `:550`); its pan recogniser is the `UIScrollViewPanGestureRecognizer` in both touches'
+  lists in section 7. That view lives as long as the one Compose controller, made once (`iosApp/ForagerApp/ForagerApp.swift:24`
+  to `:34`, `updateUIViewController` empty). A recomposition that replaces Compose nodes under the finger cancels inside
+  Compose; it removes no UIKit view, so it cannot produce UIKit's `touchesCancelled`, which is what the watcher saw.
+- The map's native view (maplibre-compose `map/IosMapView.kt:43` to `:54`) is a non-interactive sibling, not the touch's view;
+  it is added once, when the surface can present frames, and its removal would not take the overlay out of the window.
+- **Inferred:** nothing the press starts removes or re-parents the touch's view. Compose's recogniser reading `failed` at the
+  cancel fits UIKit's cancel reaching it first (`cancelAllTrackedTouches` sets cancelled while still possible,
+  `InputViews.ios.kt:249` to `:256`); it does not show which came first. The one difference from the Record tap before it is
+  that the system gesture gate was no longer on the touch. Not shown by this evidence: an activation change at that moment
+  (the recording turns on background location updates, `location/CoreLocationWrapper.kt:62`); the new fields will show it.
+
+**The other lost taps:** the message X (`frame/FrameMessageBar.kt:101`), the tabs (`frame/FrameTabBar.kt:75`,
+`frame/FrameRail.kt:82`), "+1 h" (`step2/Step2Views.kt:173`) and the scrim (`frame/FrameSheetHostView.kt:126` onwards) all act
+on the lift; their downs change no view (the scrim's down writes the test probe's text only). Step 2's switch differs: its
+touch's view is a native `UISwitch` in a cooperative interop host (`step2/NativeControls.kt:53`, `:110`), so cancel paths (a)
+and (b) apply there and not to the others. So "the control or something above it is replaced while the finger is down" is
+not a common factor by the code; what the cancelled ones share is a cancel from outside Compose's own logic.
