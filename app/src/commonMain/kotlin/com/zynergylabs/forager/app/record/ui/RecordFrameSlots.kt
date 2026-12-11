@@ -125,7 +125,6 @@ fun installRecordScreenSlots(
     // The card follows the display: in `topCard` only while it is up (the planner, after part 2); and the strip's evening
     // lines follow the same value, reported in the same turn (step 2 reads RecordNavigation), as Android's one
     // `isNavigating` (AvailabilityScreen.kt:248).
-    return scope.launch {
-        followNavigationDisplay(controller.filterNotNull().first()) { shown -> syncTopCard(slots, card, shown) }
-    }
+    // PLANTED CONTROL (never merged): the install no longer follows the display (F2's revert check).
+    return scope.launch { controller.filterNotNull().first(); card }
 }

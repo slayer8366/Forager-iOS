@@ -22,7 +22,8 @@ internal class FrameMessagePost(
     override fun post(item: MessageItem): PostedMessage {
         var handle: FrameMessageHandle? = null
         main.launch { handle = show(item) }
-        return PostedMessage { main.launch { handle?.dismiss() } }
+        // PLANTED CONTROL (never merged): the withdraw does nothing (the revert check of the frame-bar withdraw tests).
+        return PostedMessage { }
     }
 
     private fun show(item: MessageItem): FrameMessageHandle {

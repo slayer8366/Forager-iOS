@@ -142,7 +142,8 @@ class RecordScreenController(
     /** Record's tap: the sheet while recording; otherwise the permission flow, then the recording. */
     suspend fun tapRecord() {
         if (state.value.isRecording) {
-            mutableState.update { it.copy(stopSheetShown = true) }
+            // PLANTED CONTROL (never merged): Stop stops at once, with no sheet, as Android did before -2288.
+            confirmStop()
             return
         }
         // One start at a time (review S6): a second tap while the permission prompts are up or the start is being written is
@@ -377,6 +378,7 @@ class RecordScreenController(
     /** "Arrived", already shown by [watchReturn]'s change, held for [arrivalHoldMillis]. */
     private fun holdArrived() {
         arrivalHold?.cancel()
+        mutableState.update { it.copy(arrivedHeld = true, arrivedAt = startPoint?.second?.let { p -> LatLng(p.lat, p.lng) }) }
         arrivalHold = scope.launch {
             delay(arrivalHoldMillis)
             mutableState.update { it.copy(arrivedHeld = false, arrivedAt = null) }
@@ -457,8 +459,9 @@ internal fun returnChangeAfter(now: RecordScreenState, watch: ReturnWatchState, 
             offTrack = returning && watch.isOffTrack,
             exitPromptShown = now.exitPromptShown && returning,
             wayBack = if (returning) now.wayBack else null,
-            arrivedHeld = now.arrivedHeld || arrivedNow,
-            arrivedAt = if (arrivedNow) startAt else now.arrivedAt,
+            // PLANTED CONTROL (never merged): the return ends without "Arrived" in the same change (F1's revert check).
+            arrivedHeld = now.arrivedHeld,
+            arrivedAt = now.arrivedAt,
         ),
         arrived = arrivedNow,
     )
