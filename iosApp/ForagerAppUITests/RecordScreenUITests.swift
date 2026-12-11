@@ -152,6 +152,11 @@ final class RecordScreenUITests: XCTestCase {
         let app = launchFrame()
         XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
         startRecording(app)
+        // Away from the start before any Return: a Return within 15 m of the start ends Back by at the watch's next 15 s
+        // tick (the shared rule, BackByWatch.kt:216-219, 245-261, as Android's), which took the Back by line away in app
+        // run 48743786288 whenever a tick fell inside a return.
+        inject(place(2))
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
 
         func setBackBy(_ tag: String) {
             tapCentre(app, "frame.strip.quickSettings")
@@ -224,6 +229,11 @@ final class RecordScreenUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
         startRecording(app)
+        // Away from the start before any Return: a Return within 15 m of the start ends Back by at the watch's next 15 s
+        // tick (the shared rule, BackByWatch.kt:216-219, 245-261, as Android's), which took the Back by line away in app
+        // run 48743786288 whenever a tick fell inside a return.
+        inject(place(2))
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
         func turn(_ o: UIDeviceOrientation) {
             XCUIDevice.shared.orientation = o
             XCTAssertTrue(waitUntil(10) {
