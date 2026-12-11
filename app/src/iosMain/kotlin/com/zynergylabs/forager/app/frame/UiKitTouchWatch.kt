@@ -22,12 +22,28 @@ class UiKitTouchLog(private val keep: Int = 12) {
         while (touches.size > keep) touches.removeFirst()
     }
 
-    fun ended(id: Long, cancelled: Boolean, atMillis: Long, recognizers: List<String>) {
+    private val events = ArrayDeque<String>()
+
+    /**
+     * A touch ended or was cancelled. [detail], when given (at a cancel): the app's state, the touch's view (class, and whether
+     * it is still in a window), the touch's phase and tap count, written between braces.
+     */
+    fun ended(id: Long, cancelled: Boolean, atMillis: Long, recognizers: List<String>, detail: String = "") {
         val t = touches.lastOrNull { it.id == id } ?: return
-        t.tail = "${if (cancelled) "cancelled" else "ended"}@${atMillis - t.downAt}ms[${recognizers.joinToString(",")}]"
+        val braces = if (detail.isEmpty()) "" else "{$detail}"
+        t.tail = "${if (cancelled) "cancelled" else "ended"}@${atMillis - t.downAt}ms$braces[${recognizers.joinToString(",")}]"
     }
 
-    fun text(): String = touches.joinToString("|") { "${it.head}:${it.tail}" }
+    /** An activation change (the app's or the scene's), on the touches' clock (milliseconds of system uptime). */
+    fun event(name: String, atMillis: Long) {
+        events.addLast("$name@$atMillis")
+        while (events.size > keep) events.removeFirst()
+    }
+
+    fun text(): String {
+        val t = touches.joinToString("|") { "${it.head}:${it.tail}" }
+        return if (events.isEmpty()) t else "$t~${events.joinToString(",")}"
+    }
 }
 
 /**
@@ -60,9 +76,15 @@ object UiKitTouchWatch {
         publishLater()
     }
 
-    /** From the Swift recogniser: a touch ended or was cancelled; [recognizers] as "Class=state". */
-    fun ended(id: Long, cancelled: Boolean, atMillis: Long, recognizers: List<String>) {
-        log.ended(id, cancelled, atMillis, recognizers)
+    /** From the Swift recogniser: a touch ended or was cancelled; [recognizers] as "Class=state"; [detail] at a cancel. */
+    fun ended(id: Long, cancelled: Boolean, atMillis: Long, recognizers: List<String>, detail: String) {
+        log.ended(id, cancelled, atMillis, recognizers, detail)
+        publishLater()
+    }
+
+    /** From the Swift side: an activation change of the app or the scene, on the touches' clock. */
+    fun event(name: String, atMillis: Long) {
+        log.event(name, atMillis)
         publishLater()
     }
 

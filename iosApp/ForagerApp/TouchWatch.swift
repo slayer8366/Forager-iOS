@@ -52,7 +52,22 @@ final class PassiveTouchWatch: UIGestureRecognizer {
     private func end(_ touches: Set<UITouch>, cancelled: Bool) {
         for touch in touches {
             let names = (touch.gestureRecognizers ?? []).filter { $0 !== self }.map { "\(type(of: $0))=\(Self.name($0.state))" }
-            UiKitTouchWatch.shared.ended(id: Int64(touch.hash), cancelled: cancelled, atMillis: millis(touch), recognizers: names)
+            // At a cancel (the next step from the third lost tap): the app's state, the touch's view and whether it is still
+            // in a window, the touch's phase and tap count.
+            var detail = ""
+            if cancelled {
+                let app: String
+                switch UIApplication.shared.applicationState {
+                case .active: app = "active"
+                case .inactive: app = "inactive"
+                case .background: app = "background"
+                @unknown default: app = "state\(UIApplication.shared.applicationState.rawValue)"
+                }
+                let view = touch.view.map { "\(type(of: $0))/\($0.window == nil ? "noWindow" : "inWindow")" } ?? "noView"
+                detail = "app=\(app),view=\(view),phase=\(touch.phase.rawValue),taps=\(touch.tapCount)"
+            }
+            UiKitTouchWatch.shared.ended(id: Int64(touch.hash), cancelled: cancelled, atMillis: millis(touch), recognizers: names,
+                                         detail: detail)
             held.remove(touch.hash)
         }
         // After logging: fail once the sequence's last touch is gone, a terminal state, so UIKit calls reset() and the next
@@ -82,6 +97,25 @@ final class PassiveTouchWatch: UIGestureRecognizer {
         }
     }
 
+    /// The app's and the scene's activation changes, timed on the touches' clock (system uptime), into the same log.
+    private static var observing = false
+    private static func observeActivation() {
+        guard !observing else { return }
+        observing = true
+        let centre = NotificationCenter.default
+        let names: [(Notification.Name, String)] = [
+            (UIApplication.willResignActiveNotification, "app.willResignActive"),
+            (UIApplication.didBecomeActiveNotification, "app.didBecomeActive"),
+            (UIScene.willDeactivateNotification, "scene.willDeactivate"),
+            (UIScene.didActivateNotification, "scene.didActivate"),
+        ]
+        for (name, label) in names {
+            centre.addObserver(forName: name, object: nil, queue: .main) { _ in
+                UiKitTouchWatch.shared.event(name: label, atMillis: Int64(ProcessInfo.processInfo.systemUptime * 1000))
+            }
+        }
+    }
+
     /// Installs the watcher on [view]'s window once it has one, if the Kotlin side asked for it; tries for up to 10 s.
     static func installWhenAsked(from view: UIView, tries: Int = 40) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
@@ -95,6 +129,7 @@ final class PassiveTouchWatch: UIGestureRecognizer {
             }
             if !(window.gestureRecognizers ?? []).contains(where: { $0 is PassiveTouchWatch }) {
                 window.addGestureRecognizer(PassiveTouchWatch(window: window))
+                observeActivation()
             }
         }
     }
