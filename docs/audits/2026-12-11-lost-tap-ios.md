@@ -65,3 +65,13 @@ to `:52`), and the landscape need measuring the altitude as drawn (`CompassStrip
   UIKit cancelled the touch itself. `inactive` at the down: the app was not in front.
 - **Tests:** `UiKitTouchWatchTest`: the log's text, the last touches kept, an open touch, and that only the probe asks for
   the watcher (a launch without the probe leaves `requested` false).
+
+## 5. A second lost tap (app 48771075973, app-record-small cd4012f5), for the record
+
+`Step2PanelPixelsUITests.testTheStripsTextUnderThePanelIsAsUnderOneLayer`, "no 'Back by …' after +1 h"; probe
+`touches=downs=2:ups=1:consumedUps=1:lastDown=109,158`: the second touch, the +1 h tap in step 2's panel, ended as a cancel,
+the same shape as the first. **Read:** "+1 h" is a Compose `TextButton` (`step2/Step2Views.kt:173`), not one of step 2's
+native controls (those are the switches and the segmented control, `step2/NativeControls.kt:110`, `:135`, `:165`, lower in
+the panel). **Inferred** from the panel's layout in step 2's screenshots: no native control lies at (109, 158), so cancel
+path (a) is not in play there; (109, 158) is inside the portrait safe area (top inset 62, side insets 0), not in an inset.
+So the inset is not the common factor; (d) or (e) remain, and the watcher is to name which.
