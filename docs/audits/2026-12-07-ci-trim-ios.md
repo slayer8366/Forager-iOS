@@ -763,3 +763,119 @@ turned the red green.
 
 `app` has since moved to `65ef2ab` (the height fix); the owner kept the rule "Keep the rule: re-check on the new head". It is
 merged here locally and not pushed: the planner sequences ci-flaky-proven first, which will move `app` again.
+
+## Part 9. A run that finished before its unplaced job read as finished (pre-build)
+
+Branch `ci-trim-4`, from `app` at `ad94b90`. Seen on 2026-12-10: `full` 48599443699 on app-journal-followup `5c1c98e` ended red
+on a run whose only failure was a job GitHub never placed; the coder reran by hand and all three runs went green.
+
+### 9.1 The evidence (read)
+
+The verdict step's lines, verbatim:
+
+    2026-12-10T17:07:39.6189029Z waiting: app run 48599520894: queued, 3 of 6 jobs done
+    2026-12-10T17:18:02.6813815Z waiting: app run 48599520894: queued, 4 of 6 jobs done; not placed on a runner, to be rerun: app-bundle
+    2026-12-10T17:18:02.6814475Z FAIL: shared run 48599526945 concluded failure
+
+The runs' first attempts as the API gives them now (`/runs/<id>/attempts/1/jobs`, and each job's check-run annotations):
+- shared 48599526945, attempt 1 `completed failure`, updated 17:17:47Z: shared-linux `success` (17:10:26Z); shared-ios
+  `cancelled`, completed_at 17:14:04Z, no runner, annotations "The job was not acquired by Runner of type hosted even after
+  multiple attempts" (`failure`) and the capacity `notice`.
+- app 48599520894, attempt 1: app-ui and app-bundle `cancelled`, completed_at 17:14:02Z, no runner, the same annotations;
+  app-release-device ran 17:09–17:37Z; the run finished 17:37:47Z.
+
+Why the verdict said "concluded failure". `check()` (`tools/full-verdict.py`, at `ad94b90`) returns that text only from its
+line `if run["conclusion"] != "success": return "fail", f"… concluded {run['conclusion']}"`, which it reaches only when no
+job in the jobs list is completed and not `success`. With shared-linux `success`, that means shared-ios was *not* listed as
+completed at 17:18:02Z, although the run read `completed failure` (if it had been listed `cancelled` with the annotation the
+verdict would have said "to be rerun: shared-ios"; listed `cancelled` without it, or `failure`, the FAIL would have named
+the job). The same read shows the lag on the app side: app-ui's completed_at is 17:14:02Z, yet at 17:18:02Z the app run
+counted 4 of 6 jobs done (png-region, app-klibs, app-framework, app-bundle) and app-ui was not among the jobs to rerun, so it
+too was not yet listed as completed. So: the run's record finished before its unplaced job's record did (the jobs endpoint
+lagged the run endpoint by minutes for jobs GitHub cancels for want of a runner), and `check()` took the run-level
+conclusion as final. This is read from the log, the code and today's API answers; the lagging job record itself was not
+captured at 17:18:02Z (the API now shows the settled values). Not shared.yml's shape, and the unplaced job's conclusion is
+`cancelled`, not `failure`.
+
+### 9.2 The proposal
+
+In `check()`, a run that reads `completed` while one of its jobs does not yet read `completed` is treated as still going:
+"waiting: … run reads completed but job(s) X not yet; waiting for them to settle". Only when every job reads completed is the
+run-level conclusion used, as today. If the jobs still have not settled after `LAG_GRACE_SECONDS` (20 minutes) of reads, it
+is a FAIL naming them. Unchanged: a job that reads `failure` (or cancelled without the annotation, or skipped and not
+allowed) is a FAIL at once and never rerun; at most two reruns per run; `--once` never reruns.
+
+Test first, in `tools/full-verdict-test.py`, with the shape of 9.1: a shared run that reads `completed failure` with
+shared-linux `success` and shared-ios still `queued`, then shared-ios `cancelled` with the annotation, then green after a
+rerun. Predicted before the change: "FAIL: shared run 1 concluded failure", no rerun (the live failure); after: green, one
+rerun. And: the same lag never settling, with a grace of 0: red, naming shared-ios; a lagging run beside a real failure in
+another job: red at once.
+
+### 9.3 Step 2's dark screenshot after a crashed Night Mode test (a proposal, not built)
+
+App run 48451898081: in the dark pass (app.yml, "The map frame's UI tests, dark"), NightModeUITests'
+`testNightModeInADarkAppearance` taps Light partway (`settings.night.light`), and its `tearDown()` clears the stored choice by
+launching with `night-mode-reset` (`NightModeUITests.swift`, `tearDown`). When the test crashed mid-test that launch did not
+clear it, the stored "LIGHT" (`UserDefaultsAppThemePreferences.KEY`, `forager.theme.mode`) outlived it, and
+`Step2ScreenUITests.testStep2ScreenshotsInDark` (`launchFrame([...])`, no reset) drew light in a dark simulator. Proposal:
+1. Every UI test starts from a known appearance choice, not from the previous test's: `launchFrame` appends
+   `night-mode-reset` by default, as it already appends `FrameLaunch.resetPlacement` (`resetNight: Bool = true`), and the one
+   test that needs a stored choice to survive a relaunch (`testDarkChosenInALightAppearanceIsShownAndKeptAcrossARelaunch`)
+   passes `resetNight: false` for that relaunch only.
+2. app.yml clears the key before each pass as well, so even a test that launches the app another way starts clean:
+   `xcrun simctl spawn "$UDID" defaults delete com.zynergylabs.forager.ios.dev forager.theme.mode || true` before the light
+   pass, the dark pass and the large-text pass.
+3. The Night Mode dark test runs last in the dark pass (its own `-only-testing` call after the screenshot tests), so a crash in
+   it cannot touch the screenshots.
+Control: a planted stored "LIGHT" (`simctl spawn … defaults write … forager.theme.mode LIGHT`) before the dark pass; predicted
+today: Step 2's dark test red ("not dark"); after 1 and 2: green.
+
+### 9.4 What was built, and the controls
+
+`tools/full-verdict.py`, `check()`: after the per-job pass (unchanged: a job reading `failure`, `cancelled` without the
+annotation, or skipped and not allowed, fails at once), if the run reads `completed` but any job does not, the run is
+"going": "<run> reads completed failure, but job(s) X not yet completed; waiting for them to settle". The run's own
+conclusion is used only once every job reads completed. If the jobs have not settled after `LAG_GRACE_SECONDS` (20 minutes,
+counted per run attempt) it fails: "… not yet completed after 20 minutes of reads". Reruns (at most two), `--once` (never
+reruns) and the API retries are as in part 8.
+
+Test first: the two new cases were run against `ad94b90`'s verdict and were red for the live reason:
+"FAIL: shared run 1 concluded failure", no rerun, in both. After the change, all 32 cases as predicted (29 from part 8, and 3
+new: two in the rerun table `cases8`, one in a block of its own, the grace case; the wording corrected after the review):
+
+| Case | Predicted | Seen |
+|---|---|---|
+| the run reads `completed failure` while shared-ios still reads `queued`, then `cancelled` with the annotation (9.1's data) | green, 1 rerun | exit 0, 1 rerun |
+| the same lag beside a real failure (app-framework `failure`) | red at once, no rerun | exit 1, 0, "job app-framework concluded failure" |
+| the lag never settles (grace 0) | red, naming the job, no rerun | exit 1, 0, "shared run 1 reads completed failure, but job(s) shared-ios not yet completed after 0 minutes of reads" |
+
+Pushed once; no full check dispatched (the Macs are taken one piece at a time). 9.3 is a proposal only.
+
+### 9.5 The review of `ci-trim-4`: L1 to L3 (predictions written before the runs)
+
+The independent review of `dfc880a`: "merge", low-severity items only. `origin/app` (`a3db60ee`, the record screen) merged in
+first (`0d6fb21`).
+- **L1, the grace's edge.** A new case with a nonzero grace (300 s) and an injected clock (`sleep()` advances it by the poll,
+  1 s; no real sleeping): the run reads `completed failure` with shared-ios `queued` on every read. Predicted: at t = 299 s
+  the run is still "going" ("… not yet completed; waiting for them to settle"), at t = 300 s it is a FAIL ("… not yet
+  completed after 5 minutes of reads"), exit 1, no rerun. Revert check: with the comparison made strict (`>` for `>=`) the
+  case must go red (still going at 300 s); with the lag handling of `16acc30` removed it must go red ("concluded failure"
+  at t = 0).
+- **L2.** `LAG_SINCE` (and `ATTEMPT`) are cleared at the start of each test case, so one case's lag clock cannot carry into
+  the next.
+- **L3, a known gap, not built and not observed.** If a job reads `completed` + `cancelled` before its annotation is
+  readable through the check-run annotations API, `unplaced()` returns false and the verdict fails at once on "job …
+  concluded cancelled", with no rerun. That errs red, never green: a person reruns by hand, as before part 8. Not seen in any
+  run so far (in every unplaced job read, the annotation was there when the job read cancelled); a fix would treat a
+  cancelled job with no annotations at all as "not settled" for the same grace, and is left until it is seen.
+
+What the runs showed (`tools/full-verdict-test.py`, 33 cases, all as predicted: 32 before, and the L1 case):
+- L1 as predicted: "OK: L1: the grace's edge (300 s, clock injected): t=299 going, t=300 fail, exit 1 (predicted 1), reruns 0
+  (predicted 0): shared run 1 reads completed failure, but job(s) shared-ios not yet completed after 5 minutes of reads".
+- Revert check, the comparison made strict (`>` for `>=`): the L1 case red, "t=299 going, t=300 going" (the grace-0 case
+  stays green, as 0 > 0 is false only at the first read and the next read is later). Restored.
+- Revert check, `tools/full-verdict.py` as at `540b121` (before `16acc30`): the L1 case red, "shared run 1 concluded failure
+  (last read at t=0)", and both part 9 lag cases red with the live message. Restored; all 33 green again.
+- L2: `reset_state()` clears `LAG_SINCE` and `ATTEMPT` at the start of every `run()` and `run8()` case and before the L1
+  case (the fault cases load a fresh copy of the module, so start empty).
+Local only; not pushed, no full check dispatched.
