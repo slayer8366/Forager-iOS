@@ -879,3 +879,23 @@ What the runs showed (`tools/full-verdict-test.py`, 33 cases, all as predicted: 
 - L2: `reset_state()` clears `LAG_SINCE` and `ATTEMPT` at the start of every `run()` and `run8()` case and before the L1
   case (the fault cases load a fresh copy of the module, so start empty).
 Local only; not pushed, no full check dispatched.
+
+### 9.6 Two full checks on one `app` head (a proposal, not built)
+
+What happened on `a3db60ee` (read from `gh run list --commit`): the push to `app` started `full` 48713710451 (push), and the
+planner dispatched `full` 48713719555 on `app` four seconds later. The dispatched one took the branch-dispatch path (its
+event is `workflow_dispatch`, whatever the ref): it cancelled the app push run 48713710549 as "a feature push run of app.yml"
+and dispatched app 48713770369 and brouter 48713773790, reusing shared 48713710495. The push-started one, after its 60 s wait,
+found no live app push run (just cancelled) and no brouter push run, and dispatched app 48713868606 and brouter 48713871813.
+Each then took, for each workflow, the oldest dispatched run on `app` since its own start (`full.yml`, "The dispatched runs,
+each on this commit"), so both took app 48713770369 (red: the Journal's lost tap) and brouter 48713773790; the second pair
+ran unused, and 48713868606 was green on the same head. The review of `ci-trim` named this pairing as N1; the concurrency
+group of RECORD -358 does not cover it, because a push to `app` has a group of its own.
+
+Proposal: a `workflow_dispatch` of `full.yml` on a head that already has a `full` run started by a push, queued or in
+progress, refuses at once, before it cancels or dispatches anything: "refused: full <id> (push) is already checking <sha>;
+follow it" (red, so it is seen). A dispatch on a feature branch is unaffected (pushes to a feature branch do not start
+`full.yml`). And, separately, each `full` should find the runs it dispatched unambiguously, not the oldest since its start:
+`gh workflow run` gives no run ID, but each dispatch could pass a `full_run_id` input that the three workflows put in their
+`run-name`, and `full.yml` would match on it. That changes the three gate workflows' triggers, so it is for the planner to
+weigh; the refusal alone removes today's case.
