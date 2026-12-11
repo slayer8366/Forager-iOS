@@ -36,7 +36,15 @@ def fake(runs):
     return api
 
 
+def reset_state(m):
+    """The review of ci-trim-4, L2: no case's lag clock or attempt memory carries into the next."""
+    for name in ("LAG_SINCE", "ATTEMPT"):
+        if hasattr(m, name):
+            getattr(m, name).clear()
+
+
 def run(runs, args):
+    reset_state(v)
     v.api = fake(runs)
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
@@ -137,6 +145,7 @@ def fake8(runs, reruns, stale=0):
 
 
 def run8(runs, once=False, stale=0):
+    reset_state(v)
     reruns = []
     v.api, v.rerun = fake8(runs, reruns, stale)
     v.time.sleep = lambda s: None
@@ -202,6 +211,41 @@ bad += not ok
 shown = [l for l in out.splitlines() if l.startswith("FAIL")][:1] or ["(no FAIL line)"]
 print(f"{'OK' if ok else 'FAIL'}: part 9: the lag never settles (grace 0): exit {code} (predicted 1), reruns {len(reruns)} "
       f"(predicted 0), naming shared-ios as not yet completed: {shown[0][:160]}")
+
+# The review of ci-trim-4, L1: the grace's edge, on an injected clock (no real sleeping). Predicted (part 9.5): still going
+# at t = 299 s, FAIL at t = 300 s naming shared-ios, exit 1, no rerun.
+import types as _types
+clock = {"t": 0.0}
+seen = []
+real_time, real_check, saved_grace = v.time, v.check, getattr(v, "LAG_GRACE_SECONDS", None)
+reset_state(v)
+v.time = _types.SimpleNamespace(monotonic=lambda: clock["t"], sleep=lambda s: clock.__setitem__("t", clock["t"] + s))
+v.LAG_GRACE_SECONDS = 300
+reruns_l1 = []
+v.api, v.rerun = fake8({"1": ("shared", [LAGGING, LAGGING])}, reruns_l1)
+
+
+def logged_check(*a, **k):
+    r = real_check(*a, **k)
+    seen.append((clock["t"], r[0], r[1]))
+    return r
+
+
+v.check = logged_check
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    code = v.main(["--poll", "1", "r/r", SHA, "1"])
+v.time, v.check, v.LAG_GRACE_SECONDS = real_time, real_check, saved_grace
+at = {t: (state, what) for t, state, what in seen}
+before, edge = at.get(299.0), at.get(300.0)
+ok = (code == 1 and not reruns_l1 and before is not None and before[0] == "going" and "waiting for them to settle" in before[1]
+      and edge is not None and edge[0] == "fail" and "shared-ios not yet completed after 5 minutes" in edge[1]
+      and max(t for t, _, _ in seen) == 300.0)
+bad += not ok
+print(f"{'OK' if ok else 'FAIL'}: L1: the grace's edge (300 s, clock injected): t=299 {before[0] if before else 'unread'}, "
+      f"t=300 {edge[0] if edge else 'unread'}, exit {code} (predicted 1), reruns {len(reruns_l1)} (predicted 0): "
+      f"{(edge or before or (seen[-1][1:] if seen else ('', '(no read)')))[1][:120]}"
+      + ("" if (edge or before) or not seen else f" (last read at t={seen[-1][0]:g})"))
 
 # The review's S1, S3, S4: faults below api(), at the `gh` command itself, so the retry in full-verdict.py is what is tested.
 import subprocess
