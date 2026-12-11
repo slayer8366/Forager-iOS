@@ -925,3 +925,38 @@ Predictions, written before the runs:
   stub records no `gh run cancel` and no `gh workflow run`. A dispatch on a feature branch (`ci-x` containing `app`), with
   the same live push full listed → the new step proceeds, the controls run, and the stub records the dispatches of the
   three workflows.
+
+### 10.1 What was built, and the controls
+
+`9d90119`: `tools/full-plan.py push-full` and its eight cases; `full.yml`'s new step "Not while a push-started full checks
+this head (a dispatch on app; part 10)", the first step after the checkout, on a `workflow_dispatch` only. It reads
+`GET actions/workflows/full.yml/runs?head_sha=<sha>&event=push&branch=app` and passes its own run ID, so it never refuses
+itself.
+
+Test first: the eight cases were added to `tools/full-plan-test.py` before `push-full` existed and all eight were red with a
+usage error (exit 2), as predicted. After: `tools/full-plan-test.py`, 47 cases (39 before, 8 new), all as predicted:
+
+| Case | Predicted | Seen |
+|---|---|---|
+| app, a push full in progress | refuse 77 | refuse 77 |
+| app, a push full queued | refuse 77 | refuse 77 |
+| app, a push full completed (success) | proceed | proceed |
+| app, a push full completed (failure) | proceed | proceed |
+| app, no push full | proceed | proceed |
+| app, only this run listed | proceed | proceed |
+| app, one finished and one in progress | refuse 77 | refuse 77 |
+| a feature branch, a push full in progress listed | proceed | proceed ("ci-x is not app …") |
+
+`tools/full-verdict-test.py` unchanged, 33 cases as predicted; `tools/shared-reach.py` OK.
+
+The order control (local; `full.yml`'s `run:` steps executed in file order by a small harness, `gh` stubbed and every call
+logged; not committed, as it needs PyYAML, which the runner's `python3 -I` does not offer):
+- (a) a dispatch on `app` with a push full 4242 `in_progress` at the commit: the first step printed "FAIL: refused: full 4242
+  (push) is already checking <sha> on app; follow it (…/runs/4242)" and stopped the job; the stub recorded no `gh run cancel`
+  and no `gh workflow run`. As predicted.
+- (b) a dispatch on a feature branch `ci-x` (containing `app`) with the same push full listed: "OK: proceed: ci-x is not app
+  …", then the containment check, the controls and the dispatch step, which dispatched app.yml, shared.yml and brouter.yml
+  (`gh workflow run … --ref ci-x`). As predicted.
+- (c) a dispatch on `app` with that push full completed: proceeds and dispatches the three. (In the harness the head is this
+  branch's, one docs commit past `app`, so `brouter-ios` read "skip"; on `app` itself the diff is empty and reads "run".)
+Local only: not pushed, no full check dispatched; the `full_run_id`/`run-name` matching stays a proposal.
