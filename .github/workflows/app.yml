@@ -427,6 +427,7 @@ jobs:
             com.zynergylabs.forager.app.frame.FollowKeeperTest \
             com.zynergylabs.forager.app.frame.FrameMessageDismissPressTest \
             com.zynergylabs.forager.app.frame.FrameStripReadoutTest \
+            com.zynergylabs.forager.app.frame.UiKitTouchWatchTest \
             com.zynergylabs.forager.app.frame.FrameAltitudeTest \
             com.zynergylabs.forager.app.location.IosSeaLevelTest \
             com.zynergylabs.forager.app.frame.FrameSheetTouchTest \
