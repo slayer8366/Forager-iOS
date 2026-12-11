@@ -10402,3 +10402,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **J (`app-record-screen`):** second review of daad35a: fix first, narrowly (F1 the S2 bar never withdrawn; F2 "starting" held across a permission prompt; F3 two sweeps at once; F4 the retry's end time; F7 read logging and a missing track counted as read). Fixed and pushed at 8cba023, not yet run; it takes the Macs now.
 **The verdict's gap (the CI coder, from full 48599443699's log):** the run read completed failure before the jobs list showed shared-ios as finished, so the unplaced job was never classified; fixed on `ci-trim-4` dfc880a (wait for every job to read completed, 20 minutes at most; 32 cases), not yet checked or reviewed. Proposed, not built: the UI passes reset the stored appearance between tests.
 **Notes:** Written by the planner session by hand. Next free ID -375.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-375
+**Timestamp:** 2026-12-11T04:40:00Z
+**Continues:** 2026-10-28-374
+**Title:** The record screen (J) merged to `app` (a3db60ee) on the owner's word
+**The owner's words, 2026-12-11, verbatim choice:** **"Merge, fix the doubled line after (Recommended)"** (rejected: "Fix the doubled line first"; "Show me the screenshots first").
+**Observed by the planner:** full 48701893831 on df8249ed success (app 48701921610 every job success; shared 48701893443; brouter 48701924179 with its iPhone jobs skipped as allowed); df8249ed contains `app` e8387378. The planner looked at the record screen, the Stop sheet, the way-back line, the evening card and the Arrived screenshots (light). The debug line "atReturn=…;ahead=…" in the card is the test probe's.
+**Reported by the coder:** three dispatches. 47e4f889 failed: four new tests waited for three written points (the session writes every 20 points or 30 s) and Return's label waited for the next fix (fixed 7d079567); the light UI step ran out of 40 minutes (now 60, job 100). 702d4fdf failed: the at-Return grey counted 0 because the line ahead lies over it at 0.6 opacity (the test now walks back at walking pace and counts the blended colour). Pixels on macos-15 20261207.0585.1 (iOS 26.2): ahead blue 5254, at-Return grey 660, both 0 before Return. Final plant 02fcf2f4: exactly the 2 predicted Kotlin reds and the 10 predicted UI reds; an earlier plant head had one unpredicted step 2 failure ("Sundown alerts did not change from 1"), cause not proven. The Journal review's F1 (a later end reported through `watches.reportEnded`) and a halt's failed end (silent retry at next active) built and tested; dec3d7c7's tests were never seen red as a head.
+**Owed, as a follow-up:** while "Arrived" is held the evening line shows in the strip and in the card (seen by the planner in record-arrived-light); the third review's small items (`reads.afterFailedRead()` across overlapping polls; no test answering the prompt after the 1.5 s give-up; F1's test uses a fake posted message); the report's section 13.11 (local 016e209a).
+**For the phone check:** the route withheld ("Unable to calculate route") while walking back when the newest stored point lags by more than 50 m (the shared hop rule, as Android); real GPS, VoiceOver, permission prompts, background and W5 on hardware.
+**Next at the Macs, one at a time:** `app`'s own check at a3db60ee (dispatched), then `ci-trim-4`.
+**Notes:** Written by the planner session by hand. Next free ID -376.
