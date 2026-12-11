@@ -79,4 +79,30 @@ class UiKitTouchWatchTest {
         assertEquals(12, entries.size)
         assertTrue(entries.first().startsWith("#3 ") && entries.last().startsWith("#14 "), log.text())
     }
+
+    /**
+     * The next step from the third lost tap (docs/audits/2026-12-11-lost-tap-ios.md, section 7): at a cancel, the app's state,
+     * the touch's view (its class, whether still in a window), its phase and tap count; and the app's and the scene's
+     * activation changes, timed on the touches' clock, so a cancel can be lined up against them.
+     */
+    @Test
+    fun aCancelCarriesItsDetailAndTheActivationEventsAreTimed() {
+        val log = UiKitTouchLog(keep = 2)
+        log.began(id = 1, x = 370.0, y = 547.0, atMillis = 1_000, active = true, inInset = false)
+        log.event("scene.willDeactivate", atMillis = 1_150)
+        log.ended(id = 1, cancelled = true, atMillis = 1_186, recognizers = listOf("A=failed"), detail = "app=inactive,view=ComposeView/noWindow,phase=4,taps=1")
+        log.event("app.didBecomeActive", atMillis = 1_400)
+        assertEquals(
+            "#1 370,547/active/safe:cancelled@186ms{app=inactive,view=ComposeView/noWindow,phase=4,taps=1}[A=failed]" +
+                "~scene.willDeactivate@1150,app.didBecomeActive@1400",
+            log.text(),
+        )
+    }
+
+    @Test
+    fun onlyTheLastTwelveEventsAreKept() {
+        val log = UiKitTouchLog()
+        for (i in 1..14) log.event("e$i", atMillis = i.toLong())
+        assertTrue(log.text().startsWith("~e3@3,") && log.text().endsWith(",e14@14"), log.text())
+    }
 }
