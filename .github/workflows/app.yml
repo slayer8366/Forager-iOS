@@ -1605,11 +1605,13 @@ jobs:
         # 40 minutes ran out in runs 48670452277 and 48670429541 with J's review tests added (the light pass reached step
         # 2's tests at 40 minutes); the dark and large steps after it then failed to launch the app.
         timeout-minutes: 60
-        # The runner's label, handed to the UI tests (TEST_RUNNER_ prefix): the way-back pixel line names it (review).
+        # The runner's label, handed to the UI tests (TEST_RUNNER_ prefix): the way-back pixel line names it (review). The
+        # image's name and version are the runner's own environment (not the `env` context, empty in run 48685166835).
         env:
-          TEST_RUNNER_FORAGER_RUNNER_IMAGE: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }} ${{ env.ImageOS }} ${{ env.ImageVersion }}
+          RUNNER_LABEL: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
         run: |
           set -o pipefail
+          export TEST_RUNNER_FORAGER_RUNNER_IMAGE="$RUNNER_LABEL ${ImageOS:-?} ${ImageVersion:-?}"
           xcrun simctl ui "$UDID" appearance light
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \

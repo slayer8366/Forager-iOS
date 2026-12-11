@@ -13,8 +13,10 @@ final class RecordScreenUITests: XCTestCase {
     }
 
     /// Synthetic points near 0,0, walking north about 25 m apart (0.000225 degree).
-    private func place(_ i: Int, east: Double = 0) -> CLLocation {
-        CLLocation(latitude: 0.0010 + Double(i) * 0.000225, longitude: 0.0010 + east)
+    private func place(_ i: Int, east: Double = 0) -> CLLocation { place(Double(i), east: east) }
+
+    private func place(_ i: Double, east: Double = 0) -> CLLocation {
+        CLLocation(latitude: 0.0010 + i * 0.000225, longitude: 0.0010 + east)
     }
 
     private func inject(_ location: CLLocation) {
@@ -285,25 +287,49 @@ final class RecordScreenUITests: XCTestCase {
         let shot = XCUIScreen.main.screenshot()
         let line = lineLikePixels(in: shot, around: centre, halfSide: 120)
         // At Return the whole line ahead lies over the line at Return, so its grey shows only once some of the way back is
-        // walked (run 48670452277 counted 0 at Return): two places back towards the start, then the next route (5 s).
-        inject(place(3))
-        RunLoop.current.run(until: Date().addingTimeInterval(8))
+        // walked (run 48670452277 counted 0 at Return). Walked back two places at a walking pace, 5 m every 2 s: a jump of
+        // 50 m at once is a hop the shared route withholds (run 48685127875's screenshot: "Unable to calculate route", the
+        // line faded over the grey), then until the route has moved on (the probe's count of points ahead changes).
+        let atReturnProbe = label(app, "record.probe")
+        func status() -> String { element(app, "record.nav.status").exists ? label(app, "record.nav.status") : "(none)" }
+        for step in 1...10 {
+            inject(place(5.0 - Double(step) * 0.2, east: 0.00002))
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+        }
+        XCTAssertTrue(waitUntil(30) { label(app, "record.probe") != atReturnProbe },
+                      "the route did not move on after walking back (\(label(app, "record.probe")); status \(status()))")
+        RunLoop.current.run(until: Date().addingTimeInterval(6))
         keepScreenshot("record-way-back-walked-light")
         let walked = XCUIScreen.main.screenshot()
         let passed = lineLikePixels(in: walked, around: centre, halfSide: 120, grey: true)
         let points = label(app, "record.probe")
         // Printed on a pass too (the review): the runner's label is app.yml's, handed in as TEST_RUNNER_FORAGER_RUNNER_IMAGE.
         let runner = ProcessInfo.processInfo.environment["FORAGER_RUNNER_IMAGE"] ?? "runner not named"
-        print("RECORD-SCREEN pixels on \(runner) (\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)): ahead blue \(line) (before Return \(before)), at-Return grey \(passed) (before Return \(greyBefore)); layers given \(points)")
+        print("RECORD-SCREEN pixels on \(runner) (\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)): ahead blue \(line) (before Return \(before)), at-Return grey \(passed) (before Return \(greyBefore)); layers given \(points); status after walking back \(status())")
         // Strict on any runner (the line drew on macos-15 and never on macos-26, cause unproven, report 13.2): both lines'
         // colours above a floor, neither there before Return.
         XCTAssertLessThan(before, 20, "line-like pixels before Return: the check cannot tell the line apart (\(before))")
         XCTAssertLessThan(greyBefore, 20, "grey pixels before Return: the check cannot tell the passed line apart (\(greyBefore))")
         XCTAssertGreaterThan(line, 100, "the line ahead is not drawn (\(line) pixels of its blue; layers given \(points))")
         XCTAssertGreaterThan(passed, 50, "the line at Return is not drawn (\(passed) pixels of its grey; layers given \(points))")
-        tapCentre(app, "record.nav.exit")
-        XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
-        tapCentre(app, "record.exit.confirm")
+        // On to the start at the same pace, for the arrival ring's screenshot (Android's RouteHomeLayers.kt:222). Not a
+        // gate: whether the shared watch calls it arrival on this walk is the watch's, tested in Kotlin.
+        for step in 1...15 {
+            inject(place(3.0 - Double(step) * 0.2, east: 0.00002))
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+        }
+        let arrived = waitUntil(20) { element(app, "record.nav.distance").exists && label(app, "record.nav.distance") == "Arrived" }
+        print("RECORD-SCREEN arrival on the walk back: \(arrived ? "Arrived" : "not reached")")
+        if arrived {
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            keepScreenshot("record-arrived-light")
+            tapCentre(app, "record.nav.exit")
+            XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "the X did not end Arrived at once")
+        } else {
+            tapCentre(app, "record.nav.exit")
+            XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
+            tapCentre(app, "record.exit.confirm")
+        }
         stopRecording(app)
     }
 
