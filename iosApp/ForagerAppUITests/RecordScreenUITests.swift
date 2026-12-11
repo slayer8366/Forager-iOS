@@ -50,6 +50,14 @@ final class RecordScreenUITests: XCTestCase {
                       file: file, line: line)
     }
 
+    /// Keeps [shot] itself in the result bundle under [name]: the image a count was taken from.
+    private func keep(_ shot: XCUIScreenshot, _ name: String) {
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     /// Pixels of the way back's line ahead around [centre] (the dot, followed at the screen's centre): Android's 0288D1
     /// with room either side, so neither the map's pure blue (no green), the dot's 4A90E2 (red 74), its white ring, nor the
     /// passed grey. A looser rule counted 1800 of the dot's pixels, before Return. [grey]: the line at Return's 8A8A8A as drawn,
@@ -293,8 +301,9 @@ final class RecordScreenUITests: XCTestCase {
         XCTAssertTrue(waitUntil(30) { label(app, "record.nav.distance").hasSuffix("by trail") },
                       "no distance by trail on the display (\(label(app, "record.nav.distance")); status \(label(app, "record.nav.status")))")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        keepScreenshot("record-way-back-light")
+        // The image counted is the image kept (run 48784050861 kept one with the grey and counted another, a moment later).
         let shot = XCUIScreen.main.screenshot()
+        keep(shot, "record-way-back-light")
         let line = lineLikePixels(in: shot, around: centre, halfSide: 120)
         // At Return the whole line ahead lies over the line at Return, so its grey shows only once some of the way back is
         // walked (run 48670452277 counted 0 at Return). Walked back two places at a walking pace, 5 m every 2 s: a jump of
@@ -319,8 +328,8 @@ final class RecordScreenUITests: XCTestCase {
         XCTAssertTrue(waitUntil(45) { counts().map { $0.ahead >= 2 && $0.ahead < $0.atReturn } ?? false },
                       "the line ahead did not become shorter than the line at Return after walking back (at Return \(atReturnProbe), now \(label(app, "record.probe")); status \(status()))")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        keepScreenshot("record-way-back-walked-light")
         let walked = XCUIScreen.main.screenshot()
+        keep(walked, "record-way-back-walked-light")
         let passed = lineLikePixels(in: walked, around: centre, halfSide: 120, grey: true)
         let points = label(app, "record.probe")
         // Printed on a pass too (the review): the runner's label is app.yml's, handed in as TEST_RUNNER_FORAGER_RUNNER_IMAGE.

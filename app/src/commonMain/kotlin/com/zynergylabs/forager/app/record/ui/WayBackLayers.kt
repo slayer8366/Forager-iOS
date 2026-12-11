@@ -116,3 +116,14 @@ fun lineGeoJson(points: List<LatLng>): String {
 /** One Point as GeoJSON text. */
 fun pointGeoJson(point: LatLng): String =
     """{"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[${point.lng},${point.lat}]}}"""
+
+/**
+ * The keys the way back's two lines are made under: a line's source and layers are made again only when its key changes.
+ * The line ahead changes with each route ([WayBackView.version]); the line at Return does not change during a return.
+ */
+data class WayBackLayerKeys(val atReturn: Long, val ahead: Long)
+
+fun wayBackLayerKeys(view: WayBackView?): WayBackLayerKeys {
+    val version = view?.version ?: -1L
+    return WayBackLayerKeys(atReturn = version, ahead = version)
+}
