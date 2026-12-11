@@ -80,8 +80,6 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
             bindSheets(made)
             bindDot(made, holder)
             ready.value = made
-            // The display's state for the process (step 2's strip gives up the evening lines while it is up).
-            work.launch { made.navigationShownFlow().collect { RecordNavigation.report(it) } }
             made.start()
         }
     }
@@ -178,9 +176,11 @@ fun installRecordScreen(frame: MapScreenState, slots: MapFrameSlots) {
     if (UI_TEST_ARGUMENT in arguments && arguments.any { it in OTHER_PIECES_TEST_ARGUMENTS }) return
     val process = RecordScreenProcess.of(frame)
     val card = installRecordSlots(slots, process.controller, process.actions, process.probe, recordCardEvening())
-    // The card follows the display, on the main thread: in `topCard` only while it is up (the planner, after part 2).
+    // The card follows the display, on the main thread: in `topCard` only while it is up (the planner, after part 2); and
+    // the strip's evening lines follow the same value, reported in the same turn (step 2 reads RecordNavigation), so the
+    // line is never in both nor in neither, as Android's one `isNavigating` (AvailabilityScreen.kt:248).
     process.actions.launch {
-        process.controller.filterNotNull().first().navigationShownFlow().collect { shown -> syncTopCard(slots, card, shown) }
+        followNavigationDisplay(process.controller.filterNotNull().first()) { shown -> syncTopCard(slots, card, shown) }
     }
 }
 

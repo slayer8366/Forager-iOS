@@ -24,5 +24,8 @@ object RecordNavigation {
  * card's slot), in one collector, so the strip and the card follow the same value in the same turn. Returns when cancelled.
  */
 suspend fun followNavigationDisplay(controller: RecordScreenController, onEach: (Boolean) -> Unit = {}) {
-    controller.navigationShownFlow().collect { onEach(it) }
+    controller.navigationShownFlow().collect {
+        RecordNavigation.report(it)
+        onEach(it)
+    }
 }

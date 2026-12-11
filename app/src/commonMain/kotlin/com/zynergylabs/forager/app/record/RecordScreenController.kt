@@ -365,12 +365,17 @@ class RecordScreenController(
             val wasReturning = state.value.returning
             val returning = mine && watch.isReturning
             val arrivedNow = mine && wasReturning && !watch.isReturning && watch.arrivedAfterReturn
+            // The return's end and "Arrived" in one change, so the display is never "not shown" between them (the strip
+            // would take the evening lines back for that moment).
+            val arrivedAt = startPoint?.second?.let { LatLng(it.lat, it.lng) }
             mutableState.update {
                 it.copy(
                     returning = returning,
                     offTrack = returning && watch.isOffTrack,
                     exitPromptShown = it.exitPromptShown && returning,
                     wayBack = if (returning) it.wayBack else null,
+                    arrivedHeld = it.arrivedHeld || arrivedNow,
+                    arrivedAt = if (arrivedNow) arrivedAt else it.arrivedAt,
                 )
             }
             // The route's tick follows the watch's return, so a screen that joins during a return (N3) draws it too.
@@ -380,10 +385,9 @@ class RecordScreenController(
         }
     }
 
+    /** "Arrived", already shown by [watchReturn]'s change, held for [arrivalHoldMillis]. */
     private fun holdArrived() {
         arrivalHold?.cancel()
-        val at = startPoint?.second?.let { LatLng(it.lat, it.lng) }
-        mutableState.update { it.copy(arrivedHeld = true, arrivedAt = at) }
         arrivalHold = scope.launch {
             delay(arrivalHoldMillis)
             mutableState.update { it.copy(arrivedHeld = false, arrivedAt = null) }

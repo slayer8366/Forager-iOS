@@ -157,17 +157,23 @@ internal class WayBackTicks(
         tracker.clear()
     }
 
-    /** The recording ended: everything stops and is forgotten; a read still under way counts for nothing. */
+    /**
+     * The recording ended: everything stops and is forgotten; a read still under way counts for nothing. The reset is made
+     * under the same lock results are applied under, so a result that passed its check just before cannot be written after
+     * the reset into the next recording's state (the third review's item 3).
+     */
     @OptIn(ExperimentalAtomicApi::class)
-    fun endRecording() {
+    suspend fun endRecording() {
         pollGeneration.incrementAndFetch()
         endReturn()
         pollJob?.cancel()
         pollJob = null
-        lastPolledTrack = null
-        lastGatedFix = null
-        reads = TrackReadStatus.START
-        lastReadError = null
+        resultLock.withLock {
+            lastPolledTrack = null
+            lastGatedFix = null
+            reads = TrackReadStatus.START
+            lastReadError = null
+        }
     }
 }
 
