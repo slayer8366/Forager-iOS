@@ -865,3 +865,26 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
     keeps its layer through a return. `WayBackLayersTest.theLineAtReturnKeepsItsLayerAcrossRoutes` was predicted red at
     694f65d.
   - The UI test now counts the very image it keeps.
+
+### 13.16 The second review of bdc51094: `app-record-small-2`, locally (b3089f5 tests first, abb6e5c; plant ffef945)
+
+- **F1:** the arrival's change is a pure function (`returnChangeAfter`), tested deterministically; the collector test it
+  replaces could miss a value (a StateFlow conflates). Revert check in the plant: the return ends without "Arrived" in
+  the same change.
+- **F2:** `installRecordScreen` calls `installRecordScreenSlots`, which installs the slots and follows the display. The
+  test goes through it: the card in its slot and the report to the strip's model. Revert check in the plant: the
+  install no longer follows the display.
+- **F3:** the way back's lines are specs (`wayBackLines`) that the composable only loops over, each under its spec's key
+  and ids. The tests hold the specs, so they hold what is drawn.
+- **F4:** the UI test samples the line at Return four times over 10 s after walking back (two 5 s route updates at
+  least), keeping each image, and each must hold its grey.
+  - The opacity in the line ahead's key, which changes when the route is withheld, re-makes the line ahead only. The
+    line at Return is its own keyed group and is not touched by it. Before 51407b9 every line was keyed on the route's
+    version, so every route update re-made the line at Return too.
+  - Whether MapLibre's removal of the line ahead's layers can disturb another layer for a frame is not shown here.
+- **F5:** the theme is in every line's key. Whether maplibre-compose sets a layer's colour in place is not shown, so a
+  change of theme makes the lines again. The same holds for the line ahead.
+- **F6:** the line at Return's key and id carry its points as well as its generation, which is 0 for every return along
+  the walker's track.
+- **F7:** a failure in the card's slot is logged and no longer stops the display reaching the strip.
+- **F10:** `bar.current` is read on the bar's own thread; the joined test's body is indented.
