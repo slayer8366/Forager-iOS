@@ -10417,3 +10417,15 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **For the phone check:** the route withheld ("Unable to calculate route") while walking back when the newest stored point lags by more than 50 m (the shared hop rule, as Android); real GPS, VoiceOver, permission prompts, background and W5 on hardware.
 **Next at the Macs, one at a time:** `app`'s own check at a3db60ee (dispatched), then `ci-trim-4`.
 **Notes:** Written by the planner session by hand. Next free ID -376.
+
+---
+
+**Kind:** finding
+**ID:** 2026-10-28-376
+**Timestamp:** 2026-12-11T06:20:00Z
+**Continues:** 2026-10-28-375
+**Title:** `app`'s check at a3db60ee: one app run red on a lost tap (touch log caught it), one green on the same head; the planner's duplicate dispatch
+**Observed by the planner:** the push to `app` started full 48713710451; the planner also dispatched full 48713719555 on the same head (a lapse: a push to `app` starts the check by itself). Both read the same runs and ended "FAIL: app run 48713770369: job app-ui concluded failure"; shared 48713710495 and brouter 48713773790 success on every job. A second app run on the same head, 48713868606, was success on every job, read by neither verdict.
+**The failure:** `JournalUITests.swift:171`, `testTheJournalBesideTheLandscapeRail`: "a tap beside the landscape sheet at (58.5, 100.0) did not close it (sheetTouch=none touches=downs=3:ups=2:consumedUps=1:lastPressMs=67:lastDown=58,100)". A down with no up: the first lost tap caught with the touch log. Cause not yet established (first suspect: Compose's iOS touch path turning a lift into a cancel, `InputViews.ios.kt:216-247`).
+**Planner's call:** `app` a3db60ee is not counted green. The lost tap goes to the frame coder (branch `app-lost-tap`, local until its turn), with the frame's two owed small items. `ci-trim-4` (reviewed: merge; brought up to a3db60ee, 33 cases) takes the Macs now. `app-record-small` (J's follow-up; Android's rule for the evening line during the arrival hold, `CompactMapTopStrip.kt:147-148`, `AvailabilityScreen.kt:248`; it passes one flow through step 2's `Step2Install.kt`, cleared by the planner) waits, local.
+**Notes:** Written by the planner session by hand. Next free ID -377.
