@@ -323,6 +323,9 @@ final class RecordScreenUITests: XCTestCase {
         if arrived {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             keepScreenshot("record-arrived-light")
+            // Android's strip gives the evening lines to the card while "Arrived" is held too (isNavigating counts the hold,
+            // AvailabilityScreen.kt:248; CompactMapTopStrip.kt:147-148): once, in the card (run 48701921610 showed it twice).
+            XCTAssertFalse(element(app, "step2.line.sundown").exists, "the sundown line is in the strip as well as the card while Arrived is held")
             tapCentre(app, "record.nav.exit")
             XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "the X did not end Arrived at once")
         } else {

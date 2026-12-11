@@ -76,6 +76,12 @@ class RecordScreenRig(private val name: String) {
     /** The screen's clock, for the Stop's time (F4); `null` is the real time. */
     var screenNow: Long? = null
 
+    /** When set, the screen's messages go here (the frame's real bar) instead of [posted] (set before [open]). */
+    var messagePort: MessagePost? = null
+
+    /** How long a start waits for a permission answer after Forager is active again (the app's is 1.5 s). */
+    var promptGraceMillis = 100L
+
     /** The screen's log lines. */
     val logLines = MutableStateFlow<List<String>>(emptyList())
 
@@ -138,7 +144,7 @@ class RecordScreenRig(private val name: String) {
                 Result.success(abandonedEnded)
             }
         },
-        messages = { item ->
+        messages = messagePort ?: MessagePost { item ->
             var index = -1
             posted.update { index = it.size; it + item }
             PostedMessage { withdrawn.update { it + index } }
@@ -162,7 +168,7 @@ class RecordScreenRig(private val name: String) {
         arrivalHoldMillis = arrivalHoldMillis,
         pollMillis = TEST_POLL_MILLIS,
         tickMillis = TEST_TICK_MILLIS,
-        promptGraceMillis = 100L,
+        promptGraceMillis = promptGraceMillis,
         now = { screenNow ?: epochMillisNow() },
         log = { line -> println("RecordScreen: $line"); logLines.update { it + line } },
     )

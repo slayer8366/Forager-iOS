@@ -42,6 +42,11 @@ class Step2ScreenModel(
     /** The Pick-a-time rule; the iPhone's, Android's answers (RECORD -332). */
     private val backByAt: (BackByChoice, Long) -> Long = { choice, now -> iosBackByAtFor(choice, now) },
     private val log: (String) -> Unit = { println("Step2ScreenModel: $it") },
+    /**
+     * Whether the record screen's navigation display is up (J's: the return, and "Arrived" held after it), so the strip gives
+     * the evening lines to the card for as long as Android's strip does (`isNavigating`, which counts the arrival hold).
+     */
+    private val navigationShown: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
     val recording: StateFlow<String?> = alerts.watches.recordingTrack
     val backBy: StateFlow<BackByShown?> = alerts.backBy.shown
