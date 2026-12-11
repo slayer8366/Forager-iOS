@@ -868,3 +868,14 @@ first (`0d6fb21`).
   concluded cancelled", with no rerun. That errs red, never green: a person reruns by hand, as before part 8. Not seen in any
   run so far (in every unplaced job read, the annotation was there when the job read cancelled); a fix would treat a
   cancelled job with no annotations at all as "not settled" for the same grace, and is left until it is seen.
+
+What the runs showed (`tools/full-verdict-test.py`, 33 cases, all as predicted: 32 before, and the L1 case):
+- L1 as predicted: "OK: L1: the grace's edge (300 s, clock injected): t=299 going, t=300 fail, exit 1 (predicted 1), reruns 0
+  (predicted 0): shared run 1 reads completed failure, but job(s) shared-ios not yet completed after 5 minutes of reads".
+- Revert check, the comparison made strict (`>` for `>=`): the L1 case red, "t=299 going, t=300 going" (the grace-0 case
+  stays green, as 0 > 0 is false only at the first read and the next read is later). Restored.
+- Revert check, `tools/full-verdict.py` as at `540b121` (before `16acc30`): the L1 case red, "shared run 1 concluded failure
+  (last read at t=0)", and both part 9 lag cases red with the live message. Restored; all 33 green again.
+- L2: `reset_state()` clears `LAG_SINCE` and `ATTEMPT` at the start of every `run()` and `run8()` case and before the L1
+  case (the fault cases load a fresh copy of the module, so start empty).
+Local only; not pushed, no full check dispatched.
