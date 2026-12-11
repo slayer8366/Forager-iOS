@@ -12,6 +12,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.concurrent.Volatile
 
 /** Android's track poll while recording (`TrackRecordingViewModel.POLL_INTERVAL_MILLIS`, `TrackRecordingPoller.kt:85-110`). */
@@ -61,18 +66,30 @@ internal class WayBackTicks(
     @Volatile var reads = TrackReadStatus.START
         private set
 
+    /**
+     * Which poll is current: a read's result counts only for the poll that began it (item 2 of the follow-up). A poll that
+     * was replaced (a Return begins it again) or ended may still have a read under way that its cancel cannot stop (the
+     * database's own call); its result is dropped, not counted into the new poll's reads. Results are applied one at a time.
+     */
+    @OptIn(ExperimentalAtomicApi::class)
+    private val pollGeneration = AtomicInt(0)
+    private val resultLock = Mutex()
+
     /** The recording [trackId] began, or a return began on it: read now, then every [pollMillis]. */
+    @OptIn(ExperimentalAtomicApi::class)
     fun beginPolling(trackId: String) {
+        val mine = pollGeneration.incrementAndFetch()
         pollJob?.cancel()
         pollJob = scope.launch {
             while (true) {
-                poll(trackId)
+                poll(trackId, mine)
                 delay(pollMillis)
             }
         }
     }
 
-    private suspend fun poll(trackId: String) {
+    @OptIn(ExperimentalAtomicApi::class)
+    private suspend fun poll(trackId: String, generation: Int) {
         val read = try {
             readTrack(trackId)
         } catch (e: CancellationException) {
@@ -80,6 +97,13 @@ internal class WayBackTicks(
         } catch (e: Throwable) {
             Result.failure(e)
         }
+        resultLock.withLock {
+            if (pollGeneration.load() != generation) return
+            apply(trackId, read)
+        }
+    }
+
+    private fun apply(trackId: String, read: Result<Track?>) {
         // Android's poller (`TrackRecordingPoller.kt:109-131`): only a read that finds the track is a success; a read that
         // finds none is neither. Failures are logged the first, the third, then every 20th time; the recovery once.
         read.onSuccess { track ->
@@ -133,15 +157,23 @@ internal class WayBackTicks(
         tracker.clear()
     }
 
-    /** The recording ended: everything stops and is forgotten. */
-    fun endRecording() {
+    /**
+     * The recording ended: everything stops and is forgotten; a read still under way counts for nothing. The reset is made
+     * under the same lock results are applied under, so a result that passed its check just before cannot be written after
+     * the reset into the next recording's state (the third review's item 3).
+     */
+    @OptIn(ExperimentalAtomicApi::class)
+    suspend fun endRecording() {
+        pollGeneration.incrementAndFetch()
         endReturn()
         pollJob?.cancel()
         pollJob = null
-        lastPolledTrack = null
-        lastGatedFix = null
-        reads = TrackReadStatus.START
-        lastReadError = null
+        resultLock.withLock {
+            lastPolledTrack = null
+            lastGatedFix = null
+            reads = TrackReadStatus.START
+            lastReadError = null
+        }
     }
 }
 

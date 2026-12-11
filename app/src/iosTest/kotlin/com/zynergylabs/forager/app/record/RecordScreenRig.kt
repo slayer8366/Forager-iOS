@@ -76,6 +76,12 @@ class RecordScreenRig(private val name: String) {
     /** The screen's clock, for the Stop's time (F4); `null` is the real time. */
     var screenNow: Long? = null
 
+    /** When set, the screen's messages go here (the frame's real bar) instead of [posted] (set before [open]). */
+    var messagePort: MessagePost? = null
+
+    /** How long a start waits for a permission answer after Forager is active again (the app's is 1.5 s). */
+    var promptGraceMillis = 100L
+
     /** The screen's log lines. */
     val logLines = MutableStateFlow<List<String>>(emptyList())
 
@@ -125,8 +131,15 @@ class RecordScreenRig(private val name: String) {
     }
 
     /** A second screen over the same holder and watch (a relaunch's controller, for the "once" flags). */
-    fun newScreen(sharedFlags: OnceFlags, arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS) = RecordScreenController(
-        recording = InjectedFailures(HolderRecordingControl(holder, repositories.tracks, alerts.watches::reportEnded)),
+    fun newScreen(
+        sharedFlags: OnceFlags,
+        arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS,
+        /** The recording's id as this screen hears it, when a test orders its arrival (the joined screen's race). */
+        recordingIdHeard: StateFlow<String?>? = null,
+        /** The screen's own scope, so a test can close a second screen; the rig's otherwise. */
+        scope: CoroutineScope = screenScope,
+    ) = RecordScreenController(
+        recording = InjectedFailures(HolderRecordingControl(holder, repositories.tracks, alerts.watches::reportEnded), recordingIdHeard),
         location = location,
         notifications = notifications,
         abandoned = abandonedPort ?: AbandonedTracks {
@@ -138,7 +151,7 @@ class RecordScreenRig(private val name: String) {
                 Result.success(abandonedEnded)
             }
         },
-        messages = { item ->
+        messages = messagePort ?: MessagePost { item ->
             var index = -1
             posted.update { index = it.size; it + item }
             PostedMessage { withdrawn.update { it + index } }
@@ -158,17 +171,22 @@ class RecordScreenRig(private val name: String) {
                 repositories.tracks.getById(id)
             }
         },
-        scope = screenScope,
+        scope = scope,
         arrivalHoldMillis = arrivalHoldMillis,
         pollMillis = TEST_POLL_MILLIS,
         tickMillis = TEST_TICK_MILLIS,
-        promptGraceMillis = 100L,
+        promptGraceMillis = promptGraceMillis,
         now = { screenNow ?: epochMillisNow() },
         log = { line -> println("RecordScreen: $line"); logLines.update { it + line } },
     )
 
     /** The holder's control with this rig's injected failures (review S1, S2). */
-    private inner class InjectedFailures(private val real: RecordingControl) : RecordingControl by real {
+    private inner class InjectedFailures(
+        private val real: RecordingControl,
+        private val idHeard: StateFlow<String?>? = null,
+    ) : RecordingControl by real {
+        override val recordingTrackId: StateFlow<String?> get() = idHeard ?: real.recordingTrackId
+
         override suspend fun start(mode: com.zynergylabs.forager.app.domain.model.TrackRecordingMode) =
             startFailure?.let { Result.failure(it) } ?: real.start(mode)
 

@@ -705,3 +705,163 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
 - Tests (`RecordEndsReportedTest`, simulator): `anEndStoredLaterTurnsTheOpenJournalsRowToItsFigures` (a real `JournalState`
   following the watches as the app wires it), `aHaltWhoseEndIsNotWrittenIsEndedSilentlyWhenForagerIsActiveAgain`,
   `aHaltedTracksEndIsWrittenOnBecomingActive`; dec3d7c predicted them red.
+
+### 13.11 At the Macs (2026-12-10/11), simulator-checked: full green on df8249e
+
+- **Verdict** (full.yml run 48701893831 on df8249ed, macos-15 runner image macos15 20261207.0585.1): "OK: all 3 runs on
+  df8249ed32e90af4577ecdd337da3dedc321cc0e concluded success, every job success" and "OK:
+  df8249ed32e90af4577ecdd337da3dedc321cc0e contains app's head e83873786c3ae9bd132870e3eb2c999c46d2edbc". Two earlier
+  dispatches failed and each found a fault, fixed before the next:
+  - 47e4f88 (run 48670424193): four new Kotlin tests waited for three points to be written, which happens only at a Stop
+    (the session writes every 20 points or 30 s); and Return's label waited for the next fix when the start became known
+    by the 15 s poll (`whileArrivedIsHeld...` timed out). Fixed in 7d07956. The light UI pass also ran out of its
+    40 minutes with the new tests, and the dark pass then could not launch the app: 60 minutes since 702d4fd.
+  - 702d4fd (run 48685124273): the line at Return counted 0 grey. At Return the line ahead lies over it, and it is drawn
+    at 0.6 opacity. The test now walks back at walking pace, waits for the route to move on, and counts the blended grey
+    (df8249e).
+- **Pixel line** (run 48701921610): "RECORD-SCREEN pixels on macos-15 macos15 20261207.0585.1 (iOS 26.2): ahead blue 5254
+  (before Return 0), at-Return grey 660 (before Return 0); layers given atReturn=6;ahead=6; status after walking back
+  (none)". The plant run on macos15 20261130.0572.1 counted grey 1524.
+- **The plant**, rebuilt on each head:
+  - Kotlin on 702d4fd and df8249e: exactly the two predicted, `stopRaisesTheSheetAndOnlyStopRecordingStops` and
+    `startingEndsWhenTheStartIsWrittenNotAfterTheNotificationPrompt`, 378 tests. On 47e4f88 there were five more, the
+    faults above.
+  - UI on df8249e: exactly the ten predicted.
+  - On 702d4fd one unpredicted red: `Step2ScreenUITests/testTheSwitchesAndTheMarginChange` ("Sundown alerts did not
+    change from 1"). It was green on the main head and in the next plant run; cause not proven (the plant leaves
+    recordings running when its tests cannot stop them).
+- **Seen in the screenshots:**
+  - While "Arrived" is held, the evening line shows twice, in the strip and in the card (`record-arrived-light`). The
+    strip gives it up only during the return itself. This is a fault, not fixed here; step 2's strip and J's card need
+    one rule for the arrival hold.
+  - The arrival ring stands at the start under the dot, as Android draws it; its check is hidden by the dot.
+  - Walking back 50 m at 2.5 m/s, the route was withheld ("Unable to calculate route", the line faded). This is the
+    shared hop rule: beyond 50 m of the newest stored point, which lags up to 30 s plus a 15 s poll. Android has the same
+    rule; on a phone, at walking pace, it may show briefly. For the device list.
+  - The Stop sheet stays up through a rotation, as Android's does.
+  - The largest-text card keeps its parts inside it.
+
+### 13.12 After the merge (a3db60e): `app-record-small`, locally (0ddc46f tests first, 6175ec7)
+
+- **The doubled evening line while "Arrived" is held.** Android's strip hides the evening lines while `isNavigating`
+  (`CompactMapTopStrip.kt:147-148`, Forager pre-main ac0f1843c, "not while navigating, when the navigation info shows the
+  evening lines once (RECORD -950: 'Nothing repeats')"). `isNavigating` is `isReturning || isArrivalHeld ||
+  navigatingToWaypoint != null` (`AvailabilityScreen.kt:248`), so the arrival hold counts. Its card keeps the lines in
+  that time, decided only by fit (`NavigationInfo.kt:176-192`). Built the same here: the record screen reports its
+  display for the process (`RecordNavigation`), and step 2's strip gives up the lines while it is up, the return and
+  the arrival hold after it. That is one line in step 2's install and a parameter on its model.
+- **Overlapping polls.** A poll's read now counts only for the poll that began it. A poll replaced by a Return, or ended
+  with the recording, may still have a read under way that its cancel cannot stop; its result is dropped. Results are
+  applied one at a time.
+- **Tests added:**
+  - The notification prompt answered after the 1.5 s give-up (the app's own grace, real time): the recording runs, and
+    W6 and W7 are told.
+  - F1 through the frame's own bar (`FrameMessagePost` over `FrameMessages`): the end-not-saved bar is taken down when
+    showing, and taken out of the queue when waiting behind another bar.
+- **The joined screen's flaky test** (app run 48726565840, `aScreenJoiningMidRecordingDrawsTheWayBackFromTheNextFix`, 21.7 s).
+  - *Observed:* the run's log printed "waited for: the first screen's way back from fix 21" and then nothing more. The test
+    timed out at the next wait, "the joined screen sees the recording and the return". That is before any read or fix
+    matters, so the 15 s poll is not the cause. The test passed in app's two runs on the same code.
+  - *Read:* the controller's `watchReturn` collected only the return watch's state and compared it with the recording id
+    held in the screen's own state, which a separate collector (`watchRecording`) sets. Both start together on the
+    screen's scope, on the default dispatcher's threads.
+  - *Inferred:* when `watchReturn` handles the watch's current state before `watchRecording` has set the id, the return
+    is judged "not this recording's". The watch's state does not change again while the return runs, so the screen never
+    takes up the return. It is a product race, not a test problem. A screen that starts during a return can miss it until
+    the watch next changes. In the app it is not reachable today, because the one screen is made with the holder, before
+    any recording can run.
+  - *Fixed:* the screen hears the watch's state and the recording id together (`combine`). A test forces the bad order,
+    handing the id to a joined screen only after it has heard the watch (predicted red at 4658449 before the fix; not run).
+
+### 13.13 `app-record-small` at the Macs (b0cb81f): two UI flakes, read, observed, inferred (41238208, 82658af4, local)
+
+- **The grey line at Return counted 0** (app run 48726565840, attempt 1).
+  - *Observed:* "ahead blue 2501 ... at-Return grey 0; layers given atReturn=5;ahead=6". The green runs gave 6 and
+    4 or 6.
+  - *Read:* the line at Return is the route as it was at Return. The line ahead runs from the newest stored point
+    (`RouteHome.kt`, "at the most recent stored point, never projected"). The recording writes every 30 s; the screen
+    reads every 15 s.
+  - *Inferred:* the line at Return was given to its layer (atReturn=5) and drawn, but the line ahead, starting from a
+    stored point at or beyond the walker, still covered all of it. Not a product fault: on Android the passed line is
+    under the line ahead in the same way until a write takes in the walk back. The count was taken at a moment when
+    there was nothing grey to see. The 5 rather than 6 points suggests the first fix at the start was not taken in
+    after Record (the simulator's location had not changed); that is not proven.
+  - *Fixed in the test:* it counts once the probe shows a line ahead shorter than the line at Return, the state the
+    count needs, within one write and one read.
+- **Back by gone from the evening tests** (run 48743786288, `testTheEveningLinesMoveIntoTheCardDuringAReturn`: "no
+  Back by line in the strip" after Exit; `testTheNavigationCardInLandscape`: "no evening lines in the card").
+  - *Observed:* Back by was in the card during the first return. After Exit the strip had no evening line and the
+    hierarchy showed no Back by anywhere. The plant run passed the same steps.
+  - *Read:* the shared Back by watch ends Back by when, during a return, the walker's fix is within 15 m of the start
+    (`BackByWatch.kt:216-219`, `:245-261`; `ARRIVAL_MIN_RADIUS_METERS`), at its 15 s tick. Both tests returned from the
+    start itself.
+  - *Inferred:* the line went whenever a tick fell inside a return. That is Android's rule, not a fault, and not this
+    branch's change (the card's evening lines do not read the strip's rule).
+  - *Fixed in the test:* they walk 50 m out before any Return.
+- **The arrival screenshot cannot show the line once in the morning:** both runs were at about 09:00 to 10:00 UTC, when
+  the sundown line is outside its window, and Back by ends on arrival. So the strip-free check in the way-back test held
+  with no line at all. The rule is held by step 2's model test; on screen it needs an evening run.
+
+### 13.14 The second review of `app-record-small` and the planner's questions (c6d708e tests first, 6002292), locally
+
+- **Back by ended by arrival during a return: what each phone shows.**
+  - *iPhone:* step 2's strip line, the card's Back by piece, and the panel's set state and dot all read the shared
+    watch's `shown`. When the watch ends the reminder, all of them lose Back by with nothing said.
+  - *Android:* the same. The watch ends it silently (shared `BackByWatch.kt:216-219`). The strip's and the card's lines
+    are `backByLineText(quickSettings?.backBy, …)` (`CompactMapTopStrip.kt:148`, `CompactMapPortraitNavigationCard.kt:59`,
+    `MapQuickSettings.kt:163`, Forager pre-main ac0f1843c). No message exists for it.
+  - The phones match; nothing to build.
+- **"The first fix at the start not taken in" (5 points instead of 6): disproved.** In attempt 1 of run 48726565840 the
+  line ahead at Return ends at the same screen row as in a green run (y = 1633 of 2622 in both,
+  `record-way-back-light`), so the track's first point is the start in both. The difference is at the walker's end:
+  the line reaches only about 60 m out (from y = 1491, against y = 1338 in the green run). The newest points were not
+  yet written at Return; the recording writes every 30 s.
+- **The evening line once at Arrived: unverified on screen.** The UI check passes with no line in a morning run.
+  - No fixed evening clock reaches the UI tests: step 2's install reads the system clock (`Step2Install.kt:52`), and the
+    sundown watch reads the alerts holder's. A positive control there needs a product test seam, so I stopped.
+  - The rule is held in Kotlin by step 2's model test and the wiring test (`theDisplayReachesTheStripsModelThroughRecordNavigation`).
+  - **Phone-check list:** in the evening, with a sundown line showing, Return, walk back to the start, and see the line
+    in the card and not in the strip while "Arrived" is held.
+- **Strip flicker at arrival.**
+  - Two orders could show it: the controller set "not returning" and "Arrived" in two changes; and the strip heard the
+    display through a second collector on another thread.
+  - Both are fixed: the arrival is one change, and the card's slot collector now also reports RecordNavigation, so the
+    strip and the card follow one value in one turn.
+  - Android derives one `isNavigating` and hands it to both (`AvailabilityScreen.kt:248`; `CompactMapTopStrip.kt:147-148`).
+- **The poll's reset** (`endRecording`) is now made under the lock its results are applied under. The bad order cannot
+  be forced from a test without a hook inside the result's write: the write has no suspension point, so a test on one
+  thread cannot interleave there. The fix holds by construction.
+- **The notification-after-give-up test has never been shown red.** It would go red if the give-up cancelled the start
+  itself rather than only the permission prompt's waiter (for example, `appBecameActive` cancelling the job that runs
+  `tapRecord`): then W6 and W7 would never be told. It is compile-checked only, so unproven.
+- **The frame-bar withdraw tests:** the queued case now asserts the post reached the bar and waits behind the other bar.
+  A positive control shows the bar next in the queue when nothing withdraws it. The plant (7095627) adds a withdraw that
+  does nothing, with the two withdraw tests predicted red, as the revert check, to run in CI.
+
+### 13.15 The grey count at 0 with the line ahead already shorter (app run 48784050861), locally (694f65d tests first, 51407b9)
+
+- **Observed:**
+  - The test printed "at-Return grey 0 … layers given atReturn=6;ahead=4; status … Unable to calculate route" on the app
+    code of eca2f567.
+  - The screenshot it kept a moment before counting, `record-way-back-walked-light`, counted offline by the test's own
+    rule (the region's commonest colour as the map, 0.6 of 8A8A8A over it) holds 1524 grey pixels. That is the same
+    figure as the green plant run, from an identical-looking screen.
+  - The same run's app-framework failure is `aScreenJoiningMidRecordingDrawsTheWayBackFromTheNextFix`, the join race
+    fixed on this branch at 00e8d1a.
+- **Read:**
+  - `WayBackLayers` keyed every line's source and layers on the route's version, so all of them were made again at each
+    route, every 5 s. That included the line at Return, which does not change during a return.
+  - Android adds its route layers once and only sets their data (`RouteHomeLayers.kt:210-291`, `:322-324`, pre-main
+    ac0f1843c).
+- **Inferred:**
+  - The counted image was taken in a frame where the line at Return had been taken away and not yet put back. The kept
+    one, a moment earlier, had it. So my earlier explanation (13.13, the line ahead still covering) does not fit this run.
+  - On a phone the line at Return can blink out for a frame at a route update. That is a product fault, small but real.
+  - The line ahead is still made again at each route (unlike Android) and may blink the same way. Left open: it needs
+    either maplibre-compose's source data update or a check on a phone. The first full on this branch shows whether
+    the line at Return's fix holds.
+- **Fixed:**
+  - The line at Return is keyed on the route it was taken from (`RouteLine.atReturnGeneration`) and its points, so it
+    keeps its layer through a return. `WayBackLayersTest.theLineAtReturnKeepsItsLayerAcrossRoutes` was predicted red at
+    694f65d.
+  - The UI test now counts the very image it keeps.
