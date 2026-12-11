@@ -10464,3 +10464,20 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Still open, for the phone check:** the line ahead may blink at a route update; a light/dark switch mid-return; quick taps on step 2's native switches; Back by gone without a word when a return passes near the start (both phones).
 **At the Macs, one at a time:** `app`'s own check at b5c4b8ca (started by the push), `app-lost-tap`, `ci-trim-5` (0e9a539, reviewed: merge), `app-record-small-2`, `app-journal-small`, `app-alert-together`.
 **Notes:** Written by the planner session by hand. Next free ID -379.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-379
+**Timestamp:** 2026-12-11T23:30:00Z
+**Continues:** 2026-10-28-378
+**Title:** The touch watcher merged to `app` (61892793) on the owner's word; `app` at b5c4b8ca green first attempt; a lost tap named: UIKit cancelled the touch
+**The owner's words, 2026-12-11, verbatim choice:** **"Merge, follow-up after (Recommended)"** (rejected: "Hold for the follow-up").
+**Observed by the planner:** `app`'s own check at b5c4b8ca, full 48848354800: success, first attempt. On ce82a3d5 (contains b5c4b8ca): app 48865739780 success on every job at attempt 3; shared 48865744018, brouter 48865749946 success (iPhone jobs skipped as allowed). Attempt 1: app-ui "not acquired by Runner" (the verdict's own rerun). Attempt 2: `RecordScreenUITests.swift:299`, the navigation card not there 5 s after the tap on Return, no message. Attempt 3: the one rerun the planner allows. full 48865701430 itself stays red from attempt 2.
+**What merged:** `TouchWatch.swift` (`#if DEBUG`; installed only when the UI-test probe asks; a passive recogniser that fails at the end of each touch sequence, publishes on the next main turn); the probe's touch line gains `:uikit=`; the strip's altitude window per unit as Android (`CompassStripWindows.kt:47-52`: at least as wide as "Alt unavailable", a visible change); the probe's strip text built only while probing; the probe in four step 2 switch-test messages (1f02465c, the step 2 coder) with its audit.
+**Reviews (read, nothing run):** f521fc1e: merge (release exposure clean; S1 never leaving .possible, S3 a state write inside touch dispatch, both then fixed); ce82a3d5's later commits: merge (F1 the one-turn lag unwritten, F2 the gate tested through a stand-in, F5 a stale doc line).
+**The lost tap on Return (the frame coder; observed in the failure's UI hierarchy attachment):** `370,547/active/safe:cancelled@186ms[UIScrollViewPanGestureRecognizer=possible,ForagerApp_kobjc12=failed,_UIDragLiftGestureRecognizer=failed,_UIRelationshipGestureRecognizer=possible,_UIRelationshipGestureRecognizer=possible]`, `downs=2:ups=1:consumedUps=1`. Inferred: UIKit itself cancelled the touch 186 ms after the down (the synthesised tap lifts at about 50 ms); the app active, the point in the safe area, no alert on SpringBoard. What made UIKit cancel is not known.
+**Step 2's native switch (the step 2 coder, -378):** cause open; the tap was sent at the switch's centre 2.3 s after the panel settled and the switch never moved.
+**Owed:** `app-probe-on-failure` (every UI test failure carries the probe; twelve numbered touches; the state at a cancel; F1, F5; F2 said to need a product seam), local.
+**At the Macs, one at a time:** `app`'s own check at 61892793 (started by the push), `app-probe-on-failure`, `ci-trim-5`, `app-record-small-2`, `app-journal-small`, `app-alert-together`.
+**Notes:** Written by the planner session by hand. Next free ID -380.
