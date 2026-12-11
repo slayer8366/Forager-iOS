@@ -46,3 +46,22 @@ safe-area inset (62 pt in landscape), the only one of the five lost taps so far 
 
 The probe's strip text is built only while probing; the altitude window per unit as Android's (`CompassStripWindows.kt:34`
 to `:52`), and the landscape need measuring the altitude as drawn (`CompassStripMeasurement.kt:150`).
+
+## 4. Option A built (the planner's go, 2026-12-11)
+
+- **The watcher:** `iosApp/ForagerApp/TouchWatch.swift` (`#if DEBUG` only), a `UIGestureRecognizer` on the window, installed
+  only when `UiKitTouchWatch.requested` is true, which only `frameTestMode` sets (under the probe, in a debug build, as the
+  probe already asserts). Swift, because Kotlin/Native does not expose UIKit's recogniser-subclass methods (the first build
+  in Kotlin did not compile: `touchesBegan` "overrides nothing").
+- **It logs** each touch's down (point, the app's active state, whether the point lies in a safe-area inset), and where it
+  ends or is cancelled, the time from its down and the recognisers attached to the touch (class and state); the last three
+  touches join the probe's touch line as `:uikit=…`, so every failure message that prints `touches` carries it.
+- **It cannot change delivery:** `cancelsTouchesInView`, `delaysTouchesBegan`, `delaysTouchesEnded` are false; it never sets
+  a state, so it stays `.possible`: it never begins or recognises; `canPrevent` and `canBePrevented` are false. Compose's
+  recogniser cancels its touches for another recogniser only when that one is ongoing, began or changed
+  (`InputViews.ios.kt:294` to `:298`); this one never is, so it cannot itself become cancel path (d).
+- **Reading the next loss:** Compose's root saw a consumed lift (`consumedUps`) and UIKit's line says `ended` with a
+  recogniser in `began`/`ended` (a system one, by class): path (d), and its name. UIKit's line says `cancelled`: path (e),
+  UIKit cancelled the touch itself. `inactive` at the down: the app was not in front.
+- **Tests:** `UiKitTouchWatchTest`: the log's text, the last touches kept, an open touch, and that only the probe asks for
+  the watcher (a launch without the probe leaves `requested` false).

@@ -1,0 +1,87 @@
+// Option A for the lost taps (docs/audits/2026-12-11-lost-tap-ios.md): a recogniser on the window that only listens, in a
+// Debug build only, installed only when the Kotlin side asked for it (UiKitTouchWatch.requested, set by the UI tests' probe).
+// It reports each touch's phases and, where a touch ends or is cancelled, the recognisers attached to it (class and state).
+// It cannot change delivery: it cancels no touches in views, delays nothing, never leaves .possible (it never sets a state),
+// and neither prevents nor can be prevented, so Compose's recogniser never sees it ongoing (InputViews.ios.kt:294 to :298).
+#if DEBUG
+import UIKit
+import UIKit.UIGestureRecognizerSubclass
+import ForagerApp
+
+final class PassiveTouchWatch: UIGestureRecognizer {
+    private weak var window: UIWindow?
+
+    init(window: UIWindow) {
+        self.window = window
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+    }
+
+    private func millis(_ touch: UITouch) -> Int64 { Int64(touch.timestamp * 1000) }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        guard let window = window else { return }
+        let active = UIApplication.shared.applicationState == .active
+        let inset = window.safeAreaInsets, size = window.bounds.size
+        for touch in touches {
+            let p = touch.location(in: window)
+            let inInset = p.x < inset.left || p.y < inset.top || p.x > size.width - inset.right || p.y > size.height - inset.bottom
+            UiKitTouchWatch.shared.began(id: Int64(touch.hash), x: Double(p.x), y: Double(p.y), atMillis: millis(touch),
+                                         active: active, inInset: inInset)
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesEnded(touches, with: event)
+        end(touches, cancelled: false)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesCancelled(touches, with: event)
+        end(touches, cancelled: true)
+    }
+
+    private func end(_ touches: Set<UITouch>, cancelled: Bool) {
+        for touch in touches {
+            let names = (touch.gestureRecognizers ?? []).filter { $0 !== self }.map { "\(type(of: $0))=\(Self.name($0.state))" }
+            UiKitTouchWatch.shared.ended(id: Int64(touch.hash), cancelled: cancelled, atMillis: millis(touch), recognizers: names)
+        }
+    }
+
+    override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+
+    override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+
+    private static func name(_ s: UIGestureRecognizer.State) -> String {
+        switch s {
+        case .possible: return "possible"
+        case .began: return "began"
+        case .changed: return "changed"
+        case .ended: return "ended"
+        case .cancelled: return "cancelled"
+        case .failed: return "failed"
+        @unknown default: return "state\(s.rawValue)"
+        }
+    }
+
+    /// Installs the watcher on [view]'s window once it has one, if the Kotlin side asked for it; tries for up to 10 s.
+    static func installWhenAsked(from view: UIView, tries: Int = 40) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            guard UiKitTouchWatch.shared.requested else {
+                if tries > 0 { installWhenAsked(from: view, tries: tries - 1) }
+                return
+            }
+            guard let window = view.window else {
+                if tries > 0 { installWhenAsked(from: view, tries: tries - 1) }
+                return
+            }
+            if !(window.gestureRecognizers ?? []).contains(where: { $0 is PassiveTouchWatch }) {
+                window.addGestureRecognizer(PassiveTouchWatch(window: window))
+            }
+        }
+    }
+}
+#endif
