@@ -990,3 +990,18 @@ Local only: not pushed, no full check dispatched; the `full_run_id`/`run-name` m
   - the same commit only: the new "app, a live push full at another commit" (mutation: drop the `head_sha` filter);
   - app only: "a feature branch, a push full in progress listed" (mutation: drop the ref check);
   - refuse when live: "in progress", "queued", "one finished and one in progress" (mutation: never refuse).
+
+What the runs showed:
+- Test first: the condition case was red against `1b5dda9` ("FAIL: the step's condition: if: github.event_name ==
+  'workflow_dispatch'"), as predicted; green after the change. The new commit case ("app, a live push full at another
+  commit" → proceed) was green from the start: it pins a part of the rule already there, shown by its mutation below.
+- `tools/full-plan-test.py`: 49 cases (47 before, 2 new), all as predicted. `tools/full-verdict-test.py`: 33, unchanged.
+- The mutations, each applied alone to `push_full()` and undone (all 49 green again after each):
+
+| Mutation | Predicted red | Seen red |
+|---|---|---|
+| completed runs counted as live | completed (success), completed (failure) | those two, and "one finished and one in progress" ("refuse 76": the finished run, older, was taken) — one more case than predicted, holding the same part |
+| own run ID ignored | only this run listed | that one ("refuse 99") |
+| `head_sha` filter dropped | a live push full at another commit | that one ("refuse 77") |
+| ref check dropped | a feature branch, a push full in progress listed | that one ("refuse 77") |
+| never refuse | in progress, queued, one finished and one in progress | those three ("proceed") |
