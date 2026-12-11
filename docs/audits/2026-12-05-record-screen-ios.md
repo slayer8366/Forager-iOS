@@ -758,3 +758,17 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
     W6 and W7 are told.
   - F1 through the frame's own bar (`FrameMessagePost` over `FrameMessages`): the end-not-saved bar is taken down when
     showing, and taken out of the queue when waiting behind another bar.
+- **The joined screen's flaky test** (app run 48726565840, `aScreenJoiningMidRecordingDrawsTheWayBackFromTheNextFix`, 21.7 s).
+  - *Observed:* the run's log printed "waited for: the first screen's way back from fix 21" and then nothing more. The test
+    timed out at the next wait, "the joined screen sees the recording and the return". That is before any read or fix
+    matters, so the 15 s poll is not the cause. The test passed in app's two runs on the same code.
+  - *Read:* the controller's `watchReturn` collected only the return watch's state and compared it with the recording id
+    held in the screen's own state, which a separate collector (`watchRecording`) sets. Both start together on the
+    screen's scope, on the default dispatcher's threads.
+  - *Inferred:* when `watchReturn` handles the watch's current state before `watchRecording` has set the id, the return
+    is judged "not this recording's". The watch's state does not change again while the return runs, so the screen never
+    takes up the return. It is a product race, not a test problem. A screen that starts during a return can miss it until
+    the watch next changes. In the app it is not reachable today, because the one screen is made with the holder, before
+    any recording can run.
+  - *Fixed:* the screen hears the watch's state and the recording id together (`combine`). A test forces the bad order,
+    handing the id to a joined screen only after it has heard the watch (predicted red at 4658449 before the fix; not run).
