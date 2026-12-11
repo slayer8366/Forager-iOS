@@ -204,8 +204,8 @@ SHA10 = "c" * 40
 def pushfulls(*rs):
     p = os.path.join(side, "push-fulls.json")
     with open(p, "w", encoding="utf-8") as f:
-        json.dump([{"id": i, "status": st, "conclusion": c, "head_sha": SHA10, "event": "push", "head_branch": "app"}
-                   for i, st, c in rs], f)
+        json.dump([{"id": r[0], "status": r[1], "conclusion": r[2], "head_sha": r[3] if len(r) > 3 else SHA10,
+                    "event": "push", "head_branch": "app"} for r in rs], f)
     return p
 for name, ref, rs, own, want in [
     ("app, a push full in progress", "app", [(77, "in_progress", None)], "99", "refuse 77"),
@@ -217,8 +217,18 @@ for name, ref, rs, own, want in [
     ("app, one finished and one in progress", "app", [(76, "completed", "success"), (77, "in_progress", None)], "99",
      "refuse 77"),
     ("a feature branch, a push full in progress listed", "ci-x", [(77, "in_progress", None)], "99", "proceed"),
+    ("app, a live push full at another commit", "app", [(77, "in_progress", None, "d" * 40)], "99", "proceed"),
 ]:
     expect(name, ["push-full", ref, SHA10, pushfulls(*rs), own], 0, want)
+
+print("== full.yml (the review of ci-trim-5): the listing step runs on a dispatch on app only")
+wf = open(os.path.join(root, ".github", "workflows", "full.yml"), encoding="utf-8").read().splitlines()
+at = next((i for i, l in enumerate(wf) if l.strip().startswith("- name: Not while a push-started full checks this head")), None)
+cond = wf[at + 1].strip() if at is not None and at + 1 < len(wf) else "(no such step)"
+want_cond = "if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/app'"
+ok = cond == want_cond
+bad += not ok
+print(f"{'OK' if ok else 'FAIL'}: the step's condition: {cond}")
 
 shutil.rmtree(work, ignore_errors=True)
 shutil.rmtree(side, ignore_errors=True)
