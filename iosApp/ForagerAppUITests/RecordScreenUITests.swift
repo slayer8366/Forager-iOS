@@ -296,9 +296,19 @@ final class RecordScreenUITests: XCTestCase {
             inject(place(5.0 - Double(step) * 0.2, east: 0.00002))
             RunLoop.current.run(until: Date().addingTimeInterval(2))
         }
-        XCTAssertTrue(waitUntil(30) { label(app, "record.probe") != atReturnProbe },
-                      "the route did not move on after walking back (\(label(app, "record.probe")); status \(status()))")
-        RunLoop.current.run(until: Date().addingTimeInterval(6))
+        // What the count needs is a line ahead shorter than the line at Return: only then is part of the grey line not under
+        // it. The line ahead runs from the newest stored point, which lags the walker by the recording's write (every 30 s)
+        // and the screen's read (every 15 s); until a write takes in the walk back, it still covers the whole line at Return
+        // (run 48726565840 attempt 1 counted 0 grey with "atReturn=5;ahead=6"). So the condition, not a time: the probe's
+        // own counts, within one write and one read.
+        func counts() -> (atReturn: Int, ahead: Int)? {
+            let pairs = label(app, "record.probe").split(separator: ";").map { $0.split(separator: "=") }
+            guard pairs.count == 2, pairs.allSatisfy({ $0.count == 2 }), let r = Int(pairs[0][1]), let a = Int(pairs[1][1]) else { return nil }
+            return (r, a)
+        }
+        XCTAssertTrue(waitUntil(45) { counts().map { $0.ahead >= 2 && $0.ahead < $0.atReturn } ?? false },
+                      "the line ahead did not become shorter than the line at Return after walking back (at Return \(atReturnProbe), now \(label(app, "record.probe")); status \(status()))")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         keepScreenshot("record-way-back-walked-light")
         let walked = XCUIScreen.main.screenshot()
         let passed = lineLikePixels(in: walked, around: centre, halfSide: 120, grey: true)
