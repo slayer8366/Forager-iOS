@@ -801,3 +801,39 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
 - **The arrival screenshot cannot show the line once in the morning:** both runs were at about 09:00 to 10:00 UTC, when
   the sundown line is outside its window, and Back by ends on arrival. So the strip-free check in the way-back test held
   with no line at all. The rule is held by step 2's model test; on screen it needs an evening run.
+
+### 13.14 The second review of `app-record-small` and the planner's questions (c6d708e tests first, 6002292), locally
+
+- **Back by ended by arrival during a return: what each phone shows.**
+  - *iPhone:* step 2's strip line, the card's Back by piece, and the panel's set state and dot all read the shared
+    watch's `shown`. When the watch ends the reminder, all of them lose Back by with nothing said.
+  - *Android:* the same. The watch ends it silently (shared `BackByWatch.kt:216-219`). The strip's and the card's lines
+    are `backByLineText(quickSettings?.backBy, …)` (`CompactMapTopStrip.kt:148`, `CompactMapPortraitNavigationCard.kt:59`,
+    `MapQuickSettings.kt:163`, Forager pre-main ac0f1843c). No message exists for it.
+  - The phones match; nothing to build.
+- **"The first fix at the start not taken in" (5 points instead of 6): disproved.** In attempt 1 of run 48726565840 the
+  line ahead at Return ends at the same screen row as in a green run (y = 1633 of 2622 in both,
+  `record-way-back-light`), so the track's first point is the start in both. The difference is at the walker's end:
+  the line reaches only about 60 m out (from y = 1491, against y = 1338 in the green run). The newest points were not
+  yet written at Return; the recording writes every 30 s.
+- **The evening line once at Arrived: unverified on screen.** The UI check passes with no line in a morning run.
+  - No fixed evening clock reaches the UI tests: step 2's install reads the system clock (`Step2Install.kt:52`), and the
+    sundown watch reads the alerts holder's. A positive control there needs a product test seam, so I stopped.
+  - The rule is held in Kotlin by step 2's model test and the wiring test (`theDisplayReachesTheStripsModelThroughRecordNavigation`).
+  - **Phone-check list:** in the evening, with a sundown line showing, Return, walk back to the start, and see the line
+    in the card and not in the strip while "Arrived" is held.
+- **Strip flicker at arrival.**
+  - Two orders could show it: the controller set "not returning" and "Arrived" in two changes; and the strip heard the
+    display through a second collector on another thread.
+  - Both are fixed: the arrival is one change, and the card's slot collector now also reports RecordNavigation, so the
+    strip and the card follow one value in one turn.
+  - Android derives one `isNavigating` and hands it to both (`AvailabilityScreen.kt:248`; `CompactMapTopStrip.kt:147-148`).
+- **The poll's reset** (`endRecording`) is now made under the lock its results are applied under. The bad order cannot
+  be forced from a test without a hook inside the result's write: the write has no suspension point, so a test on one
+  thread cannot interleave there. The fix holds by construction.
+- **The notification-after-give-up test has never been shown red.** It would go red if the give-up cancelled the start
+  itself rather than only the permission prompt's waiter (for example, `appBecameActive` cancelling the job that runs
+  `tapRecord`): then W6 and W7 would never be told. It is compile-checked only, so unproven.
+- **The frame-bar withdraw tests:** the queued case now asserts the post reached the bar and waits behind the other bar.
+  A positive control shows the bar next in the queue when nothing withdraws it. The plant (7095627) adds a withdraw that
+  does nothing, with the two withdraw tests predicted red, as the revert check, to run in CI.
