@@ -331,6 +331,20 @@ final class RecordScreenUITests: XCTestCase {
         let walked = XCUIScreen.main.screenshot()
         keep(walked, "record-way-back-walked-light")
         let passed = lineLikePixels(in: walked, around: centre, halfSide: 120, grey: true)
+        // The line at Return sampled over time (the second review's F4): three more images 3.5 s apart, across at least two
+        // 5 s route updates, each kept and each needing its grey; a layer made again at a route update would leave one
+        // without it (run 48784050861).
+        var samples = [passed]
+        for i in 1...3 {
+            RunLoop.current.run(until: Date().addingTimeInterval(3.5))
+            let later = XCUIScreen.main.screenshot()
+            keep(later, "record-way-back-walked-\(i)-light")
+            samples.append(lineLikePixels(in: later, around: centre, halfSide: 120, grey: true))
+        }
+        print("RECORD-SCREEN grey over time after walking back: \(samples)")
+        for (i, n) in samples.enumerated() {
+            XCTAssertGreaterThan(n, 50, "the line at Return missing in image \(i) of \(samples)")
+        }
         let points = label(app, "record.probe")
         // Printed on a pass too (the review): the runner's label is app.yml's, handed in as TEST_RUNNER_FORAGER_RUNNER_IMAGE.
         let runner = ProcessInfo.processInfo.environment["FORAGER_RUNNER_IMAGE"] ?? "runner not named"

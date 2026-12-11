@@ -5,6 +5,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.zynergylabs.forager.app.domain.model.LatLng
@@ -50,49 +51,22 @@ fun WayBackLayers(
 ) {
     val line = view?.line
     SideEffect { onGiven(line?.atReturn?.size ?: 0, line?.ahead?.size ?: 0) }
-    val keys = wayBackLayerKeys(view)
-    val version = keys.ahead
-    val atReturn = line?.atReturn.orEmpty()
-    val ahead = if (arrivedAt == null) line?.ahead.orEmpty() else emptyList()
-    if (atReturn.size >= 2) {
-        // Kept across routes, as Android keeps its layers and only sets their data (RouteHomeLayers.kt:210-291, :322-324):
-        // made again at each route, it left a frame without the line (app run 48784050861).
-        key(keys.atReturn, atReturn, "at-return") {
-            val json = remember { lineGeoJson(atReturn) }
-            LineLayer(
-                id = "record-way-back-at-return-${keys.atReturn}",
-                source = rememberGeoJsonSource(GeoJsonData.JsonString(json)),
-                color = const(wayBackPassed(dark)),
-                width = const(WAY_BACK_PASSED_WIDTH),
-                opacity = const(ROUTE_PASSED_OPACITY),
-                cap = const(LineCap.Round),
-                join = const(LineJoin.Round),
-            )
-        }
-    }
-    if (ahead.size >= 2) {
-        val opacity = if (line?.aheadIsCurrent == false) ROUTE_AHEAD_FADED_OPACITY else 1f
-        key(version, "ahead", opacity) {
-            val json = remember { lineGeoJson(ahead) }
+    // Every line is drawn from its spec alone, under its spec's key: what is made again, and when, is [wayBackLines]'s.
+    wayBackLines(view, arrivedAt, dark).forEach { spec ->
+        key(spec.key) {
+            val json = remember { lineGeoJson(spec.points) }
             val source = rememberGeoJsonSource(GeoJsonData.JsonString(json))
-            LineLayer(
-                id = "record-way-back-ahead-casing-$version",
-                source = source,
-                color = const(casingColour(dark)),
-                width = const(WAY_BACK_AHEAD_WIDTH + CASING_WIDTH * 2),
-                opacity = const(opacity),
-                cap = const(LineCap.Round),
-                join = const(LineJoin.Round),
-            )
-            LineLayer(
-                id = "record-way-back-ahead-$version",
-                source = source,
-                color = const(wayBackAhead(dark)),
-                width = const(WAY_BACK_AHEAD_WIDTH),
-                opacity = const(opacity),
-                cap = const(LineCap.Round),
-                join = const(LineJoin.Round),
-            )
+            spec.layers.forEach { layer ->
+                LineLayer(
+                    id = layer.id,
+                    source = source,
+                    color = const(layer.color),
+                    width = const(layer.width),
+                    opacity = const(layer.opacity),
+                    cap = const(LineCap.Round),
+                    join = const(LineJoin.Round),
+                )
+            }
         }
     }
     if (arrivedAt != null) {
@@ -108,6 +82,44 @@ fun WayBackLayers(
             )
         }
     }
+}
+
+/** One map layer of a way-back line. */
+data class WayBackLayerSpec(val id: String, val color: Color, val width: Dp, val opacity: Float)
+
+/** One way-back line: its points, the key its source and layers are made under, and its layers in drawing order. */
+data class WayBackLineSpec(val key: String, val points: List<LatLng>, val layers: List<WayBackLayerSpec>)
+
+/**
+ * The way back's lines as [WayBackLayers] draws them, bottom first: the line at Return (grey, 0.6), then the line ahead
+ * over its casing (faded to 0.4 while withheld), as Android's `RouteHomeLayers` (`:200-300`). A line with fewer than two
+ * points is not drawn; the line ahead goes while "Arrived" is held ([arrivedAt]).
+ */
+fun wayBackLines(view: WayBackView?, arrivedAt: LatLng?, dark: Boolean): List<WayBackLineSpec> {
+    val line = view?.line ?: return emptyList()
+    val keys = wayBackLayerKeys(view)
+    val out = mutableListOf<WayBackLineSpec>()
+    if (line.atReturn.size >= 2) {
+        out += WayBackLineSpec(
+            key = "at-return:${keys.atReturn}",
+            points = line.atReturn,
+            layers = listOf(WayBackLayerSpec("record-way-back-at-return-${keys.atReturn}", wayBackPassed(dark), WAY_BACK_PASSED_WIDTH, ROUTE_PASSED_OPACITY)),
+        )
+    }
+    val ahead = if (arrivedAt == null) line.ahead else emptyList()
+    if (ahead.size >= 2) {
+        val opacity = if (!line.aheadIsCurrent) ROUTE_AHEAD_FADED_OPACITY else 1f
+        val version = keys.ahead
+        out += WayBackLineSpec(
+            key = "ahead:$version:$opacity",
+            points = ahead,
+            layers = listOf(
+                WayBackLayerSpec("record-way-back-ahead-casing-$version", casingColour(dark), WAY_BACK_AHEAD_WIDTH + CASING_WIDTH * 2, opacity),
+                WayBackLayerSpec("record-way-back-ahead-$version", wayBackAhead(dark), WAY_BACK_AHEAD_WIDTH, opacity),
+            ),
+        )
+    }
+    return out
 }
 
 /** One LineString as GeoJSON text, or an empty collection when there are fewer than two points to join. */

@@ -6,6 +6,7 @@ import com.zynergylabs.forager.app.frame.FrameMessageDuration
 import com.zynergylabs.forager.app.frame.FrameMessages
 import com.zynergylabs.forager.app.record.RecordScreenRig.Companion.platform
 import com.zynergylabs.forager.app.record.RecordScreenRig.Companion.waitFor
+import com.zynergylabs.forager.app.domain.ReturnWatchState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -79,12 +80,12 @@ class RecordSmallTest {
             val joinedScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val joined = rig.newScreen(rig.flags, recordingIdHeard = heard, scope = joinedScope).also { it.start() }
             try {
-            withContext(Dispatchers.Default) { delay(300L) }
-            assertFalse(joined.state.value.returning, "no recording heard yet")
-            heard.value = id
-            waitFor("the joined screen takes up the return once it hears the recording") {
-                joined.state.value.isRecording && joined.state.value.returning
-            }
+                withContext(Dispatchers.Default) { delay(300L) }
+                assertFalse(joined.state.value.returning, "no recording heard yet")
+                heard.value = id
+                waitFor("the joined screen takes up the return once it hears the recording") {
+                    joined.state.value.isRecording && joined.state.value.returning
+                }
             } finally {
                 joinedScope.coroutineContext[kotlinx.coroutines.Job]?.cancelAndJoin()
             }
@@ -94,61 +95,77 @@ class RecordSmallTest {
     }
 
     /**
-     * Arrival: the display goes from the return to "Arrived" in one change, never through "not shown" (the strip would take
-     * the evening lines back for that moment). A collector that runs as each value is set sees every value.
+     * Arrival (F1, deterministic): the watch's state that ends a return by arrival makes one change of the screen's state,
+     * from the return to "Arrived", so there is no state with no display between them (the strip would take the evening
+     * lines back for that moment). The change itself is checked, not a collector's view of it.
      */
     @Test
-    fun theDisplayGoesFromTheReturnToArrivedWithNoMomentWithout() = runTest {
-        val rig = RecordScreenRig("arrival-one-change").apply { open(arrivalHoldMillis = 120_000L) }
-        val seen = MutableStateFlow<List<Boolean>>(emptyList())
-        val watching = CoroutineScope(Dispatchers.Unconfined)
-        try {
-            rig.screen.tapRecord()
-            waitFor("recording") { rig.screen.state.value.isRecording }
-            val id = rig.screen.state.value.recordingTrackId!!
-            (1..20).forEach { rig.send(it) }
-            waitFor("twenty points stored") { rig.read(id).points.size >= 20 }
-            val start = rig.read(id).points.first()
-            val last = RecordScreenRig.reading(20)
-            rig.sendAt(last.lat + 0.0001, last.lng, 21)
-            waitFor("start known to the screen") { rig.screen.state.value.returnToStart != null }
-            rig.screen.tapReturn()
-            waitFor("returning") { rig.screen.state.value.returning }
-            watching.launch { rig.screen.state.collect { value -> seen.update { it + value.navigationShown } } }
-            rig.sendAt(last.lat + 0.0002, last.lng, 22)
-            rig.sendAt(start.lat, start.lng, 23)
-            waitFor("Arrived held") { rig.screen.state.value.arrivedHeld }
-            val values = seen.value
-            println("RECORD-SCREEN ${platform()} the display's values through arrival: $values")
-            assertFalse(false in values, "a moment with no display between the return and Arrived")
-        } finally {
-            watching.cancel()
-            rig.close()
-        }
+    fun theReturnEndsInArrivedInOneChange() {
+        val returning = RecordScreenState(recordingTrackId = "t", returning = true)
+        val arrival = ReturnWatchState(trackId = "t", isBegun = true, isReturning = false, arrivedAfterReturn = true)
+        val start = com.zynergylabs.forager.app.domain.model.LatLng(0.001, 0.001)
+        val change = returnChangeAfter(returning, arrival, "t", start)
+        assertTrue(change.arrived)
+        assertFalse(change.state.returning)
+        assertTrue(change.state.arrivedHeld, "the return ended without Arrived in the same change")
+        assertTrue(change.state.navigationShown)
+        assertEquals(start, change.state.arrivedAt)
+        val exit = returnChangeAfter(returning, arrival.copy(arrivedAfterReturn = false), "t", start)
+        assertFalse(exit.state.navigationShown, "a return ended without arrival leaves no display")
     }
 
-    /** The wiring: the controller's display reaches [RecordNavigation], and step 2's model as the app makes it follows it. */
+    /**
+     * The wiring as the app installs J (F2): [com.zynergylabs.forager.app.record.ui.installRecordScreenSlots], the function
+     * `installRecordScreen` calls, puts the card in the frame's slot and reports the display to [RecordNavigation] while it
+     * is up; step 2's model as the app makes it follows that.
+     */
     @Test
-    fun theDisplayReachesTheStripsModelThroughRecordNavigation() = runTest {
+    fun theDisplayReachesTheCardSlotAndTheStripsModel() = runTest {
         val rig = RecordScreenRig("navigation-wiring").apply { open() }
-        val following = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val following = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
         val step2 = com.zynergylabs.forager.app.step2.Step2Rig(following)
         val model = com.zynergylabs.forager.app.step2.step2ModelOnRecordNavigation(
             step2.alerts, step2.preferences, step2.facts, com.zynergylabs.forager.app.domain.CurrentTimeProvider { 0L }, following,
         )
+        val slots = com.zynergylabs.forager.app.frame.MapFrameSlots()
         try {
-            following.launch { followNavigationDisplay(rig.screen) }
+            com.zynergylabs.forager.app.record.ui.installRecordScreenSlots(slots, MutableStateFlow(rig.screen), following, probe = null)
             step2.record()
             rig.screen.tapRecord()
             waitFor("recording") { rig.screen.state.value.isRecording }
             waitFor("the strip's lines shown") { model.stripLinesShown.value }
             rig.screen.tapReturn()
-            waitFor("returning, reported") { RecordNavigation.shown.value }
+            waitFor("returning: reported, and the card in its slot") {
+                RecordNavigation.shown.value && withContext(following.coroutineContext) { slots.topCard != null }
+            }
             waitFor("the strip's lines out") { !model.stripLinesShown.value }
             rig.screen.tapReturn()
             rig.screen.confirmExit()
-            waitFor("exited, reported") { !RecordNavigation.shown.value }
+            waitFor("exited: reported, and the card out") {
+                !RecordNavigation.shown.value && withContext(following.coroutineContext) { slots.topCard == null }
+            }
             waitFor("the strip's lines back") { model.stripLinesShown.value }
+        } finally {
+            following.cancel()
+            RecordNavigation.report(false)
+            rig.close()
+        }
+    }
+
+    /** F7: the card's slot failing does not stop the display reaching the strip. */
+    @Test
+    fun theStripStillHearsTheDisplayWhenTheCardsSyncFails() = runTest {
+        val rig = RecordScreenRig("navigation-card-fails").apply { open() }
+        val following = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            following.launch { followNavigationDisplay(rig.screen) { throw IllegalStateException("the card's slot failed (test)") } }
+            rig.screen.tapRecord()
+            waitFor("recording") { rig.screen.state.value.isRecording }
+            rig.screen.tapReturn()
+            waitFor("returning, reported though the card's sync failed") { RecordNavigation.shown.value }
+            rig.screen.tapReturn()
+            rig.screen.confirmExit()
+            waitFor("exited, reported") { !RecordNavigation.shown.value }
         } finally {
             following.cancel()
             RecordNavigation.report(false)
@@ -224,7 +241,7 @@ class RecordSmallTest {
             withContext(Dispatchers.Default) { delay(300L) }
             withContext(main.coroutineContext) { bar.current?.handle?.dismiss() }
             withContext(Dispatchers.Default) { delay(200L) }
-            assertNull(bar.current, "nothing after the first bar: the end-not-saved bar was withdrawn from the queue")
+            assertNull(withContext(main.coroutineContext) { bar.current }, "nothing after the first bar: the end-not-saved bar was withdrawn from the queue")
         } finally {
             rig.close()
             main.cancel()
@@ -256,7 +273,7 @@ class RecordSmallTest {
             waitFor("the try at once failed") { rig.endAgainCalls.value >= 1 }
             withContext(Dispatchers.Default) { delay(300L) }
             withContext(main.coroutineContext) { bar.current?.handle?.dismiss() }
-            waitFor("the end-not-saved bar next in the queue") { bar.current?.message?.text == RecordWords.END_NOT_SAVED }
+            waitFor("the end-not-saved bar next in the queue") { withContext(main.coroutineContext) { bar.current?.message?.text } == RecordWords.END_NOT_SAVED }
         } finally {
             rig.close()
             main.cancel()
@@ -281,11 +298,11 @@ class RecordSmallTest {
             val id = rig.screen.state.value.recordingTrackId!!
             rig.screen.tapRecord()
             rig.screen.confirmStop()
-            waitFor("the bar showing") { bar.current?.message?.text == RecordWords.END_NOT_SAVED }
-            assertEquals(FrameMessageDuration.UNTIL_DISMISSED, bar.current?.message?.duration)
+            waitFor("the bar showing") { withContext(main.coroutineContext) { bar.current?.message?.text } == RecordWords.END_NOT_SAVED }
+            assertEquals(FrameMessageDuration.UNTIL_DISMISSED, withContext(main.coroutineContext) { bar.current?.message?.duration })
             rig.screen.appBecameActive()
             waitFor("ended") { rig.read(id).endedAtEpochMillis != null }
-            waitFor("the bar taken down") { bar.current?.message?.text != RecordWords.END_NOT_SAVED }
+            waitFor("the bar taken down") { withContext(main.coroutineContext) { bar.current?.message?.text } != RecordWords.END_NOT_SAVED }
         } finally {
             rig.close()
             main.cancel()
