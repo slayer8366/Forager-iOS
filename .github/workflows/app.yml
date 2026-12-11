@@ -1531,7 +1531,7 @@ jobs:
     # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
     # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
     runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
-    timeout-minutes: 70
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -1602,7 +1602,9 @@ jobs:
       # Light, then dark: the appearance is set with simctl, not from the tests (XCUIDevice.appearance left the app light in
       # run 47494244541). The dark test runs alone in the dark pass and is skipped in the light one.
       - name: The map frame's UI tests, light (gating)
-        timeout-minutes: 40
+        # 40 minutes ran out in runs 48670452277 and 48670429541 with J's review tests added (the light pass reached step
+        # 2's tests at 40 minutes); the dark and large steps after it then failed to launch the app.
+        timeout-minutes: 60
         # The runner's label, handed to the UI tests (TEST_RUNNER_ prefix): the way-back pixel line names it (review).
         env:
           TEST_RUNNER_FORAGER_RUNNER_IMAGE: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }} ${{ env.ImageOS }} ${{ env.ImageVersion }}

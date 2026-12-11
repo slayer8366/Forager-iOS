@@ -50,7 +50,8 @@ final class RecordScreenUITests: XCTestCase {
 
     /// Pixels of the way back's line ahead around [centre] (the dot, followed at the screen's centre): Android's 0288D1
     /// with room either side, so neither the map's pure blue (no green), the dot's 4A90E2 (red 74), its white ring, nor the
-    /// passed grey. A looser rule counted 1800 of the dot's pixels, before Return. [grey]: the line at Return's 8A8A8A.
+    /// passed grey. A looser rule counted 1800 of the dot's pixels, before Return. [grey]: the line at Return's 8A8A8A as drawn,
+    /// at Android's 0.6 opacity over the map: 0.6 of the grey plus 0.4 of the region's commonest colour (the map there).
     private func lineLikePixels(in shot: XCUIScreenshot, around centre: CGPoint, halfSide: CGFloat, grey: Bool = false) -> Int {
         guard let cg = shot.image.cgImage else { return -1 }
         let scale = CGFloat(cg.width) / shot.image.size.width
@@ -67,13 +68,23 @@ final class RecordScreenUITests: XCTestCase {
         let x0 = max(0, Int((centre.x - halfSide) * scale)), y0 = max(0, Int((centre.y - halfSide) * scale))
         let x1 = min(w, Int((centre.x + halfSide) * scale)), y1 = min(h, Int((centre.y + halfSide) * scale))
         guard x1 > x0, y1 > y0 else { return 0 }
+        var counts: [Int: Int] = [:]
+        if grey {
+            for y in y0..<y1 { for x in x0..<x1 {
+                let o = (y * w + x) * 4
+                counts[(Int(data[o]) << 16) | (Int(data[o + 1]) << 8) | Int(data[o + 2]), default: 0] += 1
+            } }
+        }
+        let map = counts.max(by: { $0.value < $1.value })?.key ?? 0
+        func over(_ shift: Int) -> Int { Int((0.6 * 138.0 + 0.4 * Double((map >> shift) & 0xFF)).rounded()) }
+        let er = over(16), eg = over(8), eb = over(0)
         var count = 0
         for y in y0..<y1 {
             for x in x0..<x1 {
                 let o = (y * w + x) * 4
                 let r = Int(data[o]), g = Int(data[o + 1]), b = Int(data[o + 2])
                 if grey {
-                    if abs(r - 138) <= 14 && abs(g - 138) <= 14 && abs(b - 138) <= 14 { count += 1 }
+                    if abs(r - er) <= 14 && abs(g - eg) <= 14 && abs(b - eb) <= 14 { count += 1 }
                 } else if r <= 40 && g >= 100 && g <= 175 && b >= 175 && b <= 240 { count += 1 }
             }
         }
@@ -273,7 +284,13 @@ final class RecordScreenUITests: XCTestCase {
         keepScreenshot("record-way-back-light")
         let shot = XCUIScreen.main.screenshot()
         let line = lineLikePixels(in: shot, around: centre, halfSide: 120)
-        let passed = lineLikePixels(in: shot, around: centre, halfSide: 120, grey: true)
+        // At Return the whole line ahead lies over the line at Return, so its grey shows only once some of the way back is
+        // walked (run 48670452277 counted 0 at Return): two places back towards the start, then the next route (5 s).
+        inject(place(3))
+        RunLoop.current.run(until: Date().addingTimeInterval(8))
+        keepScreenshot("record-way-back-walked-light")
+        let walked = XCUIScreen.main.screenshot()
+        let passed = lineLikePixels(in: walked, around: centre, halfSide: 120, grey: true)
         let points = label(app, "record.probe")
         // Printed on a pass too (the review): the runner's label is app.yml's, handed in as TEST_RUNNER_FORAGER_RUNNER_IMAGE.
         let runner = ProcessInfo.processInfo.environment["FORAGER_RUNNER_IMAGE"] ?? "runner not named"
