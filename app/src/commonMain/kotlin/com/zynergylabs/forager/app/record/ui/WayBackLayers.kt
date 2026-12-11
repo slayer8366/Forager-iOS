@@ -36,8 +36,9 @@ private val ARRIVED_RING = 36.dp
  * withheld ("having your tracks disappear is a scary thing"); round caps and joins. On arrival (`routeHomeFeatureCollections`,
  * `:137-150`) the line ahead goes and a ring with a check stands at the start while "Arrived" is held.
  *
- * Each line's source and layers are made with its points and made again only when the route changes ([WayBackView.version],
- * every 5 s at most: review S8), the GeoJSON text built once per route. A line is composed only with two points. [onGiven] is
+ * The line ahead's source and layers are made with its points and made again only when the route changes
+ * ([WayBackView.version], every 5 s at most: review S8); the line at Return's only when it changes, which is not during a
+ * return ([wayBackLayerKeys]). The GeoJSON text is built once for each. A line is composed only with two points. [onGiven] is
  * told the points each line was last given (the UI tests' probe).
  */
 @Composable
@@ -49,14 +50,17 @@ fun WayBackLayers(
 ) {
     val line = view?.line
     SideEffect { onGiven(line?.atReturn?.size ?: 0, line?.ahead?.size ?: 0) }
-    val version = view?.version ?: -1L
+    val keys = wayBackLayerKeys(view)
+    val version = keys.ahead
     val atReturn = line?.atReturn.orEmpty()
     val ahead = if (arrivedAt == null) line?.ahead.orEmpty() else emptyList()
     if (atReturn.size >= 2) {
-        key(version, "at-return") {
+        // Kept across routes, as Android keeps its layers and only sets their data (RouteHomeLayers.kt:210-291, :322-324):
+        // made again at each route, it left a frame without the line (app run 48784050861).
+        key(keys.atReturn, atReturn, "at-return") {
             val json = remember { lineGeoJson(atReturn) }
             LineLayer(
-                id = "record-way-back-at-return-$version",
+                id = "record-way-back-at-return-${keys.atReturn}",
                 source = rememberGeoJsonSource(GeoJsonData.JsonString(json)),
                 color = const(wayBackPassed(dark)),
                 width = const(WAY_BACK_PASSED_WIDTH),
@@ -125,5 +129,7 @@ data class WayBackLayerKeys(val atReturn: Long, val ahead: Long)
 
 fun wayBackLayerKeys(view: WayBackView?): WayBackLayerKeys {
     val version = view?.version ?: -1L
-    return WayBackLayerKeys(atReturn = version, ahead = version)
+    // The line at Return: the route it was taken from (`RouteLine.atReturnGeneration`, shared), the same all through a return.
+    val atReturn = view?.line?.atReturnGeneration ?: -1L
+    return WayBackLayerKeys(atReturn = atReturn, ahead = version)
 }
