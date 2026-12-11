@@ -1,0 +1,58 @@
+package com.zynergylabs.forager.app.frame
+
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * Option A for the lost taps (docs/audits/2026-12-11-lost-tap-ios.md): a passive watcher on the window, test mode only, logs
+ * each touch's phases as UIKit gives them and, where a touch ends or is cancelled, the recognisers attached to it (class and
+ * state), with the app's active state and whether the down lay in a safe-area inset. The log's text, and that nothing asks for
+ * the watcher without the probe.
+ */
+class UiKitTouchWatchTest {
+    @AfterTest
+    fun forget() = UiKitTouchWatch.resetForTests()
+
+    @Test
+    fun aTouchsPhasesAndTheRecognisersAtItsEndAreWritten() {
+        val log = UiKitTouchLog(keep = 2)
+        log.began(id = 1, x = 58.5, y = 100.0, atMillis = 1_000, active = true, inInset = true)
+        log.ended(id = 1, cancelled = true, atMillis = 1_067, recognizers = listOf("CMPGestureRecognizer=cancelled", "_UISystemGestureGateGestureRecognizer=began"))
+        assertEquals(
+            "58,100/active/inset:cancelled@67ms[CMPGestureRecognizer=cancelled,_UISystemGestureGateGestureRecognizer=began]",
+            log.text(),
+        )
+    }
+
+    @Test
+    fun onlyTheLastTouchesAreKept() {
+        val log = UiKitTouchLog(keep = 2)
+        for (i in 1..3) {
+            log.began(id = i.toLong(), x = i * 10.0, y = 5.0, atMillis = 0, active = true, inInset = false)
+            log.ended(id = i.toLong(), cancelled = false, atMillis = 50, recognizers = emptyList())
+        }
+        assertEquals("20,5/active/safe:ended@50ms[]|30,5/active/safe:ended@50ms[]", log.text())
+    }
+
+    @Test
+    fun aTouchThatHasNotEndedSaysSo() {
+        val log = UiKitTouchLog(keep = 2)
+        log.began(id = 7, x = 1.0, y = 2.0, atMillis = 0, active = false, inInset = false)
+        assertEquals("1,2/inactive/safe:open", log.text())
+    }
+
+    @Test
+    fun withoutTheProbeNothingAsksForTheWatcher() {
+        FrameProcess(listOf(MAP_FRAME_ARGUMENT), 0L)
+        assertFalse(UiKitTouchWatch.requested, "the watcher was asked for without the probe")
+    }
+
+    @Test
+    fun withTheProbeTheWatcherIsAskedFor() {
+        FrameProcess(listOf(MAP_FRAME_ARGUMENT, "frame-ui-test"), 0L)
+        assertTrue(UiKitTouchWatch.requested, "the probe did not ask for the watcher")
+    }
+}
