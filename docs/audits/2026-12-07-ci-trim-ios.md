@@ -899,3 +899,29 @@ follow it" (red, so it is seen). A dispatch on a feature branch is unaffected (p
 `gh workflow run` gives no run ID, but each dispatch could pass a `full_run_id` input that the three workflows put in their
 `run-name`, and `full.yml` would match on it. That changes the three gate workflows' triggers, so it is for the planner to
 weigh; the refusal alone removes today's case.
+
+## Part 10. A dispatch on `app` while a push-started full checks the same head: refused (pre-build)
+
+Branch `ci-trim-5`, from `app` at `eca2f567`, carrying 9.6 (`f0aea63`). The owner, on 9.6's proposal: **"Build it
+(Recommended)"**. Not the `full_run_id`/`run-name` change; that stays a proposal.
+
+The change:
+- `tools/full-plan.py push-full <ref> <sha> <runs.json> [<own-run-id>]`: given `full.yml`'s push runs on `app` at that commit
+  (the API's list), prints "refuse <id>" when `<ref>` is `app` and one of them, not this run, is `queued`, `in_progress`,
+  `waiting`, `requested` or `pending`; else "proceed". On any other ref it always proceeds ("not app: unaffected"), whatever
+  the list holds: pushes to a feature branch do not start `full.yml`, and a feature branch's check is its own.
+- `full.yml`: a new step, the first after the checkout, on a `workflow_dispatch` only: it lists `full.yml`'s push runs on
+  `app` at `$SHA`, asks `push-full`, and on "refuse" fails: "FAIL: refused: full <id> (push) is already checking <sha> on
+  app; follow it". It runs before the step that runs the controls and before the step that cancels and dispatches, so a
+  refusal cancels nothing and dispatches nothing. A push-started `full` never takes this step.
+
+Predictions, written before the runs:
+- `tools/full-plan-test.py`, new `push-full` cases: on `app`, a push full `in_progress` at the same commit → "refuse <id>";
+  `queued` → refuse; `completed` (any conclusion) → proceed; none → proceed; only this run's own ID listed → proceed; on a
+  feature branch with a push full `in_progress` listed → proceed. Before `push-full` exists all of them are red (usage error,
+  exit 2).
+- A control of the order, local, with `gh` stubbed and `full.yml`'s steps run in order from the file: a dispatch on `app`
+  with a live push full at `$SHA` → the run stops at the new step, red, with the message naming the id and the sha, and the
+  stub records no `gh run cancel` and no `gh workflow run`. A dispatch on a feature branch (`ci-x` containing `app`), with
+  the same live push full listed → the new step proceeds, the controls run, and the stub records the dispatches of the
+  three workflows.
