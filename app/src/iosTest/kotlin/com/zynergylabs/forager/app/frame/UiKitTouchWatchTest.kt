@@ -27,7 +27,7 @@ class UiKitTouchWatchTest {
         log.began(id = 1, x = 58.5, y = 100.0, atMillis = 1_000, active = true, inInset = true)
         log.ended(id = 1, cancelled = true, atMillis = 1_067, recognizers = listOf("CMPGestureRecognizer=cancelled", "_UISystemGestureGateGestureRecognizer=began"))
         assertEquals(
-            "58,100/active/inset:cancelled@67ms[CMPGestureRecognizer=cancelled,_UISystemGestureGateGestureRecognizer=began]",
+            "#1 58,100/active/inset:cancelled@67ms[CMPGestureRecognizer=cancelled,_UISystemGestureGateGestureRecognizer=began]",
             log.text(),
         )
     }
@@ -39,14 +39,14 @@ class UiKitTouchWatchTest {
             log.began(id = i.toLong(), x = i * 10.0, y = 5.0, atMillis = 0, active = true, inInset = false)
             log.ended(id = i.toLong(), cancelled = false, atMillis = 50, recognizers = emptyList())
         }
-        assertEquals("20,5/active/safe:ended@50ms[]|30,5/active/safe:ended@50ms[]", log.text())
+        assertEquals("#2 20,5/active/safe:ended@50ms[]|#3 30,5/active/safe:ended@50ms[]", log.text(), "the sequence numbers count every touch, kept or not")
     }
 
     @Test
     fun aTouchThatHasNotEndedSaysSo() {
         val log = UiKitTouchLog(keep = 2)
         log.began(id = 7, x = 1.0, y = 2.0, atMillis = 0, active = false, inInset = false)
-        assertEquals("1,2/inactive/safe:open", log.text())
+        assertEquals("#1 1,2/inactive/safe:open", log.text())
     }
 
     /**
@@ -65,5 +65,18 @@ class UiKitTouchWatchTest {
         assertTrue(frameProbeRequested(listOf(MAP_FRAME_ARGUMENT, "frame-ui-test")), "the probe argument does not turn test mode on in a debug build")
         frameTestMode(listOf("frame-ui-test"), MapScreenState(MemoryClusterPlacementStore(), { 0L }, 0L), MapFrameSlots())
         assertTrue(UiKitTouchWatch.requested, "test mode did not ask for the watcher")
+    }
+
+    /** The review: a test's recent taps, not three: twelve kept by default. */
+    @Test
+    fun twelveTouchesAreKeptByDefault() {
+        val log = UiKitTouchLog()
+        for (i in 1..14) {
+            log.began(id = i.toLong(), x = 1.0, y = 1.0, atMillis = 0, active = true, inInset = false)
+            log.ended(id = i.toLong(), cancelled = false, atMillis = 1, recognizers = emptyList())
+        }
+        val entries = log.text().split("|")
+        assertEquals(12, entries.size)
+        assertTrue(entries.first().startsWith("#3 ") && entries.last().startsWith("#14 "), log.text())
     }
 }
