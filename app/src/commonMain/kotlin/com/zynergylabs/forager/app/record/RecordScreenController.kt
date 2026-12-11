@@ -21,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -353,9 +354,14 @@ class RecordScreenController(
         if (open) endRetries.haltEndFailed(trackId, haltedAt)
     }
 
+    /**
+     * The return as the shared watch has it, for this screen's recording. The watch's state and the recording's id are
+     * heard together: a screen that starts while a return runs may hear the watch first, and the watch does not change
+     * again, so judging the watch alone against the id heard so far would miss that return (app run 48726565840).
+     */
     private suspend fun watchReturn() {
-        returnWatch.state.collect { watch ->
-            val mine = watch.trackId != null && watch.trackId == state.value.recordingTrackId
+        combine(returnWatch.state, recording.recordingTrackId) { watch, id -> watch to id }.collect { (watch, id) ->
+            val mine = watch.trackId != null && watch.trackId == id
             val wasReturning = state.value.returning
             val returning = mine && watch.isReturning
             val arrivedNow = mine && wasReturning && !watch.isReturning && watch.arrivedAfterReturn
