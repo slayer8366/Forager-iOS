@@ -31,9 +31,9 @@ class UiKitTouchLog(private val keep: Int = 3) {
  * itself is Swift (`iosApp/ForagerApp/TouchWatch.swift`, compiled only in a Debug build), and it installs itself only when
  * [requested] is true, which only `frameTestMode` sets (the probe, in a debug build). It reports each touch here.
  *
- * It cannot change delivery: `cancelsTouchesInView`, `delaysTouchesBegan` and `delaysTouchesEnded` are false; it never sets a
- * state, so it stays "possible": it never begins, never recognises; it neither prevents another recogniser nor can be
- * prevented. Compose's recogniser cancels its touches for another only when that one is ongoing, "began" or "changed"
+ * It cannot change delivery: `cancelsTouchesInView`, `delaysTouchesBegan` and `delaysTouchesEnded` are false; it goes from
+ * "possible" to "failed" when a sequence's last touch is gone (so UIKit resets it): it never begins, never recognises; it
+ * neither prevents another recogniser nor can be prevented. Compose's recogniser cancels its touches for another only when that one is ongoing, "began" or "changed"
  * (`InputViews.ios.kt:294` to `:298` in Compose 1.12.2), which this one never is, so it cannot itself be cancel path (d).
  */
 object UiKitTouchWatch {
@@ -48,16 +48,31 @@ object UiKitTouchWatch {
         onChange = write
     }
 
+    private var publishPending = false
+
     /** From the Swift recogniser: a touch came down at ([x], [y]) in window points. */
     fun began(id: Long, x: Double, y: Double, atMillis: Long, active: Boolean, inInset: Boolean) {
         log.began(id, x, y, atMillis, active, inInset)
-        onChange(log.text())
+        publishLater()
     }
 
     /** From the Swift recogniser: a touch ended or was cancelled; [recognizers] as "Class=state". */
     fun ended(id: Long, cancelled: Boolean, atMillis: Long, recognizers: List<String>) {
         log.ended(id, cancelled, atMillis, recognizers)
-        onChange(log.text())
+        publishLater()
+    }
+
+    /**
+     * The review's S3: inside UIKit's touch dispatch only the plain log is written; the probe's Compose state is written on
+     * the main loop's next turn, so the watcher does not change Compose state while the touches under study are delivered.
+     */
+    private fun publishLater() {
+        if (publishPending) return
+        publishPending = true
+        platform.darwin.dispatch_async(platform.darwin.dispatch_get_main_queue()) {
+            publishPending = false
+            onChange(log.text())
+        }
     }
 
     fun text(): String = log.text()

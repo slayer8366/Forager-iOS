@@ -160,7 +160,9 @@ class FrameStripReadoutTest {
         assertEquals(listOf("8888 m", "-888 m"), widestStripHeights(com.zynergylabs.forager.app.journal.DistanceUnit.KILOMETERS))
         val widthOf = { text: String -> text.length * 10 }
         assertEquals(150, stripAltitudeWindowPx(com.zynergylabs.forager.app.journal.DistanceUnit.KILOMETERS, widthOf, labelPx = 0), "\"Alt unavailable\" is the widest")
-        assertEquals(30 + 150, stripAltitudeWindowPx(com.zynergylabs.forager.app.journal.DistanceUnit.MILES, widthOf, labelPx = 100), "label and the widest height")
+        // Distinct widths (the review's M2): label 77 plus the widest height 80 is 157, wider than "Alt unavailable" (150); a
+        // wrong sum (the label with "Alt unavailable", 227, or the height alone, 80) does not land on it.
+        assertEquals(77 + 80, stripAltitudeWindowPx(com.zynergylabs.forager.app.journal.DistanceUnit.MILES, widthOf, labelPx = 77), "label and the widest height")
     }
 
     /** The review's small item: the probe's text is built only while probing (release builds never make it). */

@@ -15,7 +15,9 @@ old.pressed`). Nothing in the app consumes in the Initial pass above the root.
 
 **Inferred:** the third touch ended in a **cancel**, not in nothing: Compose's iOS input cancelled it.
 
-**Which path cancelled it (read, then inferred):** Compose's iOS recogniser cancels a still-"possible" touch in five places
+**Which path cancelled it (read, then inferred):** by my reading of Compose 1.12.2's source (not a list Compose documents;
+the narrowing below to (d) or (e) holds only if this list is complete), Compose's iOS recogniser cancels a still-"possible"
+touch in five places
 (`ui/window/InputViews.ios.kt`): (a) the lift on a touch whose UIKit hit test found a native subview (`:216` to `:247`);
 (b) a touch that began on a cooperative interop view, after its delay (`:401` to `:411`); (c) Compose's own back-swipe
 recogniser (`:275`); (d) any other recogniser beginning while Compose's is "possible" (`:294` to `:298`); (e) UIKit's own
@@ -60,9 +62,10 @@ to `:52`), and the landscape need measuring the altitude as drawn (`CompassStrip
   a state, so it stays `.possible`: it never begins or recognises; `canPrevent` and `canBePrevented` are false. Compose's
   recogniser cancels its touches for another recogniser only when that one is ongoing, began or changed
   (`InputViews.ios.kt:294` to `:298`); this one never is, so it cannot itself become cancel path (d).
-- **Reading the next loss:** Compose's root saw a consumed lift (`consumedUps`) and UIKit's line says `ended` with a
+- **Reading the next loss (inference about UIKit, not documented behaviour):** Compose's root saw a consumed lift (`consumedUps`) and UIKit's line says `ended` with a
   recogniser in `began`/`ended` (a system one, by class): path (d), and its name. UIKit's line says `cancelled`: path (e),
-  UIKit cancelled the touch itself. `inactive` at the down: the app was not in front.
+  UIKit cancelled the touch itself. `inactive` at the down: the app was not in front. An empty recogniser list is not proof
+that none was involved: a recogniser that already finished may no longer be attached to the touch when it ends.
 - **Tests:** `UiKitTouchWatchTest`: the log's text, the last touches kept, an open touch, and that only the probe asks for
   the watcher (a launch without the probe leaves `requested` false).
 
@@ -75,3 +78,24 @@ native controls (those are the switches and the segmented control, `step2/Native
 the panel). **Inferred** from the panel's layout in step 2's screenshots: no native control lies at (109, 158), so cancel
 path (a) is not in play there; (109, 158) is inside the portrait safe area (top inset 62, side insets 0), not in an inset.
 So the inset is not the common factor; (d) or (e) remain, and the watcher is to name which.
+
+## 6. The second review's items (2026-12-11), before the second full check
+
+- **S1:** the watcher now fails (`.failed`) once a sequence's last touch has ended or been cancelled, after logging, so its
+  lifecycle is a normal recogniser's: UIKit calls `reset()` after a terminal state and the next sequence starts from
+  `.possible`. I did not find Apple documenting that a recogniser left in `.possible` is reset when its touches end, so I
+  did not rely on it. `.failed` is not `.began` or `.changed`, so Compose's recogniser does not take it for another
+  recogniser that began (`InputViews.ios.kt:294` to `:298`), and failing cancels no touches (`cancelsTouchesInView` is false,
+  and cancelling belongs to recognising, not failing).
+- **S3:** inside UIKit's touch dispatch the watcher writes only its plain log; the probe's Compose state is written on the
+  main queue's next turn (`dispatch_async`).
+- **M1:** `UiKitTouchWatchTest` resets the watcher before each test too. **M2:** the altitude-window test uses distinct
+  widths (77 + 80 = 157 against "Alt unavailable" 150), so a wrong sum goes red.
+- **The visible release change the reviewer noticed:** the altitude's window is now the widest of the unit's widest heights
+  with its label and "Alt unavailable" (it was "-00000 ft"), so in a narrow strip the windows reach the squeeze sooner. That
+  is Android's window (`ui/availability/CompassStripWindows.kt:47` to `:52`, `widestPx = maxOf(value, widthOf(ELEVATION_UNAVAILABLE_TEXT))`).
+  The landscape strip is sized from the altitude as drawn (`FrameStripReadouts.kt`, the need at `rememberCornerStripNeed`), as
+  Android's need is (`CompassStripMeasurement.kt:150`), while the row asks for the altitude's window (`StripReadoutLine`), so
+  yes, the row can ask for more than the strip was sized for; then the squeeze tightens the dots' gaps from 8 to 4 and, past
+  that, shrinks each window to what it shows (`squeezeStripWindows`), which by construction fits what the strip was sized
+  for. Android's line does the same (its H7 squeeze, `CompassStripWindows.kt`, `squeezeStripWindows`).

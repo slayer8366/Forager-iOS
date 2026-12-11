@@ -1,6 +1,7 @@
 package com.zynergylabs.forager.app.frame
 
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,6 +14,10 @@ import kotlin.test.assertTrue
  * the watcher without the probe.
  */
 class UiKitTouchWatchTest {
+    // Before and after (the review's M1): another class may have made a probing FrameProcess first.
+    @BeforeTest
+    fun forgetBefore() = UiKitTouchWatch.resetForTests()
+
     @AfterTest
     fun forget() = UiKitTouchWatch.resetForTests()
 

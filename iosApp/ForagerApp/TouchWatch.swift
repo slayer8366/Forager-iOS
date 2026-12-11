@@ -1,8 +1,9 @@
 // Option A for the lost taps (docs/audits/2026-12-11-lost-tap-ios.md): a recogniser on the window that only listens, in a
 // Debug build only, installed only when the Kotlin side asked for it (UiKitTouchWatch.requested, set by the UI tests' probe).
 // It reports each touch's phases and, where a touch ends or is cancelled, the recognisers attached to it (class and state).
-// It cannot change delivery: it cancels no touches in views, delays nothing, never leaves .possible (it never sets a state),
-// and neither prevents nor can be prevented, so Compose's recogniser never sees it ongoing (InputViews.ios.kt:294 to :298).
+// It cannot change delivery: it cancels no touches in views, delays nothing, never begins or recognises (it goes from
+// .possible to .failed when a sequence's last touch ends), and neither prevents nor can be prevented, so Compose's recogniser
+// never sees it ongoing (InputViews.ios.kt:294 to :298).
 #if DEBUG
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
@@ -10,6 +11,9 @@ import ForagerApp
 
 final class PassiveTouchWatch: UIGestureRecognizer {
     private weak var window: UIWindow?
+    /// The touches this sequence still holds: when the last ends or is cancelled the recogniser fails, so UIKit resets it
+    /// as it resets any recogniser that reached a terminal state (the review's S1).
+    private var held = Set<Int>()
 
     init(window: UIWindow) {
         self.window = window
@@ -29,6 +33,7 @@ final class PassiveTouchWatch: UIGestureRecognizer {
         for touch in touches {
             let p = touch.location(in: window)
             let inInset = p.x < inset.left || p.y < inset.top || p.x > size.width - inset.right || p.y > size.height - inset.bottom
+            held.insert(touch.hash)
             UiKitTouchWatch.shared.began(id: Int64(touch.hash), x: Double(p.x), y: Double(p.y), atMillis: millis(touch),
                                          active: active, inInset: inInset)
         }
@@ -48,7 +53,17 @@ final class PassiveTouchWatch: UIGestureRecognizer {
         for touch in touches {
             let names = (touch.gestureRecognizers ?? []).filter { $0 !== self }.map { "\(type(of: $0))=\(Self.name($0.state))" }
             UiKitTouchWatch.shared.ended(id: Int64(touch.hash), cancelled: cancelled, atMillis: millis(touch), recognizers: names)
+            held.remove(touch.hash)
         }
+        // After logging: fail once the sequence's last touch is gone, a terminal state, so UIKit calls reset() and the next
+        // sequence starts from .possible. .failed is not .began or .changed, so Compose's recogniser does not take it for
+        // another recogniser that began (InputViews.ios.kt:294 to :298), and failing cancels no touches.
+        if held.isEmpty { state = .failed }
+    }
+
+    override func reset() {
+        super.reset()
+        held.removeAll()
     }
 
     override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
