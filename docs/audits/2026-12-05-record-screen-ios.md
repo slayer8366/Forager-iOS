@@ -837,3 +837,31 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
 - **The frame-bar withdraw tests:** the queued case now asserts the post reached the bar and waits behind the other bar.
   A positive control shows the bar next in the queue when nothing withdraws it. The plant (7095627) adds a withdraw that
   does nothing, with the two withdraw tests predicted red, as the revert check, to run in CI.
+
+### 13.15 The grey count at 0 with the line ahead already shorter (app run 48784050861), locally (694f65d tests first, 51407b9)
+
+- **Observed:**
+  - The test printed "at-Return grey 0 … layers given atReturn=6;ahead=4; status … Unable to calculate route" on the app
+    code of eca2f567.
+  - The screenshot it kept a moment before counting, `record-way-back-walked-light`, counted offline by the test's own
+    rule (the region's commonest colour as the map, 0.6 of 8A8A8A over it) holds 1524 grey pixels. That is the same
+    figure as the green plant run, from an identical-looking screen.
+  - The same run's app-framework failure is `aScreenJoiningMidRecordingDrawsTheWayBackFromTheNextFix`, the join race
+    fixed on this branch at 00e8d1a.
+- **Read:**
+  - `WayBackLayers` keyed every line's source and layers on the route's version, so all of them were made again at each
+    route, every 5 s. That included the line at Return, which does not change during a return.
+  - Android adds its route layers once and only sets their data (`RouteHomeLayers.kt:210-291`, `:322-324`, pre-main
+    ac0f1843c).
+- **Inferred:**
+  - The counted image was taken in a frame where the line at Return had been taken away and not yet put back. The kept
+    one, a moment earlier, had it. So my earlier explanation (13.13, the line ahead still covering) does not fit this run.
+  - On a phone the line at Return can blink out for a frame at a route update. That is a product fault, small but real.
+  - The line ahead is still made again at each route (unlike Android) and may blink the same way. Left open: it needs
+    either maplibre-compose's source data update or a check on a phone. The first full on this branch shows whether
+    the line at Return's fix holds.
+- **Fixed:**
+  - The line at Return is keyed on the route it was taken from (`RouteLine.atReturnGeneration`) and its points, so it
+    keeps its layer through a return. `WayBackLayersTest.theLineAtReturnKeepsItsLayerAcrossRoutes` was predicted red at
+    694f65d.
+  - The UI test now counts the very image it keeps.
