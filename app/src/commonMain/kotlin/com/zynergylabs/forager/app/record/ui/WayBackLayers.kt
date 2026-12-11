@@ -99,17 +99,22 @@ fun wayBackLines(view: WayBackView?, arrivedAt: LatLng?, dark: Boolean): List<Wa
     val line = view?.line ?: return emptyList()
     val keys = wayBackLayerKeys(view)
     val out = mutableListOf<WayBackLineSpec>()
+    // The theme is in every key: whether maplibre-compose sets a layer's colour in place is not shown here, so a change
+    // of theme makes the lines again in the other colours (the second review's F5).
+    val theme = if (dark) "dark" else "light"
     if (line.atReturn.size >= 2) {
+        // The generation and the points: the generation alone is 0 for every return along the walker's track (F6).
+        val tag = "${keys.atReturn}-${line.atReturn.hashCode().toUInt().toString(16)}-$theme"
         out += WayBackLineSpec(
-            key = "at-return:${keys.atReturn}",
+            key = "at-return:$tag",
             points = line.atReturn,
-            layers = listOf(WayBackLayerSpec("record-way-back-at-return-${keys.atReturn}", wayBackPassed(dark), WAY_BACK_PASSED_WIDTH, ROUTE_PASSED_OPACITY)),
+            layers = listOf(WayBackLayerSpec("record-way-back-at-return-$tag", wayBackPassed(dark), WAY_BACK_PASSED_WIDTH, ROUTE_PASSED_OPACITY)),
         )
     }
     val ahead = if (arrivedAt == null) line.ahead else emptyList()
     if (ahead.size >= 2) {
         val opacity = if (!line.aheadIsCurrent) ROUTE_AHEAD_FADED_OPACITY else 1f
-        val version = keys.ahead
+        val version = "${keys.ahead}-$theme"
         out += WayBackLineSpec(
             key = "ahead:$version:$opacity",
             points = ahead,
