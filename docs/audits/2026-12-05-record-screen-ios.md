@@ -740,3 +740,21 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
     rule; on a phone, at walking pace, it may show briefly. For the device list.
   - The Stop sheet stays up through a rotation, as Android's does.
   - The largest-text card keeps its parts inside it.
+
+### 13.12 After the merge (a3db60e): `app-record-small`, locally (0ddc46f tests first, 6175ec7)
+
+- **The doubled evening line while "Arrived" is held.** Android's strip hides the evening lines while `isNavigating`
+  (`CompactMapTopStrip.kt:147-148`, Forager pre-main ac0f1843c, "not while navigating, when the navigation info shows the
+  evening lines once (RECORD -950: 'Nothing repeats')"). `isNavigating` is `isReturning || isArrivalHeld ||
+  navigatingToWaypoint != null` (`AvailabilityScreen.kt:248`), so the arrival hold counts. Its card keeps the lines in
+  that time, decided only by fit (`NavigationInfo.kt:176-192`). Built the same here: the record screen reports its
+  display for the process (`RecordNavigation`), and step 2's strip gives up the lines while it is up, the return and
+  the arrival hold after it. That is one line in step 2's install and a parameter on its model.
+- **Overlapping polls.** A poll's read now counts only for the poll that began it. A poll replaced by a Return, or ended
+  with the recording, may still have a read under way that its cancel cannot stop; its result is dropped. Results are
+  applied one at a time.
+- **Tests added:**
+  - The notification prompt answered after the 1.5 s give-up (the app's own grace, real time): the recording runs, and
+    W6 and W7 are told.
+  - F1 through the frame's own bar (`FrameMessagePost` over `FrameMessages`): the end-not-saved bar is taken down when
+    showing, and taken out of the queue when waiting behind another bar.
