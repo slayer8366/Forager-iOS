@@ -17,6 +17,9 @@ fun interface TrackDelete {
     suspend fun delete(trackId: String): Result<Unit>
 }
 
+/** A rename that wrote no row: the track was deleted under it (the follow-up's S2). */
+class TrackGone(trackId: String) : Exception("track '$trackId' is gone")
+
 fun interface TrackRename {
     /** [typed] as typed: the shared `RenameTrackUseCase` trims it and saves a blank one as no name. */
     suspend fun rename(trackId: String, typed: String?): Result<Unit>

@@ -145,6 +145,39 @@ class IosTrackActionsTest {
         }
     }
 
+    // The follow-up's S2. Forager's rename at c38f2f5e2 writes one column (`TrackDao.updateName`, an UPDATE with no row
+    // count, TrackDao.kt:90-91; RoomTrackRepository.rename, RoomTrackRepository.kt:90-91), so a rename of a deleted track
+    // succeeds writing nothing; the iPhone's rename reads the track back and reports it gone.
+    @Test
+    fun aRenameOfADeletedTrackIsReportedGone() = runTest {
+        val (holder, repositories) = seeded("rename-gone")
+        try {
+            repositories.tracks.delete("t1").getOrThrow()
+            val result = sharedTrackRename(holder).rename("t1", "Ridge")
+            assertTrue(result.exceptionOrNull() is TrackGone, "a rename of a deleted track was reported as written: $result")
+        } finally {
+            repositories.close()
+        }
+    }
+
+    // The recorder's writes are column UPDATEs and point inserts (TrackDao.kt:73-87, :59-60; its one whole-row write,
+    // insertTrack at :55-56, is the start's), so a name given during a recording survives them.
+    @Test
+    fun aNameGivenDuringARecordingSurvivesTheRecordersWrites() = runTest {
+        val (holder, repositories) = seeded("rename-recording")
+        try {
+            val tracks = repositories.tracks
+            tracks.create(Track("rec", null, start + 60_000L, null, emptyList())).getOrThrow()
+            sharedTrackRename(holder).rename("rec", "Morning loop").getOrThrow()
+            tracks.appendPoints("rec", listOf(TrackPoint(0.002, 0.002, 100.0, 5f, start + 61_000L))).getOrThrow()
+            tracks.setOriginWaypoint("rec", "w2").getOrThrow()
+            assertEquals(true, tracks.endIfOpen("rec", start + 62_000L).getOrThrow())
+            assertEquals("Morning loop", tracks.getById("rec").getOrThrow()?.name)
+        } finally {
+            repositories.close()
+        }
+    }
+
     @Test
     fun deleteDetachesTheTracksWaypointsAndRemovesIt() = runTest {
         val (holder, repositories) = seeded("delete")

@@ -52,6 +52,11 @@ targets:
         # Without this key Core Motion's first use crashes the app (Apple); the provider's guard then reads no barometer.
         # app.yml checks the built Info.plist carries exactly this string.
         NSMotionUsageDescription: "Forager uses your iPhone's barometer while recording to measure the heights of your walk more precisely."
+        # J (dispatch 2026-12-05-record-screen-ios; RECORD -305 answer 5, "Ask for precise once"): the one-time precise
+        # prompt's reason line, P, approved as written (RECORD -306). The key is RecordWords.PRECISE_PURPOSE_KEY; app.yml checks
+        # the built Info.plist carries exactly RecordWords.P_PRECISE_PURPOSE under it.
+        NSLocationTemporaryUsageDescriptionDictionary:
+          RecordTrack: "Forager needs your precise location to record your track and show you the way back."
     settings:
       base:
         # PLACEHOLDER (RECORD -202): see the comment on CFBundleDisplayName above.

@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.zynergylabs.forager.app.data.ForagerDatabaseHolder
 import com.zynergylabs.forager.app.domain.model.Track
 import com.zynergylabs.forager.app.domain.model.TrackPoint
+import com.zynergylabs.forager.app.frame.FrameMessages
 import com.zynergylabs.forager.app.frame.FrameShare
 import com.zynergylabs.forager.app.frame.FrameShareResult
 import com.zynergylabs.forager.app.frame.MapScreenState
@@ -63,7 +64,7 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
         source = source,
         actions = actions,
         messages = frame.messages,
-        share = RecordingShare(frame.share),
+        share = RecordingShare(frame.share, frame.messages),
         remover = IosSharedFiles,
         prompt = IosRenamePrompt(),
         texts = texts,
@@ -73,15 +74,20 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
 
 private var lastShare: String by mutableStateOf("none")
 private var lastSharePath: String = ""
+private var barAtShare: String by mutableStateOf("none")
 
-/** The Journal's probe line in test mode: the last share's result and whether its file is still on disk. */
+/**
+ * The Journal's probe line in test mode: the last share's result, whether its file is still on disk, and the bar's text when
+ * the share sheet was asked for (the order the UI test checks without racing the bar's 10 s against a slow snapshot).
+ */
 internal fun journalTestProbe(): String =
-    "shareResult=$lastShare;shareFileLeft=${if (lastSharePath.isNotEmpty() && NSFileManager.defaultManager.fileExistsAtPath(lastSharePath)) 1 else 0}"
+    "shareResult=$lastShare;barAtShare=$barAtShare;shareFileLeft=${if (lastSharePath.isNotEmpty() && NSFileManager.defaultManager.fileExistsAtPath(lastSharePath)) 1 else 0}"
 
 /** The frame's share seam, with what it reported kept for the probe. */
-private class RecordingShare(private val inner: FrameShare) : FrameShare {
+private class RecordingShare(private val inner: FrameShare, private val messages: FrameMessages) : FrameShare {
     override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) {
         lastSharePath = path
+        barAtShare = messages.current?.message?.text ?: "no bar"
         inner.shareFile(path) { result ->
             onFinished(result)
             lastShare = result.name

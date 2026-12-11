@@ -3,6 +3,7 @@ package com.zynergylabs.forager.app.frame
 import androidx.compose.ui.window.ComposeUIViewController
 import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.step2.installStep2Screen
+import com.zynergylabs.forager.app.record.installRecordScreen
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSDate
@@ -83,6 +84,8 @@ fun mapFrameSlots(): MapFrameSlots = processSlots
  */
 fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Long): UIViewController {
     val p = frameProcess(arguments, processStartEpochMillis)
+    // J (RECORD -340): the record screen's pill, card and way back, installed once in the process's slots.
+    installRecordScreen(p.state, p.slots)
     // Night Mode (RECORD -331, -336): its root around the frame, and Tools' page with Settings in part 2's toolsPage slot,
     // installed once per process (the same lambda each build, so the slot's one-installer rule keeps it).
     val n = nightProcess(arguments)
