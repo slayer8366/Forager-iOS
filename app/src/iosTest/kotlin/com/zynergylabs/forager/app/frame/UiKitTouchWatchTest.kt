@@ -49,15 +49,21 @@ class UiKitTouchWatchTest {
         assertEquals("1,2/inactive/safe:open", log.text())
     }
 
+    /**
+     * The watcher is asked for by test mode only, and test mode runs only when the probe is on (`FrameProcess`). Checked
+     * without making a `FrameProcess` (its platform and step 2's screen are process-wide; app 48784050861's Kotlin run saw a
+     * record-screen test time out after this class made two).
+     */
     @Test
-    fun withoutTheProbeNothingAsksForTheWatcher() {
-        FrameProcess(listOf(MAP_FRAME_ARGUMENT), 0L)
-        assertFalse(UiKitTouchWatch.requested, "the watcher was asked for without the probe")
+    fun withoutTheProbeTestModeDoesNotRunSoNothingAsksForTheWatcher() {
+        assertFalse(frameProbeRequested(listOf(MAP_FRAME_ARGUMENT)), "test mode would run without the probe")
+        assertFalse(UiKitTouchWatch.requested)
     }
 
     @Test
-    fun withTheProbeTheWatcherIsAskedFor() {
-        FrameProcess(listOf(MAP_FRAME_ARGUMENT, "frame-ui-test"), 0L)
-        assertTrue(UiKitTouchWatch.requested, "the probe did not ask for the watcher")
+    fun testModeAsksForTheWatcher() {
+        assertTrue(frameProbeRequested(listOf(MAP_FRAME_ARGUMENT, "frame-ui-test")), "the probe argument does not turn test mode on in a debug build")
+        frameTestMode(listOf("frame-ui-test"), MapScreenState(MemoryClusterPlacementStore(), { 0L }, 0L), MapFrameSlots())
+        assertTrue(UiKitTouchWatch.requested, "test mode did not ask for the watcher")
     }
 }
