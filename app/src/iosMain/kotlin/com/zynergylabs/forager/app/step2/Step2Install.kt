@@ -1,5 +1,7 @@
 package com.zynergylabs.forager.app.step2
 
+import com.zynergylabs.forager.app.record.RecordNavigation
+
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +52,7 @@ fun installStep2Screen(state: MapScreenState, slots: MapFrameSlots, alerts: IosA
     val clock = CurrentTimeProvider { (NSDate().timeIntervalSince1970 * 1_000.0).toLong() }
     val authorization = if (testing && TEST_NOTIFICATIONS_OFF_ARGUMENT in arguments) NotificationsOffForTests else alerts.authorization
     val scope = MainScope()
-    val model = Step2ScreenModel(alerts, IosSundownPreferences(), authorization, clock, scope)
+    val model = Step2ScreenModel(alerts, IosSundownPreferences(), authorization, clock, scope, navigationShown = RecordNavigation.shown)
     installedModel = model
     // The settings only: the notification facts wait for the panel (the review's S8), so a process with no app, as the
     // frame's FrameProcessTest makes, never reaches UNUserNotificationCenter, which ends such a process.

@@ -80,6 +80,8 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
             bindSheets(made)
             bindDot(made, holder)
             ready.value = made
+            // The display's state for the process (step 2's strip gives up the evening lines while it is up).
+            work.launch { made.navigationShownFlow().collect { RecordNavigation.report(it) } }
             made.start()
         }
     }
