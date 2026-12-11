@@ -430,7 +430,14 @@ jobs:
             com.zynergylabs.forager.app.frame.FrameAltitudeTest \
             com.zynergylabs.forager.app.location.IosSeaLevelTest \
             com.zynergylabs.forager.app.frame.FrameSheetTouchTest \
-            com.zynergylabs.forager.app.location.EllipsoidHeightTest
+            com.zynergylabs.forager.app.location.EllipsoidHeightTest \
+            com.zynergylabs.forager.app.record.RecordScreenControllerTest \
+            com.zynergylabs.forager.app.record.RecordPermissionFlowTest \
+            com.zynergylabs.forager.app.record.RecordLabelsTest \
+            com.zynergylabs.forager.app.record.RecordScreenDatabaseTest \
+            com.zynergylabs.forager.app.record.AlertsNotificationAccessTest \
+            com.zynergylabs.forager.app.record.WayBackLayersTest \
+            com.zynergylabs.forager.app.record.RecordFrameSlotsTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
@@ -500,6 +507,10 @@ jobs:
       - name: Recorded, not gating - step 2's STEP2 lines
         if: ${{ !cancelled() }}
         run: cat app/build/test-results/iosSimulatorArm64Test/TEST-*.xml | grep -h -o 'STEP2 [^&<]*' || echo "no STEP2 line"
+      # J (RECORD -313): the record screen's RECORD-SCREEN lines: the waits, the stop, the way back's figures.
+      - name: Recorded, not gating - the record screen's RECORD-SCREEN lines (J)
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'RECORD-SCREEN [^&<]*' app/build/test-results/iosSimulatorArm64Test/TEST-com.zynergylabs.forager.app.record.*.xml || echo "no RECORD-SCREEN line"
       - name: Recorded, not gating - the stdlib on the link's command line
         if: always()
         run: |
@@ -1221,6 +1232,28 @@ jobs:
           if check build/baro/control-words.plist; then echo "FAIL: the control with the line changed passed the check"; fail=1
           else echo "OK: the control with the line changed (final full stop removed) failed the check"; fi
           exit "$fail"
+      # J (RECORD -305 answer 5, -306): P, the one-time precise prompt's reason line, in the generated and the built
+      # Info.plist under the key the screen asks with, equal to the screen's own constant; a control with one character
+      # removed must fail.
+      - name: P under its purpose key in the generated and the built Info.plist, with a control (J, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          APP=build/xcode/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          SRC=app/src/commonMain/kotlin/com/zynergylabs/forager/app/record/RecordWords.kt
+          P=$(python3 -I -c 'import re,sys; print(re.search(r"P_PRECISE_PURPOSE = \"([^\"]*)\"", open(sys.argv[1]).read()).group(1))' "$SRC")
+          KEY=$(python3 -I -c 'import re,sys; print(re.search(r"PRECISE_PURPOSE_KEY = \"([^\"]*)\"", open(sys.argv[1]).read()).group(1))' "$SRC")
+          echo "the screen's key: $KEY; the screen's P: $P"
+          check() { [ "$(plutil -extract "NSLocationTemporaryUsageDescriptionDictionary.$KEY" raw -o - "$1" 2>/dev/null || true)" = "$P" ]; }
+          fail=0
+          for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
+            if check "$f"; then echo "OK: $f carries P under $KEY"; else echo "FAIL: $f does not carry P under $KEY"; plutil -p "$f" | grep -A3 Temporary || true; fail=1; fi
+          done
+          mkdir -p build/j
+          cp "$APP/Info.plist" build/j/control-p.plist
+          plutil -replace "NSLocationTemporaryUsageDescriptionDictionary.$KEY" -string "${P%.}" build/j/control-p.plist
+          if check build/j/control-p.plist; then echo "FAIL: the control with P changed passed the check"; fail=1
+          else echo "OK: the control with P changed (final full stop removed) failed the check"; fi
+          exit "$fail"
       # The privacy manifest (RECORD -315, -318, -320, -322; docs/audits/2026-12-05-privacy-manifest-ios.md, sections 5 and 7).
       # Fails unless the built app carries PrivacyInfo.xcprivacy at its root, plutil -lint passes, and
       # tools/privacy-manifest-check.py passes on it: exactly the expected keys (no tracking, no domains, no collected data;
@@ -1498,7 +1531,7 @@ jobs:
     # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
     # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
     runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
-    timeout-minutes: 70
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -1569,9 +1602,16 @@ jobs:
       # Light, then dark: the appearance is set with simctl, not from the tests (XCUIDevice.appearance left the app light in
       # run 47494244541). The dark test runs alone in the dark pass and is skipped in the light one.
       - name: The map frame's UI tests, light (gating)
-        timeout-minutes: 40
+        # 40 minutes ran out in runs 48670452277 and 48670429541 with J's review tests added (the light pass reached step
+        # 2's tests at 40 minutes); the dark and large steps after it then failed to launch the app.
+        timeout-minutes: 60
+        # The runner's label, handed to the UI tests (TEST_RUNNER_ prefix): the way-back pixel line names it (review). The
+        # image's name and version are the runner's own environment (not the `env` context, empty in run 48685166835).
+        env:
+          RUNNER_LABEL: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
         run: |
           set -o pipefail
+          export TEST_RUNNER_FORAGER_RUNNER_IMAGE="$RUNNER_LABEL ${ImageOS:-?} ${ImageVersion:-?}"
           xcrun simctl ui "$UDID" appearance light
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
@@ -1580,6 +1620,8 @@ jobs:
             -skip-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
             -skip-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
             -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
+            -skip-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
+            -skip-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -1594,6 +1636,7 @@ jobs:
             -only-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
             -only-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
             -only-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
+            -only-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
       # The Journal (the review's S13): the largest accessibility text size, set on the simulator as the appearance is (a
       # launch argument left Compose at its default size), then put back. Light appearance.
@@ -1608,6 +1651,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-large.xcresult \
             -only-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
+            -only-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-large.log
           xcrun simctl ui "$UDID" content_size large
       - name: Gating - every planned UI test ran, and none failed or was skipped
@@ -1699,7 +1743,21 @@ jobs:
             JournalUITests/testOfflineMapsShowsItsEmptyLineAndThePartIsKeptAcrossATabChange \
             JournalUITests/testARowReadsItsTitleAndItsLineToVoiceOver \
             JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
-            JournalUITests/testJournalScreenshotsInDark
+            JournalUITests/testJournalScreenshotsInDark \
+            RecordScreenUITests/testRecordStartsAndTheStopSheetStopsOrKeeps \
+            RecordScreenUITests/testDuringAReturnTheLitReturnAndTheXAskBeforeExiting \
+            RecordScreenUITests/testTheWayBackLineAndTheDistanceAreDrawn \
+            RecordScreenUITests/testW5AfterForagerIsClosedDuringARecording \
+            RecordScreenUITests/testRecordStartsAndStopsInLandscape \
+            RecordScreenUITests/testTheNavigationCardInLandscape \
+            RecordScreenUITests/testTheEveningLinesMoveIntoTheCardDuringAReturn \
+            RecordScreenUITests/testRecordScreenshotsInDark \
+            RecordScreenUITests/testTheStopSheetClosedWithoutAChoiceNeverStopsTheRecording \
+            RecordScreenUITests/testRecordReturnAndTheXTakeATouchAnywhereOnThem \
+            RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize
+      - name: Recorded, not gating - the record screen's UI lines (J), the way-back pixel counts with the runner's label
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'RECORD-SCREEN [^<]*' build/ui/test.log build/ui/test-large.log 2>/dev/null || echo "no RECORD-SCREEN line"
       - name: Recorded, not gating - the screenshots, exported from the result bundle
         if: ${{ !cancelled() }}
         run: |
