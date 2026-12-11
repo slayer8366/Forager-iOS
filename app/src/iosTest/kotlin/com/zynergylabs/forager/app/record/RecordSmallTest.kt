@@ -19,6 +19,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -54,6 +55,35 @@ class RecordSmallTest {
         testScheduler.advanceTimeBy(200L)
         assertEquals(2, reads, "two reads begun")
         assertEquals(1, ticks.reads.failuresInARow, "the replaced poll's late failure is not counted")
+    }
+
+    /**
+     * The joined screen's race (app run 48726565840, `aScreenJoiningMidRecordingDrawsTheWayBackFromTheNextFix`): a screen
+     * that starts while a recording's return already runs hears the return watch's state before it hears the recording's
+     * id. The watch does not change again, so the screen must still take up the return when the id arrives. The order is
+     * forced here: the id is handed to the joined screen only after it has heard the watch.
+     */
+    @Test
+    fun aJoinedScreenThatHearsTheReturnBeforeTheRecordingStillShowsTheReturn() = runTest {
+        val rig = RecordScreenRig("join-order").apply { open() }
+        try {
+            rig.screen.tapRecord()
+            waitFor("recording") { rig.screen.state.value.isRecording }
+            val id = rig.screen.state.value.recordingTrackId!!
+            rig.screen.tapReturn()
+            waitFor("returning") { rig.screen.state.value.returning }
+
+            val heard = MutableStateFlow<String?>(null)
+            val joined = rig.newScreen(rig.flags, recordingIdHeard = heard).also { it.start() }
+            withContext(Dispatchers.Default) { delay(300L) }
+            assertFalse(joined.state.value.returning, "no recording heard yet")
+            heard.value = id
+            waitFor("the joined screen takes up the return once it hears the recording") {
+                joined.state.value.isRecording && joined.state.value.returning
+            }
+        } finally {
+            rig.close()
+        }
     }
 
     /**

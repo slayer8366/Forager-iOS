@@ -131,8 +131,13 @@ class RecordScreenRig(private val name: String) {
     }
 
     /** A second screen over the same holder and watch (a relaunch's controller, for the "once" flags). */
-    fun newScreen(sharedFlags: OnceFlags, arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS) = RecordScreenController(
-        recording = InjectedFailures(HolderRecordingControl(holder, repositories.tracks, alerts.watches::reportEnded)),
+    fun newScreen(
+        sharedFlags: OnceFlags,
+        arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS,
+        /** The recording's id as this screen hears it, when a test orders its arrival (the joined screen's race). */
+        recordingIdHeard: StateFlow<String?>? = null,
+    ) = RecordScreenController(
+        recording = InjectedFailures(HolderRecordingControl(holder, repositories.tracks, alerts.watches::reportEnded), recordingIdHeard),
         location = location,
         notifications = notifications,
         abandoned = abandonedPort ?: AbandonedTracks {
@@ -174,7 +179,12 @@ class RecordScreenRig(private val name: String) {
     )
 
     /** The holder's control with this rig's injected failures (review S1, S2). */
-    private inner class InjectedFailures(private val real: RecordingControl) : RecordingControl by real {
+    private inner class InjectedFailures(
+        private val real: RecordingControl,
+        private val idHeard: StateFlow<String?>? = null,
+    ) : RecordingControl by real {
+        override val recordingTrackId: StateFlow<String?> get() = idHeard ?: real.recordingTrackId
+
         override suspend fun start(mode: com.zynergylabs.forager.app.domain.model.TrackRecordingMode) =
             startFailure?.let { Result.failure(it) } ?: real.start(mode)
 
