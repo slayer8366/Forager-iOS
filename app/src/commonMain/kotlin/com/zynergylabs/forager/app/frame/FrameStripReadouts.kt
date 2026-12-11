@@ -1,6 +1,7 @@
 package com.zynergylabs.forager.app.frame
 
 import androidx.compose.foundation.Canvas
+import com.zynergylabs.forager.app.journal.DistanceUnit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,8 +60,24 @@ const val STRIP_ALTITUDE_LABEL = "Alt"
 const val STRIP_ALTITUDE_UNAVAILABLE_TEXT = "Alt unavailable"
 
 
-/** The widest altitude the window holds: five figures and a sign, in tabular figures. */
-private const val WIDEST_ALTITUDE = "-00000 ft"
+/**
+ * Android's `widestStripHeights` (`CompassStripWindows.kt:34`): the widest heights the strip writes in [unit], in tabular
+ * figures: five digits of feet (the highest summit is 29 032 ft) or four of metres, one fewer with the minus sign.
+ */
+fun widestStripHeights(unit: DistanceUnit): List<String> = when (unit) {
+    DistanceUnit.MILES -> listOf("88888 ft", "-8888 ft")
+    DistanceUnit.KILOMETERS -> listOf("8888 m", "-888 m")
+}
+
+/**
+ * Android's `stripAltitudeWindow` (`CompassStripWindows.kt:47` to `:52`): the widest height with its label ([labelPx], 0
+ * without), or "Alt unavailable" (a status that names itself), whichever is wider.
+ */
+fun stripAltitudeWindowPx(unit: DistanceUnit, widthOf: (String) -> Int, labelPx: Int): Int =
+    maxOf(labelPx + widestStripHeights(unit).maxOf(widthOf), widthOf(STRIP_ALTITUDE_UNAVAILABLE_TEXT))
+
+/** For tests: called each time the probe's strip text is built. */
+internal var stripFitTextBuilt: () -> Unit = {}
 
 /**
  * The coordinates' window, Android's (RECORD -987; `CompassStripMeasurement.kt:160`, `coordinatesBothFormsWidthPx`, used at
@@ -144,7 +161,6 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
         val altitudePx = w(altitude, valueStyle)
         val coordinatesPx = w(coordinates, valueStyle)
         val coordinatesWindowPx = stripCoordinatesWindowPx(coordinatesPx)
-        val altitudeWindowPx = maxOf(altitudePx, w(WIDEST_ALTITUDE, valueStyle))
         val labelPx = altitudeLabel?.let { w(it, labelStyle) + labelGapPx } ?: 0
         val available = constraints.maxWidth
         // Android measures the dots' gaps at their squeezed least (H7) and the coordinates first, whole.
@@ -158,16 +174,21 @@ internal fun StripReadoutLine(state: MapScreenState, colors: FrameColors, landsc
         }
         val windows = buildList {
             if (fit.shown[0]) add(headingPx to headingPx)
-            if (fit.shown[1]) (if (fit.labels) labelPx else 0).let { add(altitudeWindowPx + it to altitudePx + it) }
+            if (fit.shown[1]) (if (fit.labels) labelPx else 0).let { label ->
+                val window = stripAltitudeWindowPx(state.distanceUnit, { t -> w(t, valueStyle) }, label)
+                add(maxOf(window, altitudePx + label) to altitudePx + label)
+            }
             add(coordinatesWindowPx to coordinatesPx)
         }
         val squeeze = squeezeStripWindows(available, windows.map { it.first }, windows.map { it.second }, dotPx, gapPx, minGapPx)
-        // Written after composition, only while probing (read here, so turning it on recomposes this line).
-        val probing = state.readout.probing
-        val fitText = "available=${available / density.density}:coordinates=${coordinatesPx / density.density}" +
-            ":heading=${headingPx / density.density}:altitude=${altitudePx / density.density}:label=${labelPx / density.density}" +
-            ":separator=${(dotPx + 2 * minGapPx) / density.density}"
-        SideEffect { if (probing) state.readout.stripFit = fitText }
+        // Built and written only while probing (read here, so turning it on recomposes this line), after composition.
+        if (state.readout.probing) {
+            stripFitTextBuilt()
+            val fitText = "available=${available / density.density}:coordinates=${coordinatesPx / density.density}" +
+                ":heading=${headingPx / density.density}:altitude=${altitudePx / density.density}:label=${labelPx / density.density}" +
+                ":separator=${(dotPx + 2 * minGapPx) / density.density}"
+            SideEffect { state.readout.stripFit = fitText }
+        }
         val gap = with(density) { squeeze.gapPx.toDp() }
         val windowDp = with(density) { squeeze.windowsPx.map { it.toDp() } }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
@@ -254,7 +275,8 @@ internal fun rememberCornerStripNeed(state: MapScreenState, colors: FrameColors,
                 coordinatesWindowPx = stripCoordinatesWindowPx(w(coordinates, valueStyle)),
                 separatorPx = w("·", labelStyle) + 2 * SEPARATOR_GAP.roundToPx(),
                 headingPx = READOUT_LINE.roundToPx(),
-                altitudeWindowPx = maxOf(w(altitude, valueStyle), w(WIDEST_ALTITUDE, valueStyle)),
+                // Android's need measures the altitude as drawn (CompassStripMeasurement.kt:150), not its window.
+                altitudeWindowPx = w(altitude, valueStyle),
                 hasFix = hasFix,
                 withHeading = headingInLine(landscape = true),
                 // No room for the readout's shift toward the dots: Android measures without it (CompassStripMeasurement.kt:44
