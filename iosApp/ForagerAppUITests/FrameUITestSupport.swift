@@ -163,28 +163,56 @@ extension XCTestCase {
     }
 }
 
-/// The UI tests' base class (the review, 2026-12-11): every failure carries the frame's probe as it stood when the failure
-/// was recorded (its Compose touch line and the UIKit watcher's `:uikit=` entries), without each assertion asking for it.
-/// Reading the probe never fails inside the failure path: an app not running or a probe not there reads "probe: unavailable".
+/// The UI tests' base class (the review, 2026-12-11; the independent review's items 2 and 3): a test's first failure is
+/// followed by the frame's probe as it stood then (its Compose touch line and the UIKit watcher's `:uikit=` entries), without
+/// each assertion asking for it.
+///
+/// The original issue is always recorded, unmodified (its description and location as the assertion gave them). The probe is
+/// read first, but in a way that cannot record into the test or interrupt it: `continueAfterFailure` is true for the read, and
+/// any issue raised while reading comes back here and is swallowed (noted as "probe: unavailable (query failed)"). The probe
+/// then goes out as a log line and as an attachment on the original issue, never as an issue of its own. Read once per test
+/// (in a class that continues after failures the later ones take no snapshot), and not where the message already carries the
+/// probe.
 class FrameUITestCase: XCTestCase {
-    private var recording = false
+    /// The read; a control replaces it (FrameUITestCaseControlTests).
+    var readProbeAtFailure: () -> String = { FrameUITestCase.liveProbe() }
+    /// How often the read ran in this test (for the control).
+    private(set) var probeReads = 0
+    private var reading = false
+    private var nestedIssues = 0
 
     override func record(_ issue: XCTIssue) {
-        guard !recording else { return super.record(issue) }
-        recording = true
-        defer { recording = false }
-        var withProbe = issue
-        withProbe.compactDescription += " [probe at failure: \(probeAtFailure())]"
-        super.record(withProbe)
+        // An issue raised while the probe is read: swallowed, counted, never recorded into the test.
+        if reading { nestedIssues += 1; return }
+        var original = issue
+        if probeReads == 0 && !issue.compactDescription.contains("probe:") {
+            let probe = guardedRead()
+            print("[probe at failure] \(name): \(probe)")
+            original.add(XCTAttachment(string: probe))
+        }
+        super.record(original)
     }
 
-    private func probeAtFailure() -> String {
+    /// The probe, or why not, without recording or interrupting: nested issues are swallowed by [record] above.
+    private func guardedRead() -> String {
+        probeReads += 1
+        let keep = continueAfterFailure
+        continueAfterFailure = true
+        reading = true
+        nestedIssues = 0
+        let text = readProbeAtFailure()
+        reading = false
+        continueAfterFailure = keep
+        return nestedIssues > 0 ? "probe: unavailable (query failed)" : text
+    }
+
+    static func liveProbe() -> String {
         let app = XCUIApplication()
         guard app.state == .runningForeground || app.state == .runningBackground else {
             return "probe: unavailable (app state \(app.state.rawValue))"
         }
         let probe = app.descendants(matching: .any).matching(identifier: "frame.probe").firstMatch
-        guard probe.exists else { return "probe: unavailable" }
+        guard probe.waitForExistence(timeout: 2) else { return "probe: unavailable" }
         return probe.label
     }
 }
