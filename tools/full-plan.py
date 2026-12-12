@@ -15,6 +15,10 @@
         "reuse <id>" (shared.yml, brouter.yml: the newest run that is queued, in progress or concluded success), "replace
         <id>" (app.yml: the newest run still queued or in progress, to be cancelled: a feature push run of app.yml skips
         app-release-device and app-ui), or "dispatch". Exit 0.
+    full-plan.py push-full <ref> <sha> <runs.json> [<own-run-id>]
+        Part 10: <runs.json> is the API's list of full.yml's push runs on app at <sha>. On <ref> app, prints "refuse <id>"
+        if one of them other than <own-run-id> is not completed (queued, in progress, waiting, requested, pending), else
+        "proceed". On any other ref, "proceed" (a feature branch's dispatch is unaffected). Exit 0.
 Exit 2 on a usage error.
 """
 import json
@@ -162,11 +166,28 @@ def push_run(wf, runs_file):
     return 0
 
 
+def push_full(ref, sha, runs_file, own=""):
+    if ref != "app":
+        print(f"proceed: {ref} is not app, so a push-started full does not concern this dispatch")
+        return 0
+    runs = json.load(open(runs_file, encoding="utf-8"))
+    live = [r for r in runs if str(r.get("id")) != str(own) and r.get("head_sha", sha) == sha
+            and r.get("status") != "completed"]
+    if live:
+        r = sorted(live, key=lambda r: r.get("created_at", ""))[0]
+        print(f"refuse {r['id']}")
+        return 0
+    print("proceed")
+    return 0
+
+
 def main(argv):
     if len(argv) == 3 and argv[0] == "brouter-ios":
         return brouter_ios(*argv[1:])
     if len(argv) == 4 and argv[0] == "app-moved":
         return app_moved(*argv[1:])
+    if len(argv) in (4, 5) and argv[0] == "push-full":
+        return push_full(*argv[1:])
     if len(argv) == 3 and argv[0] == "push-run":
         return push_run(*argv[1:])
     print(__doc__.strip().splitlines()[2].strip())
