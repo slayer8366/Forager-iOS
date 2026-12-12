@@ -6,7 +6,7 @@
 import XCTest
 import CoreLocation
 
-final class RecordScreenUITests: XCTestCase {
+final class RecordScreenUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
