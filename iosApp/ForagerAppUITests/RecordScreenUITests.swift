@@ -357,18 +357,37 @@ final class RecordScreenUITests: XCTestCase {
         XCTAssertGreaterThan(passed, 50, "the line at Return is not drawn (\(passed) pixels of its grey; layers given \(points))")
         // On to the start at the same pace, for the arrival ring's screenshot (Android's RouteHomeLayers.kt:222). Not a
         // gate: whether the shared watch calls it arrival on this walk is the watch's, tested in Kotlin.
-        for step in 1...15 {
-            inject(place(3.0 - Double(step) * 0.2, east: 0.00002))
-            RunLoop.current.run(until: Date().addingTimeInterval(2))
+        // "Arrived" is held for 10 s and then the card closes by itself, as on Android (ARRIVAL_HOLD_MILLIS,
+        // TrackRecordingConstants.kt:23). Run 48946725841 walked on after an unseen arrival and found the X gone at its tap,
+        // so the walk stops as soon as the card reads "Arrived" (checked before the first step too, in case the shared
+        // watch's radius already holds it there), and the line below gives the margin from seeing it to the tap.
+        func arrivedNow() -> Bool { element(app, "record.nav.distance").exists && label(app, "record.nav.distance") == "Arrived" }
+        var seenStep: String? = arrivedNow() ? "0 (before walking)" : nil
+        var seenAt: Date? = seenStep == nil ? nil : Date()
+        if seenStep == nil {
+            for step in 1...15 {
+                inject(place(3.0 - Double(step) * 0.2, east: 0.00002))
+                RunLoop.current.run(until: Date().addingTimeInterval(2))
+                if arrivedNow() {
+                    seenStep = "\(step)"
+                    seenAt = Date()
+                    break
+                }
+            }
         }
-        let arrived = waitUntil(20) { element(app, "record.nav.distance").exists && label(app, "record.nav.distance") == "Arrived" }
+        if seenStep == nil, waitUntil(20, arrivedNow) {
+            seenStep = "after the walk"
+            seenAt = Date()
+        }
+        let arrived = seenStep != nil
         print("RECORD-SCREEN arrival on the walk back: \(arrived ? "Arrived" : "not reached")")
-        if arrived {
+        if let seenStep, let seenAt {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             keepScreenshot("record-arrived-light")
             // Android's strip gives the evening lines to the card while "Arrived" is held too (isNavigating counts the hold,
             // AvailabilityScreen.kt:248; CompactMapTopStrip.kt:147-148): once, in the card (run 48701921610 showed it twice).
             XCTAssertFalse(element(app, "step2.line.sundown").exists, "the sundown line is in the strip as well as the card while Arrived is held")
+            print("RECORD-SCREEN arrival seen at step \(seenStep), tap \(String(format: "%.1f", Date().timeIntervalSince(seenAt))) s later")
             tapCentre(app, "record.nav.exit")
             XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "the X did not end Arrived at once")
         } else {
