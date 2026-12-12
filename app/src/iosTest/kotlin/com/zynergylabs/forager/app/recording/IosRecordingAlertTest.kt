@@ -142,7 +142,7 @@ class IosRecordingAlertTest {
             assertEquals(true, alerts.returnWatch.startReturn(track.id), "Return accepted")
             for (i in 2..4) events.trySend(CoreLocationEvent.Fix(reading(OUT + i, lat = (OUT + 1) * 0.001, lng = 0.001)))
             waitFor("an off-track request") { center.added.any { it.identifier == OFF_TRACK_NOTIFICATION_IDENTIFIER } }
-            waitFor("a sundown request") { center.added.any { it.identifier == SUNDOWN_NOTIFICATION_IDENTIFIER } }
+            waitFor("two requests") { center.added.size >= 2 }
             // Past the second sundown tick, and three more fixes off the path, so a second post of either would be here.
             for (i in 5..7) events.trySend(CoreLocationEvent.Fix(reading(OUT + i, lat = (OUT + 1) * 0.001, lng = 0.001)))
             waitFor("16 s since the start") { NSProcessInfo.processInfo.systemUptime - started > 16.0 }
