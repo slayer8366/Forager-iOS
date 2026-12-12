@@ -8,10 +8,7 @@ import com.zynergylabs.forager.app.frame.MapScreenState
 import com.zynergylabs.forager.app.frame.frameColors
 import com.zynergylabs.forager.app.record.ui.ExitNavigationContent
 import com.zynergylabs.forager.app.record.ui.StopSheetContent
-import com.zynergylabs.forager.app.record.ui.installRecordSlots
-import com.zynergylabs.forager.app.record.ui.syncTopCard
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
+import com.zynergylabs.forager.app.record.ui.installRecordScreenSlots
 import com.zynergylabs.forager.app.recording.IosRecording
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -175,13 +172,7 @@ fun installRecordScreen(frame: MapScreenState, slots: MapFrameSlots) {
     val arguments = NSProcessInfo.processInfo.arguments.map { it.toString() }
     if (UI_TEST_ARGUMENT in arguments && arguments.any { it in OTHER_PIECES_TEST_ARGUMENTS }) return
     val process = RecordScreenProcess.of(frame)
-    val card = installRecordSlots(slots, process.controller, process.actions, process.probe, recordCardEvening())
-    // The card follows the display, on the main thread: in `topCard` only while it is up (the planner, after part 2); and
-    // the strip's evening lines follow the same value, reported in the same turn (step 2 reads RecordNavigation), so the
-    // line is never in both nor in neither, as Android's one `isNavigating` (AvailabilityScreen.kt:248).
-    process.actions.launch {
-        followNavigationDisplay(process.controller.filterNotNull().first()) { shown -> syncTopCard(slots, card, shown) }
-    }
+    installRecordScreenSlots(slots, process.controller, process.actions, process.probe, recordCardEvening())
 }
 
 private var installed = false

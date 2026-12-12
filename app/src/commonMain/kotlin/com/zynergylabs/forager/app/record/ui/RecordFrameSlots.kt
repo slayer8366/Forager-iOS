@@ -18,6 +18,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import com.zynergylabs.forager.app.record.followNavigationDisplay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.Job
 
 /** What the slots show before the controller exists (the database still opening): nothing recording, nothing drawn. */
 private val NOT_READY = MutableStateFlow(RecordScreenState())
@@ -104,3 +108,24 @@ fun syncTopCard(slots: MapFrameSlots, card: @Composable () -> Unit, navigationSh
 
 /** The UI tests' readout of the way back's layers (under `frame-ui-test` only). */
 const val PROBE_TAG = "record.probe"
+
+/**
+ * J on the frame, as the app installs it: the slots ([installRecordSlots]), and, once [controller] exists, the card in
+ * `topCard` while the display is up and the display reported for the strip ([followNavigationDisplay]), in [scope] (the
+ * main thread in the app). Returns the following job.
+ */
+fun installRecordScreenSlots(
+    slots: MapFrameSlots,
+    controller: StateFlow<RecordScreenController?>,
+    scope: CoroutineScope,
+    probe: MutableStateFlow<String>?,
+    evening: CardEveningSlot? = null,
+): Job {
+    val card = installRecordSlots(slots, controller, scope, probe, evening)
+    // The card follows the display: in `topCard` only while it is up (the planner, after part 2); and the strip's evening
+    // lines follow the same value, reported in the same turn (step 2 reads RecordNavigation), as Android's one
+    // `isNavigating` (AvailabilityScreen.kt:248).
+    return scope.launch {
+        followNavigationDisplay(controller.filterNotNull().first()) { shown -> syncTopCard(slots, card, shown) }
+    }
+}
