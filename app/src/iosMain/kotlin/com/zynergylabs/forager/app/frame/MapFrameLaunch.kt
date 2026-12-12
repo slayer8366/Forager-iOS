@@ -3,6 +3,7 @@ package com.zynergylabs.forager.app.frame
 import androidx.compose.ui.window.ComposeUIViewController
 import com.zynergylabs.forager.app.alert.IosAlerts
 import com.zynergylabs.forager.app.step2.installStep2Screen
+import com.zynergylabs.forager.app.record.installRecordScreen
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSDate
@@ -45,7 +46,7 @@ internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Lo
         if (testsAllowed && RESET_PLACEMENT_ARGUMENT in arguments) store.clear()
         state = MapScreenState(store, ::nowEpochMillis, processStartEpochMillis, share)
         val asked = PROBE_ARGUMENT in arguments
-        val testing = asked && testsAllowed
+        val testing = frameProbeRequested(arguments)
         println(
             "FRAME: launched" + when {
                 testing -> " with the UI test probe"
@@ -58,6 +59,9 @@ internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Lo
         installStep2Screen(state, slots, IosAlerts.shared, arguments)
     }
 }
+
+/** Whether the UI tests' probe, and with it test mode (and the UIKit touch watcher), is on: its argument, in a debug build. */
+internal fun frameProbeRequested(arguments: List<String>): Boolean = PROBE_ARGUMENT in arguments && frameTestArgumentsAllowed()
 
 /** Whether the UI tests' launch arguments may act: in a debug binary only (Kotlin/Native's own flag for the link). */
 @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
@@ -83,6 +87,8 @@ fun mapFrameSlots(): MapFrameSlots = processSlots
  */
 fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Long): UIViewController {
     val p = frameProcess(arguments, processStartEpochMillis)
+    // J (RECORD -340): the record screen's pill, card and way back, installed once in the process's slots.
+    installRecordScreen(p.state, p.slots)
     // Night Mode (RECORD -331, -336): its root around the frame, and Tools' page with Settings in part 2's toolsPage slot,
     // installed once per process (the same lambda each build, so the slot's one-installer rule keeps it).
     val n = nightProcess(arguments)

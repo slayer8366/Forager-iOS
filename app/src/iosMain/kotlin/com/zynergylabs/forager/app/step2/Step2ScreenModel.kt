@@ -42,6 +42,11 @@ class Step2ScreenModel(
     /** The Pick-a-time rule; the iPhone's, Android's answers (RECORD -332). */
     private val backByAt: (BackByChoice, Long) -> Long = { choice, now -> iosBackByAtFor(choice, now) },
     private val log: (String) -> Unit = { println("Step2ScreenModel: $it") },
+    /**
+     * Whether the record screen's navigation display is up (J's: the return, and "Arrived" held after it), so the strip gives
+     * the evening lines to the card for as long as Android's strip does (`isNavigating`, which counts the arrival hold).
+     */
+    private val navigationShown: StateFlow<Boolean> = MutableStateFlow(false),
 ) {
     val recording: StateFlow<String?> = alerts.watches.recordingTrack
     val backBy: StateFlow<BackByShown?> = alerts.backBy.shown
@@ -49,11 +54,13 @@ class Step2ScreenModel(
 
     /**
      * Whether the strip shows the evening lines: while recording, and not while that recording's return runs, when they go
-     * to the navigation card instead ([NavigationCardEvening]; RECORD -346, B), read from the shared return watch.
+     * to the navigation card instead ([NavigationCardEvening]; RECORD -346, B), read from the shared return watch; nor while
+     * the record screen's display holds "Arrived" after it, as Android's strip (`CompactMapTopStrip.kt:147-148`, while
+     * `isNavigating`, which is `isReturning || isArrivalHeld || ...`, `AvailabilityScreen.kt:248`).
      */
-    val stripLinesShown: StateFlow<Boolean> = combine(recording, alerts.returnWatch.state) { track, watch ->
-        track != null && !(watch.trackId == track && watch.isReturning)
-    }.stateIn(scope, SharingStarted.Eagerly, recording.value != null)
+    val stripLinesShown: StateFlow<Boolean> = combine(recording, alerts.returnWatch.state, navigationShown) { track, watch, navigating ->
+        track != null && !(watch.trackId == track && watch.isReturning) && !navigating
+    }.stateIn(scope, SharingStarted.Eagerly, recording.value != null && !navigationShown.value)
 
     private val alertsEnabledFlow = MutableStateFlow(true)
     private val marginFlow = MutableStateFlow(DEFAULT_DARKNESS_MARGIN_MINUTES)

@@ -93,6 +93,9 @@ final class Step2ScreenUITests: XCTestCase {
         XCTAssertTrue(element(app, "step2.qs.backBy.set").waitForExistence(timeout: 5), "Set did not set Back by")
     }
 
+    /// After each tap on a native control (a UISwitch or the segmented control), a failure carries the frame's probe: its
+    /// Compose touch line and, with the UIKit touch watcher, each touch's recognisers and their states (report
+    /// docs/audits/2026-12-11-step2-native-taps-ios.md).
     func testTheSwitchesAndTheMarginChange() {
         let app = launchFrame()
         openPanel(app)
@@ -101,17 +104,17 @@ final class Step2ScreenUITests: XCTestCase {
             XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no \(label) switch")
             let before = toggle.value as? String
             tap(app, at: CGPoint(x: toggle.frame.midX, y: toggle.frame.midY))
-            XCTAssertTrue(waitUntil(5) { (toggle.value as? String) != before }, "\(label) did not change from \(before ?? "nil")")
+            XCTAssertTrue(waitUntil(5) { (toggle.value as? String) != before }, "\(label) did not change from \(before ?? "nil") (probe: \(probe(app)))")
             tap(app, at: CGPoint(x: toggle.frame.midX, y: toggle.frame.midY))
-            XCTAssertTrue(waitUntil(5) { (toggle.value as? String) == before }, "\(label) did not change back")
+            XCTAssertTrue(waitUntil(5) { (toggle.value as? String) == before }, "\(label) did not change back (probe: \(probe(app)))")
         }
         let thirty = app.buttons["30 min"]
         XCTAssertTrue(thirty.waitForExistence(timeout: 5), "no \"30 min\" segment")
         tap(app, at: CGPoint(x: thirty.frame.midX, y: thirty.frame.midY))
-        XCTAssertTrue(waitUntil(5) { thirty.isSelected }, "\"30 min\" not selected")
+        XCTAssertTrue(waitUntil(5) { thirty.isSelected }, "\"30 min\" not selected (probe: \(probe(app)))")
         let hour = app.buttons["1 h"]
         tap(app, at: CGPoint(x: hour.frame.midX, y: hour.frame.midY))
-        XCTAssertTrue(waitUntil(5) { hour.isSelected }, "\"1 h\" not selected again")
+        XCTAssertTrue(waitUntil(5) { hour.isSelected }, "\"1 h\" not selected again (probe: \(probe(app)))")
     }
 
     func testN3ShowsWhenBackByIsSetWithNotificationsOff() {

@@ -29,6 +29,11 @@ import time
 UNPLACED = "The job was not acquired by Runner of type hosted even after multiple attempts"
 MAX_RERUNS = 2
 ATTEMPT = {}  # run ID -> the run_attempt check() last read
+# Part 9 of docs/audits/2026-12-07-ci-trim-ios.md: the jobs endpoint can show a job GitHub cancelled for want of a runner as
+# not yet completed for minutes after the run reads completed (full 48599443699, shared run 48599526945). The run's own
+# conclusion is used only once every job reads completed; a lag longer than this fails, naming the jobs.
+LAG_GRACE_SECONDS = 20 * 60
+LAG_SINCE = {}  # run ID -> when the run was first read completed with jobs not yet completed
 
 
 class ApiError(Exception):
@@ -123,6 +128,14 @@ def check(repo, sha, run_id, skip_ok=()):
     if run["status"] != "completed":
         done = sum(1 for j in jobs if j["status"] == "completed")
         return "going", f"{name} run {run_id}: {run['status']}, {done} of {len(jobs)} jobs done{note}"
+    unsettled = [j["name"] for j in jobs if j["status"] != "completed"]
+    if unsettled:
+        first = LAG_SINCE.setdefault((run_id, run.get("run_attempt", 1)), time.monotonic())
+        what = (f"{name} run {run_id} reads {run['status']} {run['conclusion']}, but job(s) {', '.join(unsettled)} not yet "
+                f"completed")
+        if time.monotonic() - first >= LAG_GRACE_SECONDS:
+            return "fail", f"{what} after {LAG_GRACE_SECONDS // 60} minutes of reads"
+        return "going", f"{what}; waiting for them to settle{note}"
     if waiting_for_runner:
         return "rerun", f"{name} run {run_id} (attempt {run.get('run_attempt', 1)}) complete{note}"
     if run["conclusion"] != "success":
