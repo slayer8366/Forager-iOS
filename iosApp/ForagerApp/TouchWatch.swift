@@ -17,6 +17,8 @@ final class PassiveTouchWatch: UIGestureRecognizer {
     /// Per held touch: its down's event time, and the moves seen since (count, last move's event time), so a cancel can say
     /// whether anything came between the down and it, and when the cancel's own event was stamped against when it arrived.
     private var downAt = [Int: TimeInterval](), moves = [Int: Int](), lastMoveAt = [Int: TimeInterval]()
+    /// Per held touch: its view's class at the down, so a cancel's `noView` tells "UIKit cleared it" from "never had one".
+    private var viewAtDown = [Int: String]()
 
     init(window: UIWindow) {
         self.window = window
@@ -38,6 +40,7 @@ final class PassiveTouchWatch: UIGestureRecognizer {
             let inInset = p.x < inset.left || p.y < inset.top || p.x > size.width - inset.right || p.y > size.height - inset.bottom
             held.insert(touch.hash)
             downAt[touch.hash] = touch.timestamp
+            viewAtDown[touch.hash] = touch.view.map { "\(type(of: $0))" } ?? "noView"
             moves[touch.hash] = 0
             UiKitTouchWatch.shared.began(id: Int64(touch.hash), x: Double(p.x), y: Double(p.y), atMillis: millis(touch),
                                          active: active, inInset: inInset)
@@ -65,8 +68,9 @@ final class PassiveTouchWatch: UIGestureRecognizer {
     private func end(_ touches: Set<UITouch>, cancelled: Bool, event: UIEvent) {
         for touch in touches {
             let names = (touch.gestureRecognizers ?? []).filter { $0 !== self }.map { "\(type(of: $0))=\(Self.name($0.state))" }
-            // At a cancel (the next step from the third lost tap): the app's state, the touch's view and whether it is still
-            // in a window, the touch's phase and tap count.
+            // At a cancel (the next step from the third lost tap): the app's state; the touch's view's class at the down, and
+            // now with whether it is still in a window; the tap count. (Its phase at a cancel is always "cancelled", so not
+            // written; the moves stand for what came between.)
             var detail = ""
             if cancelled {
                 let app: String
@@ -77,12 +81,12 @@ final class PassiveTouchWatch: UIGestureRecognizer {
                 @unknown default: app = "state\(UIApplication.shared.applicationState.rawValue)"
                 }
                 let view = touch.view.map { "\(type(of: $0))/\($0.window == nil ? "noWindow" : "inWindow")" } ?? "noView"
-                detail = "app=\(app),view=\(view),phase=\(touch.phase.rawValue),taps=\(touch.tapCount)"
-                // Between the down and the cancel: moves seen and the last one's time from the down; the cancel event's own
-                // stamp from the down (evMs); how long after its stamp the cancel reached this recogniser (lagMs). A lift that
-                // reached the system and was turned into a cancel would carry the lift's time; a stuck touch cancelled later,
-                // the later time.
                 let h = touch.hash, down = downAt[h] ?? touch.timestamp
+                detail = "app=\(app),viewDown=\(viewAtDown[h] ?? "unknown"),view=\(view),taps=\(touch.tapCount)"
+                // Between the down and the cancel: the moves seen (0: the last phase seen was the down) and the last one's time
+                // from the down; the cancel event's own stamp from the down (evMs); how long after its stamp the cancel
+                // reached this recogniser (lagMs). A lift that reached the system and was turned into a cancel would carry
+                // about the lift's time; a stuck touch cancelled later, the later time.
                 let ms: (TimeInterval) -> Int = { Int(($0 * 1000).rounded()) }
                 let last = lastMoveAt[h].map { "\(ms($0 - down))" } ?? "none"
                 let lag = ms(ProcessInfo.processInfo.systemUptime - event.timestamp)
@@ -91,7 +95,7 @@ final class PassiveTouchWatch: UIGestureRecognizer {
             UiKitTouchWatch.shared.ended(id: Int64(touch.hash), cancelled: cancelled, atMillis: millis(touch), recognizers: names,
                                          detail: detail)
             held.remove(touch.hash)
-            downAt[touch.hash] = nil; moves[touch.hash] = nil; lastMoveAt[touch.hash] = nil
+            downAt[touch.hash] = nil; moves[touch.hash] = nil; lastMoveAt[touch.hash] = nil; viewAtDown[touch.hash] = nil
         }
         // After logging: fail once the sequence's last touch is gone, a terminal state, so UIKit calls reset() and the next
         // sequence starts from .possible. .failed is not .began or .changed, so Compose's recogniser does not take it for
@@ -102,7 +106,7 @@ final class PassiveTouchWatch: UIGestureRecognizer {
     override func reset() {
         super.reset()
         held.removeAll()
-        downAt.removeAll(); moves.removeAll(); lastMoveAt.removeAll()
+        downAt.removeAll(); moves.removeAll(); lastMoveAt.removeAll(); viewAtDown.removeAll()
     }
 
     override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
@@ -121,7 +125,8 @@ final class PassiveTouchWatch: UIGestureRecognizer {
         }
     }
 
-    /// The app's and the scene's activation changes, timed on the touches' clock (system uptime), into the same log.
+    /// The app's and the scene's activation changes, at system uptime (the clock of each touch's down time, `UITouch.timestamp`),
+    /// into the same log.
     private static var observing = false
     private static func observeActivation() {
         guard !observing else { return }

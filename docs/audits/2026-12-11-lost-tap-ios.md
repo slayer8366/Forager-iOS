@@ -131,10 +131,25 @@ parameters (a seam), a product change I did not make here.
 
 ## 9. The watcher's next fields, and what changes under the finger at Return (2026-12-11)
 
-**Built** (test mode only, listening only, as before): at a cancel the touch's entry carries
-`{app=active|inactive|background,view=<class>/inWindow|noWindow|noView,phase=<n>,taps=<n>}`, and the app's
-`willResignActive`/`didBecomeActive` and the scene's `willDeactivate`/`didActivate` are logged after a `~`, timed on the
-touches' clock (`iosApp/ForagerApp/TouchWatch.swift`, `frame/UiKitTouchWatch.kt`).
+**Built** (test mode only, listening only, as before; revised after the independent review): each touch's head carries its
+down time in milliseconds of system uptime (`#n x,y/active/safe@<down>`), the clock the activation events after `~` carry
+(`UITouch.timestamp` and `systemUptime`), so a cancel at `@<down>:cancelled@<ms>` lines up against `scene.willDeactivate@<t>`
+from the text alone. At a cancel the entry carries `{app=active|inactive|background,viewDown=<class>,view=<class>/inWindow|
+noWindow|noView,taps=<n>,moves=<n>,lastMoveMs=<ms>|none,evMs=<ms>,lagMs=<ms>}`: the touch's view at its down and now (so
+`noView` tells "UIKit cleared it" from "never had one"); the moves between the down and the cancel (0: the last phase seen
+was the down; the phase at a cancel is always "cancelled", so it is not written); the cancel event's own time from the down
+and how long after that it reached the watcher. The app's `willResignActive`/`didBecomeActive` and the scene's
+`willDeactivate`/`didActivate` are logged (`iosApp/ForagerApp/TouchWatch.swift`, `frame/UiKitTouchWatch.kt`).
+
+**Was the Return touch's lift delivered? (read, from section 7's evidence)** The synthesised event asks for a down at 0 and a
+lift at 0.05 s at the same point (its attachment). The app's touch ended as a cancel, not an end: a lift UIKit delivered
+would have ended it (`touchesEnded`), so no lift reached the app as a lift for that touch. Its time, 186 ms from the down, is
+read from `UITouch.timestamp` at the cancel (inferred to be the cancel's stamp), after the requested lift. That leaves two readings, not told apart by that run: the lift was dropped
+on its way (the simulator or the test runner) and the stuck touch was cancelled later by the system, a test-rig fault no
+finger would meet; or the system took the touch (a cancel stamped when it was taken). The new fields tell them apart: a
+dropped lift shows `moves=0`, `app=active`, the view in its window and no activation event between the down and the cancel,
+with `evMs` well after the lift's 50 ms; a lift turned into a cancel shows `evMs` near 50 ms and a large `lagMs`; a scene
+change shows its event inside the touch's span.
 
 **What sits at the Return button, and what a press of it changes (read):**
 - Return is a Compose `Box` with `clickable(enabled = returnEnabled)` in J's pill (`record/ui/RecordPill.kt:94` to `:103`),
