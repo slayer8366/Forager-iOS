@@ -866,7 +866,7 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
     694f65d.
   - The UI test now counts the very image it keeps.
 
-### 13.16 The second review of bdc51094: `app-record-small-2`, locally (b3089f5 tests first, abb6e5c; plant ffef945)
+### 13.16 The second review of bdc51094: `app-record-small-2`, locally (b3089f5 tests first, abb6e5c; plant 56d3633)
 
 - **F1:** the arrival's change is a pure function (`returnChangeAfter`), tested deterministically; the collector test it
   replaces could miss a value (a StateFlow conflates). Revert check in the plant: the return ends without "Arrived" in
@@ -888,3 +888,12 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
   the walker's track.
 - **F7:** a failure in the card's slot is logged and no longer stops the display reaching the strip.
 - **F10:** `bar.current` is read on the bar's own thread; the joined test's body is indented.
+- **The plant:** `app-record-small-2-plant`, now 56d3633 (8f00d08's four plants with the branch merged in, the plants
+  unchanged). ffef945 was an earlier copy of the plant, never on the branch.
+- **The flake after Arrived (app 48946725841 attempt 1, `testTheWayBackLineAndTheDistanceAreDrawn`):** the walk to the
+  start ended at t=137.0 s and the first read gave "Arrived" (t=137.6 s); after the screenshot and the sundown check the
+  X existed at t=140.8 s and was not found at its tap from t=141.3 s to 144.5 s. "Arrived" is held 10 s and then the card
+  closes by itself, as on Android (`ARRIVAL_HOLD_MILLIS`, `TrackRecordingConstants.kt:23`); inferred from the times, the
+  arrival came during the walk, about 10 s before the tap. A test race, not a product fault. The walk now reads the card
+  after each step (and before the first) and stops once it reads "Arrived", and the test logs the margin from seeing it
+  to the tap (f534a31).
