@@ -173,6 +173,10 @@ extension XCTestCase {
 /// then goes out as a log line and as an attachment on the original issue, never as an issue of its own. Read once per test
 /// (in a class that continues after failures the later ones take no snapshot), and not where the message already carries the
 /// probe.
+///
+/// Only an issue that is a failure (`issue.isFailure`, its severity) takes the read: an issue that is not (the CLLocationManager
+/// runtime warning in RecordScreenUITests took the once-per-test read in 11 passing tests) goes to XCTest unchanged, with no
+/// read and `continueAfterFailure` untouched, and leaves one line, `[issue not a failure] <test>: type= severity= <text>`.
 class FrameUITestCase: XCTestCase {
     /// The read; a control replaces it (FrameUITestCaseControlTests).
     var readProbeAtFailure: () -> String = { FrameUITestCase.liveProbe() }
@@ -184,6 +188,12 @@ class FrameUITestCase: XCTestCase {
     override func record(_ issue: XCTIssue) {
         // An issue raised while the probe is read: swallowed, counted, never recorded into the test.
         if reading { nestedIssues += 1; return }
+        // Not a failure (a warning): no read, passed on unchanged; one line saying what it carries.
+        if !issue.isFailure {
+            print("[issue not a failure] \(name): type=\(issue.type.rawValue) severity=\(issue.severity.rawValue) \(issue.compactDescription)")
+            super.record(issue)
+            return
+        }
         var original = issue
         if probeReads == 0 && !issue.compactDescription.contains("probe:") {
             let probe = guardedRead()
