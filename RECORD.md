@@ -10517,3 +10517,19 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **At the Macs, one at a time:** `app`'s own check at 9c91f55 (started by the push), `app-probe-on-failure` (merge app in, push, the planner's full), `app-journal-small`, `app-alert-together`.
 **Owed:** the lost tap (UIKit cancels a still touch at 174 to 186 ms; two captures); a warning raised during the probe's read marks it "unavailable" (-380).
 **Notes:** Written by the planner session by hand. Next free ID -382.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-382
+**Timestamp:** 2026-12-12T20:35:59Z
+**Continues:** 2026-10-28-381
+**Title:** The probe on every UI test failure merged to `app` (9bfc5d1) on the owner's word; `app` at 9c91f55 green first attempt; the Journal and alert branches readied with restated plant predictions
+**The owner's words, 2026-12-12, verbatim choice:** **"Merge (Recommended)"** (rejected: "Review first").
+**`app` at 9c91f55 (-381's merge):** full success, app 49002830483, shared 49002960672, brouter 49002962596, all first attempt.
+**`app-probe-on-failure` at a671001d (43bbd31e and 5b3b087a, -381's repair, with app 9c91f55):** full 49011640222: "OK: all 3 runs on a671001d... concluded success, every job success" and "contains app's head 9c91f55". App 49011672873 attempt 1: app-framework and app-bundle "not placed on a runner"; the verdict's own rerun ("rerun 1 of 2"), green at attempt 2; no test failed in either. Observed in app-ui: the four `FrameUITestCaseControlTests` "passed"; no gate FAIL line; 12 "[issue not a failure]" lines. Merged as 9bfc5d1, its tree equal to a671001d's. Today's three repairs were planned and read by the planner; no independent review of them (the owner's choice above).
+**`app-journal-small` (-374's F2, F3, F5), local:** merged with app 9c91f55 (67687a2f); F2 test only (the overtaking delete fails so only the dropped read's fresh read restores the list), F3 `JournalShareGuard` (a seam that throws, or returns with no sheet up, is answered FAILED once), F5 a UI test of scrolling at full height with its `journal-long-name` seed; nothing outside the Journal. Plant 70fa7203 (nine plants; its diff against the branch identical to before the merge; predictions unchanged, by reading).
+**`app-alert-together` (-365's two guard tests), local:** merged with app 9c91f55 (c69152dc; 298 commits behind). The plant run of 2026-12-09, 48192791935, read today: red in the 6 `IosStep2AlertTest` tests at :39 and both barometer tests (as predicted), and in the together test by a 20 s timeout, not by its predicted assertion. Cause (the alerts coder; observed in the log and code): the test waited for a post under the sundown identifier, which the planted fault never uses; the centre double records every post (the planner's guess of a replaced request was wrong). Test-only repair d4064e88 (wait for two posts). Plant 51a75e8a; its predictions restated for app 9c91f55 before it runs, as empty commit 5b95a0db: red, the 6 `IosStep2AlertTest` tests, the together test at "exactly one off-track request", `IosRecordingTest`'s two barometer tests by timeout; green, every other test, each file using the sundown identifier or the barometer named with its reason. No UI test has run against this plant (app-ui skipped in 48192791935).
+**At the Macs, one at a time:** `app`'s own check at 9bfc5d1 (started by the push), `app-journal-small` then its plant, `app-alert-together` then its plant.
+**Owed:** the lost tap (two captures, -379 and -381); a warning during the probe's read marks it "unavailable" (-380); -369's "two alerts can stack" and "a clock set backwards could end a live recording", not on any branch.
+**Notes:** Written by the planner session by hand. Next free ID -383.
