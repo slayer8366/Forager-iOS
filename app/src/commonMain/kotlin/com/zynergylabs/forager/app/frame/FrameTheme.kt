@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -12,7 +13,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Forager's look (-245 "Forager look, iPhone behaviour"): Android's colours, read from its `ui/theme/Color.kt`, `Theme.kt`
- * and `ui/map/MapChrome.kt` at pre-main 2e4199692. Light and dark follow the system.
+ * and `ui/map/MapChrome.kt` at pre-main 2e4199692. Light or dark by Night Mode (System Default follows the phone).
  */
 @Immutable
 data class FrameColors(
@@ -66,8 +67,17 @@ private val DARK = FrameColors(
     dark = true,
 )
 
+/**
+ * The look the app draws in, given by Night Mode's root (`night/NightModeRoot.kt`, RECORD -331, -336): `true` dark, `false`
+ * light, `null` (no root above, as in a test of one piece) the phone's own appearance.
+ */
+val LocalFrameDark = compositionLocalOf<Boolean?> { null }
+
+/** The frame's colours for Night Mode's look ([LocalFrameDark]), or the phone's when no root gives one. */
 @Composable
-fun frameColors(): FrameColors = if (isSystemInDarkTheme()) DARK else LIGHT
+fun frameColors(): FrameColors = frameColorsFor(LocalFrameDark.current ?: isSystemInDarkTheme())
+
+internal fun frameColorsFor(dark: Boolean): FrameColors = if (dark) DARK else LIGHT
 
 /**
  * Takes every touch inside this element so none reaches the map beneath (Android's `Surface` does the same). Without it a

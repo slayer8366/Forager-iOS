@@ -271,10 +271,14 @@ this work began (b347bb1), so each is `ci-flaky`'s version as it stands.
   (47912017229); 5 of 5 route launches green in each repeat run (47912020938, 47991297655).
 - The barometer line (section 2): `IosRecordingTest.kt`, the real barometer started 3 s late and the wait for its line.
   Evidence: T red with the line empty (47975697299); the plant (no barometer job) red by the wait's timeout (47912017229);
-  green in all 20 repeats of 47991297655 and every repeat of 47912020938.
+  IosRecordingTest passed 20 of 20 in the repeat step of 47991297655 (and every repeat of 47912020938), though that
+  app-framework job failed overall, on FrameClusterLongPressTest, which is not on this branch.
 - The sundown clock (section 3a): `IosRecordingAlertTest.kt`, the watches on the walk's own clock. Evidence: T red with the
-  clock in the window (47899274963); the plant (60-hour margin) red on the fixed clock (47912017229, 47975794014); green
-  in all 20 repeats of 47991297655.
+  clock in the window (47899274963); the plant (60-hour margin) red on the fixed clock, "Expected <forager.off-track>,
+  actual <forager.sundown>" (47912017229; again in 47975794014). IosRecordingAlertTest also passed 20 of 20 in the repeat
+  step of 47991297655 (that job failed overall on FrameClusterLongPressTest, not on this branch), but those repeats ran at
+  about 08:25 to 08:30 UTC, outside the 16:25 to 17:55 UTC sundown window, so they are no evidence for the sundown cause or
+  its fix; the evidence is the T run and the plant above. (Corrected after review, RECORD -365.)
 - This report.
 
 **Out (they stay on `ci-flaky`):**
@@ -313,7 +317,9 @@ product post a duplicate off-track alert?
    identifier, so on an iPhone a second replaces the first rather than stacking (IosAlertDelivery.kt:11-12, :105).
 
 So the product does not post a duplicate off-track alert for one stray; it posts again only for a second stray, replacing
-the first. Neither fix touched product code.
+the first. Neither fix touched the app's product paths: the alert fix is a test change, and the G fix's `LocationRun.kt` is
+harness code in iosMain, reachable only by the `g-location` launch argument (MainViewController.kt:35), with the check in
+tools/. (Corrected after review, RECORD -365: an earlier wording said "no product code".)
 
 ## 8. The cluster test on `ci-flaky`, run 48063000753 (51a9691, one move a frame)
 

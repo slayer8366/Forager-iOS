@@ -559,7 +559,7 @@ Test first. The two new cases were added to `tools/full-plan-test.py` against th
   red, "skip: every one of the 2 changed files is on brouter.yml's ignore list";
 - a new file `app/src/iosMain/kotlin/café.kt`, predicted "skip": red, "run: … (first: "app/src/iosMain/kotlin/caf\303\251.kt")",
   the quoted path.
-After the fix both are green, and the whole script is 40 cases, all as predicted, including the review's S4 cases: a rename
+After the fix both are green, and the whole script is 39 cases (corrected from "40": 30 before, 9 added), all as predicted, including the review's S4 cases: a rename
 from `brouter/` into `docs/` and one from `docs/` into `brouter/` (both run); a branch of `app/src/` changes that merged `app`
 after `app` changed `brouter/` (skip: only the branch's own changes count); a bad app ref and a bad head (both run); app's own
 brouter.yml in flow form, with a `!` entry, or missing (all run); app moved by three docs commits (pass), and by docs, a code
@@ -574,3 +574,434 @@ while using about five macOS jobs. (b) (a skipped png-region turns the verdict r
 47820168230 (RECORD -349) and is covered by `full-verdict-test.py`; started alone, it would also leave its dispatched macOS
 runs going after the red. Both are left for the planner: run (a) and (b) on branches cut from `app` once this branch is
 merged, where an `app/src/`-only change gives "skip".
+
+## Part 7. msunReference's download, retried (pre-build)
+
+Branch `ci-msun-retry`, from `app` at `94ca14f`. The planner accepted the proposal in 6.7: `tools/msun-ref/build-ref.sh` fetches
+each of bionic's msun sources from android.googlesource.com with `curl -sS --fail` and no retry, and that download returned
+HTTP 503 in five brouter jobs on 2026-12-08 (6.7 lists them).
+
+The change: that one `curl` gains `--retry 3 --retry-all-errors --retry-delay 10`. To test that exact command without the
+rest of the build (Java, clang, gcc), it moves into `tools/msun-ref/fetch-source.sh <url> <out>`, which `build-ref.sh` calls in
+its place; nothing else in `build-ref.sh` changes. The decoding, `tools/fetch-pinned.sh`'s size and SHA-256 checks and
+`sources.tsv` are unchanged: a retry can only fetch again, never let a file through that does not match its pins.
+
+The control, `tools/msun-ref/fetch-source-test.sh`, run locally (it serves a stub on 127.0.0.1 with Python's standard
+library and needs no network), each predicted:
+- a source that answers 503 twice and then the base64 file: fetched on the third try, decoded, and accepted by
+  `fetch-pinned.sh` against its true size and SHA-256 (three requests seen by the stub);
+- the same with a wrong SHA-256 pin: fetched, and refused by `fetch-pinned.sh` (exit non-zero, the file not written);
+- a source that answers 503 every time: `fetch-source.sh` fails after four requests (one and three retries);
+- a test first: the old command (`curl -sS --fail`, no retry) against the twice-503 source fails on the first request.
+The control is not added to a workflow (that would change brouter.yml); the branch's own brouter runs build the real
+sources through the new helper. Pushed once; no full check dispatched (the planner slots it).
+
+### 7.1 What was built, and the control
+
+- `tools/msun-ref/fetch-source.sh <url> <out>`: `curl -sS --fail --retry 3 --retry-all-errors --retry-delay 10 -o <out> <url>`.
+- `tools/msun-ref/build-ref.sh`: its one `curl -sS --fail -o "$work/dl/$name.b64" "$base/$path?format=TEXT"` line is now
+  `bash "$here/fetch-source.sh" "$base/$path?format=TEXT" "$work/dl/$name.b64"`, and its comment says so. Nothing else changed:
+  the decode, `fetch-pinned.sh` and `sources.tsv` are as they were.
+- `tools/msun-ref/fetch-source-test.sh`: the control, run locally (about 50 s, from the ten-second retry delays). It was written
+  and run before `fetch-source.sh` existed: the old command's case passed and the three helper cases were red ("No such file
+  or directory"). After the helper, all four as predicted:
+
+      OK: the old command on a twice-503 source fails: curl: (22) The requested URL returned error: 503, after 1 request(s)
+      OK: a twice-503 source is fetched and accepted: 3 requests; stub.c: fetched from file:///…/new.c, matches its pins (35 bytes, SHA-256 155b3449…2c3a)
+      OK: a wrong SHA-256 pin is refused: REFUSED stub.c from file:///…/new.c: stub.c has SHA-256 155b3449…2c3a, pinned 266c455a…3d4b
+      OK: an always-503 source fails: after 4 requests (predicted 4): curl: (22) The requested URL returned error: 503
+      OK: every fetch-source case as predicted
+
+- The real source, fetched locally through the helper: `s_cos.c` from android.googlesource.com at bionic `06356e41`, decoded,
+  "matches its pins (2167 bytes, SHA-256 b9ebcab1…d818)".
+The branch changes `tools/msun-ref/`, which brouter.yml does not ignore, so its push runs brouter in full; the full check is the
+planner's to slot.
+
+## Part 8. A macOS job GitHub never placed: rerun, not red (pre-build)
+
+Branch `ci-trim-3`, from `app` at `94ca14f`. Seen on 2026-12-08: GitHub cancels a macOS job it could not place, with the
+annotation "The job was not acquired by Runner of type hosted even after multiple attempts" (level `failure`, beside a
+`notice` about macOS arm64 capacity), and `tools/full-verdict.py` then fails at once on "job … concluded cancelled" while the
+other jobs still run: `full` 48095028791 (ci-msun-retry: app-release-device in 48095088657, and ios-memory in the reused
+brouter run 48094905511), `full` 48098200095 (app-frame-part2), app run 48077495489 (the skip control; app-release-device and
+app-ui), and app-mgrs's app-ui. The job's annotations are read with `GET /repos/{repo}/check-runs/{job id}/annotations` (a
+job's ID is its check run's ID; checked on 48094905511's ios-memory and 48095088657's app-release-device, both carrying that
+text at level `failure`).
+
+The change, in `tools/full-verdict.py` only (`full.yml` already grants `actions: write`, which a rerun needs):
+- A job counts as **unplaced** only if it concluded `cancelled` and one of its annotations has exactly that message at level
+  `failure`. A cancelled job without it (cancelled by a person, or by a concurrency group), a job that failed or was skipped
+  (unless `--skip-ok` names it), and a failed job carrying the same text all stay an immediate FAIL, as today.
+- An unplaced job does not fail the verdict. The verdict keeps waiting for that run to complete (its other jobs may still be
+  running, and a rerun is only possible then), then reruns its failed jobs with `gh run rerun <run> --failed`, printing
+  "rerun <n> of 2: run <id> (unplaced: <jobs>)", and keeps waiting on the run's new attempt. Every other rule is unchanged: a
+  genuine failure anywhere is still an immediate FAIL, and the verdict still requires every job `success` (or allowed
+  skipped) on the same SHA.
+- Limits: at most two reruns per run, and a job unplaced on its third attempt (`run_attempt` 3) is a FAIL; so a run gets
+  its first attempt and two reruns, and the review's "unplaced three times" is red.
+- `--once` (a check by hand) never reruns: an unplaced job there reads "waiting: … a rerun is due", exit 3.
+
+Test first, in `tools/full-verdict-test.py` (made-up runs; the API and the rerun stubbed), each predicted:
+- unplaced, then success after one rerun: green, one rerun;
+- unplaced on three attempts: red after two reruns, naming the third;
+- cancelled without the annotation: red at once, no rerun;
+- the annotation on a failed (not cancelled) job: red at once, no rerun;
+- the annotation text at another level (`notice` only): red at once, no rerun;
+- an unplaced job while its run is still in progress: no rerun yet (with `--once`, exit 3);
+- an unplaced job in one run and a genuine failure in another: red at once;
+- an unplaced job and `--once`: exit 3, no rerun.
+`tools/msun-ref/` is not touched. Pushed once; no full check dispatched.
+
+### 8.1 What was built, and the controls
+
+`tools/full-verdict.py` only (no workflow file and nothing under `tools/msun-ref/` changed):
+- `unplaced(job)`: true only for a job that concluded `cancelled` and whose check run's annotations include exactly
+  "The job was not acquired by Runner of type hosted even after multiple attempts" at level `failure`.
+- `check()`: an unplaced job does not fail the run; a run whose only jobs not `success` (or allowed skipped) are unplaced is
+  "going" until it completes, then "rerun". A job unplaced on its third attempt (`run_attempt` 3) fails.
+- `main()`: on "rerun", unless a genuine FAIL is anywhere in this pass (then no rerun is requested), runs
+  `gh run rerun <run> --failed -R <repo>` and prints "rerun <n> of 2: <run> (attempt <k>) complete; not placed on a runner, to be
+  rerun: <jobs>"; a third is a FAIL ("already rerun 2 times"). It does not rerun an attempt it has already rerun while the API
+  still lists that attempt (it waits for the new one). `--once` never reruns: "a rerun is due", exit 3.
+
+Test first. The eight cases listed in part 8 were added to `tools/full-verdict-test.py` and run against the verdict as it
+was: four red as predicted for the reason predicted (unplaced then success; unplaced three times; unplaced while running;
+unplaced with `--once`: each "FAIL: app run 1: job app-ui concluded cancelled", no rerun), and the four that must stay red
+were red. A ninth case (the API listing the old attempt after a rerun) was added with the change. After the change, all 18
+cases as predicted (9 earlier, 9 new; corrected from "19 … 10 new", the review's S2):
+
+| Case (made-up runs, API and rerun stubbed) | Predicted | Seen |
+|---|---|---|
+| unplaced, then success after one rerun | green, 1 rerun | exit 0, 1 rerun |
+| unplaced on three attempts | red, 2 reruns | exit 1, 2 reruns, "job app-ui was not placed on a runner on its attempt 3 either" |
+| cancelled without the annotation | red at once, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| the annotation on a failed job | red at once, no rerun | exit 1, 0, "job app-ui concluded failure" |
+| the text at `notice` level only | red at once, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| unplaced while the run is still in progress | no rerun until done, then 1, green | exit 0, 1 rerun |
+| unplaced in one run, a genuine failure in another | red at once, no rerun | exit 1, 0, "shared run 2: job shared-ios concluded failure" (one rerun before this case's fix) |
+| unplaced, `--once` | exit 3, no rerun | exit 3, 0, "a rerun is due (--once never reruns)" |
+| unplaced, the API listing the old attempt twice more after the rerun | green, 1 rerun | exit 0, 1 rerun; with the wait removed, red after 2 reruns (checked, then restored) |
+
+On the real API, `unplaced()` reads: app-release-device of 48095088657 and ios-memory of 48094905511, true (both carry the
+annotation); app-framework of 48081754800 (cancelled by hand on 2026-12-08), false.
+Pushed once; no full check dispatched.
+
+### 8.2 The independent review's fixes: pre-build
+
+The review of `ci-trim-3` at `618d848` found no way to turn a red or a cancellation green, and asked for S1 to S4 before merge.
+- **S1, a transient API error ends the verdict.** `api()` raised on any non-zero `gh api` exit, and nothing caught it: a 502
+  from the jobs API ended frame part 2's verdict after hours. Fix: `api()` becomes one call (`gh_api()`) wrapped in up to five
+  tries, 5, 10, 20 and 40 seconds apart, on any non-zero exit (a 5xx, a rate limit, a network error alike); if the fifth fails,
+  the verdict is a FAIL naming the path and the error (fail closed). The annotations read goes through the same `api()`.
+- **S2.** 8.1's counts corrected (above); the new count is given in 8.3.
+- **S3, more cases**, each predicted: one run with an unplaced job and a failed job, red, no rerun; the same with a plainly
+  cancelled job, red, no rerun; `gh run rerun` failing, red; the annotations API failing twice then answering, the rerun goes
+  ahead; the annotations API failing every time, red with the message; the exact text with a prefix or a suffix, red, no rerun.
+  For S1: the jobs API failing twice then answering, continues to green; failing every time, red with the message; failing
+  once right after a successful rerun, keeps waiting and ends green.
+- **S4, a deadline.** `full-verdict.py --deadline-minutes N`: when N minutes have passed and runs are still pending, it prints
+  each pending run (what it is waiting for) and fails; it cancels nothing. `full.yml` passes 340, before its 360-minute job
+  timeout, so a slow queue ends in a readable FAIL rather than a bare timeout. Case: a run still going with a deadline of 0,
+  red, naming the run.
+Test first: the new cases are added and run against `618d848`'s verdict before the change. Then `origin/app` (`2a9a840`) is
+merged in, the branch pushed once, and `full.yml` dispatched on it.
+
+### 8.3 The review's fixes: what was built, and the controls
+
+`tools/full-verdict.py`: `gh_api()` is one call; `api()` tries it up to five times, 5, 10, 20 and 40 s apart, printing each
+failure, then raises `ApiError`, which the wait loop turns into "FAIL: run <id>: the GitHub API could not be read, so nothing
+can be shown green: gh api <path> failed 5 times: <error>" (the annotations read uses the same `api()`). `--deadline-minutes N`
+fails once N minutes have passed with runs pending, printing "still pending: …" for each, and cancels nothing; `full.yml`
+passes `--deadline-minutes 340`.
+
+Test first: the eleven new cases (8.2) were run against `618d848`'s verdict before the change. Six were red for the predicted
+reason: the four API-fault cases ended in an uncaught "RuntimeError: gh api …: gh: HTTP 502: Bad Gateway" (a crash, not a
+verdict), the annotations-retry case likewise, and the deadline case did not know the option; the five that must stay red were
+red. The faults are injected at the `gh` command, below `api()`, so the retry itself is what is tested. After the change, all
+29 cases as predicted (9 --skip-ok, 9 rerun, 11 fault and deadline):
+
+| New case | Predicted | Seen |
+|---|---|---|
+| the jobs API fails twice, then answers | green | exit 0 |
+| the jobs API fails every time | red, "failed 5 times" | exit 1, "the GitHub API could not be read … failed 5 times: gh: HTTP 502" |
+| the jobs API fails once right after a rerun | keeps waiting, green, 1 rerun | exit 0, 1 rerun |
+| an unplaced job and a failed job in one run | red, no rerun | exit 1, 0, "job app-bundle concluded failure" |
+| an unplaced job and a plainly cancelled job in one run | red, no rerun | exit 1, 0, "job app-bundle concluded cancelled" |
+| `gh run rerun` fails | red | exit 1, "the rerun failed: gh run rerun 1 --failed: gh: HTTP 502" |
+| the annotations API fails twice, then answers | rerun goes ahead, green | exit 0, 1 rerun |
+| the annotations API fails every time | red, "failed 5 times" | exit 1, "… check-runs/…/annotations failed 5 times" |
+| the exact text with a prefix | red, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| the exact text with a suffix | red, no rerun | exit 1, 0, "job app-ui concluded cancelled" |
+| a deadline of 0 minutes, a run still going | red, naming the run | exit 1, "still pending: app run 1: in_progress, 0 of 1 jobs done" |
+
+Then `origin/app` (`2a9a840`, frame part 2) was merged in (no conflict; none of these files changed there) and `full.yml`
+dispatched on the merged head; its run IDs are in the hand-back.
+
+### 8.4 The first live run of the rerun: `full` 48118523464 on `5538979`
+
+Dispatched on the merged head (8.3). shared 48118899025 green; brouter 48118904196 green with its iPhone jobs skipped and
+allowed; app 48118892518 waited for runners for hours. The verdict step's own lines, verbatim (timestamps kept):
+
+    2026-12-08T17:29:47.9901743Z Allowed to conclude skipped (RECORD -358): run 48118904196's ios-memory, ios-smoke
+    2026-12-08T17:50:33.4430462Z OK: shared run 48118899025 on 55389796e25abc0d137384edf1baa25978bb094b: success, every job success (shared-linux, shared-ios)
+    2026-12-08T18:14:28.6535030Z OK: brouter run 48118904196 on 55389796e25abc0d137384edf1baa25978bb094b: success, every job success (jvm-production, jvm); skipped as allowed (--skip-ok): ios-smoke, ios-memory
+    2026-12-08T20:38:01.3068457Z waiting: app run 48118892518: queued, 3 of 6 jobs done; not placed on a runner, to be rerun: app-bundle
+    2026-12-08T20:42:13.2215338Z waiting: app run 48118892518: queued, 4 of 6 jobs done; not placed on a runner, to be rerun: app-bundle, app-release-device
+    2026-12-08T20:45:23.5173928Z waiting: app run 48118892518: queued, 5 of 6 jobs done; not placed on a runner, to be rerun: app-bundle, app-release-device, app-framework
+    2026-12-08T21:16:09.2149393Z rerun 1 of 2: app run 48118892518 (attempt 1) complete; not placed on a runner, to be rerun: app-bundle, app-release-device, app-framework, app-ui
+    2026-12-08T21:16:09.2150129Z waiting: app run 48118892518 (attempt 1) complete; not placed on a runner, to be rerun: app-bundle, app-release-device, app-framework, app-ui; rerun 1 requested
+    2026-12-08T21:17:11.8600717Z waiting: app run 48118892518: queued, 2 of 6 jobs done
+    2026-12-08T21:44:22.0925515Z FAIL: app run 48118892518: job app-ui concluded failure
+
+So, live: all four macOS app jobs of attempt 1 were unplaced (the annotation, level `failure`), and the verdict waited for the
+run to complete rather than failing at 20:38; it reran once, as `github-actions[bot]` (the run's own token; attempt 2 began
+21:16:09Z); on attempt 2, app-bundle, app-release-device and app-framework passed and app-ui failed a real test
+(MapFramePositionUITests.testTheDotFollowsAnInjectedLocation, line 76; the frame piece's, not this change), and the verdict
+failed at once on that genuine failure. There is no "rerun 2 of 2" line: a failed job is never rerun. The end check (step 8)
+was skipped after the red, as a failed step stops the job. The rule this branch adds did what it is for, and nothing in it
+turned the red green.
+
+`app` has since moved to `65ef2ab` (the height fix); the owner kept the rule "Keep the rule: re-check on the new head". It is
+merged here locally and not pushed: the planner sequences ci-flaky-proven first, which will move `app` again.
+
+## Part 9. A run that finished before its unplaced job read as finished (pre-build)
+
+Branch `ci-trim-4`, from `app` at `ad94b90`. Seen on 2026-12-10: `full` 48599443699 on app-journal-followup `5c1c98e` ended red
+on a run whose only failure was a job GitHub never placed; the coder reran by hand and all three runs went green.
+
+### 9.1 The evidence (read)
+
+The verdict step's lines, verbatim:
+
+    2026-12-10T17:07:39.6189029Z waiting: app run 48599520894: queued, 3 of 6 jobs done
+    2026-12-10T17:18:02.6813815Z waiting: app run 48599520894: queued, 4 of 6 jobs done; not placed on a runner, to be rerun: app-bundle
+    2026-12-10T17:18:02.6814475Z FAIL: shared run 48599526945 concluded failure
+
+The runs' first attempts as the API gives them now (`/runs/<id>/attempts/1/jobs`, and each job's check-run annotations):
+- shared 48599526945, attempt 1 `completed failure`, updated 17:17:47Z: shared-linux `success` (17:10:26Z); shared-ios
+  `cancelled`, completed_at 17:14:04Z, no runner, annotations "The job was not acquired by Runner of type hosted even after
+  multiple attempts" (`failure`) and the capacity `notice`.
+- app 48599520894, attempt 1: app-ui and app-bundle `cancelled`, completed_at 17:14:02Z, no runner, the same annotations;
+  app-release-device ran 17:09–17:37Z; the run finished 17:37:47Z.
+
+Why the verdict said "concluded failure". `check()` (`tools/full-verdict.py`, at `ad94b90`) returns that text only from its
+line `if run["conclusion"] != "success": return "fail", f"… concluded {run['conclusion']}"`, which it reaches only when no
+job in the jobs list is completed and not `success`. With shared-linux `success`, that means shared-ios was *not* listed as
+completed at 17:18:02Z, although the run read `completed failure` (if it had been listed `cancelled` with the annotation the
+verdict would have said "to be rerun: shared-ios"; listed `cancelled` without it, or `failure`, the FAIL would have named
+the job). The same read shows the lag on the app side: app-ui's completed_at is 17:14:02Z, yet at 17:18:02Z the app run
+counted 4 of 6 jobs done (png-region, app-klibs, app-framework, app-bundle) and app-ui was not among the jobs to rerun, so it
+too was not yet listed as completed. So: the run's record finished before its unplaced job's record did (the jobs endpoint
+lagged the run endpoint by minutes for jobs GitHub cancels for want of a runner), and `check()` took the run-level
+conclusion as final. This is read from the log, the code and today's API answers; the lagging job record itself was not
+captured at 17:18:02Z (the API now shows the settled values). Not shared.yml's shape, and the unplaced job's conclusion is
+`cancelled`, not `failure`.
+
+### 9.2 The proposal
+
+In `check()`, a run that reads `completed` while one of its jobs does not yet read `completed` is treated as still going:
+"waiting: … run reads completed but job(s) X not yet; waiting for them to settle". Only when every job reads completed is the
+run-level conclusion used, as today. If the jobs still have not settled after `LAG_GRACE_SECONDS` (20 minutes) of reads, it
+is a FAIL naming them. Unchanged: a job that reads `failure` (or cancelled without the annotation, or skipped and not
+allowed) is a FAIL at once and never rerun; at most two reruns per run; `--once` never reruns.
+
+Test first, in `tools/full-verdict-test.py`, with the shape of 9.1: a shared run that reads `completed failure` with
+shared-linux `success` and shared-ios still `queued`, then shared-ios `cancelled` with the annotation, then green after a
+rerun. Predicted before the change: "FAIL: shared run 1 concluded failure", no rerun (the live failure); after: green, one
+rerun. And: the same lag never settling, with a grace of 0: red, naming shared-ios; a lagging run beside a real failure in
+another job: red at once.
+
+### 9.3 Step 2's dark screenshot after a crashed Night Mode test (a proposal, not built)
+
+App run 48451898081: in the dark pass (app.yml, "The map frame's UI tests, dark"), NightModeUITests'
+`testNightModeInADarkAppearance` taps Light partway (`settings.night.light`), and its `tearDown()` clears the stored choice by
+launching with `night-mode-reset` (`NightModeUITests.swift`, `tearDown`). When the test crashed mid-test that launch did not
+clear it, the stored "LIGHT" (`UserDefaultsAppThemePreferences.KEY`, `forager.theme.mode`) outlived it, and
+`Step2ScreenUITests.testStep2ScreenshotsInDark` (`launchFrame([...])`, no reset) drew light in a dark simulator. Proposal:
+1. Every UI test starts from a known appearance choice, not from the previous test's: `launchFrame` appends
+   `night-mode-reset` by default, as it already appends `FrameLaunch.resetPlacement` (`resetNight: Bool = true`), and the one
+   test that needs a stored choice to survive a relaunch (`testDarkChosenInALightAppearanceIsShownAndKeptAcrossARelaunch`)
+   passes `resetNight: false` for that relaunch only.
+2. app.yml clears the key before each pass as well, so even a test that launches the app another way starts clean:
+   `xcrun simctl spawn "$UDID" defaults delete com.zynergylabs.forager.ios.dev forager.theme.mode || true` before the light
+   pass, the dark pass and the large-text pass.
+3. The Night Mode dark test runs last in the dark pass (its own `-only-testing` call after the screenshot tests), so a crash in
+   it cannot touch the screenshots.
+Control: a planted stored "LIGHT" (`simctl spawn … defaults write … forager.theme.mode LIGHT`) before the dark pass; predicted
+today: Step 2's dark test red ("not dark"); after 1 and 2: green.
+
+### 9.4 What was built, and the controls
+
+`tools/full-verdict.py`, `check()`: after the per-job pass (unchanged: a job reading `failure`, `cancelled` without the
+annotation, or skipped and not allowed, fails at once), if the run reads `completed` but any job does not, the run is
+"going": "<run> reads completed failure, but job(s) X not yet completed; waiting for them to settle". The run's own
+conclusion is used only once every job reads completed. If the jobs have not settled after `LAG_GRACE_SECONDS` (20 minutes,
+counted per run attempt) it fails: "… not yet completed after 20 minutes of reads". Reruns (at most two), `--once` (never
+reruns) and the API retries are as in part 8.
+
+Test first: the two new cases were run against `ad94b90`'s verdict and were red for the live reason:
+"FAIL: shared run 1 concluded failure", no rerun, in both. After the change, all 32 cases as predicted (29 from part 8, and 3
+new: two in the rerun table `cases8`, one in a block of its own, the grace case; the wording corrected after the review):
+
+| Case | Predicted | Seen |
+|---|---|---|
+| the run reads `completed failure` while shared-ios still reads `queued`, then `cancelled` with the annotation (9.1's data) | green, 1 rerun | exit 0, 1 rerun |
+| the same lag beside a real failure (app-framework `failure`) | red at once, no rerun | exit 1, 0, "job app-framework concluded failure" |
+| the lag never settles (grace 0) | red, naming the job, no rerun | exit 1, 0, "shared run 1 reads completed failure, but job(s) shared-ios not yet completed after 0 minutes of reads" |
+
+Pushed once; no full check dispatched (the Macs are taken one piece at a time). 9.3 is a proposal only.
+
+### 9.5 The review of `ci-trim-4`: L1 to L3 (predictions written before the runs)
+
+The independent review of `dfc880a`: "merge", low-severity items only. `origin/app` (`a3db60ee`, the record screen) merged in
+first (`0d6fb21`).
+- **L1, the grace's edge.** A new case with a nonzero grace (300 s) and an injected clock (`sleep()` advances it by the poll,
+  1 s; no real sleeping): the run reads `completed failure` with shared-ios `queued` on every read. Predicted: at t = 299 s
+  the run is still "going" ("… not yet completed; waiting for them to settle"), at t = 300 s it is a FAIL ("… not yet
+  completed after 5 minutes of reads"), exit 1, no rerun. Revert check: with the comparison made strict (`>` for `>=`) the
+  case must go red (still going at 300 s); with the lag handling of `16acc30` removed it must go red ("concluded failure"
+  at t = 0).
+- **L2.** `LAG_SINCE` (and `ATTEMPT`) are cleared at the start of each test case, so one case's lag clock cannot carry into
+  the next.
+- **L3, a known gap, not built and not observed.** If a job reads `completed` + `cancelled` before its annotation is
+  readable through the check-run annotations API, `unplaced()` returns false and the verdict fails at once on "job …
+  concluded cancelled", with no rerun. That errs red, never green: a person reruns by hand, as before part 8. Not seen in any
+  run so far (in every unplaced job read, the annotation was there when the job read cancelled); a fix would treat a
+  cancelled job with no annotations at all as "not settled" for the same grace, and is left until it is seen.
+
+What the runs showed (`tools/full-verdict-test.py`, 33 cases, all as predicted: 32 before, and the L1 case):
+- L1 as predicted: "OK: L1: the grace's edge (300 s, clock injected): t=299 going, t=300 fail, exit 1 (predicted 1), reruns 0
+  (predicted 0): shared run 1 reads completed failure, but job(s) shared-ios not yet completed after 5 minutes of reads".
+- Revert check, the comparison made strict (`>` for `>=`): the L1 case red, "t=299 going, t=300 going" (the grace-0 case
+  stays green, as 0 > 0 is false only at the first read and the next read is later). Restored.
+- Revert check, `tools/full-verdict.py` as at `540b121` (before `16acc30`): the L1 case red, "shared run 1 concluded failure
+  (last read at t=0)", and both part 9 lag cases red with the live message. Restored; all 33 green again.
+- L2: `reset_state()` clears `LAG_SINCE` and `ATTEMPT` at the start of every `run()` and `run8()` case and before the L1
+  case (the fault cases load a fresh copy of the module, so start empty).
+Local only; not pushed, no full check dispatched.
+
+### 9.6 Two full checks on one `app` head (a proposal, not built)
+
+What happened on `a3db60ee` (read from `gh run list --commit`): the push to `app` started `full` 48713710451 (push), and the
+planner dispatched `full` 48713719555 on `app` four seconds later. The dispatched one took the branch-dispatch path (its
+event is `workflow_dispatch`, whatever the ref): it cancelled the app push run 48713710549 as "a feature push run of app.yml"
+and dispatched app 48713770369 and brouter 48713773790, reusing shared 48713710495. The push-started one, after its 60 s wait,
+found no live app push run (just cancelled) and no brouter push run, and dispatched app 48713868606 and brouter 48713871813.
+Each then took, for each workflow, the oldest dispatched run on `app` since its own start (`full.yml`, "The dispatched runs,
+each on this commit"), so both took app 48713770369 (red: the Journal's lost tap) and brouter 48713773790; the second pair
+ran unused, and 48713868606 was green on the same head. The review of `ci-trim` named this pairing as N1; the concurrency
+group of RECORD -358 does not cover it, because a push to `app` has a group of its own.
+
+Proposal: a `workflow_dispatch` of `full.yml` on a head that already has a `full` run started by a push, queued or in
+progress, refuses at once, before it cancels or dispatches anything: "refused: full <id> (push) is already checking <sha>;
+follow it" (red, so it is seen). A dispatch on a feature branch is unaffected (pushes to a feature branch do not start
+`full.yml`). And, separately, each `full` should find the runs it dispatched unambiguously, not the oldest since its start:
+`gh workflow run` gives no run ID, but each dispatch could pass a `full_run_id` input that the three workflows put in their
+`run-name`, and `full.yml` would match on it. That changes the three gate workflows' triggers, so it is for the planner to
+weigh; the refusal alone removes today's case.
+
+## Part 10. A dispatch on `app` while a push-started full checks the same head: refused (pre-build)
+
+Branch `ci-trim-5`, from `app` at `eca2f567`, carrying 9.6 (`f0aea63`). The owner, on 9.6's proposal: **"Build it
+(Recommended)"**. Not the `full_run_id`/`run-name` change; that stays a proposal.
+
+The change:
+- `tools/full-plan.py push-full <ref> <sha> <runs.json> [<own-run-id>]`: given `full.yml`'s push runs on `app` at that commit
+  (the API's list), prints "refuse <id>" when `<ref>` is `app` and one of them, not this run, is `queued`, `in_progress`,
+  `waiting`, `requested` or `pending`; else "proceed". On any other ref it always proceeds ("not app: unaffected"), whatever
+  the list holds: pushes to a feature branch do not start `full.yml`, and a feature branch's check is its own.
+- `full.yml`: a new step, the first after the checkout, on a `workflow_dispatch` only: it lists `full.yml`'s push runs on
+  `app` at `$SHA`, asks `push-full`, and on "refuse" fails: "FAIL: refused: full <id> (push) is already checking <sha> on
+  app; follow it". It runs before the step that runs the controls and before the step that cancels and dispatches, so a
+  refusal cancels nothing and dispatches nothing. A push-started `full` never takes this step.
+
+Predictions, written before the runs:
+- `tools/full-plan-test.py`, new `push-full` cases: on `app`, a push full `in_progress` at the same commit → "refuse <id>";
+  `queued` → refuse; `completed` (any conclusion) → proceed; none → proceed; only this run's own ID listed → proceed; on a
+  feature branch with a push full `in_progress` listed → proceed. Before `push-full` exists all of them are red (usage error,
+  exit 2).
+- A control of the order, local, with `gh` stubbed and `full.yml`'s steps run in order from the file: a dispatch on `app`
+  with a live push full at `$SHA` → the run stops at the new step, red, with the message naming the id and the sha, and the
+  stub records no `gh run cancel` and no `gh workflow run`. A dispatch on a feature branch (`ci-x` containing `app`), with
+  the same live push full listed → the new step proceeds, the controls run, and the stub records the dispatches of the
+  three workflows.
+
+### 10.1 What was built, and the controls
+
+`9d90119`: `tools/full-plan.py push-full` and its eight cases; `full.yml`'s new step "Not while a push-started full checks
+this head (a dispatch on app; part 10)", the first step after the checkout, on a `workflow_dispatch` only. It reads
+`GET actions/workflows/full.yml/runs?head_sha=<sha>&event=push&branch=app` and passes its own run ID, so it never refuses
+itself.
+
+Test first: the eight cases were added to `tools/full-plan-test.py` before `push-full` existed and all eight were red with a
+usage error (exit 2), as predicted. After: `tools/full-plan-test.py`, 47 cases (39 before, 8 new), all as predicted:
+
+| Case | Predicted | Seen |
+|---|---|---|
+| app, a push full in progress | refuse 77 | refuse 77 |
+| app, a push full queued | refuse 77 | refuse 77 |
+| app, a push full completed (success) | proceed | proceed |
+| app, a push full completed (failure) | proceed | proceed |
+| app, no push full | proceed | proceed |
+| app, only this run listed | proceed | proceed |
+| app, one finished and one in progress | refuse 77 | refuse 77 |
+| a feature branch, a push full in progress listed | proceed | proceed ("ci-x is not app …") |
+
+`tools/full-verdict-test.py` unchanged, 33 cases as predicted; `tools/shared-reach.py` OK.
+
+The order control (local; `full.yml`'s `run:` steps executed in file order by a small harness, `gh` stubbed and every call
+logged; not committed, as it needs PyYAML, which the runner's `python3 -I` does not offer):
+- (a) a dispatch on `app` with a push full 4242 `in_progress` at the commit: the first step printed "FAIL: refused: full 4242
+  (push) is already checking <sha> on app; follow it (…/runs/4242)" and stopped the job; the stub recorded no `gh run cancel`
+  and no `gh workflow run`. As predicted.
+- (b) a dispatch on a feature branch `ci-x` (containing `app`) with the same push full listed: "OK: proceed: ci-x is not app
+  …", then the containment check, the controls and the dispatch step, which dispatched app.yml, shared.yml and brouter.yml
+  (`gh workflow run … --ref ci-x`). As predicted.
+- (c) a dispatch on `app` with that push full completed: proceeds and dispatches the three. (In the harness the head is this
+  branch's, one docs commit past `app`, so `brouter-ios` read "skip"; on `app` itself the diff is empty and reads "run".)
+Local only: not pushed, no full check dispatched; the `full_run_id`/`run-name` matching stays a proposal.
+
+### 10.2 The review of `ci-trim-5` (at `1b5dda9`): "merge, with one doc fix first"
+
+**What the refusal does not close.** It narrows the race of 9.6; it does not close it.
+- If the push-started `full` is not yet visible to the API when the dispatched one lists `full.yml`'s push runs (GitHub can
+  take seconds to list a run a push has just started), the refusal does not fire, and the two fulls can still cross as on
+  `a3db60ee`: each takes the oldest dispatched run since its start, so both may read the same app run.
+- Dispatch first, push second is not guarded at all: a push-started `full` never takes this step, so it starts beside a
+  dispatched one already running on the same head.
+- What would close it is the matching left as a proposal in 9.6: each dispatched run carries the dispatching `full`'s run ID
+  (a `full_run_id` input in its `run-name`), and each `full` reads only its own.
+- "Nothing is cancelled or dispatched on a refusal" rests on two things only: the step's place in `full.yml` (first after
+  the checkout, before the controls and before the step that cancels and dispatches; a failed step ends the job), and the
+  local, uncommitted harness of 10.1, which ran the steps in order with `gh` stubbed and saw no `gh run cancel` and no
+  `gh workflow run`. No committed test holds the order.
+
+**Two changes, test first.**
+- The listing runs on `app` only. The step's condition becomes `github.event_name == 'workflow_dispatch' && github.ref ==
+  'refs/heads/app'`, so a feature branch's dispatch never calls the API here and a transient API error cannot block it for
+  nothing. On `app` it keeps failing closed: if `gh api` fails, the step fails (bash `-e`) and the dispatch is red, with a
+  comment saying so. A case in `tools/full-plan-test.py` reads `full.yml` as text and requires that condition on that step;
+  predicted red against `1b5dda9` (its condition names only the event).
+- A case pinning the filter beyond the usage error: a live push full listed at *another* commit (a different `head_sha`)
+  must give "proceed" (the commit filter). Then each part of the rule is held by a named case, shown by mutation
+  (predicted: each mutation turns exactly the cases named red):
+  - live statuses only: "app, a push full completed (success)" and "(failure)" (mutation: count completed runs as live);
+  - not this run: "app, only this run listed" (mutation: ignore the own run ID);
+  - the same commit only: the new "app, a live push full at another commit" (mutation: drop the `head_sha` filter);
+  - app only: "a feature branch, a push full in progress listed" (mutation: drop the ref check);
+  - refuse when live: "in progress", "queued", "one finished and one in progress" (mutation: never refuse).
+
+What the runs showed:
+- Test first: the condition case was red against `1b5dda9` ("FAIL: the step's condition: if: github.event_name ==
+  'workflow_dispatch'"), as predicted; green after the change. The new commit case ("app, a live push full at another
+  commit" → proceed) was green from the start: it pins a part of the rule already there, shown by its mutation below.
+- `tools/full-plan-test.py`: 49 cases (47 before, 2 new), all as predicted. `tools/full-verdict-test.py`: 33, unchanged.
+- The mutations, each applied alone to `push_full()` and undone (all 49 green again after each):
+
+| Mutation | Predicted red | Seen red |
+|---|---|---|
+| completed runs counted as live | completed (success), completed (failure) | those two, and "one finished and one in progress" ("refuse 76": the finished run, older, was taken) — one more case than predicted, holding the same part |
+| own run ID ignored | only this run listed | that one ("refuse 99") |
+| `head_sha` filter dropped | a live push full at another commit | that one ("refuse 77") |
+| ref check dropped | a feature branch, a push full in progress listed | that one ("refuse 77") |
+| never refuse | in progress, queued, one finished and one in progress | those three ("proceed") |

@@ -48,6 +48,11 @@ data class CoreLocationReading(
     val timestampEpochMillis: Long,
     /** `CLLocationSourceInformation.isSimulatedBySoftware`; `null` when the fix carries no source information. */
     val isSimulatedBySoftware: Boolean?,
+    /**
+     * `CLLocation.altitude`, above mean sea level, under the same vertical-accuracy rule as [altitudeMeters]: for showing
+     * only (the strip's altitude), never stored; Core Location's own sea-level conversion (`IosSeaLevel`).
+     */
+    val seaLevelAltitudeMeters: Double? = null,
 )
 
 /** What the wrapper's flow carries. */
@@ -107,5 +112,6 @@ fun CLLocation.toCoreLocationReading(): CoreLocationReading? {
         courseAccuracyDegrees = courseAccuracy.takeIf { it >= 0.0 },
         timestampEpochMillis = (timestamp.timeIntervalSince1970 * 1000.0).roundToLong(),
         isSimulatedBySoftware = sourceInformation?.isSimulatedBySoftware,
+        seaLevelAltitudeMeters = if (verticalValid) altitude else null,
     )
 }

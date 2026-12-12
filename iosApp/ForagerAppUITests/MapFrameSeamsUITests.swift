@@ -55,7 +55,7 @@ final class MapFrameSeamsUITests: XCTestCase {
         let app = launchFrame([FrameLaunch.testSlots])
         let line = element(app, "frame.test.evening")
         XCTAssertTrue(line.waitForExistence(timeout: 10), "no evening line")
-        XCTAssertGreaterThanOrEqual(line.frame.minY, element(app, "frame.strip.position").frame.maxY - 0.5, "the evening line is not under the position")
+        XCTAssertGreaterThanOrEqual(line.frame.minY, element(app, "frame.strip.readout").frame.maxY - 0.5, "the evening line is not under the readout line")
         assertInside(line.frame, element(app, "frame.strip.content").frame, "the evening line")
     }
 
@@ -107,5 +107,42 @@ final class MapFrameSeamsUITests: XCTestCase {
             point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
         }
         XCTAssertTrue(waitUntil(10) { probe(app)["shareResult"] == "CANCELLED" }, "the cancel was not reported (probe: \(probe(app)))")
+    }
+
+    /// The panel above the cluster (Android's DropdownMenu is a popup over all map chrome, MapQuickSettings.kt:248), with
+    /// step 2's real panel (the default launch), whose corner meets the cluster's top button in portrait: a coordinate tap on
+    /// that button never presses it while the panel is open (the tab bar stays: no fullscreen). Where the tap is outside the
+    /// panel it closes the panel; inside the panel's bounds it is the panel's, as inside Android's menu.
+    func testATapOnTheClusterUnderTheOpenPanelClosesThePanelOnly() { tapOnTheClusterWithThePanelOpen(.portrait) }
+
+    /// The same in landscape, with the L on the left and the panel at the top right: the tap on the L's fullscreen button
+    /// closes the panel and presses nothing (the rail stays: no fullscreen).
+    func testATapOnTheLWithThePanelOpenClosesThePanelOnlyInLandscape() { tapOnTheClusterWithThePanelOpen(.landscapeLeft) }
+
+    private func tapOnTheClusterWithThePanelOpen(_ orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        let app = launchFrame()
+        if orientation.isLandscape {
+            XCTAssertTrue(waitUntil(10) { safeArea(app).left > 0 || safeArea(app).right > 0 }, "not in landscape")
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        }
+        let bar = orientation.isLandscape ? "frame.rail" : "frame.tabbar"
+        let fs = element(app, "frame.cluster.fullscreen").frame
+        tapCentre(app, "frame.strip.quickSettings")
+        let panel = element(app, "frame.quickSettings.panel")
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "no panel")
+        let p = CGPoint(x: fs.midX, y: fs.midY)
+        let insidePanel = panel.frame.contains(p)
+        print("PANEL panel \(panel.frame), fullscreen \(fs), tap \(p) inside the panel: \(insidePanel)")
+        tap(app, at: p)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertTrue(element(app, bar).exists || element(app, "frame.quickSettings.panel").exists,
+                      "the tap pressed fullscreen through the open panel")
+        if !insidePanel {
+            XCTAssertTrue(waitUntil(5) { !element(app, "frame.quickSettings.panel").exists }, "the tap on the cluster did not close the panel")
+            XCTAssertTrue(element(app, bar).exists, "the tap pressed fullscreen under the panel's closer")
+        }
+        keepScreenshot(orientation.isLandscape ? "frame-panel-and-l-landscape-light" : "frame-panel-over-cluster-light")
+        XCUIDevice.shared.orientation = .portrait
     }
 }

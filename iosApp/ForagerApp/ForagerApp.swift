@@ -23,7 +23,12 @@ struct ForagerAppMain: App {
 
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+        let controller = MainViewControllerKt.MainViewController()
+        #if DEBUG
+        // The UI tests' touch watcher (TouchWatch.swift): installed only if the Kotlin side asked (the probe, debug only).
+        PassiveTouchWatch.installWhenAsked(from: controller.view)
+        #endif
+        return controller
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

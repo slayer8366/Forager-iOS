@@ -29,9 +29,10 @@ work="$out/work"
 rm -rf "$work" "$out/msun-cos.txt" "$out/msun-atan2.txt" "$out/msun-edges.txt"
 mkdir -p "$work/src" "$work/inc/machine" "$work/dl"
 
-# The sources: fetched as base64 (?format=TEXT), decoded, and refused unless size and SHA-256 match sources.tsv.
+# The sources: fetched as base64 (?format=TEXT), decoded, and refused unless size and SHA-256 match sources.tsv. The fetch
+# retries a failed download (fetch-source.sh; part 7 of docs/audits/2026-12-07-ci-trim-ios.md).
 grep -v '^#' "$here/sources.tsv" | while IFS=$'\t' read -r name size sha path; do
-  curl -sS --fail -o "$work/dl/$name.b64" "$base/$path?format=TEXT"
+  bash "$here/fetch-source.sh" "$base/$path?format=TEXT" "$work/dl/$name.b64"
   base64 -d < "$work/dl/$name.b64" > "$work/dl/$name"
   bash "$here/../fetch-pinned.sh" "$work/src/$name" "file://$work/dl/$name" "$size" "$sha"
 done
