@@ -1,6 +1,8 @@
 // Controls for FrameUITestCase's failure path (the independent review of app-probe-on-failure, items 2 and 3), with a test
 // double for the probe's read, so no app is launched. Each expects its failures (XCTExpectFailure, strict, matched on the
-// original message): if the original issue were lost, or an issue raised by the read leaked into the test, the test fails.
+// original issue's description, which for XCTFail is "failed - <message>" (app-ui run 48916227336: a match on the bare
+// message turned all three red)): if the original issue were lost, or an issue raised by the read leaked into the test, the
+// test fails.
 import XCTest
 
 final class FrameUITestCaseControlTests: FrameUITestCase {
@@ -8,7 +10,7 @@ final class FrameUITestCaseControlTests: FrameUITestCase {
 
     private func expectOnlyTheOriginal() {
         let options = XCTExpectedFailure.Options()
-        options.issueMatcher = { $0.compactDescription == Self.original }
+        options.issueMatcher = { $0.compactDescription == "failed - " + Self.original }
         options.isStrict = true
         XCTExpectFailure("the original issue, unmodified", options: options)
     }
@@ -38,9 +40,22 @@ final class FrameUITestCaseControlTests: FrameUITestCase {
         continueAfterFailure = true
         readProbeAtFailure = { "touches=downs=1" }
         let options = XCTExpectedFailure.Options()
-        options.issueMatcher = { $0.compactDescription.hasPrefix("no card (probe:") }
+        options.issueMatcher = { $0.compactDescription.hasPrefix("failed - no card (probe:") }
         XCTExpectFailure("a message with the probe", options: options)
         XCTFail("no card (probe: [touches: downs=1])")
         XCTAssertEqual(probeReads, 0, "read although the message carries the probe")
+    }
+
+    /// An issue that is not a failure (a warning, as the CLLocationManager runtime warning in RecordScreenUITests) takes no
+    /// read, so the test's first failure still gets it. The warning's type is .assertionFailure on purpose: a check keyed on
+    /// the type alone would read here; only its severity says it is not a failure.
+    func testAWarningBeforeAFailureLeavesTheReadForTheFailure() {
+        continueAfterFailure = true
+        readProbeAtFailure = { "touches=downs=1" }
+        record(XCTIssue(type: .assertionFailure, compactDescription: "a warning", severity: .warning))
+        XCTAssertEqual(probeReads, 0, "a warning took the read")
+        expectOnlyTheOriginal()
+        XCTFail(Self.original)
+        XCTAssertEqual(probeReads, 1, "the failure after a warning was not read")
     }
 }
