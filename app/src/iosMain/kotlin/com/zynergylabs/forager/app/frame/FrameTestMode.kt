@@ -117,6 +117,8 @@ internal fun frameTestMode(arguments: List<String>, state: MapScreenState, slots
             state.share.shareFile(path) { shareResult = it }
         }
     }
+    // Option A for the lost taps: the UIKit touch watcher, test mode only (UiKitTouchWatch); its text joins the probe's touch line.
+    UiKitTouchWatch.request { state.readout.uikitTouches = it }
     return {
         safeAreaText() + ";sheetDismissed=$sheetDismissals" +
             ";shareShown=${if (shareShown) 1 else 0};shareResult=${shareResult ?: "none"}"

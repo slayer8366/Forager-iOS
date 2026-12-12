@@ -1,5 +1,7 @@
 package com.zynergylabs.forager.app.step2
 
+import com.zynergylabs.forager.app.record.RecordNavigation
+
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +52,8 @@ fun installStep2Screen(state: MapScreenState, slots: MapFrameSlots, alerts: IosA
     val clock = CurrentTimeProvider { (NSDate().timeIntervalSince1970 * 1_000.0).toLong() }
     val authorization = if (testing && TEST_NOTIFICATIONS_OFF_ARGUMENT in arguments) NotificationsOffForTests else alerts.authorization
     val scope = MainScope()
-    val model = Step2ScreenModel(alerts, IosSundownPreferences(), authorization, clock, scope)
+    val model = step2ModelOnRecordNavigation(alerts, IosSundownPreferences(), authorization, clock, scope)
+    installedModel = model
     // The settings only: the notification facts wait for the panel (the review's S8), so a process with no app, as the
     // frame's FrameProcessTest makes, never reaches UNUserNotificationCenter, which ends such a process.
     model.refresh()
@@ -103,6 +106,14 @@ fun installStep2Screen(state: MapScreenState, slots: MapFrameSlots, alerts: IosA
     }
 }
 
+/**
+ * The one step-2 model [installStep2Screen] made, or null before it (or under the frame's own test slots): J's navigation
+ * card reads its evening lines from it, so the strip's and the card's lines have one source (RECORD -348). Main thread.
+ */
+fun step2ScreenModel(): Step2ScreenModel? = installedModel
+
+private var installedModel: Step2ScreenModel? = null
+
 /** Forager's page in the iPhone's notification settings (iOS 16's `UIApplicationOpenNotificationSettingsURLString`), for W1. */
 private fun openNotificationSettings() {
     val url = NSURL.URLWithString(UIApplicationOpenNotificationSettingsURLString) ?: return
@@ -128,3 +139,12 @@ private object NotificationsOffForTests : NotificationAuthorization {
         NotificationSettingState.DISABLED,
     )
 }
+
+/** Step 2's model as the app makes it: the strip's evening lines follow the record screen's display (RecordNavigation). */
+internal fun step2ModelOnRecordNavigation(
+    alerts: IosAlerts,
+    preferences: com.zynergylabs.forager.app.domain.SundownPreferencesRepository,
+    authorization: com.zynergylabs.forager.app.alert.NotificationAuthorization,
+    clock: CurrentTimeProvider,
+    scope: kotlinx.coroutines.CoroutineScope,
+) = Step2ScreenModel(alerts, preferences, authorization, clock, scope, navigationShown = RecordNavigation.shown)

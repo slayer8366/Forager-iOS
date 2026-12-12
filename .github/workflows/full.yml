@@ -61,6 +61,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # Part 10 (the owner: "Build it (Recommended)"): a dispatch on app while a push-started full is still checking the
+      # same commit refuses here, before the controls and before anything is cancelled or dispatched. A feature branch's
+      # dispatch, and every push-started full, pass through.
+      # The review of ci-trim-5: on app only, so a feature branch's dispatch never calls the API here. On app it fails
+      # closed: if the listing fails (bash -e), this step fails and the dispatch is red rather than going ahead unchecked.
+      # It narrows the race of 9.6 and does not close it (the audit, 10.2).
+      - name: Not while a push-started full checks this head (a dispatch on app; part 10)
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/app'
+        run: |
+          gh api -X GET "repos/$REPO/actions/workflows/full.yml/runs" -f head_sha="$SHA" -f event=push -f branch=app \
+            --jq '.workflow_runs' > "$RUNNER_TEMP/push-fulls.json"
+          act=$(python3 -I tools/full-plan.py push-full "$REF" "$SHA" "$RUNNER_TEMP/push-fulls.json" "$GITHUB_RUN_ID")
+          case "$act" in
+            refuse\ *)
+              echo "FAIL: refused: full ${act#refuse } (push) is already checking $SHA on app; follow it" \
+                "(https://github.com/$REPO/actions/runs/${act#refuse })"
+              exit 1 ;;
+            *) echo "OK: $act" ;;
+          esac
       - name: The head carries app's head (a dispatch on a branch other than app)
         if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/app'
         run: |
