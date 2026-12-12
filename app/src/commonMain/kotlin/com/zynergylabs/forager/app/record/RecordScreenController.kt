@@ -4,6 +4,7 @@ import com.zynergylabs.forager.app.domain.ComputeReturnToStartUseCase
 import com.zynergylabs.forager.app.domain.LocationFix
 import com.zynergylabs.forager.app.domain.model.LatLng
 import com.zynergylabs.forager.app.domain.ReturnWatch
+import com.zynergylabs.forager.app.domain.ReturnWatchState
 import com.zynergylabs.forager.app.domain.model.Track
 import com.zynergylabs.forager.app.domain.model.TrackPoint
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
@@ -361,27 +362,15 @@ class RecordScreenController(
      */
     private suspend fun watchReturn() {
         combine(returnWatch.state, recording.recordingTrackId) { watch, id -> watch to id }.collect { (watch, id) ->
-            val mine = watch.trackId != null && watch.trackId == id
             val wasReturning = state.value.returning
-            val returning = mine && watch.isReturning
-            val arrivedNow = mine && wasReturning && !watch.isReturning && watch.arrivedAfterReturn
-            // The return's end and "Arrived" in one change, so the display is never "not shown" between them (the strip
-            // would take the evening lines back for that moment).
-            val arrivedAt = startPoint?.second?.let { LatLng(it.lat, it.lng) }
-            mutableState.update {
-                it.copy(
-                    returning = returning,
-                    offTrack = returning && watch.isOffTrack,
-                    exitPromptShown = it.exitPromptShown && returning,
-                    wayBack = if (returning) it.wayBack else null,
-                    arrivedHeld = it.arrivedHeld || arrivedNow,
-                    arrivedAt = if (arrivedNow) arrivedAt else it.arrivedAt,
-                )
-            }
+            val startAt = startPoint?.second?.let { LatLng(it.lat, it.lng) }
+            var change: ReturnChange? = null
+            mutableState.update { now -> returnChangeAfter(now, watch, id, startAt).also { change = it }.state }
+            val made = change ?: return@collect
             // The route's tick follows the watch's return, so a screen that joins during a return (N3) draws it too.
-            if (returning && !wasReturning) ticks.beginReturn(watch.trackId!!)
-            if (!returning) ticks.endReturn()
-            if (arrivedNow) holdArrived()
+            if (made.state.returning && !wasReturning) ticks.beginReturn(watch.trackId!!)
+            if (!made.state.returning) ticks.endReturn()
+            if (made.arrived) holdArrived()
         }
     }
 
@@ -448,4 +437,29 @@ class RecordScreenController(
         /** The flag that W6 has been shown on this iPhone. */
         const val W6_SHOWN = "record.w6-shown"
     }
+}
+
+/** What one state of the return watch does to the screen: the new state, and whether it is the arrival. */
+internal data class ReturnChange(val state: RecordScreenState, val arrived: Boolean)
+
+/**
+ * The screen's state after the shared watch's [watch], for the recording [id]: the return as the watch has it, and, when
+ * the return ends by arrival, "Arrived" in the same change ([startAt] for the ring), so the display is never "not shown"
+ * between the return and "Arrived" (the strip would take the evening lines back for that moment).
+ */
+internal fun returnChangeAfter(now: RecordScreenState, watch: ReturnWatchState, id: String?, startAt: LatLng?): ReturnChange {
+    val mine = watch.trackId != null && watch.trackId == id
+    val returning = mine && watch.isReturning
+    val arrivedNow = mine && now.returning && !watch.isReturning && watch.arrivedAfterReturn
+    return ReturnChange(
+        state = now.copy(
+            returning = returning,
+            offTrack = returning && watch.isOffTrack,
+            exitPromptShown = now.exitPromptShown && returning,
+            wayBack = if (returning) now.wayBack else null,
+            arrivedHeld = now.arrivedHeld || arrivedNow,
+            arrivedAt = if (arrivedNow) startAt else now.arrivedAt,
+        ),
+        arrived = arrivedNow,
+    )
 }

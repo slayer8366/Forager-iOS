@@ -26,6 +26,13 @@ object RecordNavigation {
 suspend fun followNavigationDisplay(controller: RecordScreenController, onEach: (Boolean) -> Unit = {}) {
     controller.navigationShownFlow().collect {
         RecordNavigation.report(it)
-        onEach(it)
+        // The card's slot failing must not stop the strip hearing the display (the second review's F7).
+        try {
+            onEach(it)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            println("RecordScreen: the card's slot could not follow the display ($it): $e")
+        }
     }
 }
