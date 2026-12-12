@@ -104,8 +104,8 @@ enum TouchWatchText {
         }
         guard let t = mine else { return .unseen }
         switch t.phase {
-        case "cancelled": return .cancelled(t)
-        case "ended": return .lifted(t)
+        // PLANT (app-lost-tap-2-plant): "cancelled" ignored, read as a lift.
+        case "cancelled", "ended": return .lifted(t)
         default: return .open(t)
         }
     }
