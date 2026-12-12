@@ -879,3 +879,129 @@ What the runs showed (`tools/full-verdict-test.py`, 33 cases, all as predicted: 
 - L2: `reset_state()` clears `LAG_SINCE` and `ATTEMPT` at the start of every `run()` and `run8()` case and before the L1
   case (the fault cases load a fresh copy of the module, so start empty).
 Local only; not pushed, no full check dispatched.
+
+### 9.6 Two full checks on one `app` head (a proposal, not built)
+
+What happened on `a3db60ee` (read from `gh run list --commit`): the push to `app` started `full` 48713710451 (push), and the
+planner dispatched `full` 48713719555 on `app` four seconds later. The dispatched one took the branch-dispatch path (its
+event is `workflow_dispatch`, whatever the ref): it cancelled the app push run 48713710549 as "a feature push run of app.yml"
+and dispatched app 48713770369 and brouter 48713773790, reusing shared 48713710495. The push-started one, after its 60 s wait,
+found no live app push run (just cancelled) and no brouter push run, and dispatched app 48713868606 and brouter 48713871813.
+Each then took, for each workflow, the oldest dispatched run on `app` since its own start (`full.yml`, "The dispatched runs,
+each on this commit"), so both took app 48713770369 (red: the Journal's lost tap) and brouter 48713773790; the second pair
+ran unused, and 48713868606 was green on the same head. The review of `ci-trim` named this pairing as N1; the concurrency
+group of RECORD -358 does not cover it, because a push to `app` has a group of its own.
+
+Proposal: a `workflow_dispatch` of `full.yml` on a head that already has a `full` run started by a push, queued or in
+progress, refuses at once, before it cancels or dispatches anything: "refused: full <id> (push) is already checking <sha>;
+follow it" (red, so it is seen). A dispatch on a feature branch is unaffected (pushes to a feature branch do not start
+`full.yml`). And, separately, each `full` should find the runs it dispatched unambiguously, not the oldest since its start:
+`gh workflow run` gives no run ID, but each dispatch could pass a `full_run_id` input that the three workflows put in their
+`run-name`, and `full.yml` would match on it. That changes the three gate workflows' triggers, so it is for the planner to
+weigh; the refusal alone removes today's case.
+
+## Part 10. A dispatch on `app` while a push-started full checks the same head: refused (pre-build)
+
+Branch `ci-trim-5`, from `app` at `eca2f567`, carrying 9.6 (`f0aea63`). The owner, on 9.6's proposal: **"Build it
+(Recommended)"**. Not the `full_run_id`/`run-name` change; that stays a proposal.
+
+The change:
+- `tools/full-plan.py push-full <ref> <sha> <runs.json> [<own-run-id>]`: given `full.yml`'s push runs on `app` at that commit
+  (the API's list), prints "refuse <id>" when `<ref>` is `app` and one of them, not this run, is `queued`, `in_progress`,
+  `waiting`, `requested` or `pending`; else "proceed". On any other ref it always proceeds ("not app: unaffected"), whatever
+  the list holds: pushes to a feature branch do not start `full.yml`, and a feature branch's check is its own.
+- `full.yml`: a new step, the first after the checkout, on a `workflow_dispatch` only: it lists `full.yml`'s push runs on
+  `app` at `$SHA`, asks `push-full`, and on "refuse" fails: "FAIL: refused: full <id> (push) is already checking <sha> on
+  app; follow it". It runs before the step that runs the controls and before the step that cancels and dispatches, so a
+  refusal cancels nothing and dispatches nothing. A push-started `full` never takes this step.
+
+Predictions, written before the runs:
+- `tools/full-plan-test.py`, new `push-full` cases: on `app`, a push full `in_progress` at the same commit → "refuse <id>";
+  `queued` → refuse; `completed` (any conclusion) → proceed; none → proceed; only this run's own ID listed → proceed; on a
+  feature branch with a push full `in_progress` listed → proceed. Before `push-full` exists all of them are red (usage error,
+  exit 2).
+- A control of the order, local, with `gh` stubbed and `full.yml`'s steps run in order from the file: a dispatch on `app`
+  with a live push full at `$SHA` → the run stops at the new step, red, with the message naming the id and the sha, and the
+  stub records no `gh run cancel` and no `gh workflow run`. A dispatch on a feature branch (`ci-x` containing `app`), with
+  the same live push full listed → the new step proceeds, the controls run, and the stub records the dispatches of the
+  three workflows.
+
+### 10.1 What was built, and the controls
+
+`9d90119`: `tools/full-plan.py push-full` and its eight cases; `full.yml`'s new step "Not while a push-started full checks
+this head (a dispatch on app; part 10)", the first step after the checkout, on a `workflow_dispatch` only. It reads
+`GET actions/workflows/full.yml/runs?head_sha=<sha>&event=push&branch=app` and passes its own run ID, so it never refuses
+itself.
+
+Test first: the eight cases were added to `tools/full-plan-test.py` before `push-full` existed and all eight were red with a
+usage error (exit 2), as predicted. After: `tools/full-plan-test.py`, 47 cases (39 before, 8 new), all as predicted:
+
+| Case | Predicted | Seen |
+|---|---|---|
+| app, a push full in progress | refuse 77 | refuse 77 |
+| app, a push full queued | refuse 77 | refuse 77 |
+| app, a push full completed (success) | proceed | proceed |
+| app, a push full completed (failure) | proceed | proceed |
+| app, no push full | proceed | proceed |
+| app, only this run listed | proceed | proceed |
+| app, one finished and one in progress | refuse 77 | refuse 77 |
+| a feature branch, a push full in progress listed | proceed | proceed ("ci-x is not app …") |
+
+`tools/full-verdict-test.py` unchanged, 33 cases as predicted; `tools/shared-reach.py` OK.
+
+The order control (local; `full.yml`'s `run:` steps executed in file order by a small harness, `gh` stubbed and every call
+logged; not committed, as it needs PyYAML, which the runner's `python3 -I` does not offer):
+- (a) a dispatch on `app` with a push full 4242 `in_progress` at the commit: the first step printed "FAIL: refused: full 4242
+  (push) is already checking <sha> on app; follow it (…/runs/4242)" and stopped the job; the stub recorded no `gh run cancel`
+  and no `gh workflow run`. As predicted.
+- (b) a dispatch on a feature branch `ci-x` (containing `app`) with the same push full listed: "OK: proceed: ci-x is not app
+  …", then the containment check, the controls and the dispatch step, which dispatched app.yml, shared.yml and brouter.yml
+  (`gh workflow run … --ref ci-x`). As predicted.
+- (c) a dispatch on `app` with that push full completed: proceeds and dispatches the three. (In the harness the head is this
+  branch's, one docs commit past `app`, so `brouter-ios` read "skip"; on `app` itself the diff is empty and reads "run".)
+Local only: not pushed, no full check dispatched; the `full_run_id`/`run-name` matching stays a proposal.
+
+### 10.2 The review of `ci-trim-5` (at `1b5dda9`): "merge, with one doc fix first"
+
+**What the refusal does not close.** It narrows the race of 9.6; it does not close it.
+- If the push-started `full` is not yet visible to the API when the dispatched one lists `full.yml`'s push runs (GitHub can
+  take seconds to list a run a push has just started), the refusal does not fire, and the two fulls can still cross as on
+  `a3db60ee`: each takes the oldest dispatched run since its start, so both may read the same app run.
+- Dispatch first, push second is not guarded at all: a push-started `full` never takes this step, so it starts beside a
+  dispatched one already running on the same head.
+- What would close it is the matching left as a proposal in 9.6: each dispatched run carries the dispatching `full`'s run ID
+  (a `full_run_id` input in its `run-name`), and each `full` reads only its own.
+- "Nothing is cancelled or dispatched on a refusal" rests on two things only: the step's place in `full.yml` (first after
+  the checkout, before the controls and before the step that cancels and dispatches; a failed step ends the job), and the
+  local, uncommitted harness of 10.1, which ran the steps in order with `gh` stubbed and saw no `gh run cancel` and no
+  `gh workflow run`. No committed test holds the order.
+
+**Two changes, test first.**
+- The listing runs on `app` only. The step's condition becomes `github.event_name == 'workflow_dispatch' && github.ref ==
+  'refs/heads/app'`, so a feature branch's dispatch never calls the API here and a transient API error cannot block it for
+  nothing. On `app` it keeps failing closed: if `gh api` fails, the step fails (bash `-e`) and the dispatch is red, with a
+  comment saying so. A case in `tools/full-plan-test.py` reads `full.yml` as text and requires that condition on that step;
+  predicted red against `1b5dda9` (its condition names only the event).
+- A case pinning the filter beyond the usage error: a live push full listed at *another* commit (a different `head_sha`)
+  must give "proceed" (the commit filter). Then each part of the rule is held by a named case, shown by mutation
+  (predicted: each mutation turns exactly the cases named red):
+  - live statuses only: "app, a push full completed (success)" and "(failure)" (mutation: count completed runs as live);
+  - not this run: "app, only this run listed" (mutation: ignore the own run ID);
+  - the same commit only: the new "app, a live push full at another commit" (mutation: drop the `head_sha` filter);
+  - app only: "a feature branch, a push full in progress listed" (mutation: drop the ref check);
+  - refuse when live: "in progress", "queued", "one finished and one in progress" (mutation: never refuse).
+
+What the runs showed:
+- Test first: the condition case was red against `1b5dda9` ("FAIL: the step's condition: if: github.event_name ==
+  'workflow_dispatch'"), as predicted; green after the change. The new commit case ("app, a live push full at another
+  commit" → proceed) was green from the start: it pins a part of the rule already there, shown by its mutation below.
+- `tools/full-plan-test.py`: 49 cases (47 before, 2 new), all as predicted. `tools/full-verdict-test.py`: 33, unchanged.
+- The mutations, each applied alone to `push_full()` and undone (all 49 green again after each):
+
+| Mutation | Predicted red | Seen red |
+|---|---|---|
+| completed runs counted as live | completed (success), completed (failure) | those two, and "one finished and one in progress" ("refuse 76": the finished run, older, was taken) — one more case than predicted, holding the same part |
+| own run ID ignored | only this run listed | that one ("refuse 99") |
+| `head_sha` filter dropped | a live push full at another commit | that one ("refuse 77") |
+| ref check dropped | a feature branch, a push full in progress listed | that one ("refuse 77") |
+| never refuse | in progress, queued, one finished and one in progress | those three ("proceed") |
