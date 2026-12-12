@@ -3,27 +3,50 @@ package com.zynergylabs.forager.app.frame
 
 /**
  * The text of the UIKit touch watcher (option A, docs/audits/2026-12-11-lost-tap-ios.md): the last [keep] touches, each as
- * "x,y/active|inactive/inset|safe:phase@ms[recognisers]", the phase `ended`, `cancelled` or `open`, the time from its down,
+ * "#n x,y/active|inactive/inset|safe@down:phase@ms{detail}[recognisers]" (n counts every touch of the run), down the
+ * touch's down time in milliseconds of system uptime (the clock of the activation events after `~`), the phase `ended`,
+ * `cancelled` or `open`, the time from its down,
  * and the recognisers attached to the touch as UIKit reported them where it ended (class and state). No `;` (the probe's
  * separator).
  */
-class UiKitTouchLog(private val keep: Int = 3) {
+class UiKitTouchLog(private val keep: Int = 12) {
     private class Touch(val id: Long, val head: String, val downAt: Long, var tail: String = "open")
+
+    /** Every touch's number in the run, kept or not, so a reader can tell which tap is which. */
+    private var seq = 0
 
     private val touches = ArrayDeque<Touch>()
 
     fun began(id: Long, x: Double, y: Double, atMillis: Long, active: Boolean, inInset: Boolean) {
-        val head = "${x.toInt()},${y.toInt()}/${if (active) "active" else "inactive"}/${if (inInset) "inset" else "safe"}"
+        seq++
+        val head = "#$seq ${x.toInt()},${y.toInt()}/${if (active) "active" else "inactive"}/${if (inInset) "inset" else "safe"}@$atMillis"
         touches.addLast(Touch(id, head, atMillis))
         while (touches.size > keep) touches.removeFirst()
     }
 
-    fun ended(id: Long, cancelled: Boolean, atMillis: Long, recognizers: List<String>) {
+    private val events = ArrayDeque<String>()
+
+    /**
+     * A touch ended or was cancelled. [detail], when given (at a cancel), is written between braces as the Swift side gives it
+     * (`iosApp/ForagerApp/TouchWatch.swift`: the app's state, the touch's view at its down and now, the moves between the down
+     * and the cancel, the cancel event's time and its delivery lag).
+     */
+    fun ended(id: Long, cancelled: Boolean, atMillis: Long, recognizers: List<String>, detail: String = "") {
         val t = touches.lastOrNull { it.id == id } ?: return
-        t.tail = "${if (cancelled) "cancelled" else "ended"}@${atMillis - t.downAt}ms[${recognizers.joinToString(",")}]"
+        val braces = if (detail.isEmpty()) "" else "{$detail}"
+        t.tail = "${if (cancelled) "cancelled" else "ended"}@${atMillis - t.downAt}ms$braces[${recognizers.joinToString(",")}]"
     }
 
-    fun text(): String = touches.joinToString("|") { "${it.head}:${it.tail}" }
+    /** An activation change (the app's or the scene's) at [atMillis] of system uptime, the clock of each touch's down time. */
+    fun event(name: String, atMillis: Long) {
+        events.addLast("$name@$atMillis")
+        while (events.size > keep) events.removeFirst()
+    }
+
+    fun text(): String {
+        val t = touches.joinToString("|") { "${it.head}:${it.tail}" }
+        return if (events.isEmpty()) t else "$t~${events.joinToString(",")}"
+    }
 }
 
 /**
@@ -56,9 +79,15 @@ object UiKitTouchWatch {
         publishLater()
     }
 
-    /** From the Swift recogniser: a touch ended or was cancelled; [recognizers] as "Class=state". */
-    fun ended(id: Long, cancelled: Boolean, atMillis: Long, recognizers: List<String>) {
-        log.ended(id, cancelled, atMillis, recognizers)
+    /** From the Swift recogniser: a touch ended or was cancelled; [recognizers] as "Class=state"; [detail] at a cancel. */
+    fun ended(id: Long, cancelled: Boolean, atMillis: Long, recognizers: List<String>, detail: String) {
+        log.ended(id, cancelled, atMillis, recognizers, detail)
+        publishLater()
+    }
+
+    /** From the Swift side: an activation change of the app or the scene, in milliseconds of system uptime. */
+    fun event(name: String, atMillis: Long) {
+        log.event(name, atMillis)
         publishLater()
     }
 
