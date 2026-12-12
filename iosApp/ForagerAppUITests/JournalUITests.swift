@@ -17,7 +17,7 @@ enum JournalLaunch {
     static let coarse = "ui-coarse"
 }
 
-final class JournalUITests: XCTestCase {
+final class JournalUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
