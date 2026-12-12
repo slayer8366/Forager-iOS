@@ -50,6 +50,14 @@ final class RecordScreenUITests: XCTestCase {
                       file: file, line: line)
     }
 
+    /// Keeps [shot] itself in the result bundle under [name]: the image a count was taken from.
+    private func keep(_ shot: XCUIScreenshot, _ name: String) {
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     /// Pixels of the way back's line ahead around [centre] (the dot, followed at the screen's centre): Android's 0288D1
     /// with room either side, so neither the map's pure blue (no green), the dot's 4A90E2 (red 74), its white ring, nor the
     /// passed grey. A looser rule counted 1800 of the dot's pixels, before Return. [grey]: the line at Return's 8A8A8A as drawn,
@@ -152,6 +160,11 @@ final class RecordScreenUITests: XCTestCase {
         let app = launchFrame()
         XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
         startRecording(app)
+        // Away from the start before any Return: a Return within 15 m of the start ends Back by at the watch's next 15 s
+        // tick (the shared rule, BackByWatch.kt:216-219, 245-261, as Android's), which took the Back by line away in app
+        // run 48743786288 whenever a tick fell inside a return.
+        inject(place(2))
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
 
         func setBackBy(_ tag: String) {
             tapCentre(app, "frame.strip.quickSettings")
@@ -224,6 +237,11 @@ final class RecordScreenUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
         startRecording(app)
+        // Away from the start before any Return: a Return within 15 m of the start ends Back by at the watch's next 15 s
+        // tick (the shared rule, BackByWatch.kt:216-219, 245-261, as Android's), which took the Back by line away in app
+        // run 48743786288 whenever a tick fell inside a return.
+        inject(place(2))
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
         func turn(_ o: UIDeviceOrientation) {
             XCUIDevice.shared.orientation = o
             XCTAssertTrue(waitUntil(10) {
@@ -283,8 +301,9 @@ final class RecordScreenUITests: XCTestCase {
         XCTAssertTrue(waitUntil(30) { label(app, "record.nav.distance").hasSuffix("by trail") },
                       "no distance by trail on the display (\(label(app, "record.nav.distance")); status \(label(app, "record.nav.status")))")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        keepScreenshot("record-way-back-light")
+        // The image counted is the image kept (run 48784050861 kept one with the grey and counted another, a moment later).
         let shot = XCUIScreen.main.screenshot()
+        keep(shot, "record-way-back-light")
         let line = lineLikePixels(in: shot, around: centre, halfSide: 120)
         // At Return the whole line ahead lies over the line at Return, so its grey shows only once some of the way back is
         // walked (run 48670452277 counted 0 at Return). Walked back two places at a walking pace, 5 m every 2 s: a jump of
@@ -296,11 +315,21 @@ final class RecordScreenUITests: XCTestCase {
             inject(place(5.0 - Double(step) * 0.2, east: 0.00002))
             RunLoop.current.run(until: Date().addingTimeInterval(2))
         }
-        XCTAssertTrue(waitUntil(30) { label(app, "record.probe") != atReturnProbe },
-                      "the route did not move on after walking back (\(label(app, "record.probe")); status \(status()))")
-        RunLoop.current.run(until: Date().addingTimeInterval(6))
-        keepScreenshot("record-way-back-walked-light")
+        // What the count needs is a line ahead shorter than the line at Return: only then is part of the grey line not under
+        // it. The line ahead runs from the newest stored point, which lags the walker by the recording's write (every 30 s)
+        // and the screen's read (every 15 s); until a write takes in the walk back, it still covers the whole line at Return
+        // (run 48726565840 attempt 1 counted 0 grey with "atReturn=5;ahead=6"). So the condition, not a time: the probe's
+        // own counts, within one write and one read.
+        func counts() -> (atReturn: Int, ahead: Int)? {
+            let pairs = label(app, "record.probe").split(separator: ";").map { $0.split(separator: "=") }
+            guard pairs.count == 2, pairs.allSatisfy({ $0.count == 2 }), let r = Int(pairs[0][1]), let a = Int(pairs[1][1]) else { return nil }
+            return (r, a)
+        }
+        XCTAssertTrue(waitUntil(45) { counts().map { $0.ahead >= 2 && $0.ahead < $0.atReturn } ?? false },
+                      "the line ahead did not become shorter than the line at Return after walking back (at Return \(atReturnProbe), now \(label(app, "record.probe")); status \(status()))")
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         let walked = XCUIScreen.main.screenshot()
+        keep(walked, "record-way-back-walked-light")
         let passed = lineLikePixels(in: walked, around: centre, halfSide: 120, grey: true)
         let points = label(app, "record.probe")
         // Printed on a pass too (the review): the runner's label is app.yml's, handed in as TEST_RUNNER_FORAGER_RUNNER_IMAGE.
@@ -323,6 +352,9 @@ final class RecordScreenUITests: XCTestCase {
         if arrived {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             keepScreenshot("record-arrived-light")
+            // Android's strip gives the evening lines to the card while "Arrived" is held too (isNavigating counts the hold,
+            // AvailabilityScreen.kt:248; CompactMapTopStrip.kt:147-148): once, in the card (run 48701921610 showed it twice).
+            XCTAssertFalse(element(app, "step2.line.sundown").exists, "the sundown line is in the strip as well as the card while Arrived is held")
             tapCentre(app, "record.nav.exit")
             XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "the X did not end Arrived at once")
         } else {

@@ -12,6 +12,7 @@ import com.zynergylabs.forager.app.domain.CurrentTimeProvider
 import com.zynergylabs.forager.app.domain.SundownPreferencesRepository
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import platform.Foundation.NSUUID
 import platform.Foundation.NSUserDefaults
 
@@ -44,12 +45,14 @@ internal class Step2Rig(scope: CoroutineScope, permission: NotificationPermissio
     val reminder = IosOffTrackReminder(checkNotNull(NSUserDefaults(suiteName = "forager.test.${NSUUID().UUIDString}")))
     val alerts = IosAlerts(center, clock = CurrentTimeProvider { RIG_NOW }, preferences = preferences, offTrackReminder = reminder)
     val facts = Facts(permission)
+    /** The record screen's navigation display, as J reports it (the return and the arrival hold). */
+    val navigationShown = MutableStateFlow(false)
     val model = Step2ScreenModel(alerts, preferences, facts, CurrentTimeProvider { RIG_NOW }, scope, backByAt = { choice, now ->
         when (choice) {
             is BackByChoice.HoursFromNow -> now + choice.hours * RIG_HOUR
             is BackByChoice.AtTime -> RIG_PICKED
         }
-    })
+    }, navigationShown = navigationShown)
     fun record() = alerts.watches.begin(RIG_TRACK, TrackRecordingMode.HIGH_ACCURACY)
 }
 

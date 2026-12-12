@@ -148,4 +148,35 @@ class FrameStripReadoutTest {
         waitForIdle()
         assertTrue(state.readout.stripFit.startsWith("available="), "no strip measures after probing turned on: '${state.readout.stripFit}'")
     }
+
+    /**
+     * Android's altitude window (`CompassStripWindows.kt:34` to `:52`): the widest heights the strip writes in the unit, five
+     * digits of feet or four of metres and one fewer with a minus sign, in tabular figures; the window holds the widest of those
+     * with its label, and "Alt unavailable".
+     */
+    @Test
+    fun theAltitudeWindowHoldsTheWidestHeightsOfItsUnitAsAndroidDoes() {
+        assertEquals(listOf("88888 ft", "-8888 ft"), widestStripHeights(com.zynergylabs.forager.app.journal.DistanceUnit.MILES))
+        assertEquals(listOf("8888 m", "-888 m"), widestStripHeights(com.zynergylabs.forager.app.journal.DistanceUnit.KILOMETERS))
+        val widthOf = { text: String -> text.length * 10 }
+        assertEquals(150, stripAltitudeWindowPx(com.zynergylabs.forager.app.journal.DistanceUnit.KILOMETERS, widthOf, labelPx = 0), "\"Alt unavailable\" is the widest")
+        // Distinct widths (the review's M2): label 77 plus the widest height 80 is 157, wider than "Alt unavailable" (150); a
+        // wrong sum (the label with "Alt unavailable", 227, or the height alone, 80) does not land on it.
+        assertEquals(77 + 80, stripAltitudeWindowPx(com.zynergylabs.forager.app.journal.DistanceUnit.MILES, widthOf, labelPx = 77), "label and the widest height")
+    }
+
+    /** The review's small item: the probe's text is built only while probing (release builds never make it). */
+    @Test
+    fun noStripMeasuresAreBuiltWithoutTheProbe() = runComposeUiTest {
+        val state = MapScreenState(MemoryClusterPlacementStore(), { now }, 0L).also { it.accept(fixAt(0.004, 0.0018)) }
+        var built = 0
+        stripFitTextBuilt = { built++ }
+        try {
+            setContent { Box(Modifier.width(400.dp)) { StripReadoutLine(state, frameColors(), landscape = false) } }
+            waitForIdle()
+            assertEquals(0, built, "the probe's text was built without the probe")
+        } finally {
+            stripFitTextBuilt = {}
+        }
+    }
 }

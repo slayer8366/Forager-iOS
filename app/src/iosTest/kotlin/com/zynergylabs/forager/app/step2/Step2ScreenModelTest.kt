@@ -101,6 +101,27 @@ class Step2ScreenModelTest {
         assertEquals(true, rig.model.stripLinesShown.value, "back in the strip")
     }
 
+    /**
+     * While "Arrived" is held after a return, the strip still gives the lines to the card: Android's strip hides them while
+     * `isNavigating` (`CompactMapTopStrip.kt:147-148`), which counts the arrival hold (`AvailabilityScreen.kt:248`); the
+     * return watch itself has ended its return by then.
+     */
+    @Test
+    fun theStripKeepsTheLinesOutWhileArrivedIsHeld() = runTest {
+        val rig = Rig(this)
+        rig.record()
+        rig.alerts.returnWatch.startReturn(RIG_TRACK)
+        rig.navigationShown.value = true
+        runCurrent()
+        assertEquals(false, rig.model.stripLinesShown.value, "returning")
+        rig.alerts.returnWatch.stopReturn(RIG_TRACK)
+        runCurrent()
+        assertEquals(false, rig.model.stripLinesShown.value, "the return over, Arrived held: the card has them, the strip not")
+        rig.navigationShown.value = false
+        runCurrent()
+        assertEquals(true, rig.model.stripLinesShown.value, "the hold over: back in the strip")
+    }
+
     /** Off, the return watch delivers no off-track alert (Android's "Off-track reminder"); on, it does. */
     @Test
     fun theOffTrackReminderReachesTheReturnWatch() = runTest {

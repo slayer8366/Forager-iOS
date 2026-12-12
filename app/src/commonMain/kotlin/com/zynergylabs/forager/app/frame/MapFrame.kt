@@ -219,7 +219,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null};stripShade=${r.stripShade}" +
                 ";message=${state.messages.current?.message?.text?.replace(';', ',')?.replace('=', '-') ?: "none"}" +
                 ";dismissTaps=${r.messageDismissTaps};stripFit=${r.stripFit};sheetRest=${state.sheet.rest}" +
-                ";touches=${touchLog?.text() ?: "none"};sheetTouch=${sheetTouchLog?.value ?: "none"}"
+                ";touches=${touchLog?.text() ?: "none"}:uikit=${r.uikitTouches.ifEmpty { "none" }};sheetTouch=${sheetTouchLog?.value ?: "none"}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }
     }
