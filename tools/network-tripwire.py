@@ -12,6 +12,15 @@ Fails (exit 1) if:
 The expected lists are what the app's code carried at 7953434 (app run 47626448284, artifact privacy-manifest): MapLibre
 Native's HTTP file source and reachability monitor, and library constants, none a request the app makes (its map style is
 inline with no sources). A new entry is a decision for the owner (collected data), not an update to this list.
+
+Since RECORD -351 (the owner: "Allow exactly those two lines (Recommended)"):
+- two source lines are allowed, each by its file's name and its whole text (ALLOWED_SOURCE_LINES): the GPX writer's two XML
+  namespace identifiers in Forager's shared GpxEncoder.kt, which nothing fetches; any other URL in that file still fails;
+- with `--binary`, each of the GPX namespace allowances must be seen in the binaries read, or the run fails (the review's
+  S11), so an allowance the code no longer needs cannot stay on the list unnoticed;
+- a `--binary` file is read directly and its strings taken in both encodings: runs of printable ASCII (as `strings -a`) and
+  runs of printable UTF-16LE (as `strings -el`), since Kotlin/Native keeps a string constant as UTF-16, which `strings`
+  never shows (the planner's ruling, RECORD -351). Their URLs are checked against EXPECTED_URLS as --strings files' are.
 Standard library only. Exit 2 on a usage or read error.
 """
 import argparse
@@ -28,6 +37,21 @@ EXPECTED_URLS = {
     "http://www.w3.org/XML/1998/namespace",  # XML namespaces (Skia's SVG, expat)
     "http://www.iec.ch", "http://ns.adobe.com/xap/1.0/", "http://scripts.sil.org/OFL",  # colour profiles, XMP, font licence
     "https://youtrack.jetbrains.com/issue/KT-42254", "https://youtrack.jetbrains.com/issue/KT-85559",  # Kotlin runtime messages
+}
+# RECORD -351 (the owner: "Allow exactly those two lines (Recommended)", the same word for the binary): the GPX writer's two
+# XML namespace identifiers (Forager's shared GpxEncoder.kt), written into a shared file and never fetched. Whether the binary
+# scan sees each is printed on every run.
+GPX_NAMESPACE_URLS = {"https://zynergy-labs.com/forager/gpx/1", "http://www.topografix.com/GPX/1/1"}
+EXPECTED_URLS |= GPX_NAMESPACE_URLS
+# RECORD -354 (the owner: "Allow exactly these 7 (Recommended)"): the UTF-16LE strings the first --binary scan found in the
+# app's code (plant run 47884461001), each with its suspected source, read from its text, not checked in the libraries.
+EXPECTED_URLS |= {
+    "http://schemas.android.com/aapt", "http://schemas.android.com/apk/res/android",  # XML namespace names: Compose resources' vector parser
+    "https://demotiles.maplibre.org/style.json",  # MapLibre Compose's default style; the app passes its own inline style
+    "https://maplibre.org/",  # MapLibre Compose's attribution text
+    "https://goo.gle/compose-feedback",  # a Compose error message
+    "https://issuetracker.google.com/issues/new?component=413107&template=1096568.",  # a Compose error message
+    "https://youtrack.jetbrains.com/issue/CMP-720",  # a Compose Multiplatform message
 }
 EXPECTED_IMPORTS = {
     "_OBJC_CLASS_$_NSURL", "_OBJC_CLASS_$_NSURLComponents", "_OBJC_CLASS_$_NSURLQueryItem",
@@ -49,6 +73,11 @@ SOURCE_PATTERNS = [
         r"nw_endpoint|NSStream|\bktor\b|HttpClient|java\.net|okhttp|WebSocket|BaseStyle\.Uri|getaddrinfo|\bsocket\(")),
 ]
 SOURCE_SUFFIXES = (".kt", ".kts", ".swift", ".yml", ".yaml", ".plist", ".xcprivacy", ".json", ".strings")
+# RECORD -351: exactly these lines, by file name and whole text (indentation included, the line ending excluded).
+ALLOWED_SOURCE_LINES = {
+    ("GpxEncoder.kt", '    private const val FORAGER_NAMESPACE = "https://zynergy-labs.com/forager/gpx/1"'),
+    ("GpxEncoder.kt", '            "<gpx version=\\"1.1\\" creator=\\"Forager\\" xmlns=\\"http://www.topografix.com/GPX/1/1\\" " +'),
+}
 ALLOWED_SOURCE_LINE = re.compile(r'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1\.0//EN" "http://www\.apple\.com/DTDs/PropertyList-1\.0\.dtd">')
 COMMENT = re.compile(r"^\s*(//|/\*|\*|#|<!--)")
 
@@ -76,6 +105,8 @@ def scan_sources(roots):
                             continue
                         if COMMENT.match(line) or ALLOWED_SOURCE_LINE.search(line):
                             continue
+                        if (n, line.rstrip("\r\n")) in ALLOWED_SOURCE_LINES:
+                            continue
                         for what, rx in SOURCE_PATTERNS:
                             m = rx.search(line)
                             if m:
@@ -83,13 +114,31 @@ def scan_sources(roots):
     return findings, files
 
 
+ASCII_RUN = re.compile(rb"[\x20-\x7e]{4,}")
+UTF16_RUN = re.compile(rb"(?:[\x20-\x7e]\x00){4,}")
+
+
+def binary_urls(data):
+    """The URL-shaped strings in [data]'s printable ASCII runs and in its printable UTF-16LE runs, at either byte alignment."""
+    ascii_urls, utf16_urls = set(), set()
+    for m in ASCII_RUN.finditer(data):
+        ascii_urls.update(URL_IN_STRINGS.findall(m.group(0).decode("ascii")))
+    for start in (0, 1):
+        for m in UTF16_RUN.finditer(data, start):
+            if m.start() % 2 != start:
+                continue
+            utf16_urls.update(URL_IN_STRINGS.findall(m.group(0).decode("utf-16-le")))
+    return ascii_urls, utf16_urls
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", action="append", default=[])
     ap.add_argument("--nm", action="append", default=[])
     ap.add_argument("--strings", action="append", default=[])
+    ap.add_argument("--binary", action="append", default=[])
     a = ap.parse_args()
-    if not (a.source or a.nm or a.strings):
+    if not (a.source or a.nm or a.strings or a.binary):
         print("REFUSED: nothing to scan")
         return 2
     fail = []
@@ -113,14 +162,26 @@ def main():
             with open(p, encoding="utf-8", errors="replace") as f:
                 for line in f:
                     urls.update(URL_IN_STRINGS.findall(line))
+        for p in a.binary:
+            with open(p, "rb") as f:
+                data = f.read()
+            ascii_urls, utf16_urls = binary_urls(data)
+            print(f"{p}: URL-shaped strings, ASCII: {len(ascii_urls)}; UTF-16LE: {len(utf16_urls)}: {' '.join(sorted(utf16_urls))}")
+            urls.update(ascii_urls)
+            urls.update(utf16_urls)
     except OSError as e:
         print(f"REFUSED: cannot read the inputs: {e}")
         return 2
     if a.nm:
         print(f"networking imports in the binary: {len(imports)}: {' '.join(sorted(imports))}")
         fail += [f"the binary imports {x}, not on the recorded list" for x in sorted(imports - EXPECTED_IMPORTS)]
-    if a.strings:
+    if a.strings or a.binary:
         print(f"URL-shaped strings in the binary: {len(urls)}: {' '.join(sorted(urls))}")
+        for x in sorted(GPX_NAMESPACE_URLS):
+            print(f"RECORD -351's GPX namespace {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
+        # The review's S11: with the binaries read (--binary), an allowance not seen there fails, so a stale one cannot stay.
+        if a.binary:
+            fail += [f"'{x}' is allowed (RECORD -351) but not seen in the binary scan" for x in sorted(GPX_NAMESPACE_URLS - urls)]
         fail += [f"the binary carries the URL '{x}', not on the recorded list" for x in sorted(urls - EXPECTED_URLS)]
     if fail:
         for x in fail:

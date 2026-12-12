@@ -103,6 +103,8 @@ env:
     com.zynergylabs.forager.app.domain.RecordingSessionBarometerTest
     com.zynergylabs.forager.app.domain.RecordingSessionFixOrderTest
     com.zynergylabs.forager.app.domain.RecordingSessionFlushTest
+    com.zynergylabs.forager.app.domain.GpxGoldenComparisonTest
+    com.zynergylabs.forager.app.domain.RenameTrackUseCaseCommonTest
     com.zynergylabs.forager.app.domain.MgrsConverterTest
     com.zynergylabs.forager.app.domain.MgrsGoldenVectorsComparisonTest
   # RECORD -275: JVM-only classes. The tie-order copy compares the moved search with java.util.PriorityQueue, which only the
@@ -226,6 +228,10 @@ jobs:
         run: |
           grep -h -o 'REPLAY [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.WayBackReplayComparisonTest.xml || echo "no REPLAY line"
           grep -h -o 'ClimbAllowanceCost: [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.ClimbAllowanceCostTest.xml || echo "no ClimbAllowanceCost line"
+      # The Journal (RECORD -348): the GPX golden files' counts and any differing row (GpxGoldenComparisonTest gates).
+      - name: Recorded, not gating - the GPX golden files' GPX lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'GPX [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.GpxGoldenComparisonTest.xml || echo "no GPX line"
       # MGRS on iOS (RECORD -342): the golden vectors' counts and any mismatching row (MgrsGoldenVectorsComparisonTest gates).
       - name: Recorded, not gating - the MGRS golden vectors' MGRS lines
         if: ${{ !cancelled() }}
@@ -273,6 +279,10 @@ jobs:
       - name: Gating - the replay pin's controls, another commit and a wrong SHA-256 each refused by the build
         if: ${{ !cancelled() }}
         run: bash tools/shared-fixture-pin-control.sh build/shared-replay-pin-control shared/forager-replay.pin fetchForagerReplay
+      # The Journal (RECORD -348): the GPX golden files' pin, the same two controls.
+      - name: Gating - the GPX golden pin's controls, another commit and a wrong SHA-256 each refused by the build
+        if: ${{ !cancelled() }}
+        run: bash tools/shared-fixture-pin-control.sh build/shared-gpx-pin-control shared/forager-gpx.pin fetchForagerGpx
       # MGRS on iOS (dispatch 2026-12-07-mgrs-ios; RECORD -342): the golden vectors' pin, the same two controls.
       - name: Gating - the MGRS pin's controls, another commit and a wrong SHA-256 each refused by the build
         if: ${{ !cancelled() }}
@@ -484,6 +494,10 @@ jobs:
         run: |
           grep -h -o 'REPLAY [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.WayBackReplayComparisonTest.xml || echo "no REPLAY line"
           grep -h -o 'ClimbAllowanceCost: [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.ClimbAllowanceCostTest.xml || echo "no ClimbAllowanceCost line"
+      # The Journal (RECORD -348): the GPX golden files' counts and any differing row (GpxGoldenComparisonTest gates).
+      - name: Recorded, not gating - the GPX golden files' GPX lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'GPX [a-zA-Z0-9]* [^&<]*' shared/build/test-results/*/TEST-com.zynergylabs.forager.app.domain.GpxGoldenComparisonTest.xml || echo "no GPX line"
       # MGRS on iOS (RECORD -342): the golden vectors' counts and any mismatching row (MgrsGoldenVectorsComparisonTest gates).
       - name: Recorded, not gating - the MGRS golden vectors' MGRS lines
         if: ${{ !cancelled() }}

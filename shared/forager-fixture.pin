@@ -4,7 +4,7 @@
 # commit is forager.pin's, and refuses the file named by file= unless its SHA-256 is sha256= (Forager's
 # AndroidMadeDatabaseTest.EMULATOR_SHA256: the file written on an API 37 emulator, Android's own SQLite 3.50.6).
 repository=https://github.com/slayer8366/Forager.git
-commit=959cb67b3dad26dfbab87428d96d4e7dceb09c22
+commit=c38f2f5e28902af7c1812a4b237148261b4b9aa4
 path=app/src/test/resources/fixtures/android-made-database
 tree=a12bf02797f05d6bef140c1b2983bb6f5196ab5c
 file=forager-emulator.db

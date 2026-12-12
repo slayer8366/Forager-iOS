@@ -49,6 +49,8 @@ class IosLocationTracker internal constructor(
                 log("dropped a reading the rule refuses: accuracy $accuracy at $timestampEpochMillis")
                 return null
             }
+            // The geoid's depth here, for showing a sea-level height (IosSeaLevel); the update keeps the ellipsoid height.
+            IosSeaLevel.record(this)
             return LocationFix.Update(
                 lat = lat,
                 lng = lng,

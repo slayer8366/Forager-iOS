@@ -165,7 +165,10 @@ class IosRecording internal constructor(
         // The watch ends and the off-track alert is taken down before the flush, as the service's stopRecording does (K).
         watches.end(ending.trackId)
         ending.session.flush()
-        val ended = endTrack(ending.trackId).onFailure { log.warn("Couldn't mark track '${ending.trackId}' ended.", it) }
+        val ended = endTrack(ending.trackId)
+            // Reported after the write, as the service reports TrackEnds: the Journal reloads on it (its follow-up).
+            .onSuccess { watches.reportEnded(ending.trackId) }
+            .onFailure { log.warn("Couldn't mark track '${ending.trackId}' ended.", it) }
         running = null
         recordingTrack.value = null
         return ended

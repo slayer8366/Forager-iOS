@@ -17,8 +17,18 @@
 # MGRS (RECORD -342): Forager pre-main 959cb67b3, the merge of shared-mgrs (PR #533, Forager RECORD -2312): MgrsConverter and
 # MgrsCoordinate moved into shared/ and MgrsGrid added, tree 236cfc2a; the schemas, fixture and replay folders unchanged
 # (c16a3d47, a12bf027, 412378c1); the MGRS golden vectors pinned beside them (forager-mgrs.pin, tree 2f213903).
+# The Journal (RECORD -348, the planner's pin): Forager pre-main 8790d51581, the merge of shared-gpx-delete (PR #534, Forager
+# RECORD -2317), which holds MGRS's merge (959cb67b3) before it: MgrsConverter, MgrsCoordinate and MgrsGrid, and the GPX
+# writer and delete-track (GpxEncoder, JavaNumberText, IsoInstantText, ExactNatural, GpxExportFileName, GpxSeaLevel,
+# GpxDocument, DeleteTrackUseCase, KeptTrackPathRepository, RoomKeptTrackPathRepository, TrackPathCodec) added to shared/, tree
+# 925c866b; the schemas, fixture and replay folders unchanged (c16a3d47, a12bf027, 412378c1); the GPX golden files pinned
+# beside them (forager-gpx.pin, tree 20199cd3).
+# Rename (RECORD -348, the planner's pin): Forager pre-main c38f2f5e2, the merge of records-track-rows-rename (PR #535):
+# TrackRepository.rename, TrackDao.updateName, RoomTrackRepository.rename and RenameTrackUseCase in commonMain, and Forager's
+# first common test, RenameTrackUseCaseCommonTest, under src/commonTest (compiled here beside this repository's own common
+# tests), tree 52978400; the schemas, fixture, replay and GPX golden folders unchanged (c16a3d47, a12bf027, 412378c1, 20199cd3).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=959cb67b3dad26dfbab87428d96d4e7dceb09c22
+commit=c38f2f5e28902af7c1812a4b237148261b4b9aa4
 path=shared
-tree=236cfc2abf3ac36dfac0ec1ccff9cbea5da8f4ee
+tree=52978400f6d28f0f2c62c5bac9bdfbf2583c1ac5
