@@ -10481,3 +10481,20 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Owed:** `app-probe-on-failure` (every UI test failure carries the probe; twelve numbered touches; the state at a cancel; F1, F5; F2 said to need a product seam), local.
 **At the Macs, one at a time:** `app`'s own check at 61892793 (started by the push), `app-probe-on-failure`, `ci-trim-5`, `app-record-small-2`, `app-journal-small`, `app-alert-together`.
 **Notes:** Written by the planner session by hand. Next free ID -380.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-380
+**Timestamp:** 2026-12-12T07:22:51Z
+**Continues:** 2026-10-28-379
+**Title:** `ci-trim-5` merged to `app` (b3a4cf15) on the owner's word, green first attempt; `app-probe-on-failure` red on its own controls, cause found, repair built locally
+**The owner's words, 2026-12-12, verbatim choice:** **"Merge (Recommended)"** (rejected: "Hold").
+**Planner:** a new planner session picked the port up from -379 and the worktrees under `Forager/work/`; its coders are subagents of that session.
+**Observed by the planner:** `app`'s own check at 61892793, full 48897225036: success. `ci-trim-5` brought up to 61892793 by the CI coder (3bdc50c0, a clean merge; `tools/full-plan-test.py` "OK: every full-plan case as predicted", 49 cases; `tools/full-verdict-test.py` "OK: every --skip-ok, rerun and fault case as predicted", 33 cases, as reported). full 48941386736, dispatched by the planner on 3bdc50c0: "OK: all 3 runs ... concluded success, every job success" and "contains app's head 61892793" (app 48941403291, shared 48941336730, brouter 48941405180 with ios-memory and ios-smoke skipped as allowed), first attempt. The push's app run 48941336656 was cancelled and replaced by the dispatch, as designed. Merged as b3a4cf15, its tree equal to 3bdc50c0's.
+**The planner's error, corrected before harm:** the planner's brief told the CI coder that its push would start the Macs and that no full was to be dispatched by hand; on a feature branch the push starts only the path-filtered runs, and the full is the planner's dispatch (full.yml's header). The coder reported it; the planner dispatched.
+**`app-probe-on-failure` (-379's owed item):** 59761516 green (full 48908117281). 2ad118a4 red: app 48916227336, app-ui, the three controls of `FrameUITestCaseControlTests.swift` only (0 real UI test failures). Cause (the frame coder; checked by the planner in the log): the controls' matchers compared the bare message, XCTFail's compactDescription is "failed - <message>" ("XCTExpectFailure: matcher rejected Assertion Failure ...: failed - the original assertion"; the xcresult stores the same). Otherwise the controls showed the original issue unmodified, the probe attached, the read's own failure swallowed. Found on the way (observed in the log and xcresult): `record(_:)` read the probe on the first issue of any kind, and in 11 passing `RecordScreenUITests` tests that was the CLLocationManager main-thread "Runtime Warning", which used up the once-per-test read; a later real failure would have carried no probe.
+**The repair (planned by the planner; the first plan, an allow list of issue types, was stopped by the coder: XCTIssue.IssueType has no runtime-warning case):** 649a55bc, controls first (matchers on "failed - "; a new control records a warning-severity issue of type .assertionFailure before a failure; predicted red at its first assertion on 2ad118a4's base class); c3e68126, the read only when `issue.isFailure`, any other issue passed on unchanged with a line `[issue not a failure] <test>: type= severity= <text>`. Local, not compiled (no Mac); if Xcode 26.2 lacks `isFailure` or `severity`, the UI test build fails there.
+**Owed, small:** an issue raised while the probe is read is swallowed and marks the probe "unavailable" even when it is only a warning.
+**At the Macs, one at a time:** `app`'s own check at b3a4cf15 (started by the push), `app-probe-on-failure` (merge app in, push, the planner's full), `app-record-small-2`, `app-journal-small`, `app-alert-together`.
+**Notes:** Written by the planner session by hand. Next free ID -381.
