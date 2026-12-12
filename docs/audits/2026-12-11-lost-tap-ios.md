@@ -60,7 +60,8 @@ to `:52`), and the landscape need measuring the altitude as drawn (`CompassStrip
   touches, each numbered in the run (`#n`), join the probe's touch line as `:uikit=…`; since `app-probe-on-failure` every UI
   test failure carries the probe (`FrameUITestCase.record`; read only for an issue that `isFailure`, so a runtime warning before
   the failure, as CLLocationManager's in RecordScreenUITests, no longer takes the read; such an issue logs `[issue not a
-  failure]`). The probe's copy lags UIKit by one main-queue turn (S3: the
+  failure]`; checked by `FrameUITestCaseControlTests`, which capture the issues through the base class's seam
+  `recordIntoXCTest` and assert on them, so they end "Passed"). The probe's copy lags UIKit by one main-queue turn (S3: the
   watcher publishes on the next turn), so a probe read in the same turn as a touch's end may not show that end yet (review F1).
 - **It cannot change delivery:** `cancelsTouchesInView`, `delaysTouchesBegan`, `delaysTouchesEnded` are false; it goes from
   `.possible` to `.failed` when a sequence's last touch is gone (section 6, S1), so it never begins or recognises;
