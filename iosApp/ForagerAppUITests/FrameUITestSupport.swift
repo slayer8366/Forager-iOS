@@ -182,6 +182,11 @@ class FrameUITestCase: XCTestCase {
     var readProbeAtFailure: () -> String = { FrameUITestCase.liveProbe() }
     /// How often the read ran in this test (for the control).
     private(set) var probeReads = 0
+    /// The probe text attached to this test's first failure, if any (for the control; XCTAttachment does not give it back).
+    private(set) var probeAtFailure: String?
+    /// Where record(_:) hands an issue to XCTest; a control replaces it (FrameUITestCaseControlTests).
+    lazy var recordIntoXCTest: (XCTIssue) -> Void = { [unowned self] in self.recordInXCTest($0) }
+    private func recordInXCTest(_ issue: XCTIssue) { super.record(issue) }
     private var reading = false
     private var nestedIssues = 0
 
@@ -191,16 +196,17 @@ class FrameUITestCase: XCTestCase {
         // Not a failure (a warning): no read, passed on unchanged; one line saying what it carries.
         if !issue.isFailure {
             print("[issue not a failure] \(name): type=\(issue.type.rawValue) severity=\(issue.severity.rawValue) \(issue.compactDescription)")
-            super.record(issue)
+            recordIntoXCTest(issue)
             return
         }
         var original = issue
         if probeReads == 0 && !issue.compactDescription.contains("probe:") {
             let probe = guardedRead()
             print("[probe at failure] \(name): \(probe)")
+            probeAtFailure = probe
             original.add(XCTAttachment(string: probe))
         }
-        super.record(original)
+        recordIntoXCTest(original)
     }
 
     /// The probe, or why not, without recording or interrupting: nested issues are swallowed by [record] above.
