@@ -135,7 +135,8 @@ fun wayBackLines(view: WayBackView?, arrivedAt: LatLng?, dark: Boolean): List<Wa
     // of theme makes the lines again in the other colours (the second review's F5).
     val theme = if (dark) "dark" else "light"
     val atReturnTag = atReturnTag(view, dark)
-    if (atReturnTag != null) {
+    // PLANT (a): the line at Return left out while the route is current.
+    if (atReturnTag != null && !line.aheadIsCurrent) {
         out += WayBackLineSpec(
             key = "at-return:$atReturnTag",
             points = line.atReturn,
