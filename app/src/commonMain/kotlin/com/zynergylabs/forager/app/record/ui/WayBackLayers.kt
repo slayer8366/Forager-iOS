@@ -193,6 +193,6 @@ data class WayBackLayerKeys(val atReturn: Long, val ahead: Long)
 fun wayBackLayerKeys(view: WayBackView?): WayBackLayerKeys {
     val version = view?.version ?: -1L
     // The line at Return: the route it was taken from (`RouteLine.atReturnGeneration`, shared), the same all through a return.
-    val atReturn = view?.line?.atReturnGeneration ?: -1L
-    return WayBackLayerKeys(atReturn = atReturn, ahead = version)
+    // PLANT (b): the line at Return keyed on the route's version, as every line was before 51407b9.
+    return WayBackLayerKeys(atReturn = version, ahead = version)
 }
