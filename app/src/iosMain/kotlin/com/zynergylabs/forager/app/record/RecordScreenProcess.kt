@@ -8,7 +8,7 @@ import com.zynergylabs.forager.app.frame.MapScreenState
 import com.zynergylabs.forager.app.frame.frameColors
 import com.zynergylabs.forager.app.record.ui.ExitNavigationContent
 import com.zynergylabs.forager.app.record.ui.StopSheetContent
-import com.zynergylabs.forager.app.record.ui.WayBackProbe
+import com.zynergylabs.forager.app.record.ui.RecordProbe
 import com.zynergylabs.forager.app.record.ui.installRecordScreenSlots
 import com.zynergylabs.forager.app.recording.IosRecording
 import kotlinx.coroutines.CoroutineScope
@@ -44,9 +44,9 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
     private val ready = MutableStateFlow<RecordScreenController?>(null)
     val controller: StateFlow<RecordScreenController?> get() = ready
 
-    /** The UI tests' readout of the way back's layers: only under the frame's UI-test argument. */
-    val probe: MutableStateFlow<String>? =
-        if (NSProcessInfo.processInfo.arguments.any { it == UI_TEST_ARGUMENT }) MutableStateFlow(WayBackProbe.NONE.text()) else null
+    /** The UI tests' record probe (the way back's layers, the hold's start): only under the frame's UI-test argument. */
+    val probe: RecordProbe? =
+        if (NSProcessInfo.processInfo.arguments.any { it == UI_TEST_ARGUMENT }) RecordProbe() else null
 
     /** Where the slots' taps run: the main thread, where the controller's prompts are raised. */
     val actions: CoroutineScope get() = main
@@ -77,8 +77,23 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
             }
             bindSheets(made)
             bindDot(made, holder)
+            probe?.let { bindHoldStamp(made, it) }
             ready.value = made
             made.start()
+        }
+    }
+
+    /**
+     * Under the UI tests' argument only: the record probe's stamp of when "Arrived" begins to be held, at system uptime (the
+     * clock of UITouch.timestamp, which the UIKit touch watcher writes as each touch's down), read on the main thread as the
+     * state reaches it. The stamp can lag the hold's own start by the main thread's turn, so a margin worked out from it is
+     * at most that much too large.
+     */
+    private fun bindHoldStamp(controller: RecordScreenController, probe: RecordProbe) {
+        main.launch {
+            controller.state.map { it.arrivedHeld }.distinctUntilChanged().collect { held ->
+                probe.hold(held, (NSProcessInfo.processInfo.systemUptime * 1000.0).toLong())
+            }
         }
     }
 

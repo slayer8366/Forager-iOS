@@ -38,7 +38,7 @@ class RecordProbe {
 }
 
 /** The hold's stamp after a change from [wasHeld] to [nowHeld] at [nowMs]: a new stamp only when a hold begins. */
-fun heldStampAfter(wasHeld: Boolean, nowHeld: Boolean, nowMs: Long, stamp: Long): Long = stamp
+fun heldStampAfter(wasHeld: Boolean, nowHeld: Boolean, nowMs: Long, stamp: Long): Long = if (nowHeld && !wasHeld) nowMs else stamp
 
 /** The probe's text: the way back's fields, then `heldAtMs`. */
-fun recordProbeText(wayBack: WayBackProbe, heldAtMs: Long): String = wayBack.text()
+fun recordProbeText(wayBack: WayBackProbe, heldAtMs: Long): String = "${wayBack.text()};heldAtMs=$heldAtMs"

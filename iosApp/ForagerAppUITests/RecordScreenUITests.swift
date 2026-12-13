@@ -420,8 +420,15 @@ final class RecordScreenUITests: FrameUITestCase {
             // Android's strip gives the evening lines to the card while "Arrived" is held too (isNavigating counts the hold,
             // AvailabilityScreen.kt:248; CompactMapTopStrip.kt:147-148): once, in the card (run 48701921610 showed it twice).
             XCTAssertFalse(element(app, "step2.line.sundown").exists, "the sundown line is in the strip as well as the card while Arrived is held")
-            print("RECORD-SCREEN arrival seen at step \(seenStep), tap \(String(format: "%.1f", Date().timeIntervalSince(seenAt))) s later")
-            tapCentre(app, "record.nav.exit")
+            print("RECORD-SCREEN arrival seen at step \(seenStep), \(String(format: "%.1f", Date().timeIntervalSince(seenAt))) s before the Exit tap's own lookups")
+            let heldAt = probe()["heldAtMs"]
+            let exit = element(app, "record.nav.exit")
+            XCTAssertTrue(exit.waitForExistence(timeout: 10), "no record.nav.exit")
+            let exitFrame = exit.frame
+            let exitPoint = CGPoint(x: exitFrame.midX, y: exitFrame.midY)
+            let seqBefore = lastTouchSeq
+            tap(app, at: exitPoint)
+            assertExitInsideHold(app, heldAt: heldAt, after: seqBefore, at: exitPoint)
             XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "the X did not end Arrived at once")
         } else {
             tapCentre(app, "record.nav.exit")
@@ -429,6 +436,30 @@ final class RecordScreenUITests: FrameUITestCase {
             tapCentre(app, "record.exit.confirm")
         }
         stopRecording(app)
+    }
+
+    /// "Arrived"'s hold, as the app's (ARRIVAL_HOLD_MILLIS, as Android's TrackRecordingConstants.kt:23).
+    private let arrivalHoldMillis = 10_000
+
+    /// The Exit tap inside "Arrived"'s hold by at least 3 s (app run 49172315801 tapped after its end), measured on the app's
+    /// own clock: the hold's start ([heldAt], the record probe's heldAtMs, system uptime ms) and the tap's own down time (the
+    /// UIKit watcher's entry for the touch numbered after [after] at [p], read from the frame probe after the tap). Printed,
+    /// then asserted.
+    private func assertExitInsideHold(_ app: XCUIApplication, heldAt: Int?, after: Int, at p: CGPoint) {
+        var down: Int?
+        if let text = quietTouches(app) {
+            switch TouchWatchText.classify(text, after: after, at: p) {
+            case .lifted(let t), .cancelled(let t), .open(let t): down = TouchWatchText.downMillis(t)
+            case .unseen: down = nil
+            }
+        }
+        guard let h = heldAt, h >= 0, let d = down else {
+            XCTFail("the Exit tap's margin cannot be measured: heldAtMs \(heldAt.map { String($0) } ?? "none"), tap down \(down.map { String($0) } ?? "none")")
+            return
+        }
+        let margin = h + arrivalHoldMillis - d
+        print("RECORD-SCREEN hold started \(h), tap down \(d), margin \(margin) ms")
+        XCTAssertGreaterThanOrEqual(margin, 3_000, "the Exit tap came \(margin) ms before the hold's end (started \(h), tap down \(d)): less than 3000")
     }
 
     /// W5: Forager closed during a recording; at the next launch the bar says so (RECORD -306, -313).
