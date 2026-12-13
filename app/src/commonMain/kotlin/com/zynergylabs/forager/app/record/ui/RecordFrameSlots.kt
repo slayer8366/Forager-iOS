@@ -42,7 +42,7 @@ const val RECORD_MAP_LAYERS_KEY = "record"
  * installed: [syncTopCard] puts it in `topCard` while the display is up and takes it out otherwise (the planner: the strip
  * then draws no divider and no empty box), always the same instance, which the slot never refuses. Each part reads
  * [controller] and its state itself and draws nothing until the controller exists. Taps run in [scope]. [probe], under the
- * UI tests' argument only, carries the points the way back's layers were last given, under the card.
+ * UI tests' argument only, carries the way back's probe ([WayBackProbe]), under the card.
  */
 fun installRecordSlots(
     slots: MapFrameSlots,
@@ -86,9 +86,7 @@ fun installRecordSlots(
     }
     slots.addMapLayers(RECORD_MAP_LAYERS_KEY, 0) {
         val (_, state) = screenState(controller)
-        WayBackLayers(state.value.wayBack, state.value.arrivedAt, frameColors().dark) { atReturn, ahead ->
-            probe?.value = "atReturn=$atReturn;ahead=$ahead"
-        }
+        WayBackLayers(state.value.wayBack, state.value.arrivedAt, frameColors().dark, onProbe = probe?.let { p -> { read -> p.value = read.text() } })
     }
     return card
 }

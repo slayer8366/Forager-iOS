@@ -16,6 +16,7 @@ import org.maplibre.compose.expressions.value.LineCap
 import org.maplibre.compose.expressions.value.LineJoin
 import org.maplibre.compose.layers.LineLayer
 import org.maplibre.compose.layers.SymbolLayer
+import org.maplibre.compose.map.LocalMapState
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 
@@ -39,18 +40,18 @@ private val ARRIVED_RING = 36.dp
  *
  * The line ahead's source and layers are made with its points and made again only when the route changes
  * ([WayBackView.version], every 5 s at most: review S8); the line at Return's only when it changes, which is not during a
- * return ([wayBackLayerKeys]). The GeoJSON text is built once for each. A line is composed only with two points. [onGiven] is
- * told the points each line was last given (the UI tests' probe).
+ * return ([wayBackLayerKeys]). The GeoJSON text is built once for each. A line is composed only with two points. [onProbe],
+ * given only under the UI tests' argument, is told what the probe reads ([WayBackProbe]).
  */
 @Composable
 fun WayBackLayers(
     view: WayBackView?,
     arrivedAt: LatLng?,
     dark: Boolean,
-    onGiven: (atReturn: Int, ahead: Int) -> Unit = { _, _ -> },
+    onProbe: ((WayBackProbe) -> Unit)? = null,
 ) {
     val line = view?.line
-    SideEffect { onGiven(line?.atReturn?.size ?: 0, line?.ahead?.size ?: 0) }
+    if (onProbe != null) WayBackProbeReader(view, arrivedAt, dark, onProbe)
     // Every line is drawn from its spec alone, under its spec's key: what is made again, and when, is [wayBackLines]'s.
     wayBackLines(view, arrivedAt, dark).forEach { spec ->
         key(spec.key) {
@@ -84,6 +85,37 @@ fun WayBackLayers(
     }
 }
 
+/**
+ * How far from the line ahead's centre line the line at Return can be hidden: half the line ahead, its casing, and half the
+ * grey line. Beyond it the grey is wholly clear of both.
+ */
+internal val WAY_BACK_COVER_DP: Double = (WAY_BACK_AHEAD_WIDTH.value / 2 + CASING_WIDTH.value + WAY_BACK_PASSED_WIDTH.value / 2).toDouble()
+
+/**
+ * The probe's reading, in its own scope so that its reads (the style's layers, the map's scale) recompose only it: the points
+ * each line was last given, the route's state, whether the style holds the line at Return's current id, and how much of the
+ * line at Return the drawn line ahead leaves clear. Composed only under the UI tests' argument.
+ */
+@Composable
+private fun WayBackProbeReader(view: WayBackView?, arrivedAt: LatLng?, dark: Boolean, onProbe: (WayBackProbe) -> Unit) {
+    val line = view?.line
+    val map = LocalMapState.current
+    val atReturn = line?.atReturn.orEmpty()
+    val aheadDrawn = if (arrivedAt == null) line?.ahead.orEmpty() else emptyList()
+    val present = map != null && atReturnPresent(atReturnLayerId(view, dark), map.style.layers.map { it.id })
+    val metersPerDp = atReturn.firstOrNull()?.let { map?.metersPerDpAtLatitude(it.lat) }
+    val uncovered = if (metersPerDp == null || metersPerDp <= 0.0) -1 else uncoveredLengthDp(atReturn, aheadDrawn, metersPerDp, WAY_BACK_COVER_DP).toInt()
+    val probe = WayBackProbe(
+        atReturn = atReturn.size,
+        ahead = line?.ahead?.size ?: 0,
+        current = line?.aheadIsCurrent ?: false,
+        version = view?.version ?: -1,
+        atReturnPresent = present,
+        uncoveredDp = uncovered,
+    )
+    SideEffect { onProbe(probe) }
+}
+
 /** One map layer of a way-back line. */
 data class WayBackLayerSpec(val id: String, val color: Color, val width: Dp, val opacity: Float)
 
@@ -102,13 +134,12 @@ fun wayBackLines(view: WayBackView?, arrivedAt: LatLng?, dark: Boolean): List<Wa
     // The theme is in every key: whether maplibre-compose sets a layer's colour in place is not shown here, so a change
     // of theme makes the lines again in the other colours (the second review's F5).
     val theme = if (dark) "dark" else "light"
-    if (line.atReturn.size >= 2) {
-        // The generation and the points: the generation alone is 0 for every return along the walker's track (F6).
-        val tag = "${keys.atReturn}-${line.atReturn.hashCode().toUInt().toString(16)}-$theme"
+    val atReturnTag = atReturnTag(view, dark)
+    if (atReturnTag != null) {
         out += WayBackLineSpec(
-            key = "at-return:$tag",
+            key = "at-return:$atReturnTag",
             points = line.atReturn,
-            layers = listOf(WayBackLayerSpec("record-way-back-at-return-$tag", wayBackPassed(dark), WAY_BACK_PASSED_WIDTH, ROUTE_PASSED_OPACITY)),
+            layers = listOf(WayBackLayerSpec(AT_RETURN_LAYER_PREFIX + atReturnTag, wayBackPassed(dark), WAY_BACK_PASSED_WIDTH, ROUTE_PASSED_OPACITY)),
         )
     }
     val ahead = if (arrivedAt == null) line.ahead else emptyList()
@@ -125,6 +156,20 @@ fun wayBackLines(view: WayBackView?, arrivedAt: LatLng?, dark: Boolean): List<Wa
         )
     }
     return out
+}
+
+/** The line at Return's layer id is this prefix and its tag ([atReturnTag]). */
+internal const val AT_RETURN_LAYER_PREFIX = "record-way-back-at-return-"
+
+/**
+ * What the line at Return is keyed and named by, or null when it is not drawn (fewer than two points): the generation and the
+ * points, as the generation alone is 0 for every return along the walker's track (F6), and the theme (F5).
+ */
+internal fun atReturnTag(view: WayBackView?, dark: Boolean): String? {
+    val line = view?.line ?: return null
+    if (line.atReturn.size < 2) return null
+    val theme = if (dark) "dark" else "light"
+    return "${wayBackLayerKeys(view).atReturn}-${line.atReturn.hashCode().toUInt().toString(16)}-$theme"
 }
 
 /** One LineString as GeoJSON text, or an empty collection when there are fewer than two points to join. */

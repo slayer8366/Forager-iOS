@@ -8,6 +8,7 @@ import com.zynergylabs.forager.app.frame.MapScreenState
 import com.zynergylabs.forager.app.frame.frameColors
 import com.zynergylabs.forager.app.record.ui.ExitNavigationContent
 import com.zynergylabs.forager.app.record.ui.StopSheetContent
+import com.zynergylabs.forager.app.record.ui.WayBackProbe
 import com.zynergylabs.forager.app.record.ui.installRecordScreenSlots
 import com.zynergylabs.forager.app.recording.IosRecording
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +46,7 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
 
     /** The UI tests' readout of the way back's layers: only under the frame's UI-test argument. */
     val probe: MutableStateFlow<String>? =
-        if (NSProcessInfo.processInfo.arguments.any { it == UI_TEST_ARGUMENT }) MutableStateFlow("atReturn=0;ahead=0") else null
+        if (NSProcessInfo.processInfo.arguments.any { it == UI_TEST_ARGUMENT }) MutableStateFlow(WayBackProbe.NONE.text()) else null
 
     /** Where the slots' taps run: the main thread, where the controller's prompts are raised. */
     val actions: CoroutineScope get() = main
