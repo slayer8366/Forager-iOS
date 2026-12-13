@@ -178,3 +178,63 @@ on the lift; their downs change no view (the scrim's down writes the test probe'
 touch's view is a native `UISwitch` in a cooperative interop host (`step2/NativeControls.kt:53`, `:110`), so cancel paths (a)
 and (b) apply there and not to the others. So "the control or something above it is replaced while the finger is down" is
 not a common factor by the code; what the cancelled ones share is a cancel from outside Compose's own logic.
+
+## 10. Two more lost taps through the watcher's new fields (2026-12-12)
+
+The captures: app 48958881115 attempt 1, `MapFrameLayoutUITests.testTabsSwitchAtEveryPointOfEachTab` (`:89`), touch #6 at
+(67, 808); app 49023186694 attempt 1, `JournalUITests.testTheJournalBesideTheLandscapeRail` (`:163`, "no sheet in
+landscape"), touch #2 at (142, 324). Full probe lines: `notes/ios-evidence/lost-tap-48958881115-a1.txt` and
+`lost-tap-49023186694-a1.txt` in the owner's notes; both are fixtures in `TouchWatchTextTests`.
+
+**Observed (the probe lines, the job logs, the result bundles' attachments):**
+- Both: `cancelled` at 174 and 200 ms from the down (-379: 186 ms), `app=active`, `moves=0`, the touch's view Compose's
+  `OverlayInputView` at the down and at the cancel, still `inWindow`; `evMs` 174 and 200, `lagMs` 15 and 25. No activation
+  event inside either touch (the last, `scene.didActivate`, about 13 s and 18.6 s before the down).
+- `_UISystemGestureGateGestureRecognizer=ended` at both cancels; `possible` at the end of every touch that ended normally in
+  both runs. At -379's cancel the gate was not attached to the touch.
+- Position is not the factor: (67, 808) was tapped as #2 and #4 in the same test and both ended at 66 ms; (142, 324) is in
+  the landscape safe area, far from every edge.
+- The synthesised event (49023186694's "Synthesized Event" attachment): down at offset 0, lift at 0.05 s, same point (in the
+  device's portrait coordinates, 77.67, 142). XCTest's "Check for interrupting elements" passed about 0.1 s before each tap;
+  the hierarchy at the failure holds the app only, no alert. Before 49023186694's tap the test took a screenshot (0.16 s
+  earlier); the rotation was 12 s earlier. The screen recordings were not read (no video decoder where this was written).
+
+**Read (Compose 1.12.2, `ui/window/InputViews.ios.kt`, the published sources jar):** Compose's own cancels (the early lift
+`:216` to `:247`, `canBePreventedByGestureRecognizer` `:274` to `:308`, the interop delay `:401` to `:411`, the non-cooperative
+mode `:172`) set its recogniser's state and cancel its pointers; none puts the UITouch itself into the cancelled phase, which
+is what a passive recogniser on the window receives. So the cancel the watcher saw is UIKit's.
+
+**Inferred:** the lift never reached the app (the watcher would have had `touchesEnded`); 120 to 150 ms after the lift was
+due, the system claimed the still touch through its gesture gate and UIKit cancelled it in the app. The three cancels at
+174 to 200 ms look like a fixed timer on the system's side, not a lift lost at random. Whether a finger on a phone can meet
+this, or only the simulator's synthesised taps, is not settled by this evidence; what would settle it: the same tests on a
+real iPhone with the watcher (counts of taps against cancels), the system's own log for backboardd and SpringBoard around
+a loss, and the gate's state over the touch with times (section 11).
+
+**Not done, and why:** a re-tap after a classified cancel is a retry; the owner chose "Fix each race, keep strictness"
+over "Auto-retry once" (RECORD, 2026-12-07), so none is built. A cancel counted as a tap stays rejected (section 2). No
+product change: no view is removed, no activation changes, and Compose's own paths cannot produce this cancel.
+
+## 11. T3 and T1 built (branch app-lost-tap-2, the planner's go, 2026-12-12), test mode only
+
+- **T3, the watcher (`TouchWatch.swift`, `UiKitTouchWatch.kt`):** each entry ends with a group
+  `(type=direct,r=20.9,gate=possible@0>ended@170)`: the touch's `UITouch.type` and `majorRadius` at its down, and the system
+  gesture gate's state each time it changed, with its time from the down. The gate is observed passively: the gates attached
+  to the touch at its down are held weakly and their `state` read, at the touch's own began, moves and end, and once a frame
+  from a display link of the watcher's own that runs only while a touch is held (so a gate that ends while the touch is still
+  is timed within a frame). No target, delegate or KVO on the private gate: KVO swaps an object's class, which could change
+  how it behaves. "absent": no gate was attached at the down; "gone": one was released. The probe's text ends with the run's
+  counts, `^taps=,ended=,cancelled=`.
+- **T3, the per-test line:** every FrameUITestCase test prints `[taps] <test>: taps=<n> ended=<n> cancelled=<n>
+  launches=<k>` in `tearDownWithError`, green or red; over a relaunch the earlier launch's counts are those read last
+  before it (`partial` when they could not be read at its end). A test that launched no app prints "no app launched".
+- **T1, the tap check (`FrameUITestCase.checkTap`, `TouchWatchText.swift`):** after each `tap(app, at:)` and `tapCentre`, the
+  tap's own touch is the first watcher entry numbered after the last one taken, at the tap's point (one point either way),
+  polled up to 2 s. Cancelled: the test fails there with "touch #n cancelled by UIKit at Xms (gate=<state>); the control was
+  not reached: <entry>". Lifted: nothing. Open or not seen (a touch on another window, or no watcher): one line
+  (`[tap open]`, `[tap unseen]`), no failure. No retry. Limits: a drag that began at the same point after the last checked
+  tap could be taken for the tap (it would read as lifted, never as a false cancel); each check adds one probe read (about
+  0.1 s) after a tap, up to 2 s where the tap's touch is never written.
+- **Controls:** `TouchWatchTextTests` (no app launched) on the three captures (must classify as UIKit cancels) and their
+  ended taps (must be lifted); the plant `app-lost-tap-2-plant` (the classifier ignores "cancelled") is predicted red on
+  exactly the three capture tests. `UiKitTouchWatchTest` for the group and the counts.

@@ -1755,7 +1755,16 @@ jobs:
             RecordScreenUITests/testRecordScreenshotsInDark \
             RecordScreenUITests/testTheStopSheetClosedWithoutAChoiceNeverStopsTheRecording \
             RecordScreenUITests/testRecordReturnAndTheXTakeATouchAnywhereOnThem \
-            RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize
+            RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
+            TouchWatchTextTests/testTheTabTapOf48958881115IsAUIKitCancel \
+            TouchWatchTextTests/testTheLandscapeTapOf49023186694IsAUIKitCancel \
+            TouchWatchTextTests/testTheReturnTapOf379IsAUIKitCancel \
+            TouchWatchTextTests/testTheEndedTapsOf48958881115AreLifted \
+            TouchWatchTextTests/testTheEndedTapOf49023186694IsLifted \
+            TouchWatchTextTests/testTheOlderWatchersEndedTapsAreLifted \
+            TouchWatchTextTests/testATouchNotInTheTextIsUnseenAndAnOpenOneIsOpen \
+            TouchWatchTextTests/testTheGateIsTheGroupsLastStateElseTheRecognisersElseAbsent \
+            TouchWatchTextTests/testTheCountsAreReadAfterTheCaret
       - name: Recorded, not gating - the record screen's UI lines (J), the way-back pixel counts with the runner's label
         if: ${{ !cancelled() }}
         run: grep -h -o 'RECORD-SCREEN [^<]*' build/ui/test.log build/ui/test-large.log 2>/dev/null || echo "no RECORD-SCREEN line"
