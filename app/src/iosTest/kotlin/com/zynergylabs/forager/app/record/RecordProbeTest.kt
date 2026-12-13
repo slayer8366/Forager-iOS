@@ -25,16 +25,17 @@ class RecordProbeTest {
     }
 
     @Test
-    fun theTextEndsWithHeldAtMs() {
+    fun theTextEndsWithHeldAtMsAndTheHoldsLength() {
         val way = WayBackProbe(atReturn = 5, ahead = 3, current = true, version = 12, atReturnPresent = true, uncoveredDp = 41)
-        assertEquals("${way.text()};heldAtMs=1234", recordProbeText(way, 1_234))
-        assertEquals("${WayBackProbe.NONE.text()};heldAtMs=-1", recordProbeText(WayBackProbe.NONE, NOT_HELD))
+        assertEquals("${way.text()};heldAtMs=1234;holdMs=10000", recordProbeText(way, 1_234))
+        assertEquals("${WayBackProbe.NONE.text()};heldAtMs=-1;holdMs=4000", recordProbeText(WayBackProbe.NONE, NOT_HELD, holdMs = 4_000))
+        assertEquals(ARRIVAL_HOLD_MILLIS, 10_000L, "the hold the app runs with is Android's")
     }
 
     @Test
     fun theProbeCarriesTheWayBackAndTheHoldsStart() {
         val probe = RecordProbe()
-        assertTrue(probe.text.value.endsWith(";heldAtMs=-1"), probe.text.value)
+        assertTrue(probe.text.value.endsWith(";heldAtMs=-1;holdMs=$ARRIVAL_HOLD_MILLIS"), probe.text.value)
         val way = WayBackProbe(atReturn = 5, ahead = 3, current = true, version = 2, atReturnPresent = true, uncoveredDp = 20)
         probe.wayBack(way)
         probe.hold(nowHeld = false, nowMs = 1_000)
