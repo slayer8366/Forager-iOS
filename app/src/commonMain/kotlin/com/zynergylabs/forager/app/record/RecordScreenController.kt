@@ -39,7 +39,7 @@ const val PROMPT_GRACE_MILLIS = 1_500L
 internal fun epochMillisNow(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
 
 /** Android's hold of "Arrived" before the display closes by itself (`TrackRecordingConstants.kt`, RECORD -845). */
-const val ARRIVAL_HOLD_MILLIS = 10_000L
+const val ARRIVAL_HOLD_MILLIS = 4_000L // PLANT (c): the hold at 4 s
 
 /**
  * The record screen's logic (dispatch 2026-12-05-record-screen-ios; report `docs/audits/2026-12-05-record-screen-ios.md`):
