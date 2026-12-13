@@ -110,6 +110,17 @@ enum TouchWatchText {
         }
     }
 
+    private static let downPattern = try! NSRegularExpression(pattern: #"^(?:#\d+ )?-?\d+,-?\d+/[a-z]+/[a-z]+@(\d+):"#)
+
+    /// The touch's down time as the watcher wrote it ("@down", UITouch.timestamp in ms: system uptime), or nil where the
+    /// older watcher wrote none.
+    static func downMillis(_ t: WatchedTouch) -> Int? {
+        let ns = t.raw as NSString
+        guard let m = downPattern.firstMatch(in: t.raw, range: NSRange(location: 0, length: ns.length)),
+              m.range(at: 1).location != NSNotFound else { return nil }
+        return Int(ns.substring(with: m.range(at: 1)))
+    }
+
     /// The failure for a tap whose touch UIKit cancelled: what happened, and the entry as written.
     static func failureMessage(_ t: WatchedTouch) -> String {
         "touch #\(t.seq.map(String.init) ?? "?") cancelled by UIKit at \(t.ms.map(String.init) ?? "?")ms (gate=\(t.gate)); " +

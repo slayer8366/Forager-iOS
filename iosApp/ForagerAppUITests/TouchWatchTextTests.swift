@@ -15,6 +15,23 @@ final class TouchWatchTextTests: XCTestCase {
     static let returnTap379 = #"370,547/active/safe:cancelled@186ms[UIScrollViewPanGestureRecognizer=possible,ForagerApp_kobjc12=failed,_UIDragLiftGestureRecognizer=failed,_UIRelationshipGestureRecognizer=possible,_UIRelationshipGestureRecognizer=possible]"#
     static let returnTapsEnded379Era = #"370,495/active/safe:ended@66ms[UIScrollViewPanGestureRecognizer=failed,ForagerApp_kobjc12=ended,_UIDragLiftGestureRecognizer=possible,_UIRelationshipGestureRecognizer=possible,_UIRelationshipGestureRecognizer=possible,_UISystemGestureGateGestureRecognizer=possible]|370,547/active/safe:ended@67ms[UIScrollViewPanGestureRecognizer=failed,ForagerApp_kobjc12=ended,_UIDragLiftGestureRecognizer=possible,_UIRelationshipGestureRecognizer=possible,_UIRelationshipGestureRecognizer=possible,_UISystemGestureGateGestureRecognizer=possible]"#
 
+    // The down time (app run 49172315801: the Exit tap's margin inside "Arrived"'s hold is measured from it).
+
+    func testTheDownTimeIsReadAndTheOlderWatcherHasNone() {
+        guard case .lifted(let t) = TouchWatchText.classify(Self.tabTap48958881115, after: 0, at: CGPoint(x: 201, y: 808)) else {
+            return XCTFail("not classified as lifted")
+        }
+        XCTAssertEqual(TouchWatchText.downMillis(t), 1726970)
+        guard case .cancelled(let c) = TouchWatchText.classify(Self.tabTap48958881115, after: 5, at: CGPoint(x: 67, y: 808)) else {
+            return XCTFail("not classified as a UIKit cancel")
+        }
+        XCTAssertEqual(TouchWatchText.downMillis(c), 1734928)
+        guard case .cancelled(let old) = TouchWatchText.classify(Self.returnTap379, after: 0, at: CGPoint(x: 370, y: 547)) else {
+            return XCTFail("the older watcher's entry not classified")
+        }
+        XCTAssertNil(TouchWatchText.downMillis(old), "the older watcher wrote no down time")
+    }
+
     // The three captures: a UIKit cancel each, with its number, time and gate, and the failure's own words.
 
     func testTheTabTapOf48958881115IsAUIKitCancel() {

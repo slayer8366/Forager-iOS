@@ -914,3 +914,9 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
   `app-return-cover-plant`: the line at Return left out while the route is current (red at presence in image 0), and its
   key and id on the route's version as before 51407b9 (red in Kotlin; in the UI test presence is read every 3.5 s and a
   remade layer is missing for milliseconds, so it is not relied on there).
+- **The Exit tap after the hold (app run 49172315801, on 608fddd):** "Arrived" was read up to about 4.5 s after its 10 s
+  hold began and the tap followed about 6.5 s of pauses and lookups later, after the card had closed (the log, the kept
+  images: Labs/notes/ios-evidence/exit-hold-49172315801/); the walk now reads the card during each step by one
+  accessibility snapshot that also gives the X's frame, the sundown line and the record probe's `heldAtMs`, taps straight
+  from it, and asserts the margin (the hold's start plus 10 s, less the tap's own down time from the UIKit watcher, both on
+  system uptime) at 3 s or more.

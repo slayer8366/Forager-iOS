@@ -42,13 +42,13 @@ const val RECORD_MAP_LAYERS_KEY = "record"
  * installed: [syncTopCard] puts it in `topCard` while the display is up and takes it out otherwise (the planner: the strip
  * then draws no divider and no empty box), always the same instance, which the slot never refuses. Each part reads
  * [controller] and its state itself and draws nothing until the controller exists. Taps run in [scope]. [probe], under the
- * UI tests' argument only, carries the way back's probe ([WayBackProbe]), under the card.
+ * UI tests' argument only, carries the record probe ([RecordProbe]: the way back's reading and when "Arrived" was last held), under the card.
  */
 fun installRecordSlots(
     slots: MapFrameSlots,
     controller: StateFlow<RecordScreenController?>,
     scope: CoroutineScope,
-    probe: MutableStateFlow<String>?,
+    probe: RecordProbe?,
     /** Step 2's evening lines for the card (RECORD -348), or none. */
     evening: CardEveningSlot? = null,
 ): @Composable () -> Unit {
@@ -78,7 +78,7 @@ fun installRecordSlots(
             Column {
                 NavigationCard(state.value, frameColors(), evening) { c.tapNavigationExit() }
                 if (probe != null) {
-                    val text by probe.collectAsState()
+                    val text by probe.text.collectAsState()
                     BasicText(text, Modifier.testTag(PROBE_TAG), style = TextStyle(color = frameColors().onChromeVariant, fontSize = 10.sp))
                 }
             }
@@ -86,7 +86,7 @@ fun installRecordSlots(
     }
     slots.addMapLayers(RECORD_MAP_LAYERS_KEY, 0) {
         val (_, state) = screenState(controller)
-        WayBackLayers(state.value.wayBack, state.value.arrivedAt, frameColors().dark, onProbe = probe?.let { p -> { read -> p.value = read.text() } })
+        WayBackLayers(state.value.wayBack, state.value.arrivedAt, frameColors().dark, onProbe = probe?.let { p -> p::wayBack })
     }
     return card
 }
@@ -116,7 +116,7 @@ fun installRecordScreenSlots(
     slots: MapFrameSlots,
     controller: StateFlow<RecordScreenController?>,
     scope: CoroutineScope,
-    probe: MutableStateFlow<String>?,
+    probe: RecordProbe?,
     evening: CardEveningSlot? = null,
 ): Job {
     val card = installRecordSlots(slots, controller, scope, probe, evening)
