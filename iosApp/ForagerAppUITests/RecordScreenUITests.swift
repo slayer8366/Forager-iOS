@@ -402,6 +402,7 @@ final class RecordScreenUITests: FrameUITestCase {
             var exit: CGRect?
             var sundownInStrip = false
             var heldAt: Int?
+            var holdMs: Int?
         }
         func arrivalRead() -> ArrivalRead? {
             guard let root = try? app.snapshot() else { return nil }
@@ -413,8 +414,9 @@ final class RecordScreenUITests: FrameUITestCase {
                 case "record.nav.exit": read.exit = node.frame
                 case "step2.line.sundown": read.sundownInStrip = true
                 case "record.probe":
-                    for pair in node.label.split(separator: ";") where pair.hasPrefix("heldAtMs=") {
-                        read.heldAt = Int(pair.dropFirst("heldAtMs=".count))
+                    for pair in node.label.split(separator: ";") {
+                        if pair.hasPrefix("heldAtMs=") { read.heldAt = Int(pair.dropFirst("heldAtMs=".count)) }
+                        if pair.hasPrefix("holdMs=") { read.holdMs = Int(pair.dropFirst("holdMs=".count)) }
                     }
                 default: break
                 }
@@ -457,7 +459,7 @@ final class RecordScreenUITests: FrameUITestCase {
             print("RECORD-SCREEN arrival seen at step \(seenStep); the X at \(Int(exitPoint.x)),\(Int(exitPoint.y)) from that snapshot")
             let seqBefore = lastTouchSeq
             tap(app, at: exitPoint)
-            assertExitInsideHold(app, heldAt: read.heldAt, after: seqBefore, at: exitPoint)
+            assertExitInsideHold(app, heldAt: read.heldAt, holdMs: read.holdMs, after: seqBefore, at: exitPoint)
             XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "the X did not end Arrived at once")
         } else {
             tapCentre(app, "record.nav.exit")
@@ -467,14 +469,12 @@ final class RecordScreenUITests: FrameUITestCase {
         stopRecording(app)
     }
 
-    /// "Arrived"'s hold, as the app's (ARRIVAL_HOLD_MILLIS, as Android's TrackRecordingConstants.kt:23).
-    private let arrivalHoldMillis = 10_000
-
     /// The Exit tap inside "Arrived"'s hold by at least 3 s (app run 49172315801 tapped after its end), measured on the app's
-    /// own clock: the hold's start ([heldAt], the record probe's heldAtMs, system uptime ms) and the tap's own down time (the
+    /// own clock: the hold's start ([heldAt], the record probe's heldAtMs, system uptime ms), the hold's length the app runs
+    /// with ([holdMs], the probe's, ARRIVAL_HOLD_MILLIS: 10 s as Android's) and the tap's own down time (the
     /// UIKit watcher's entry for the touch numbered after [after] at [p], read from the frame probe after the tap). Printed,
     /// then asserted.
-    private func assertExitInsideHold(_ app: XCUIApplication, heldAt: Int?, after: Int, at p: CGPoint) {
+    private func assertExitInsideHold(_ app: XCUIApplication, heldAt: Int?, holdMs: Int?, after: Int, at p: CGPoint) {
         var down: Int?
         if let text = quietTouches(app) {
             switch TouchWatchText.classify(text, after: after, at: p) {
@@ -482,12 +482,12 @@ final class RecordScreenUITests: FrameUITestCase {
             case .unseen: down = nil
             }
         }
-        guard let h = heldAt, h >= 0, let d = down else {
-            XCTFail("the Exit tap's margin cannot be measured: heldAtMs \(heldAt.map { String($0) } ?? "none"), tap down \(down.map { String($0) } ?? "none")")
+        guard let h = heldAt, h >= 0, let hold = holdMs, let d = down else {
+            XCTFail("the Exit tap's margin cannot be measured: heldAtMs \(heldAt.map { String($0) } ?? "none"), holdMs \(holdMs.map { String($0) } ?? "none"), tap down \(down.map { String($0) } ?? "none")")
             return
         }
-        let margin = h + arrivalHoldMillis - d
-        print("RECORD-SCREEN hold started \(h), tap down \(d), margin \(margin) ms")
+        let margin = h + hold - d
+        print("RECORD-SCREEN hold started \(h), hold \(hold) ms, tap down \(d), margin \(margin) ms")
         XCTAssertGreaterThanOrEqual(margin, 3_000, "the Exit tap came \(margin) ms before the hold's end (started \(h), tap down \(d)): less than 3000")
     }
 

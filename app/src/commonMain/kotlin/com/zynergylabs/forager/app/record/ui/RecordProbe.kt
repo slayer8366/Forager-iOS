@@ -1,5 +1,6 @@
 package com.zynergylabs.forager.app.record.ui
 
+import com.zynergylabs.forager.app.record.ARRIVAL_HOLD_MILLIS
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -40,5 +41,9 @@ class RecordProbe {
 /** The hold's stamp after a change from [wasHeld] to [nowHeld] at [nowMs]: a new stamp only when a hold begins. */
 fun heldStampAfter(wasHeld: Boolean, nowHeld: Boolean, nowMs: Long, stamp: Long): Long = if (nowHeld && !wasHeld) nowMs else stamp
 
-/** The probe's text: the way back's fields, then `heldAtMs`. */
-fun recordProbeText(wayBack: WayBackProbe, heldAtMs: Long): String = "${wayBack.text()};heldAtMs=$heldAtMs"
+/**
+ * The probe's text: the way back's fields, then `heldAtMs`, then `holdMs`, the hold's length the app runs with
+ * ([ARRIVAL_HOLD_MILLIS]), so a test measures its tap against the app's own hold and not a copy of the number.
+ */
+fun recordProbeText(wayBack: WayBackProbe, heldAtMs: Long, holdMs: Long = ARRIVAL_HOLD_MILLIS): String =
+    "${wayBack.text()};heldAtMs=$heldAtMs;holdMs=$holdMs"
