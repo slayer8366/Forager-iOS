@@ -4,6 +4,13 @@
 // It cannot change delivery: it cancels no touches in views, delays nothing, never begins or recognises (it goes from
 // .possible to .failed when a sequence's last touch ends), and neither prevents nor can be prevented, so Compose's recogniser
 // never sees it ongoing (InputViews.ios.kt:294 to :298).
+//
+// T3 (the audit's section 11): each touch's type and major radius at its down, and the system gesture gate's state over the
+// touch. The gate is observed passively only: no target, delegate or KVO is added to it (KVO would swap the private object's
+// class, which could change how it behaves). Instead the watcher keeps weak references to the gates attached to the touch at
+// its down and reads their `state`: at each of the touch's own events (began, each move, ended or cancelled), and once per
+// frame from a display link of its own that runs only while a touch is held, so a gate that changes while the finger is still
+// (moves=0, as in the lost taps) is seen within a frame. Reading `state` changes nothing.
 #if DEBUG
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
@@ -19,6 +26,11 @@ final class PassiveTouchWatch: UIGestureRecognizer {
     private var downAt = [Int: TimeInterval](), moves = [Int: Int](), lastMoveAt = [Int: TimeInterval]()
     /// Per held touch: its view's class at the down, so a cancel's `noView` tells "UIKit cleared it" from "never had one".
     private var viewAtDown = [Int: String]()
+    /// Per held touch (T3): the system gesture gates attached to it at its down, held weakly, read and never touched.
+    private var gates = [Int: [Weak]]()
+    private final class Weak { weak var recognizer: UIGestureRecognizer?; init(_ r: UIGestureRecognizer) { recognizer = r } }
+    /// T3's sampler while a touch is held; its target is a proxy holding this watcher weakly (a display link keeps its target).
+    private var sampler: CADisplayLink?
 
     init(window: UIWindow) {
         self.window = window
@@ -29,6 +41,50 @@ final class PassiveTouchWatch: UIGestureRecognizer {
     }
 
     private func millis(_ touch: UITouch) -> Int64 { Int64(touch.timestamp * 1000) }
+
+    private static func isGate(_ r: UIGestureRecognizer) -> Bool { "\(type(of: r))".contains("SystemGestureGate") }
+
+    private static func typeName(_ t: UITouch.TouchType) -> String {
+        switch t {
+        case .direct: return "direct"
+        case .indirect: return "indirect"
+        case .pencil: return "pencil"
+        case .indirectPointer: return "pointer"
+        @unknown default: return "type\(t.rawValue)"
+        }
+    }
+
+    /// The gates' states for a held touch: "absent" if none was attached at the down, "gone" for one released since, several
+    /// joined by "/".
+    private func gateState(_ h: Int) -> String {
+        let attached = gates[h] ?? []
+        if attached.isEmpty { return "absent" }
+        return attached.map { (w: Weak) -> String in
+            guard let r = w.recognizer else { return "gone" }
+            return PassiveTouchWatch.name(r.state)
+        }.joined(separator: "/")
+    }
+
+    private func reportGate(_ h: Int, atMillis: Int64) {
+        UiKitTouchWatch.shared.gate(id: Int64(h), state: gateState(h), atMillis: atMillis)
+    }
+
+    fileprivate func sample() {
+        let now = Int64(ProcessInfo.processInfo.systemUptime * 1000)
+        for h in held { reportGate(h, atMillis: now) }
+    }
+
+    private func startSampling() {
+        guard sampler == nil else { return }
+        let link = CADisplayLink(target: SamplerProxy(self), selector: #selector(SamplerProxy.tick(_:)))
+        link.add(to: .main, forMode: .common)
+        sampler = link
+    }
+
+    private func stopSampling() {
+        sampler?.invalidate()
+        sampler = nil
+    }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         super.touchesBegan(touches, with: event)
@@ -42,9 +98,13 @@ final class PassiveTouchWatch: UIGestureRecognizer {
             downAt[touch.hash] = touch.timestamp
             viewAtDown[touch.hash] = touch.view.map { "\(type(of: $0))" } ?? "noView"
             moves[touch.hash] = 0
+            gates[touch.hash] = (touch.gestureRecognizers ?? []).filter { PassiveTouchWatch.isGate($0) }.map { Weak($0) }
             UiKitTouchWatch.shared.began(id: Int64(touch.hash), x: Double(p.x), y: Double(p.y), atMillis: millis(touch),
-                                         active: active, inInset: inInset)
+                                         active: active, inInset: inInset, touchType: Self.typeName(touch.type),
+                                         majorRadius: Double(touch.majorRadius))
+            reportGate(touch.hash, atMillis: millis(touch))
         }
+        if !held.isEmpty { startSampling() }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -52,6 +112,7 @@ final class PassiveTouchWatch: UIGestureRecognizer {
         for touch in touches where held.contains(touch.hash) {
             moves[touch.hash, default: 0] += 1
             lastMoveAt[touch.hash] = touch.timestamp
+            reportGate(touch.hash, atMillis: millis(touch))
         }
     }
 
@@ -67,6 +128,8 @@ final class PassiveTouchWatch: UIGestureRecognizer {
 
     private func end(_ touches: Set<UITouch>, cancelled: Bool, event: UIEvent) {
         for touch in touches {
+            // The gate's state at this end, written before the end closes the touch's entry (T3).
+            if held.contains(touch.hash) { reportGate(touch.hash, atMillis: millis(touch)) }
             let names = (touch.gestureRecognizers ?? []).filter { $0 !== self }.map { "\(type(of: $0))=\(Self.name($0.state))" }
             // At a cancel (the next step from the third lost tap): the app's state; the touch's view's class at the down, and
             // now with whether it is still in a window; the tap count. (Its phase at a cancel is always "cancelled", so not
@@ -96,7 +159,9 @@ final class PassiveTouchWatch: UIGestureRecognizer {
                                          detail: detail)
             held.remove(touch.hash)
             downAt[touch.hash] = nil; moves[touch.hash] = nil; lastMoveAt[touch.hash] = nil; viewAtDown[touch.hash] = nil
+            gates[touch.hash] = nil
         }
+        if held.isEmpty { stopSampling() }
         // After logging: fail once the sequence's last touch is gone, a terminal state, so UIKit calls reset() and the next
         // sequence starts from .possible. .failed is not .began or .changed, so Compose's recogniser does not take it for
         // another recogniser that began (InputViews.ios.kt:294 to :298), and failing cancels no touches.
@@ -107,6 +172,8 @@ final class PassiveTouchWatch: UIGestureRecognizer {
         super.reset()
         held.removeAll()
         downAt.removeAll(); moves.removeAll(); lastMoveAt.removeAll(); viewAtDown.removeAll()
+        gates.removeAll()
+        stopSampling()
     }
 
     override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
@@ -161,6 +228,15 @@ final class PassiveTouchWatch: UIGestureRecognizer {
                 observeActivation()
             }
         }
+    }
+}
+/// The display link's target (it keeps its target strongly): holds the watcher weakly, and stops the link if the watcher is gone.
+private final class SamplerProxy: NSObject {
+    private weak var watch: PassiveTouchWatch?
+    init(_ watch: PassiveTouchWatch) { self.watch = watch }
+    @objc func tick(_ link: CADisplayLink) {
+        guard let watch = watch else { link.invalidate(); return }
+        watch.sample()
     }
 }
 #endif

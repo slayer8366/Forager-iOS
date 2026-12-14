@@ -122,4 +122,70 @@ class UiKitTouchWatchTest {
         for (i in 1..14) log.event("e$i", atMillis = i.toLong())
         assertTrue(log.text().startsWith("~e3@3,") && log.text().endsWith(",e14@14"), log.text())
     }
+    /**
+     * T3 (docs/audits/2026-12-11-lost-tap-ios.md, section 11): each touch's type and major radius at its down, and the system
+     * gesture gate's states, each written once where it changed, with its time from the down; in a group after the entry.
+     */
+    @Test
+    fun aTouchCarriesItsTypeRadiusAndTheGatesChangesFromItsDown() {
+        val log = UiKitTouchLog()
+        log.began(id = 6, x = 67.0, y = 808.0, atMillis = 1_734_928, active = true, inInset = false, touchType = "direct", majorRadius = 20.875)
+        log.gate(id = 6, state = "possible", atMillis = 1_734_928)
+        log.gate(id = 6, state = "possible", atMillis = 1_734_960)
+        log.gate(id = 6, state = "ended", atMillis = 1_735_098)
+        log.ended(id = 6, cancelled = true, atMillis = 1_735_102, recognizers = listOf("_UISystemGestureGateGestureRecognizer=ended"), detail = "moves=0")
+        assertEquals(
+            "#1 67,808/active/safe@1734928:cancelled@174ms{moves=0}[_UISystemGestureGateGestureRecognizer=ended]" +
+                "(type=direct,r=20.9,gate=possible@0>ended@170)",
+            log.text(),
+        )
+    }
+
+    @Test
+    fun anOpenTouchShowsItsGroupSoFar() {
+        val log = UiKitTouchLog()
+        log.began(id = 1, x = 1.0, y = 2.0, atMillis = 100, active = true, inInset = false, touchType = "direct", majorRadius = 21.0)
+        log.gate(id = 1, state = "absent", atMillis = 100)
+        assertEquals("#1 1,2/active/safe@100:open(type=direct,r=21.0,gate=absent@0)", log.text())
+    }
+
+    /** A gate change for a touch that is no longer kept, or after its end, is not written. */
+    @Test
+    fun aGateChangeAfterTheEndOrForAnUnknownTouchIsDropped() {
+        val log = UiKitTouchLog()
+        log.began(id = 1, x = 1.0, y = 2.0, atMillis = 100, active = true, inInset = false, touchType = "direct", majorRadius = 21.0)
+        log.gate(id = 1, state = "possible", atMillis = 100)
+        log.ended(id = 1, cancelled = false, atMillis = 166, recognizers = emptyList())
+        log.gate(id = 1, state = "failed", atMillis = 170)
+        log.gate(id = 2, state = "ended", atMillis = 170)
+        assertEquals("#1 1,2/active/safe@100:ended@66ms[](type=direct,r=21.0,gate=possible@0)", log.text())
+    }
+
+    /** The per-test summary's counts: every touch of the run, not only the twelve kept; an open touch is neither. */
+    @Test
+    fun theCountsTakeEveryTouchOfTheRun() {
+        val log = UiKitTouchLog(keep = 2)
+        for (i in 1..5) {
+            log.began(id = i.toLong(), x = 1.0, y = 1.0, atMillis = 0, active = true, inInset = false)
+            if (i != 5) log.ended(id = i.toLong(), cancelled = i == 2, atMillis = 66, recognizers = emptyList())
+        }
+        assertEquals("taps=5,ended=3,cancelled=1", log.counts())
+        assertEquals(log.text() + "^taps=5,ended=3,cancelled=1", log.probeText())
+    }
+
+    /** A second end for the same touch (UIKit gives one; a fault would give two) is not counted twice. */
+    @Test
+    fun aTouchIsCountedOnceThoughItEndsTwice() {
+        val log = UiKitTouchLog()
+        log.began(id = 1, x = 1.0, y = 1.0, atMillis = 0, active = true, inInset = false)
+        log.ended(id = 1, cancelled = false, atMillis = 66, recognizers = emptyList())
+        log.ended(id = 1, cancelled = true, atMillis = 200, recognizers = emptyList())
+        assertEquals("taps=1,ended=1,cancelled=0", log.counts())
+    }
+
+    /** Before any touch: the counts alone, so the probe says the watcher is there and saw nothing. */
+    @Test
+    fun withNoTouchTheProbeTextIsTheCountsAlone() {
+        assertEquals("^taps=0,ended=0,cancelled=0", UiKitTouchLog().probeText())
+    }
 }

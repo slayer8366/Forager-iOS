@@ -1,27 +1,55 @@
 package com.zynergylabs.forager.app.frame
 
+import kotlin.math.roundToLong
 
 /**
  * The text of the UIKit touch watcher (option A, docs/audits/2026-12-11-lost-tap-ios.md): the last [keep] touches, each as
  * "#n x,y/active|inactive/inset|safe@down:phase@ms{detail}[recognisers]" (n counts every touch of the run), down the
  * touch's down time in milliseconds of system uptime (the clock of the activation events after `~`), the phase `ended`,
  * `cancelled` or `open`, the time from its down,
- * and the recognisers attached to the touch as UIKit reported them where it ended (class and state). No `;` (the probe's
- * separator).
+ * and the recognisers attached to the touch as UIKit reported them where it ended (class and state). After that, where the
+ * Swift side gave them (T3, docs/audits/2026-12-11-lost-tap-ios.md, section 11), a group "(type=<t>,r=<radius>,gate=<state>@<ms>
+ * >...)": the touch's type and major radius at its down, and the system gesture gate's state each time it changed, with its
+ * time from the down. [probeText] adds the run's counts after `^`. No `;` (the probe's separator).
  */
 class UiKitTouchLog(private val keep: Int = 12) {
-    private class Touch(val id: Long, val head: String, val downAt: Long, var tail: String = "open")
+    private class Touch(val id: Long, val head: String, val downAt: Long, val kind: String, var tail: String = "open") {
+        val open get() = tail == "open"
+        /** The gate's states, each where it changed, as "state@ms from the down". */
+        val gates = mutableListOf<Pair<String, Long>>()
+    }
 
-    /** Every touch's number in the run, kept or not, so a reader can tell which tap is which. */
+    /** Every touch's number in the run, kept or not, so a reader can tell which tap is which; also the counts' taps. */
     private var seq = 0
+    private var endedCount = 0
+    private var cancelledCount = 0
 
     private val touches = ArrayDeque<Touch>()
 
-    fun began(id: Long, x: Double, y: Double, atMillis: Long, active: Boolean, inInset: Boolean) {
+    /** [touchType] and [majorRadius] as UIKit gave them at the down (T3); empty and negative when not given. */
+    fun began(
+        id: Long, x: Double, y: Double, atMillis: Long, active: Boolean, inInset: Boolean,
+        touchType: String = "", majorRadius: Double = -1.0,
+    ) {
         seq++
         val head = "#$seq ${x.toInt()},${y.toInt()}/${if (active) "active" else "inactive"}/${if (inInset) "inset" else "safe"}@$atMillis"
-        touches.addLast(Touch(id, head, atMillis))
+        val kind = listOfNotNull(
+            touchType.ifEmpty { null }?.let { "type=$it" },
+            if (majorRadius >= 0) "r=${(majorRadius * 10).roundToLong() / 10.0}" else null,
+        ).joinToString(",")
+        touches.addLast(Touch(id, head, atMillis, kind))
         while (touches.size > keep) touches.removeFirst()
+    }
+
+    /**
+     * The system gesture gate's [state] for an open touch at [atMillis] (system uptime), written only where it changed. The
+     * Swift side reads it at the touch's own events and while the touch is held (TouchWatch.swift); after the end it is dropped.
+     */
+    fun gate(id: Long, state: String, atMillis: Long): Boolean {
+        val t = touches.lastOrNull { it.id == id } ?: return false
+        if (!t.open || t.gates.lastOrNull()?.first == state) return false
+        t.gates.add(state to atMillis - t.downAt)
+        return true
     }
 
     private val events = ArrayDeque<String>()
@@ -33,6 +61,8 @@ class UiKitTouchLog(private val keep: Int = 12) {
      */
     fun ended(id: Long, cancelled: Boolean, atMillis: Long, recognizers: List<String>, detail: String = "") {
         val t = touches.lastOrNull { it.id == id } ?: return
+        if (!t.open) return
+        if (cancelled) cancelledCount++ else endedCount++
         val braces = if (detail.isEmpty()) "" else "{$detail}"
         t.tail = "${if (cancelled) "cancelled" else "ended"}@${atMillis - t.downAt}ms$braces[${recognizers.joinToString(",")}]"
     }
@@ -44,9 +74,21 @@ class UiKitTouchLog(private val keep: Int = 12) {
     }
 
     fun text(): String {
-        val t = touches.joinToString("|") { "${it.head}:${it.tail}" }
+        val t = touches.joinToString("|") { "${it.head}:${it.tail}${group(it)}" }
         return if (events.isEmpty()) t else "$t~${events.joinToString(",")}"
     }
+
+    private fun group(t: Touch): String {
+        val gate = if (t.gates.isEmpty()) null else "gate=" + t.gates.joinToString(">") { (s, ms) -> "$s@$ms" }
+        val inside = listOfNotNull(t.kind.ifEmpty { null }, gate).joinToString(",")
+        return if (inside.isEmpty()) "" else "($inside)"
+    }
+
+    /** The run's counts (T3's per-test summary): every touch's down, and how many ended and were cancelled; open ones neither. */
+    fun counts(): String = "taps=$seq,ended=$endedCount,cancelled=$cancelledCount"
+
+    /** What the probe shows: [text], then the counts after `^`. */
+    fun probeText(): String = "${text()}^${counts()}"
 }
 
 /**
@@ -73,10 +115,15 @@ object UiKitTouchWatch {
 
     private var publishPending = false
 
-    /** From the Swift recogniser: a touch came down at ([x], [y]) in window points. */
-    fun began(id: Long, x: Double, y: Double, atMillis: Long, active: Boolean, inInset: Boolean) {
-        log.began(id, x, y, atMillis, active, inInset)
+    /** From the Swift recogniser: a touch came down at ([x], [y]) in window points; its type and major radius (T3). */
+    fun began(id: Long, x: Double, y: Double, atMillis: Long, active: Boolean, inInset: Boolean, touchType: String, majorRadius: Double) {
+        log.began(id, x, y, atMillis, active, inInset, touchType, majorRadius)
         publishLater()
+    }
+
+    /** From the Swift recogniser: the system gesture gate's state for a held touch (T3); written only where it changed. */
+    fun gate(id: Long, state: String, atMillis: Long) {
+        if (log.gate(id, state, atMillis)) publishLater()
     }
 
     /** From the Swift recogniser: a touch ended or was cancelled; [recognizers] as "Class=state"; [detail] at a cancel. */
@@ -100,7 +147,7 @@ object UiKitTouchWatch {
         publishPending = true
         platform.darwin.dispatch_async(platform.darwin.dispatch_get_main_queue()) {
             publishPending = false
-            onChange(log.text())
+            onChange(log.probeText())
         }
     }
 
