@@ -1764,7 +1764,19 @@ jobs:
             TouchWatchTextTests/testTheOlderWatchersEndedTapsAreLifted \
             TouchWatchTextTests/testATouchNotInTheTextIsUnseenAndAnOpenOneIsOpen \
             TouchWatchTextTests/testTheGateIsTheGroupsLastStateElseTheRecognisersElseAbsent \
-            TouchWatchTextTests/testTheCountsAreReadAfterTheCaret
+            TouchWatchTextTests/testTheCountsAreReadAfterTheCaret \
+            TouchWatchTextTests/testTheDownTimeIsReadAndTheOlderWatcherHasNone \
+            TouchWatchTextTests/testAnUnseenTapThenATapAtTheSamePointTakesTheLaterTouch \
+            TouchWatchTextTests/testADragAtThePointBetweenTwoTapsIsNotTheSecondTap \
+            FrameUITestCaseControlTests/testTheOriginalSurvivesAReadThatFails \
+            FrameUITestCaseControlTests/testOnlyTheFirstFailureReadsTheProbe \
+            FrameUITestCaseControlTests/testAMessageWithTheProbeTakesNoRead \
+            FrameUITestCaseControlTests/testAWarningBeforeAFailureLeavesTheReadForTheFailure \
+            FrameUITestCaseControlTests/testAFailureDuringAQuietReadWhileTheAppStopsIsRecorded \
+            FrameUITestCaseControlTests/testAQueryFailureDuringAQuietReadWhileTheAppRunsIsKeptNotRecorded \
+            FrameUITestCaseControlTests/testAQuietReadPutsContinueAfterFailureBack \
+            FrameUITestCaseControlTests/testATestThatTapsWhileTheProbeShowsNoWatcherFails \
+            FrameUITestCaseControlTests/testATestThatTapsWithTheWatcherDoesNotFailForIt
       - name: Recorded, not gating - the record screen's UI lines (J), the way-back pixel counts with the runner's label
         if: ${{ !cancelled() }}
         run: grep -h -o 'RECORD-SCREEN [^<]*' build/ui/test.log build/ui/test-large.log 2>/dev/null || echo "no RECORD-SCREEN line"
