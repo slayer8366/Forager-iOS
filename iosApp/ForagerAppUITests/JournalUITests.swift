@@ -67,14 +67,35 @@ final class JournalUITests: FrameUITestCase {
         tap(app, at: CGPoint(x: window.minX + 40, y: window.minY + 100))
     }
 
-    private func closeShareSheet(_ app: XCUIApplication) {
-        let close = app.buttons["Close"]
-        if close.waitForExistence(timeout: 5) {
-            close.tap()
-        } else {
-            let w = app.windows.firstMatch.frame
-            point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
+    /// The Journal's probe, or nil while it is not in the accessibility tree (read without failing the test).
+    private func journalIfThere(_ app: XCUIApplication) -> [String: String]? {
+        element(app, "journal.probe").exists ? journal(app) : nil
+    }
+
+    /// Waits up to 10 s for the share sheet's presentation to complete (sheetUp=1: the frame's present completion ran), then
+    /// closes it by a drag down; Apple's "Close" was never found in any run read (app 49204440183 and three green runs), so it
+    /// is not waited for. When no sheet came up the test fails here, saying whether the seam was called at all and, if it
+    /// was, what the Journal did with no sheet (F3: FAILED, the file removed, "Couldn't open sharing.") and why the
+    /// presentation did not happen (presentAt). Returns whether a sheet was up and closed.
+    @discardableResult
+    private func closeShareSheet(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        guard waitUntil(10, { journalIfThere(app)?["sheetUp"] == "1" }) else {
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            guard let j = journalIfThere(app) else {
+                XCTFail("no sheet seen in 10 s, and the journal probe is not readable", file: file, line: line)
+                return false
+            }
+            let said = "shareResult=\(j["shareResult"] ?? "?") shareFileLeft=\(j["shareFileLeft"] ?? "?") barNow=\(j["barNow"] ?? "?") presentAt=\(j["presentAt"] ?? "?")"
+            if (j["barAtShare"] ?? "none") == "none" {
+                XCTFail("no sheet: the share seam was never called (\(said))", file: file, line: line)
+            } else {
+                XCTFail("seam called, no sheet in 10 s (\(said))", file: file, line: line)
+            }
+            return false
         }
+        let w = app.windows.firstMatch.frame
+        point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
+        return true
     }
 
     func testTheListIsNewestFirstWithItsLinesAndTheTrackLeftOpenIsEnded() {
@@ -297,8 +318,8 @@ final class JournalUITests: FrameUITestCase {
         tapCentre(app, "journal.track.\(JournalLaunch.longWalk).share")
         RunLoop.current.run(until: Date().addingTimeInterval(3))
         keepScreenshot("journal-share-sheet-light")
-        closeShareSheet(app)
-        XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" }, "the cancel was not reported (journal: \(journal(app)))")
+        guard closeShareSheet(app) else { return }
+        XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" }, "sheet up, no cancel (journal: \(journal(app)))")
         XCTAssertEqual(journal(app)["shareFileLeft"], "0", "the shared file was not removed")
     }
 
@@ -312,8 +333,8 @@ final class JournalUITests: FrameUITestCase {
         // Read once the sheet is closed: under a presented sheet the page's probe may be out of the accessibility tree.
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         keepScreenshot("journal-share-partial-light")
-        closeShareSheet(app)
-        XCTAssertTrue(waitUntil(30) { journal(app)["shareResult"] == "CANCELLED" }, "the share sheet was not cancelled (journal: \(journal(app)))")
+        guard closeShareSheet(app) else { return }
+        XCTAssertTrue(waitUntil(30) { journal(app)["shareResult"] == "CANCELLED" }, "sheet up, no cancel (journal: \(journal(app)))")
         XCTAssertEqual(journal(app)["barAtShare"], partial, "the partial-file line was not in the bar when the share sheet opened")
     }
 
