@@ -63,7 +63,8 @@ fun installJournal(arguments: List<String>, frame: MapScreenState, slots: MapFra
             // Delete, rename and the file, Forager's shared code at the pin (c38f2f5e2).
             actions = JournalActions(delete = sharedTrackDelete(holder), rename = sharedTrackRename(holder), gpx = IosGpxFileWriter(holder)),
             messages = frame.messages,
-            share = frame.share,
+            // F3: answered FAILED when the seam throws or no sheet comes up, so Share is never left dead.
+            share = JournalShareGuard(frame.share),
             remover = IosSharedFiles,
             prompt = IosRenamePrompt(),
             texts = texts,
