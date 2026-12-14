@@ -8,6 +8,7 @@ import com.zynergylabs.forager.app.frame.MapFrameSlots
 import com.zynergylabs.forager.app.frame.MapScreenState
 import com.zynergylabs.forager.app.frame.PROBE_ARGUMENT
 import com.zynergylabs.forager.app.recording.IosRecordingWatches
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
@@ -57,23 +58,44 @@ fun installJournal(arguments: List<String>, frame: MapScreenState, slots: MapFra
     val state = if (testing) {
         journalTestState(arguments, frame, texts, scope)
     } else {
-        val holder = ForagerDatabaseHolder.of(frame.processStartEpochMillis)
-        JournalState(
-            source = holderTrackSource(holder),
-            // Delete, rename and the file, Forager's shared code at the pin (c38f2f5e2).
-            actions = JournalActions(delete = sharedTrackDelete(holder), rename = sharedTrackRename(holder), gpx = IosGpxFileWriter(holder)),
-            messages = frame.messages,
-            // F3: answered FAILED when the seam throws or no sheet comes up, so Share is never left dead.
-            share = JournalShareGuard(frame.share),
-            remover = IosSharedFiles,
-            prompt = IosRenamePrompt(),
-            texts = texts,
-            scope = scope,
-            recordingChanges = journalRecordingChanges(IosAlerts.shared.watches),
+        productJournalState(
+            frame,
+            ForagerDatabaseHolder.of(frame.processStartEpochMillis),
+            texts,
+            scope,
+            journalRecordingChanges(IosAlerts.shared.watches),
         )
     }
     installed = state
     slots.journal = journalSlot(state, frame, if (testing) ::journalTestProbe else null)
+}
+
+/**
+ * The app's Journal outside test mode (installJournal), apart so a test can check its wiring (N3 of the 2026-12-14 review):
+ * the share goes through [JournalShareGuard] around the frame's seam, and the files are removed through the guard's own
+ * remover, which keeps a file the guard's check answered FAILED for until the sheet's late answer.
+ */
+internal fun productJournalState(
+    frame: MapScreenState,
+    holder: ForagerDatabaseHolder,
+    texts: JournalTexts,
+    scope: CoroutineScope,
+    recordingChanges: Flow<Any?>,
+): JournalState {
+    val guard = JournalShareGuard(frame.share, IosSharedFiles)
+    return JournalState(
+        source = holderTrackSource(holder),
+        // Delete, rename and the file, Forager's shared code at the pin (c38f2f5e2).
+        actions = JournalActions(delete = sharedTrackDelete(holder), rename = sharedTrackRename(holder), gpx = IosGpxFileWriter(holder)),
+        messages = frame.messages,
+        // F3: answered FAILED when the seam throws or no sheet is up at the check, so Share is never left dead.
+        share = guard,
+        remover = guard.remover,
+        prompt = IosRenamePrompt(),
+        texts = texts,
+        scope = scope,
+        recordingChanges = recordingChanges,
+    )
 }
 
 /**

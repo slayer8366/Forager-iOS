@@ -38,12 +38,25 @@ const val SHARE_SHEET_CHECK_MILLIS = 10_000L
  */
 class JournalShareGuard(
     private val inner: FrameShare,
-    private val isSheetUp: () -> Boolean = ::shareSheetIsUp,
+    /** Where the Journal's shared files are removed (IosSharedFiles in the app). */
+    private val files: SharedFileRemover,
+    /**
+     * Taken just before the seam is called: returns the check made at [SHARE_SHEET_CHECK_MILLIS], whether a sheet is still up.
+     * A seam only for now: the check is still the old one, a share sheet anywhere in the key window's chain.
+     */
+    private val watch: () -> () -> Boolean = { ::shareSheetIsUp },
     private val log: (String) -> Unit = { println("JOURNAL: $it") },
     /** Runs the one check after a delay in milliseconds: the main queue in the app, by hand in tests. */
     private val later: (delayMillis: Long, check: () -> Unit) -> Unit = ::onMainQueueAfter,
 ) : FrameShare {
+    /** The frame's seam this guard wraps, for the wiring test. */
+    internal val wrapped: FrameShare get() = inner
+
+    /** The remover the Journal is given with this guard. A seam only for now: it removes as [files] does. */
+    val remover: SharedFileRemover = SharedFileRemover { files.remove(it) }
+
     override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) {
+        val isSheetUp = watch()
         var answered = false
         val once = { result: FrameShareResult ->
             if (answered) {
@@ -76,6 +89,9 @@ class JournalShareGuard(
 private fun onMainQueueAfter(delayMillis: Long, check: () -> Unit) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delayMillis * NSEC_PER_MSEC.toLong()), dispatch_get_main_queue(), check)
 }
+
+/** Whether what a presenter presents counts as a sheet still up. A seam only for now: a share sheet only. */
+internal fun countsAsUp(presented: UIViewController?): Boolean = presented is UIActivityViewController
 
 /** Whether a share sheet is presented anywhere above the key window's root (not set at once by every presenter: app 49213380874). */
 @Suppress("DEPRECATION")
