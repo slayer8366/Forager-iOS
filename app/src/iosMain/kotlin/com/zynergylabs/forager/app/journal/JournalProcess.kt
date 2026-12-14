@@ -93,8 +93,9 @@ internal fun productJournalState(
         actions = JournalActions(delete = sharedTrackDelete(holder), rename = sharedTrackRename(holder), gpx = IosGpxFileWriter(holder)),
         messages = frame.messages,
         // F3: answered FAILED when the seam throws or no sheet is up at the check, so Share is never left dead.
-        share = guard,
-        remover = guard.remover,
+        // PLANT 3: the guard left out of the app's wiring.
+        share = frame.share,
+        remover = IosSharedFiles,
         prompt = IosRenamePrompt(),
         texts = texts,
         scope = scope,

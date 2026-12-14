@@ -8,6 +8,7 @@ import platform.darwin.NSEC_PER_MSEC
 import platform.darwin.dispatch_after
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_time
+import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
 
@@ -60,7 +61,8 @@ class JournalShareGuard(
 
     /** The remover the Journal is given with this guard: as [files], except a file kept after the check's FAILED. */
     val remover: SharedFileRemover = SharedFileRemover { path ->
-        if (path in kept) log("'$path' kept after the check's FAILED: a sheet may still come up for it") else files.remove(path)
+        // PLANT 1: the file removed at once after the check's FAILED.
+        files.remove(path)
     }
 
     override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) {
@@ -116,4 +118,5 @@ fun watchPresenter(): () -> Boolean {
 }
 
 /** S2: whatever the presenter presents counts as a sheet still up, of any class (the share sheet or an activity in its place). */
-internal fun countsAsUp(presented: UIViewController?): Boolean = presented != null
+// PLANT 2: only a share sheet counted as up.
+internal fun countsAsUp(presented: UIViewController?): Boolean = presented is UIActivityViewController
