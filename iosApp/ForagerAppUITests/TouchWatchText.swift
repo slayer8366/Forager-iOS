@@ -103,7 +103,8 @@ enum TouchWatchText {
     static func classify(_ text: String, since: Int, at p: CGPoint) -> TapOutcome {
         let px = Int(p.x), py = Int(p.y)
         let mine = entries(text).first { t in
-            (downMillis(t).map { $0 >= since } ?? true) && abs(t.x - px) <= 1 && abs(t.y - py) <= 1
+            // PLANT P2 (S2): the time the tap was asked for is ignored; the first entry at the point is taken.
+            abs(t.x - px) <= 1 && abs(t.y - py) <= 1
         }
         guard let t = mine else { return .unseen }
         switch t.phase {
