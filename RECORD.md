@@ -10567,3 +10567,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **At the Macs, one at a time:** `app`'s own check at a3eec59 (started by the push), `app-journal-small` then its plant, `app-alert-together` then its plant.
 **Owed:** as -383.
 **Notes:** Written by the planner session by hand. Next free ID -385.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-385
+**Timestamp:** 2026-12-14T05:49:47Z
+**Continues:** 2026-10-28-384
+**Title:** Share on iPhone checks for the sheet after 10 s (the owner); `app` at a3eec59 red on a share sheet that never came up; the Journal branch's guard answered too early
+**The owner's words, 2026-12-14, verbatim choice:** **"Wait 10 s, then check (Recommended)"** (rejected: "As Android: no check"). Asked: Android starts the chooser and forgets it (`TrackExportPanel.kt:282`, `TrackGpxExporter.kt:74-79`); on iPhone a sheet that never comes up would leave Share disabled until relaunch.
+**`app` at a3eec59 (-384's merge), full 49204440160, not counted green:** app 49204440183 red in `JournalUITests.swift:278` (testShareFromTheRow...: "the cancel was not reported", shareFileLeft 1). The record screen held (margin 8819 ms; grey [2844 x4], counted 4 of 4); 421 taps, 0 cancelled. Cause (the Journal coder; observed, evidence in Labs/notes/ios-evidence/share-cancel-49204440183/): no share sheet came up (screenshot and hierarchy), the seam was called (barAtShare set) and never answered; the probe read after the tap was not the cause (the same reads at the same times in three green runs; the planner's guess, wrong). Inferred: presentViewController declined without a word. No rerun.
+**`app-journal-small` at cdfac08d (R1: the share tests wait for the sheet itself; the probe's presentAt names the presenter):** full 49213343029, app 49213380874 red in both share tests, "sheet up, no cancel", shareResult FAILED, presentAt "...SwiftUI UIHostingController...,inWindow:1,windowKey:1,after:none". The F3 guard checked for the sheet at once; from this presenter the sheet registers later, so the guard answered FAILED, removed the file and dropped the late answer: a product fault on the branch only (no guard on `app`); 424 taps, 0 cancelled. The coder's earlier reading that the presentation is synchronous was wrong.
+**Built (local, not run):** fb21e3c9: one check 10 s after the seam returns (`SHARE_SHEET_CHECK_MILLIS`), FAILED only if no answer has come and no sheet is up; an answer before it passes through; after FAILED a late answer is dropped and logged; the share tests wait 15 s for the sheet. Tests first (eda80d9a): three guard tests predicted red there. Plant 11 (d07cbe2f, the check made at once) on the plant; the merge into the plant conflicted on plant 9's line and the coder resolved it (plant 9 kept inside the later check) instead of stopping, reported; the plant's diff against the branch is 6 files, +20 -22. Plant 10's predicted presentAt corrected to "after:none".
+**At the Macs, one at a time:** `app-journal-small` then its plant, `app-alert-together` then its plant. `app` is green again only after a merged head's own check passes.
+**Notes:** Written by the planner session by hand. Next free ID -386.
