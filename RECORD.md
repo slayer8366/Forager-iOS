@@ -10581,3 +10581,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Built (local, not run):** fb21e3c9: one check 10 s after the seam returns (`SHARE_SHEET_CHECK_MILLIS`), FAILED only if no answer has come and no sheet is up; an answer before it passes through; after FAILED a late answer is dropped and logged; the share tests wait 15 s for the sheet. Tests first (eda80d9a): three guard tests predicted red there. Plant 11 (d07cbe2f, the check made at once) on the plant; the merge into the plant conflicted on plant 9's line and the coder resolved it (plant 9 kept inside the later check) instead of stopping, reported; the plant's diff against the branch is 6 files, +20 -22. Plant 10's predicted presentAt corrected to "after:none".
 **At the Macs, one at a time:** `app-journal-small` then its plant, `app-alert-together` then its plant. `app` is green again only after a merged head's own check passes.
 **Notes:** Written by the planner session by hand. Next free ID -386.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-386
+**Timestamp:** 2026-12-14T11:08:27Z
+**Continues:** 2026-10-28-385
+**Title:** The Journal's small items and the 10 s share check merged to `app` (ea341ce) on the owner's word, green first attempt; the plant red as predicted plus one unpredicted red, explained
+**The owner's words, 2026-12-14, verbatim choice:** **"Merge (Recommended)"** (rejected: "Restate and rerun the plant", "Review first").
+**`app-journal-small` at fb21e3c9 (contains a3eec59):** full 49222366468: every job success, first attempt; both share UI tests passed (the sheet waited for, the cancel reported); the guard's Kotlin tests passed; 424 taps, 0 cancelled.
+**Plant d07cbe2f (plants 1 to 11):** full 49230440566, app 49230431373: Kotlin "425 tests completed, 22 failed": the 21 predicted (plants 1 to 9 and 11, listed in the plant commits, saved before the result at Labs/notes/ios-evidence/journal-plant-predictions.txt) and one not predicted, `RecordEndsReportedTest.anEndStoredLaterTurnsTheOpenJournalsRowToItsFigures` (timeout). Cause, read by the planner: that test reached `app` on 2026-12-10 (7d079567), after the plant's predictions (d3174e5a), and calls `journalRecordingChanges`, which plant 6 replaces with the watch's own end and no stored end. The planner did not have the predictions restated when `app` was merged into the plant (done for the alert plant in -382, missed here). UI: the 4 predicted (testASwipeRevealsDeleteAndUndoBringsTheRowBack, testAFailedRenameAsksAgainWithTheTypedNameAndTheLine, both share tests as "seam called, no sheet in 15 s"). Every other test and job green.
+**Merged as ea341ce**, its tree equal to fb21e3c9's. The fixes were not independently reviewed (the owner's choice above).
+**Process, from now on:** a plant's predictions are restated against the head it will run on whenever `app` is merged into it, before it runs.
+**At the Macs, one at a time:** `app`'s own check at ea341ce (started by the push), `app-alert-together` (merge app in; plant predictions restated) then its plant.
+**Notes:** Written by the planner session by hand. Next free ID -387.
