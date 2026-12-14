@@ -331,3 +331,10 @@ golden comparison green on the JVM and, if the printer is exact on Kotlin/Native
 - S3: **"Same as Android, height fix first (Recommended)"**. The file stays as built: no `<ele>` in `<trkpt>` or `<wpt>`,
   the stored height in `forager:point ele`; `app-ellipsoid-height` merges before the Journal, so that attribute holds the
   ellipsoid height, as Android's does. No code change here.
+
+## 13. The share guard's check, after app 49213380874 (F3, RECORD -374; the owner's choice, RECORD -385)
+
+- **Observed (app 49204440183, `app` a3eec59, no guard):** the seam was called (the file written, the bar read) and no share sheet ever came up; the seam never answered, so the file stayed and the one-share flag stayed set.
+- **Observed (app 49213380874, cdfac08d, the guard checking at once):** right after `presentViewController` returned, the presenter (the SwiftUI hosting root; depth 0, in the key window, not being presented or dismissed) was presenting nothing; the sheet's completion ran later (`sheetUp=1` at the first read, 5.8 s after the tap). The guard had already answered FAILED: the file was removed under a working sheet, "Couldn't open sharing. Try again." was posted, and the sheet's own answer was dropped. Both share UI tests red as "sheet up, no cancel".
+- **The owner, 2026-12-13, verbatim:** "Wait 10 s, then check (Recommended)" (rejected: "As Android: no check"). Android has no such check (Forager `TrackExportPanel.kt:282`, `TrackGpxExporter.kt:74-79`).
+- **Built:** one check on the main queue `SHARE_SHEET_CHECK_MILLIS` (10 000 ms) after the seam returns; FAILED only when no answer has come and no sheet is up by then; an answer before the check passes through; after FAILED a late answer is dropped. A seam that throws is FAILED at once. The UI tests wait 15 s for the sheet, past the check.

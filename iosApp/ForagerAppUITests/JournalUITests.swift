@@ -72,24 +72,24 @@ final class JournalUITests: FrameUITestCase {
         element(app, "journal.probe").exists ? journal(app) : nil
     }
 
-    /// Waits up to 10 s for the share sheet's presentation to complete (sheetUp=1: the frame's present completion ran), then
+    /// Waits up to 15 s (past the guard's 10 s check, so a sheet that never came up shows FAILED) for the share sheet's presentation to complete (sheetUp=1: the frame's present completion ran), then
     /// closes it by a drag down; Apple's "Close" was never found in any run read (app 49204440183 and three green runs), so it
     /// is not waited for. When no sheet came up the test fails here, saying whether the seam was called at all and, if it
     /// was, what the Journal did with no sheet (F3: FAILED, the file removed, "Couldn't open sharing.") and why the
     /// presentation did not happen (presentAt). Returns whether a sheet was up and closed.
     @discardableResult
     private func closeShareSheet(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        guard waitUntil(10, { journalIfThere(app)?["sheetUp"] == "1" }) else {
+        guard waitUntil(15, { journalIfThere(app)?["sheetUp"] == "1" }) else {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             guard let j = journalIfThere(app) else {
-                XCTFail("no sheet seen in 10 s, and the journal probe is not readable", file: file, line: line)
+                XCTFail("no sheet seen in 15 s, and the journal probe is not readable", file: file, line: line)
                 return false
             }
             let said = "shareResult=\(j["shareResult"] ?? "?") shareFileLeft=\(j["shareFileLeft"] ?? "?") barNow=\(j["barNow"] ?? "?") presentAt=\(j["presentAt"] ?? "?")"
             if (j["barAtShare"] ?? "none") == "none" {
                 XCTFail("no sheet: the share seam was never called (\(said))", file: file, line: line)
             } else {
-                XCTFail("seam called, no sheet in 10 s (\(said))", file: file, line: line)
+                XCTFail("seam called, no sheet in 15 s (\(said))", file: file, line: line)
             }
             return false
         }
