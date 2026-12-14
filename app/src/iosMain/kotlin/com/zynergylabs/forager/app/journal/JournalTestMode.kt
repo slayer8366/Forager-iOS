@@ -11,12 +11,16 @@ import com.zynergylabs.forager.app.domain.model.TrackPoint
 import com.zynergylabs.forager.app.frame.FrameMessages
 import com.zynergylabs.forager.app.frame.FrameShare
 import com.zynergylabs.forager.app.frame.FrameShareResult
+import com.zynergylabs.forager.app.frame.IosFrameShare
 import com.zynergylabs.forager.app.frame.MapScreenState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
+import platform.UIKit.UIApplication
+import platform.UIKit.UIViewController
+import platform.Foundation.NSStringFromClass
 
 /**
  * The Journal under the UI tests (launch argument [JOURNAL_TEST_ARGUMENT]), test words and synthetic coordinates only:
@@ -33,6 +37,11 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
     val path = "$folder/forager.db"
     if ("journal-keep-db" !in arguments) NSFileManager.defaultManager.removeItemAtPath(folder, null)
     val holder = ForagerDatabaseHolder.of(frame.processStartEpochMillis, path)
+    // The share sheet's own hook (its presentation's completion ran): the frame's test mode sets it only for its own share
+    // argument, so it is chained here, not replaced.
+    val earlier = IosFrameShare.onPresented
+    IosFrameShare.onPresented = { earlier?.invoke(); sheetUp = true }
+    probeMessages = frame.messages
     val seeded = Mutex()
     var seedDone = "journal-keep-db" in arguments
     val source = JournalTrackSource {
@@ -75,25 +84,61 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
 private var lastShare: String by mutableStateOf("none")
 private var lastSharePath: String = ""
 private var barAtShare: String by mutableStateOf("none")
+private var sheetUp: Boolean by mutableStateOf(false)
+private var presentAt: String by mutableStateOf("none")
+private var probeMessages: FrameMessages? = null
 
 /**
- * The Journal's probe line in test mode: the last share's result, whether its file is still on disk, and the bar's text when
- * the share sheet was asked for (the order the UI test checks without racing the bar's 10 s against a slow snapshot).
+ * The Journal's probe line in test mode: the last share's result, whether its file is still on disk, the bar's text when
+ * the share sheet was asked for (the order the UI test checks without racing the bar's 10 s against a slow snapshot) and
+ * now; whether the share sheet's presentation completed (sheetUp); and [presentAt], the presenter as the frame's
+ * `presentFromTop` chooses it, read just before and just after the seam is called, so a sheet that never came up names why.
  */
 internal fun journalTestProbe(): String =
-    "shareResult=$lastShare;barAtShare=$barAtShare;shareFileLeft=${if (lastSharePath.isNotEmpty() && NSFileManager.defaultManager.fileExistsAtPath(lastSharePath)) 1 else 0}"
+    "shareResult=$lastShare;barAtShare=$barAtShare;shareFileLeft=${if (lastSharePath.isNotEmpty() && NSFileManager.defaultManager.fileExistsAtPath(lastSharePath)) 1 else 0}" +
+        ";sheetUp=${if (sheetUp) 1 else 0};barNow=${probeMessages?.current?.message?.text ?: "no bar"};presentAt=$presentAt"
 
 /** The frame's share seam, with what it reported kept for the probe. */
 private class RecordingShare(private val inner: FrameShare, private val messages: FrameMessages) : FrameShare {
     override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) {
         lastSharePath = path
         barAtShare = messages.current?.message?.text ?: "no bar"
+        sheetUp = false
+        val before = presenterState()
         inner.shareFile(path) { result ->
             onFinished(result)
             lastShare = result.name
         }
+        presentAt = "$before,after:${presenterState(afterOnly = true)}"
     }
 }
+
+/**
+ * The presenter the frame's `presentFromTop` takes (the key window's root, then down its presented chain), read the same
+ * way: its class; what it was presenting; whether it was being presented or dismissed; whether its view is in a window and
+ * that window is key. After the seam, only what it is now presenting. Commas and colons only: the probe splits on ; and =.
+ */
+@Suppress("DEPRECATION")
+private fun presenterState(afterOnly: Boolean = false): String {
+    val window = UIApplication.sharedApplication.keyWindow
+    val root = window?.rootViewController ?: return if (afterOnly) "nokeywindow" else "presenter:nokeywindow"
+    var top: UIViewController = root
+    var depth = 0
+    while (true) { top = top.presentedViewController ?: break; depth++ }
+    if (afterOnly) return root.chainEnd()
+    val inWindow = top.viewIfLoaded?.window
+    return "presenter:${top.className()},depth:$depth,presenting:${top.presentedViewController?.className() ?: "none"}" +
+        ",beingPresented:${if (top.isBeingPresented()) 1 else 0},beingDismissed:${if (top.isBeingDismissed()) 1 else 0}" +
+        ",inWindow:${if (inWindow != null) 1 else 0},windowKey:${if (inWindow?.isKeyWindow() == true) 1 else 0}"
+}
+
+private fun UIViewController.chainEnd(): String {
+    var top: UIViewController = this
+    while (true) top = top.presentedViewController ?: break
+    return if (top === this) "none" else top.className()
+}
+
+private fun UIViewController.className(): String = `class`()?.let { NSStringFromClass(it) } ?: "?"
 
 /** Test track ids, for the UI tests. */
 internal const val TEST_LONG_WALK = "ui-long-walk"
