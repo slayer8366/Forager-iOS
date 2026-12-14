@@ -1031,4 +1031,5 @@ built.
   predicted". `python3 -I tools/full-verdict-test.py` passes 33 cases, unchanged: "OK: every --skip-ok, rerun and fault
   case as predicted".
 - **Plant** (`ci-trim-6-plant`, never merged): the old line `if [ "$GITHUB_EVENT_NAME" = push ]; then` is restored in
-  place of the choice by path. Predicted: red in the S1 case only.
+  place of the choice by path. Predicted and seen: red in the S1 case only ("FAIL: 1 case(s) not as predicted"); the
+  other 57 cases OK.
