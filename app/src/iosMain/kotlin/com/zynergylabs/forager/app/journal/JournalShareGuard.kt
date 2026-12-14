@@ -15,10 +15,15 @@ import platform.UIKit.UIViewController
  * answer given, FAILED is answered instead (the Journal then removes the file and says sharing could not open). A late
  * answer after that is dropped. Wraps the frame's seam from outside; the frame's own code is unchanged.
  */
+/** How long after the seam returns the guard looks for the share sheet (a seam only for now; not yet used). */
+const val SHARE_SHEET_CHECK_MILLIS = 10_000L
+
 class JournalShareGuard(
     private val inner: FrameShare,
     private val isSheetUp: () -> Boolean = ::shareSheetIsUp,
     private val log: (String) -> Unit = { println("JOURNAL: $it") },
+    /** Runs a check after a delay (milliseconds). A seam only for now: the check still runs at once. */
+    private val later: (delayMillis: Long, check: () -> Unit) -> Unit = { _, check -> check() },
 ) : FrameShare {
     override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) {
         var answered = false
