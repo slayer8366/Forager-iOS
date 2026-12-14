@@ -251,7 +251,8 @@ class FrameUITestCase: XCTestCase {
         let value = read()
         let after = appStateOf(app)
         reading = false
-        continueAfterFailure = keep
+        // PLANT P5 (S5): continueAfterFailure is left true after a read.
+        _ = keep
         let raised = readIssues
         readIssues = []
         // PLANT P1 (S1): issues raised during a read are never recorded, whatever the app's state did.
