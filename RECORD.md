@@ -10596,3 +10596,19 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Process, from now on:** a plant's predictions are restated against the head it will run on whenever `app` is merged into it, before it runs.
 **At the Macs, one at a time:** `app`'s own check at ea341ce (started by the push), `app-alert-together` (merge app in; plant predictions restated) then its plant.
 **Notes:** Written by the planner session by hand. Next free ID -387.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-387
+**Timestamp:** 2026-12-14T15:40:03Z
+**Continues:** 2026-10-28-386
+**Title:** `app` green again at ea341ce; the alerts-together guard tests merged to `app` (6c1269d) on the owner's word, green first attempt, plant exact; the queue is empty
+**The owner's words, 2026-12-14, verbatim choice:** **"Merge (Recommended)"** (rejected: "Review first").
+**`app` at ea341ce (-386's merge):** full 49272231185: "OK: all 3 runs on ea341ce... concluded success, every job success" (app 49272454174 needed the verdict's own rerun for app-bundle "not placed on a runner"; app-ui passed at attempt 1). The first green `app` head since 61892793's successors (-380 to -386).
+**`app-alert-together` at 4f089785 (with app ea341ce; -365's two guard tests and d4064e88's test-only wait for two posts):** full 49290938374: every job success, first attempt; app 49290998214's log: "ALERT together: requests=[forager.sundown, forager.off-track], titles=[Sunset at 5:56 PM, Off track]".
+**Plant ed9a13c9 (predictions restated for ea341ce before it ran, -386's rule; unchanged from 5b95a0db):** full 49308951752, app 49308993394: Kotlin "427 tests completed, 9 failed", exactly the 9 predicted (6 `IosStep2AlertTest`; `IosRecordingAlertTest.insideTheSundownWindow...` at "exactly one off-track request: [forager.off-track, forager.off-track]" with titles [Sunset at 5:56 PM, Off track], which confirms the earlier inference that the sundown alert was posted under the wrong identifier; `IosRecordingTest`'s two barometer tests by 20 s timeout); no UI test red. The planner pushed the plant with -f where none was needed; it was a fast-forward (1beb06a8..ed9a13c9).
+**Merged as 6c1269d**, its tree equal to 4f089785's. Not independently reviewed (the owner's choice above).
+**At the Macs:** `app`'s own check at 6c1269d (started by the push). Nothing else queued.
+**Owed:** a warning during the probe's read marks it "unavailable" (-380); -369's two alerts stacking and a clock set backwards ending a live recording; whether a real finger can meet the lost tap (a run on a real iPhone); `app-lost-tap-2-logstream` (ef895ba) needs one measuring run; the phone checks of -378; independent reviews of today's merges, none done.
+**Notes:** Written by the planner session by hand. Next free ID -388.
