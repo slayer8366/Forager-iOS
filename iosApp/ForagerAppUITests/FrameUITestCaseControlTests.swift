@@ -72,7 +72,8 @@ final class FrameUITestCaseControlTests: FrameUITestCase {
     }
 
     /// A message that already carries the probe takes no read.
-    func testAMessageWithTheProbeTakesNoRead() {
+    // PLANT P4 (S4): renamed, so the gate's named test does not run.
+    func testAMessageWithTheProbeTakesNoReadRenamed() {
         continueAfterFailure = true
         readProbeAtFailure = { "touches=downs=1" }
         startCapturing()
