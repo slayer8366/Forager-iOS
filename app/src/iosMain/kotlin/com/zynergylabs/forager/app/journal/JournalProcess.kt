@@ -23,13 +23,17 @@ const val JOURNAL_TEST_ARGUMENT = "journal-test"
 fun sharedTracksFolder(): String = NSTemporaryDirectory().trimEnd('/') + "/tracks"
 
 /**
- * Removes a shared file once the share sheet is done with it, and at the Journal's first load empties the folder of any
- * left behind (a share interrupted by the app's end). A file that cannot be removed is logged and left for the next pass.
+ * Removes a shared file once the share sheet is done with it (or, after the guard's check answered FAILED, once the sheet's
+ * late answer comes), and at the Journal's first load empties the folder of any left behind (a share interrupted by the
+ * app's end). A file that cannot be removed is logged and left for the next pass.
  */
 object IosSharedFiles : SharedFileRemover {
+    /** Removes the file and, when it sits in a share's own folder under [sharedTracksFolder], that folder with it. */
     override fun remove(path: String) {
-        if (NSFileManager.defaultManager.fileExistsAtPath(path) && !NSFileManager.defaultManager.removeItemAtPath(path, null)) {
-            println("JOURNAL: couldn't remove the shared file '$path'; it is left for the next pass")
+        val shareDir = path.substringBeforeLast('/')
+        val target = if (shareDir.substringBeforeLast('/') == sharedTracksFolder()) shareDir else path
+        if (NSFileManager.defaultManager.fileExistsAtPath(target) && !NSFileManager.defaultManager.removeItemAtPath(target, null)) {
+            println("JOURNAL: couldn't remove the shared file '$target'; it is left for the next pass")
         }
     }
 
