@@ -63,6 +63,12 @@ class JournalShareGuard(
             return
         }
         if (answered) return
+        // PLANT 11: bound 0, the check made at once (kept apart from plant 9's later check, which plant 9 turns off).
+        if (!isSheetUp()) {
+            log("PLANT 11: no share sheet at once for '$path'; taken as failed")
+            once(FrameShareResult.FAILED)
+            return
+        }
         later(SHARE_SHEET_CHECK_MILLIS) {
             // PLANT 9: no check that a sheet came up.
             if (false && !answered && !isSheetUp()) {
