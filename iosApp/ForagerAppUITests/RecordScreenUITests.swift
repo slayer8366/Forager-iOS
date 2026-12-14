@@ -6,7 +6,7 @@
 import XCTest
 import CoreLocation
 
-final class RecordScreenUITests: XCTestCase {
+final class RecordScreenUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
@@ -306,89 +306,160 @@ final class RecordScreenUITests: XCTestCase {
         keep(shot, "record-way-back-light")
         let line = lineLikePixels(in: shot, around: centre, halfSide: 120)
         // At Return the whole line ahead lies over the line at Return, so its grey shows only once some of the way back is
-        // walked (run 48670452277 counted 0 at Return). Walked back two places at a walking pace, 5 m every 2 s: a jump of
-        // 50 m at once is a hop the shared route withholds (run 48685127875's screenshot: "Unable to calculate route", the
-        // line faded over the grey), then until the route has moved on (the probe's count of points ahead changes).
+        // walked and a route from a newer written point has moved the line ahead off it (run 48670452277 counted 0 at Return).
         let atReturnProbe = label(app, "record.probe")
         func status() -> String { element(app, "record.nav.status").exists ? label(app, "record.nav.status") : "(none)" }
-        for step in 1...10 {
+        // The way back's probe (WayBackProbe): the points each line was given, current (the route not withheld), the route's
+        // version, atReturnPresent (the map style holds the line at Return's layer under its current id) and uncoveredDp (how
+        // much of the line at Return lies clear of the line ahead and its casing, at the map's scale).
+        func probe() -> [String: Int] {
+            var fields: [String: Int] = [:]
+            for pair in label(app, "record.probe").split(separator: ";") {
+                let kv = pair.split(separator: "=")
+                if kv.count == 2, let v = Int(kv[1]) { fields[String(kv[0])] = v }
+            }
+            return fields
+        }
+        // Walked back at a walking pace, 5 m every 2 s (a jump of 50 m at once is a hop the shared route withholds, run
+        // 48685127875), from place 5 to place 1.6: 85 m, 17 steps, still 40 m from the start (arrival is within 15 m,
+        // ARRIVAL_MIN_RADIUS_METERS, with no accuracy given), and the line at Return's top (about place 4) within 60 m, inside
+        // the counted square. The line ahead runs from the newest written point, which lags the walker: a point is kept at most
+        // every 5 s and 5 m, written every 30 s (FLUSH_INTERVAL_MILLIS), read every 15 s (TRACK_POLL_MILLIS) and routed every 5 s
+        // (ROUTE_TICK_MILLIS). Run 49023186694 attempt 2 stopped at place 3 and sampled while the newest written point was
+        // still about place 4: once current, the route lay over the whole line at Return. Here the walker then stands still,
+        // so the newest kept point is within about 15 m of place 1.6 and, within one write, one read and one route (50 s),
+        // the route starts south of place 2.3 and joins the walked track there (10 m self-join): the line at Return north of
+        // it is clear.
+        for step in 1...17 {
             inject(place(5.0 - Double(step) * 0.2, east: 0.00002))
             RunLoop.current.run(until: Date().addingTimeInterval(2))
         }
-        // What the count needs is a line ahead shorter than the line at Return: only then is part of the grey line not under
-        // it. The line ahead runs from the newest stored point, which lags the walker by the recording's write (every 30 s)
-        // and the screen's read (every 15 s); until a write takes in the walk back, it still covers the whole line at Return
-        // (run 48726565840 attempt 1 counted 0 grey with "atReturn=5;ahead=6"). So the condition, not a time: the probe's
-        // own counts, within one write and one read.
-        func counts() -> (atReturn: Int, ahead: Int)? {
-            let pairs = label(app, "record.probe").split(separator: ";").map { $0.split(separator: "=") }
-            guard pairs.count == 2, pairs.allSatisfy({ $0.count == 2 }), let r = Int(pairs[0][1]), let a = Int(pairs[1][1]) else { return nil }
-            return (r, a)
-        }
-        XCTAssertTrue(waitUntil(45) { counts().map { $0.ahead >= 2 && $0.ahead < $0.atReturn } ?? false },
-                      "the line ahead did not become shorter than the line at Return after walking back (at Return \(atReturnProbe), now \(label(app, "record.probe")); status \(status()))")
+        // The grey can be counted only where no line ahead lies over it: the gate is the probe's own reading, a current route
+        // leaving at least 10 dp of the line at Return clear (about 30 rows of its 15 grey pixels in the 3x image), within
+        // 60 s of standing still. Presence is not in the gate: it is asserted in every image below.
+        let clearDp = 10
+        XCTAssertTrue(waitUntil(60) { let p = probe(); return p["current"] == 1 && (p["uncoveredDp"] ?? -1) >= clearDp },
+                      "no current route left the line at Return clear after walking back (at Return \(atReturnProbe), now \(label(app, "record.probe")); status \(status()))")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        let walked = XCUIScreen.main.screenshot()
-        keep(walked, "record-way-back-walked-light")
-        let passed = lineLikePixels(in: walked, around: centre, halfSide: 120, grey: true)
-        // The line at Return sampled over time (the second review's F4): three more images 3.5 s apart, across at least two
-        // 5 s route updates, each kept and each needing its grey; a layer made again at a route update would leave one
-        // without it (run 48784050861).
-        var samples = [passed]
-        for i in 1...3 {
-            RunLoop.current.run(until: Date().addingTimeInterval(3.5))
-            let later = XCUIScreen.main.screenshot()
-            keep(later, "record-way-back-walked-\(i)-light")
-            samples.append(lineLikePixels(in: later, around: centre, halfSide: 120, grey: true))
+        // The line at Return sampled over time (the second review's F4): four images 3.5 s apart, across at least two 5 s route
+        // updates, each kept. In each, the probe is read just before and just after the image:
+        // - presence: atReturnPresent is 1 in both reads, always;
+        // - the grey: counted above 50 only when both reads give the same route version and both leave at least 10 dp clear.
+        //   Otherwise (a route update during the image, or a line ahead lying over the line at Return again) the image is
+        //   not counted, and the line says why.
+        var samples: [Int] = []
+        var greyAsserted = 0
+        for i in 0..<4 {
+            if i > 0 { RunLoop.current.run(until: Date().addingTimeInterval(3.5)) }
+            let before = probe()
+            let image = XCUIScreen.main.screenshot()
+            let after = probe()
+            keep(image, i == 0 ? "record-way-back-walked-light" : "record-way-back-walked-\(i)-light")
+            let grey = lineLikePixels(in: image, around: centre, halfSide: 120, grey: true)
+            samples.append(grey)
+            func fields(_ p: [String: Int]) -> String {
+                ["current", "version", "ahead", "atReturn", "atReturnPresent", "uncoveredDp"].map { (name: String) -> String in
+                    if let value = p[name] { return "\(name)=\(value)" } else { return "\(name)=?" }
+                }.joined(separator: " ")
+            }
+            let sameRoute = before["version"] != nil && before["version"] == after["version"]
+            let clear = (before["uncoveredDp"] ?? -1) >= clearDp && (after["uncoveredDp"] ?? -1) >= clearDp
+            let counted = sameRoute && clear
+            let why = counted ? "grey counted" : (!sameRoute ? "grey not counted: the route changed during the image" : "grey not counted: less than \(clearDp) dp of the line at Return clear of the line ahead")
+            print("RECORD-SCREEN image \(i): before [\(fields(before))] after [\(fields(after))] grey=\(grey); \(why)")
+            XCTAssertEqual(before["atReturnPresent"], 1, "the line at Return's layer not in the style before image \(i) (\(fields(before)))")
+            XCTAssertEqual(after["atReturnPresent"], 1, "the line at Return's layer not in the style after image \(i) (\(fields(after)))")
+            if counted {
+                greyAsserted += 1
+                XCTAssertGreaterThan(grey, 50, "the line at Return missing in image \(i) of \(samples), \(fields(before))")
+            }
         }
-        print("RECORD-SCREEN grey over time after walking back: \(samples)")
-        for (i, n) in samples.enumerated() {
-            XCTAssertGreaterThan(n, 50, "the line at Return missing in image \(i) of \(samples)")
-        }
+        let passed = samples[0]
+        print("RECORD-SCREEN grey over time after walking back: \(samples), counted in \(greyAsserted) of 4")
         let points = label(app, "record.probe")
         // Printed on a pass too (the review): the runner's label is app.yml's, handed in as TEST_RUNNER_FORAGER_RUNNER_IMAGE.
         let runner = ProcessInfo.processInfo.environment["FORAGER_RUNNER_IMAGE"] ?? "runner not named"
-        print("RECORD-SCREEN pixels on \(runner) (\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)): ahead blue \(line) (before Return \(before)), at-Return grey \(passed) (before Return \(greyBefore)); layers given \(points); status after walking back \(status())")
+        print("RECORD-SCREEN pixels on \(runner) (\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)): ahead blue \(line) (before Return \(before)), at-Return grey \(passed) in image 0 (before Return \(greyBefore)); layers given \(points); status after walking back \(status())")
         // Strict on any runner (the line drew on macos-15 and never on macos-26, cause unproven, report 13.2): both lines'
         // colours above a floor, neither there before Return.
         XCTAssertLessThan(before, 20, "line-like pixels before Return: the check cannot tell the line apart (\(before))")
         XCTAssertLessThan(greyBefore, 20, "grey pixels before Return: the check cannot tell the passed line apart (\(greyBefore))")
         XCTAssertGreaterThan(line, 100, "the line ahead is not drawn (\(line) pixels of its blue; layers given \(points))")
-        XCTAssertGreaterThan(passed, 50, "the line at Return is not drawn (\(passed) pixels of its grey; layers given \(points))")
+        // The grey counted in at least one image (each counted image needs its grey above): an image is left uncounted only
+        // for the reasons printed with it, and a run that counted none has not shown the grey at all.
+        XCTAssertGreaterThanOrEqual(greyAsserted, 1, "the grey counted in no image of \(samples) (layers given \(points)): see the RECORD-SCREEN image lines")
         // On to the start at the same pace, for the arrival ring's screenshot (Android's RouteHomeLayers.kt:222). Not a
         // gate: whether the shared watch calls it arrival on this walk is the watch's, tested in Kotlin.
         // "Arrived" is held for 10 s and then the card closes by itself, as on Android (ARRIVAL_HOLD_MILLIS,
-        // TrackRecordingConstants.kt:23). Run 48946725841 walked on after an unseen arrival and found the X gone at its tap,
-        // so the walk stops as soon as the card reads "Arrived" (checked before the first step too, in case the shared
-        // watch's radius already holds it there), and the line below gives the margin from seeing it to the tap.
-        func arrivedNow() -> Bool { element(app, "record.nav.distance").exists && label(app, "record.nav.distance") == "Arrived" }
+        // TrackRecordingConstants.kt:23). Run 48946725841 walked on after an unseen arrival; run 49172315801 saw it up to
+        // about 4.5 s after the hold began (a 2 s step, then a slow read), then spent 3 s on a pause, the screenshot and the
+        // sundown read and 3.5 s on the X's lookups, and found the X gone. So the card is read during each step, not after
+        // it, by one accessibility snapshot of the app, which gives at once the distance ("Arrived"), the X's frame, whether
+        // the strip shows the sundown line, and the record probe's heldAtMs; on "Arrived" the screenshot follows at once
+        // (0.3 s for the ring to render), then the tap at the X's frame from that same snapshot, with no lookup between.
+        struct ArrivalRead {
+            var distance: String?
+            var exit: CGRect?
+            var sundownInStrip = false
+            var heldAt: Int?
+            var holdMs: Int?
+        }
+        func arrivalRead() -> ArrivalRead? {
+            guard let root = try? app.snapshot() else { return nil }
+            var read = ArrivalRead()
+            var stack: [XCUIElementSnapshot] = [root]
+            while let node = stack.popLast() {
+                switch node.identifier {
+                case "record.nav.distance": read.distance = node.label
+                case "record.nav.exit": read.exit = node.frame
+                case "step2.line.sundown": read.sundownInStrip = true
+                case "record.probe":
+                    for pair in node.label.split(separator: ";") {
+                        if pair.hasPrefix("heldAtMs=") { read.heldAt = Int(pair.dropFirst("heldAtMs=".count)) }
+                        if pair.hasPrefix("holdMs=") { read.holdMs = Int(pair.dropFirst("holdMs=".count)) }
+                    }
+                default: break
+                }
+                stack.append(contentsOf: node.children)
+            }
+            return read
+        }
+        var seen: ArrivalRead?
+        func arrivedNow() -> Bool {
+            guard let read = arrivalRead(), read.distance == "Arrived" else { return false }
+            seen = read
+            return true
+        }
         var seenStep: String? = arrivedNow() ? "0 (before walking)" : nil
-        var seenAt: Date? = seenStep == nil ? nil : Date()
         if seenStep == nil {
-            for step in 1...15 {
-                inject(place(3.0 - Double(step) * 0.2, east: 0.00002))
-                RunLoop.current.run(until: Date().addingTimeInterval(2))
-                if arrivedNow() {
+            for step in 1...8 {
+                inject(place(1.6 - Double(step) * 0.2, east: 0.00002))
+                if waitUntil(2, arrivedNow) {
                     seenStep = "\(step)"
-                    seenAt = Date()
                     break
                 }
             }
         }
         if seenStep == nil, waitUntil(20, arrivedNow) {
             seenStep = "after the walk"
-            seenAt = Date()
         }
-        let arrived = seenStep != nil
-        print("RECORD-SCREEN arrival on the walk back: \(arrived ? "Arrived" : "not reached")")
-        if let seenStep, let seenAt {
-            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        print("RECORD-SCREEN arrival on the walk back: \(seen != nil ? "Arrived" : "not reached")")
+        if let seenStep, let read = seen {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
             keepScreenshot("record-arrived-light")
             // Android's strip gives the evening lines to the card while "Arrived" is held too (isNavigating counts the hold,
             // AvailabilityScreen.kt:248; CompactMapTopStrip.kt:147-148): once, in the card (run 48701921610 showed it twice).
-            XCTAssertFalse(element(app, "step2.line.sundown").exists, "the sundown line is in the strip as well as the card while Arrived is held")
-            print("RECORD-SCREEN arrival seen at step \(seenStep), tap \(String(format: "%.1f", Date().timeIntervalSince(seenAt))) s later")
-            tapCentre(app, "record.nav.exit")
+            // Read in the snapshot that saw "Arrived".
+            XCTAssertFalse(read.sundownInStrip, "the sundown line is in the strip as well as the card while Arrived is held")
+            guard let exitFrame = read.exit else {
+                XCTFail("no record.nav.exit in the snapshot that read Arrived")
+                return
+            }
+            let exitPoint = CGPoint(x: exitFrame.midX, y: exitFrame.midY)
+            print("RECORD-SCREEN arrival seen at step \(seenStep); the X at \(Int(exitPoint.x)),\(Int(exitPoint.y)) from that snapshot")
+            let seqBefore = lastTouchSeq
+            tap(app, at: exitPoint)
+            assertExitInsideHold(app, heldAt: read.heldAt, holdMs: read.holdMs, after: seqBefore, at: exitPoint)
             XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "the X did not end Arrived at once")
         } else {
             tapCentre(app, "record.nav.exit")
@@ -396,6 +467,28 @@ final class RecordScreenUITests: XCTestCase {
             tapCentre(app, "record.exit.confirm")
         }
         stopRecording(app)
+    }
+
+    /// The Exit tap inside "Arrived"'s hold by at least 3 s (app run 49172315801 tapped after its end), measured on the app's
+    /// own clock: the hold's start ([heldAt], the record probe's heldAtMs, system uptime ms), the hold's length the app runs
+    /// with ([holdMs], the probe's, ARRIVAL_HOLD_MILLIS: 10 s as Android's) and the tap's own down time (the
+    /// UIKit watcher's entry for the touch numbered after [after] at [p], read from the frame probe after the tap). Printed,
+    /// then asserted.
+    private func assertExitInsideHold(_ app: XCUIApplication, heldAt: Int?, holdMs: Int?, after: Int, at p: CGPoint) {
+        var down: Int?
+        if let text = quietTouches(app) {
+            switch TouchWatchText.classify(text, after: after, at: p) {
+            case .lifted(let t), .cancelled(let t), .open(let t): down = TouchWatchText.downMillis(t)
+            case .unseen: down = nil
+            }
+        }
+        guard let h = heldAt, h >= 0, let hold = holdMs, let d = down else {
+            XCTFail("the Exit tap's margin cannot be measured: heldAtMs \(heldAt.map { String($0) } ?? "none"), holdMs \(holdMs.map { String($0) } ?? "none"), tap down \(down.map { String($0) } ?? "none")")
+            return
+        }
+        let margin = h + hold - d
+        print("RECORD-SCREEN hold started \(h), hold \(hold) ms, tap down \(d), margin \(margin) ms")
+        XCTAssertGreaterThanOrEqual(margin, 3_000, "the Exit tap came \(margin) ms before the hold's end (started \(h), tap down \(d)): less than 3000")
     }
 
     /// W5: Forager closed during a recording; at the next launch the bar says so (RECORD -306, -313).

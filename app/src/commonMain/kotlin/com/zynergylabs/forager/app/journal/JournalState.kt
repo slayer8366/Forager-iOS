@@ -251,13 +251,27 @@ class JournalState(
                     if (file.fullRecordMissing) {
                         messages.post(FrameMessage(PARTIAL_GPX_MESSAGE, withDismiss = true, duration = FrameMessageDuration.LONG))
                     }
-                    share.shareFile(file.path) { result ->
-                        shareOpen = false
-                        remover.remove(file.path)
-                        if (result == FrameShareResult.FAILED) {
-                            log("The share sheet could not open for '${file.path}'.")
-                            messages.post(FrameMessage(SHARING_FAILED, withDismiss = true, duration = FrameMessageDuration.LONG))
+                    // Answered once, whichever comes first: the sheet's own answer, or a seam that threw (F3, RECORD -374), so
+                    // Share is never left dead for the process and the file never left until the next sweep.
+                    var answered = false
+                    val finish = { result: FrameShareResult ->
+                        if (!answered) {
+                            answered = true
+                            shareOpen = false
+                            remover.remove(file.path)
+                            if (result == FrameShareResult.FAILED) {
+                                log("The share sheet could not open for '${file.path}'.")
+                                messages.post(FrameMessage(SHARING_FAILED, withDismiss = true, duration = FrameMessageDuration.LONG))
+                            }
                         }
+                    }
+                    try {
+                        share.shareFile(file.path, finish)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        log("The share seam threw for '${file.path}': $e")
+                        finish(FrameShareResult.FAILED)
                     }
                 }
             }

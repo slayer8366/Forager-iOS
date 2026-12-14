@@ -1,0 +1,101 @@
+// Controls for FrameUITestCase's failure path (the independent review of app-probe-on-failure, items 2 and 3), with a test
+// double for the probe's read, so no app is launched. Each control replaces the base class's seam `recordIntoXCTest` with a
+// closure that captures the issues instead of handing them to XCTest, puts the default back, and only then checks, with
+// ordinary assertions recorded for real: the captured issues are exactly the originals, in order, with their descriptions
+// unchanged ("failed - <message>" for XCTFail); the probe is attached to the first failure only (its text from
+// `probeAtFailure`, as XCTAttachment does not give it back); and how often the probe was read. So the controls end "Passed"
+// (the gate admits only that; XCTExpectFailure left them "Expected Failure", app run 48958881115). The default is also put
+// back in a teardown block, so an early stop cannot leave it replaced, and a later teardown block fails the control if its
+// checks never ran.
+import XCTest
+
+final class FrameUITestCaseControlTests: FrameUITestCase {
+    private static let original = "the original assertion"
+    private var captured: [XCTIssue] = []
+    private var restore: ((XCTIssue) -> Void)?
+    private var checked = false
+
+    /// From here until `stopCapturing()`, issues go to `captured`, not to XCTest.
+    private func startCapturing() {
+        // Teardown blocks run last-added first: the default is put back, then the checks are required to have run.
+        addTeardownBlock { [unowned self] in XCTAssertTrue(self.checked, "the control stopped before its checks") }
+        let saved = recordIntoXCTest
+        restore = saved
+        addTeardownBlock { [unowned self] in self.recordIntoXCTest = saved }
+        recordIntoXCTest = { [unowned self] in self.captured.append($0) }
+    }
+
+    /// The default seam back, so the assertions after this are recorded into XCTest.
+    private func stopCapturing() {
+        if let saved = restore { recordIntoXCTest = saved }
+    }
+
+    /// The read itself fails (as a snapshot of a hung app would), with the class stopping at its first failure: the original
+    /// is recorded, unmodified, with the read's failure noted on it; the read's own failure is swallowed. (Captured, the
+    /// original does not stop the test: the stop is XCTest's, in the default seam.)
+    func testTheOriginalSurvivesAReadThatFails() {
+        continueAfterFailure = false
+        readProbeAtFailure = { XCTFail("the probe's query failed"); return "never shown" }
+        startCapturing()
+        XCTFail(Self.original)
+        stopCapturing()
+        XCTAssertEqual(captured.map(\.compactDescription), ["failed - " + Self.original], "not exactly the original")
+        XCTAssertEqual(captured.map(\.attachments.count), [1], "the probe not attached once")
+        XCTAssertEqual(probeAtFailure, "probe: unavailable (query failed)")
+        XCTAssertNotEqual(probeAtFailure, "never shown", "the failed read's text was attached")
+        XCTAssertEqual(probeReads, 1, "the probe was not read once")
+        checked = true
+    }
+
+    /// A class that continues after failures: three failures, one read (the first).
+    func testOnlyTheFirstFailureReadsTheProbe() {
+        continueAfterFailure = true
+        readProbeAtFailure = { "touches=downs=1" }
+        startCapturing()
+        XCTFail(Self.original); XCTFail(Self.original); XCTFail(Self.original)
+        stopCapturing()
+        XCTAssertEqual(captured.map(\.compactDescription), Array(repeating: "failed - " + Self.original, count: 3),
+                       "not exactly the originals")
+        XCTAssertEqual(captured.map(\.attachments.count), [1, 0, 0], "the probe not on the first failure only")
+        XCTAssertEqual(probeAtFailure, "touches=downs=1")
+        XCTAssertEqual(probeReads, 1, "a snapshot for every failure")
+        checked = true
+    }
+
+    /// A message that already carries the probe takes no read.
+    func testAMessageWithTheProbeTakesNoRead() {
+        continueAfterFailure = true
+        readProbeAtFailure = { "touches=downs=1" }
+        startCapturing()
+        XCTFail("no card (probe: [touches: downs=1])")
+        stopCapturing()
+        XCTAssertEqual(captured.map(\.compactDescription), ["failed - no card (probe: [touches: downs=1])"],
+                       "not exactly the original")
+        XCTAssertEqual(captured.map(\.attachments.count), [0], "attached although the message carries the probe")
+        XCTAssertNil(probeAtFailure, "a probe although the message carries it")
+        XCTAssertEqual(probeReads, 0, "read although the message carries the probe")
+        checked = true
+    }
+
+    /// An issue that is not a failure (a warning, as the CLLocationManager runtime warning in RecordScreenUITests) takes no
+    /// read, so the test's first failure still gets it. The warning's type is .assertionFailure on purpose: a check keyed on
+    /// the type alone would read here; only its severity says it is not a failure.
+    func testAWarningBeforeAFailureLeavesTheReadForTheFailure() {
+        continueAfterFailure = true
+        readProbeAtFailure = { "touches=downs=1" }
+        startCapturing()
+        record(XCTIssue(type: .assertionFailure, compactDescription: "a warning", severity: .warning))
+        let readsAfterWarning = probeReads, probeAfterWarning = probeAtFailure
+        XCTFail(Self.original)
+        stopCapturing()
+        XCTAssertEqual(captured.map(\.compactDescription), ["a warning", "failed - " + Self.original],
+                       "not exactly the warning and the original")
+        XCTAssertEqual(captured.map(\.isFailure), [false, true], "the warning's severity changed")
+        XCTAssertEqual(captured.map(\.attachments.count), [0, 1], "the probe not on the failure only")
+        XCTAssertEqual(readsAfterWarning, 0, "a warning took the read")
+        XCTAssertNil(probeAfterWarning, "a warning took the probe")
+        XCTAssertEqual(probeReads, 1, "the failure after a warning was not read")
+        XCTAssertEqual(probeAtFailure, "touches=downs=1")
+        checked = true
+    }
+}

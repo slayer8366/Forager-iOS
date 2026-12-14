@@ -52,6 +52,8 @@ class JournalStateTest {
         /** When set, the share sheet stays open: its answer is kept in [heldShare]. */
         var holdShare = false
         var heldShare: ((FrameShareResult) -> Unit)? = null
+        /** When set, the share seam throws instead of answering (F3). */
+        var shareThrows = false
         /** Saves of prompts past [maxPrompts], still open. */
         val openPrompts = mutableListOf<(String) -> Unit>()
         val deleted = mutableListOf<String>()
@@ -99,6 +101,7 @@ class JournalStateTest {
             share = object : FrameShare {
                 override fun shareFile(path: String, onFinished: (FrameShareResult) -> Unit) {
                     events += "share:${messages.current?.message?.text ?: "no bar"}"
+                    if (shareThrows) error("UI test: the share seam threw")
                     if (holdShare) heldShare = onFinished else onFinished(shareResult)
                 }
             },
@@ -358,26 +361,35 @@ class JournalStateTest {
     }
 
     // The follow-up's S1: a read dropped by a later write is followed by one fresh read, so a rename's new title shows even
-    // when another track's delete is written while the rename's reload is in flight.
+    // when another track's delete is written while the rename's reload is in flight. The delete FAILS (F2, RECORD -374): its
+    // write still starts while the slow read is out, so that read is dropped, but a failed delete reads nothing afterwards,
+    // so only the dropped read's own fresh read can bring the new title (plant 4 left it green while the delete succeeded).
     @Test
     fun aRenamesTitleShowsWhenADeleteIsWrittenDuringItsReload() = runTest {
         val rig = Rig(this, listOf(track("a", 1, name = "Old"), track("b", 2)))
         rig.state.load(); advanceUntilIdle()
-        rig.state.delete("b")
         val slow = CompletableDeferred<List<Track>>()
         rig.slowRead = slow
         rig.typed = "New"
         rig.maxPrompts = 1
         rig.state.rename("a")
         advanceUntilIdle()
+        // The delete asked only once the rename's read is out, so its write starts after that read whether it is written at
+        // its bar's end or at once (plant 1): with plant 1 in the same plant, an earlier delete never overtook the read.
+        rig.deleteFails = true
+        rig.state.delete("b")
+        advanceUntilIdle()
         rig.messages.current?.let { rig.messages.expire(it) }
         advanceUntilIdle()
+        assertEquals(DELETE_FAILED, rig.state.errorMessage, "the delete did not fail as the rig was told")
         slow.complete(rig.stored)
         advanceUntilIdle()
         assertEquals("New", rig.state.track("a")?.name, "the list kept the old title")
-        assertEquals(listOf("a"), rig.state.shown?.map { it.id })
+        assertEquals(listOf("b", "a"), rig.state.shown?.map { it.id })
     }
 
+    // F2: exactly one fresh read after the dropped one. The overtaking delete fails, so it reads nothing itself; the reads are
+    // the first, the dropped one and the fresh one, and they stop there.
     @Test
     fun aDroppedReadIsFollowedByOneFreshReadAndNoMore() = runTest {
         val rig = Rig(this, listOf(track("a", 1), track("b", 2)))
@@ -387,16 +399,18 @@ class JournalStateTest {
         rig.slowRead = slow
         rig.state.load()
         advanceUntilIdle()
+        rig.deleteFails = true
         rig.state.delete("a")
         rig.messages.current?.let { rig.messages.expire(it) }
         advanceUntilIdle()
+        assertEquals(2, rig.reads, "the failed delete read the list")
+        rig.stored = rig.stored + track("c", 3)
         slow.complete(listOf(track("a", 1), track("b", 2)))
         advanceUntilIdle()
-        assertEquals(listOf("b"), rig.state.shown?.map { it.id })
-        val after = rig.reads
-        assertTrue(after in 3..4, "reads: $after (the first, the dropped one, and one fresh read; at most one more)")
+        assertEquals(3, rig.reads, "not exactly one fresh read after the dropped one")
+        assertEquals(listOf("c", "b", "a"), rig.state.shown?.map { it.id }, "the fresh read's list is not shown")
         advanceUntilIdle()
-        assertEquals(after, rig.reads, "the reads did not stop")
+        assertEquals(3, rig.reads, "the reads did not stop")
     }
 
     @Test
@@ -476,6 +490,28 @@ class JournalStateTest {
         rig.state.share("a")
         advanceUntilIdle()
         assertEquals(listOf("write", "share:no bar", "remove:/tmp/t.gpx", "write", "share:no bar"), rig.events)
+    }
+
+    // F3 (RECORD -374): a share seam that throws must not leave Share dead for the process: the sheet is taken as failed,
+    // the file is removed, the bar says so, and the next Share starts again.
+    @Test
+    fun aShareSeamThatThrowsLeavesShareWorkingAndRemovesTheFile() = runTest {
+        val rig = Rig(this, listOf(track("a", 1)))
+        rig.state.load(); advanceUntilIdle()
+        rig.shareThrows = true
+        rig.state.share("a")
+        advanceUntilIdle()
+        assertEquals(listOf("write", "share:no bar", "remove:/tmp/t.gpx"), rig.events, "the file was not removed after the throw")
+        assertEquals(SHARING_FAILED, rig.messages.current?.message?.text)
+        rig.shareThrows = false
+        rig.messages.current?.let { rig.messages.expire(it) }
+        rig.state.share("a")
+        advanceUntilIdle()
+        assertEquals(
+            listOf("write", "share:no bar", "remove:/tmp/t.gpx", "write", "share:no bar", "remove:/tmp/t.gpx"),
+            rig.events,
+            "Share stayed dead after the throw",
+        )
     }
 
     @Test
