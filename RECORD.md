@@ -10612,3 +10612,20 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **At the Macs:** `app`'s own check at 6c1269d (started by the push). Nothing else queued.
 **Owed:** a warning during the probe's read marks it "unavailable" (-380); -369's two alerts stacking and a clock set backwards ending a live recording; whether a real finger can meet the lost tap (a run on a real iPhone); `app-lost-tap-2-logstream` (ef895ba) needs one measuring run; the phone checks of -378; independent reviews of today's merges, none done.
 **Notes:** Written by the planner session by hand. Next free ID -388.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-388
+**Timestamp:** 2026-12-14T18:06:29Z
+**Continues:** 2026-10-28-387
+**Title:** `app` green at 6c1269d; four independent reviews of the merges since -379, nothing blocking; the owner: after the share check's "failed" the file is kept, as Android
+**The owner's words, 2026-12-14, verbatim choices:** on what next: **"Independent reviews (Recommended)"** (rejected: "Owed small fixes", "Real-iPhone lost-tap check", "Pause here"). On the share file after the 10 s check's FAILED: **"Keep it, as Android (Recommended)"** (rejected: "Remove at once, as now"); Android keeps exports for an hour (`TrackGpxExporter.kt:73-81`).
+**`app` at 6c1269d (-387's merge):** full 49324576924: "OK: all 3 runs on 6c1269d... concluded success, every job success"; the verdict's two reruns were both for jobs GitHub did not place on a runner (app-framework and app-release-device, then app-release-device); app-ui passed at attempt 1.
+**Reviews (read-only, each given the merged code and the record, not the planner's conclusions; interrupted once by the owner and restarted, nothing left behind):** write-ups in Labs/notes/ios-reviews/.
+- CI refusal (b3a4cf15): nothing blocking. S1: the dispatch step chooses the feature-branch path by event (full.yml:105), so a hand dispatch on `app` past the refusal cancels `app`'s own live app.yml push run (confirmed in the code by the planner); S2: tests pin less than the comments (waiting, requested, pending; fail-red inputs; step order). Notes: a docs-only push during a live push full passes the refusal; no retry or pagination on the listing (fails safe).
+- Record screen (9c91f55, a3eec59): nothing blocking; no unrecorded difference from Android. S: the "X did not end Arrived at once" wait (RecordScreenUITests.swift:463, 5 s) can be satisfied by the hold ending itself when 3 to 5 s are left (confirmed by the planner). Notes: heldAtMs stamped late; samples during a route change skip grey; the sundown-line check vacuous on morning runs; a 32-bit key hash; test probes ship in release behind a launch argument only.
+- Probe and touch watcher (9bfc5d1, 608fddd): nothing blocking; no release path; no retry. S1: an issue raised during quietTouches is swallowed unprinted (FrameUITestSupport.swift:199, :241-258), so a crash reported then is lost (confirmed by the planner); S2: a tap's touch can be matched to an earlier unseen touch at the same point; S3: no watcher installed still runs green; S4: the controls missing from the gate's list; S5: no control that continueAfterFailure is restored.
+- Journal, share check, alerts (ea341ce, 6c1269d): nothing blocking. S1: a sheet later than 10 s opens for a removed file (the owner's choice above answers it); S2: only UIActivityViewController counts as a sheet up, so an activity opened from it may be called failed (not checked on iOS 26). Notes: the guard's product wiring untested; the together test checks identifiers, not titles; the sundown repeat caught with about 1 s to spare; an exact fix count.
+**Planned (local, building):** `app-review-tests` (probe S1 to S5, the record test's Exit wait and heldAtMs), `app-share-keep` (the owner's choice, S2, the wiring test), `ci-trim-6` (CI S1, S2); each with tests first and a plant. At the Macs one at a time.
+**Notes:** Written by the planner session by hand. Next free ID -389.
