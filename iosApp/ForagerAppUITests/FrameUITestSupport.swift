@@ -28,6 +28,7 @@ extension XCTestCase {
         var args = [FrameLaunch.frame, FrameLaunch.probe]
         if resetPlacement { args.append(FrameLaunch.resetPlacement) }
         app.launchArguments = args + extra
+        (self as? FrameUITestCase)?.willLaunch(app)
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
         XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "no frame.probe: the frame is not shown")
@@ -99,14 +100,17 @@ extension XCTestCase {
         CGPoint(x: p.x < window.midX ? window.minX + 16 : window.maxX - 16, y: p.y)
     }
 
-    func tap(_ app: XCUIApplication, at p: CGPoint) {
+    /// A tap at [p]; then, in a FrameUITestCase, the tap's own touch is looked up in the UIKit watcher's text and a touch that
+    /// UIKit cancelled fails the test there, with the watcher's entry (T1, FrameUITestCase.checkTap). Never tapped again.
+    func tap(_ app: XCUIApplication, at p: CGPoint, file: StaticString = #filePath, line: UInt = #line) {
         point(app, p.x, p.y).tap()
+        (self as? FrameUITestCase)?.checkTap(app, at: p, file: file, line: line)
     }
 
     func tapCentre(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) {
         let e = element(app, id)
         XCTAssertTrue(e.waitForExistence(timeout: 10), "no \(id)", file: file, line: line)
-        tap(app, at: CGPoint(x: e.frame.midX, y: e.frame.midY))
+        tap(app, at: CGPoint(x: e.frame.midX, y: e.frame.midY), file: file, line: line)
     }
 
     /// Waits until [condition] holds, polling; false on timeout.
@@ -160,5 +164,173 @@ extension XCTestCase {
             }
         }
         return count
+    }
+}
+
+/// The UI tests' base class (the review, 2026-12-11; the independent review's items 2 and 3): a test's first failure is
+/// followed by the frame's probe as it stood then (its Compose touch line and the UIKit watcher's `:uikit=` entries), without
+/// each assertion asking for it.
+///
+/// The original issue is always recorded, unmodified (its description and location as the assertion gave them). The probe is
+/// read first, but in a way that cannot record into the test or interrupt it: `continueAfterFailure` is true for the read, and
+/// any issue raised while reading comes back here and is swallowed (noted as "probe: unavailable (query failed)"). The probe
+/// then goes out as a log line and as an attachment on the original issue, never as an issue of its own. Read once per test
+/// (in a class that continues after failures the later ones take no snapshot), and not where the message already carries the
+/// probe.
+///
+/// Only an issue that is a failure (`issue.isFailure`, its severity) takes the read: an issue that is not (the CLLocationManager
+/// runtime warning in RecordScreenUITests took the once-per-test read in 11 passing tests) goes to XCTest unchanged, with no
+/// read and `continueAfterFailure` untouched, and leaves one line, `[issue not a failure] <test>: type= severity= <text>`.
+class FrameUITestCase: XCTestCase {
+    /// The read; a control replaces it (FrameUITestCaseControlTests).
+    var readProbeAtFailure: () -> String = { FrameUITestCase.liveProbe() }
+    /// How often the read ran in this test (for the control).
+    private(set) var probeReads = 0
+    /// The probe text attached to this test's first failure, if any (for the control; XCTAttachment does not give it back).
+    private(set) var probeAtFailure: String?
+    /// Where record(_:) hands an issue to XCTest; a control replaces it (FrameUITestCaseControlTests).
+    lazy var recordIntoXCTest: (XCTIssue) -> Void = { [unowned self] in self.recordInXCTest($0) }
+    private func recordInXCTest(_ issue: XCTIssue) { super.record(issue) }
+    private var reading = false
+    private var nestedIssues = 0
+
+    override func record(_ issue: XCTIssue) {
+        // An issue raised while the probe is read: swallowed, counted, never recorded into the test.
+        if reading { nestedIssues += 1; return }
+        // Not a failure (a warning): no read, passed on unchanged; one line saying what it carries.
+        if !issue.isFailure {
+            print("[issue not a failure] \(name): type=\(issue.type.rawValue) severity=\(issue.severity.rawValue) \(issue.compactDescription)")
+            recordIntoXCTest(issue)
+            return
+        }
+        var original = issue
+        if probeReads == 0 && !issue.compactDescription.contains("probe:") {
+            let probe = guardedRead()
+            print("[probe at failure] \(name): \(probe)")
+            probeAtFailure = probe
+            original.add(XCTAttachment(string: probe))
+        }
+        recordIntoXCTest(original)
+    }
+
+    /// The probe, or why not, without recording or interrupting: nested issues are swallowed by [record] above.
+    private func guardedRead() -> String {
+        probeReads += 1
+        let keep = continueAfterFailure
+        continueAfterFailure = true
+        reading = true
+        nestedIssues = 0
+        let text = readProbeAtFailure()
+        reading = false
+        continueAfterFailure = keep
+        return nestedIssues > 0 ? "probe: unavailable (query failed)" : text
+    }
+
+    // T1 and T3 (docs/audits/2026-12-11-lost-tap-ios.md, section 11): the tap check and the per-test count of touches.
+
+    /// The number of the last touch a tap check took as its own, in this launch (the watcher numbers from 1 per launch).
+    private(set) var lastTouchSeq = 0
+    private var launches = 0
+    private var lastCounts: (taps: Int, ended: Int, cancelled: Int)?
+    private var priorCounts = (taps: 0, ended: 0, cancelled: 0)
+    /// An earlier launch's counts were taken from the last read before it, not read at its end.
+    private var countsPartial = false
+
+    /// The probe's `touches` value, read without recording into the test or stopping it (as the read at a failure is), or
+    /// nil if the app or the probe is not there.
+    func quietTouches(_ app: XCUIApplication) -> String? {
+        let keep = continueAfterFailure
+        continueAfterFailure = true
+        reading = true
+        nestedIssues = 0
+        defer { reading = false; continueAfterFailure = keep }
+        guard app.state == .runningForeground || app.state == .runningBackground else { return nil }
+        let probe = app.descendants(matching: .any).matching(identifier: "frame.probe").firstMatch
+        guard probe.exists else { return nil }
+        let label = probe.label
+        guard nestedIssues == 0 else { return nil }
+        for pair in label.split(separator: ";") where pair.hasPrefix("touches=") {
+            let text = String(pair.dropFirst("touches=".count))
+            if let c = TouchWatchText.counts(text) { lastCounts = c }
+            return text
+        }
+        return nil
+    }
+
+    /// T1: after a tap at [p], its own touch in the watcher's text (the first numbered after the last one taken, at [p]),
+    /// polled for up to 2 s while it is not yet written or still open. Cancelled by UIKit: the test fails here, with the
+    /// entry. Lifted: nothing. Open or not seen (a touch on another window, or no watcher): a line, no failure, as the
+    /// test's own assertion still follows. No retry of any kind.
+    func checkTap(_ app: XCUIApplication, at p: CGPoint, file: StaticString, line: UInt) {
+        var outcome = TapOutcome.unseen
+        let end = Date().addingTimeInterval(2)
+        poll: while true {
+            if let text = quietTouches(app) {
+                outcome = TouchWatchText.classify(text, after: lastTouchSeq, at: p)
+                switch outcome {
+                case .lifted, .cancelled: break poll
+                case .open, .unseen: break
+                }
+            }
+            if Date() >= end { break poll }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        switch outcome {
+        case .lifted(let t):
+            if let s = t.seq { lastTouchSeq = s }
+        case .cancelled(let t):
+            if let s = t.seq { lastTouchSeq = s }
+            XCTFail(TouchWatchText.failureMessage(t), file: file, line: line)
+        case .open(let t):
+            if let s = t.seq { lastTouchSeq = s }
+            print("[tap open] \(name): after 2 s \(t.raw)")
+        case .unseen:
+            print("[tap unseen] \(name): no watcher entry at \(Int(p.x)),\(Int(p.y)) after #\(lastTouchSeq)")
+        }
+    }
+
+    /// Before a launch by launchFrame: an earlier launch's counts are kept (read now if the app still runs, else as last
+    /// read), and the touch numbers start again.
+    func willLaunch(_ app: XCUIApplication) {
+        if launches > 0 {
+            if quietTouches(app).flatMap({ TouchWatchText.counts($0) }) == nil { countsPartial = true }
+            if let c = lastCounts {
+                priorCounts = (taps: priorCounts.taps + c.taps, ended: priorCounts.ended + c.ended,
+                               cancelled: priorCounts.cancelled + c.cancelled)
+            }
+        }
+        launches += 1
+        lastCounts = nil
+        lastTouchSeq = 0
+    }
+
+    /// T3: one line per test, green or red: every touch the watcher saw in the test's launches, how many ended and how many
+    /// UIKit cancelled.
+    override func tearDownWithError() throws {
+        try super.tearDownWithError()
+        guard launches > 0 else { print("[taps] \(name): no app launched"); return }
+        if quietTouches(XCUIApplication()).flatMap({ TouchWatchText.counts($0) }) == nil { countsPartial = true }
+        let c: (taps: Int, ended: Int, cancelled: Int)
+        if let last = lastCounts {
+            c = last
+        } else if launches > 1 {
+            c = (taps: 0, ended: 0, cancelled: 0)
+            countsPartial = true
+        } else {
+            print("[taps] \(name): unavailable (no watcher counts read) launches=\(launches)")
+            return
+        }
+        print("[taps] \(name): taps=\(priorCounts.taps + c.taps) ended=\(priorCounts.ended + c.ended) " +
+              "cancelled=\(priorCounts.cancelled + c.cancelled) launches=\(launches)\(countsPartial ? " partial" : "")")
+    }
+
+    static func liveProbe() -> String {
+        let app = XCUIApplication()
+        guard app.state == .runningForeground || app.state == .runningBackground else {
+            return "probe: unavailable (app state \(app.state.rawValue))"
+        }
+        let probe = app.descendants(matching: .any).matching(identifier: "frame.probe").firstMatch
+        guard probe.waitForExistence(timeout: 2) else { return "probe: unavailable" }
+        return probe.label
     }
 }

@@ -10,6 +10,7 @@ enum JournalLaunch {
     static let partial = "journal-partial"
     static let unwritable = "journal-unwritable"
     static let renameFails = "journal-rename-fails"
+    static let longName = "journal-long-name"
     static let longWalk = "ui-long-walk"
     static let shortWalk = "ui-short-walk"
     static let recording = "ui-recording"
@@ -17,7 +18,7 @@ enum JournalLaunch {
     static let coarse = "ui-coarse"
 }
 
-final class JournalUITests: XCTestCase {
+final class JournalUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
@@ -66,14 +67,35 @@ final class JournalUITests: XCTestCase {
         tap(app, at: CGPoint(x: window.minX + 40, y: window.minY + 100))
     }
 
-    private func closeShareSheet(_ app: XCUIApplication) {
-        let close = app.buttons["Close"]
-        if close.waitForExistence(timeout: 5) {
-            close.tap()
-        } else {
-            let w = app.windows.firstMatch.frame
-            point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
+    /// The Journal's probe, or nil while it is not in the accessibility tree (read without failing the test).
+    private func journalIfThere(_ app: XCUIApplication) -> [String: String]? {
+        element(app, "journal.probe").exists ? journal(app) : nil
+    }
+
+    /// Waits up to 15 s (past the guard's 10 s check, so a sheet that never came up shows FAILED) for the share sheet's presentation to complete (sheetUp=1: the frame's present completion ran), then
+    /// closes it by a drag down; Apple's "Close" was never found in any run read (app 49204440183 and three green runs), so it
+    /// is not waited for. When no sheet came up the test fails here, saying whether the seam was called at all and, if it
+    /// was, what the Journal did with no sheet (F3: FAILED, the file removed, "Couldn't open sharing.") and why the
+    /// presentation did not happen (presentAt). Returns whether a sheet was up and closed.
+    @discardableResult
+    private func closeShareSheet(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        guard waitUntil(15, { journalIfThere(app)?["sheetUp"] == "1" }) else {
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            guard let j = journalIfThere(app) else {
+                XCTFail("no sheet seen in 15 s, and the journal probe is not readable", file: file, line: line)
+                return false
+            }
+            let said = "shareResult=\(j["shareResult"] ?? "?") shareFileLeft=\(j["shareFileLeft"] ?? "?") barNow=\(j["barNow"] ?? "?") presentAt=\(j["presentAt"] ?? "?")"
+            if (j["barAtShare"] ?? "none") == "none" {
+                XCTFail("no sheet: the share seam was never called (\(said))", file: file, line: line)
+            } else {
+                XCTFail("seam called, no sheet in 15 s (\(said))", file: file, line: line)
+            }
+            return false
         }
+        let w = app.windows.firstMatch.frame
+        point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
+        return true
     }
 
     func testTheListIsNewestFirstWithItsLinesAndTheTrackLeftOpenIsEnded() {
@@ -123,14 +145,36 @@ final class JournalUITests: XCTestCase {
         XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - full) < 2 }, "not at full (probe: \(probe(app)))")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         keepScreenshot("journal-sheet-full-light")
-        // At full height a drag on the sheet's content scrolls it and never moves the sheet (the frame's sheet-touch change,
-        // app ad94b90). Upward only: a downward drag on content at its top may close the sheet, as Android's.
+    }
+
+    /// F5 (RECORD -374): at full height a drag on the sheet's content scrolls the content and never moves the sheet (the
+    /// frame's sheet-touch change, app ad94b90). The short walk is seeded with a long name (journal-long-name), so the
+    /// content is taller than the full sheet and has somewhere to scroll; the check fails when it fits (as before F5).
+    /// Upward only: a downward drag on content at its top may close the sheet, as Android's.
+    func testAtFullHeightADragOnTheContentScrollsItAndTheSheetStays() {
+        let app = openJournal([JournalLaunch.longName])
+        let f = row(app, JournalLaunch.shortWalk).frame
+        tap(app, at: CGPoint(x: f.minX + 80, y: f.midY))
+        XCTAssertTrue(element(app, "frame.sheet").waitForExistence(timeout: 5), "no sheet")
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - Double(window.height / 2)) < 2 }, "not at half (probe: \(probe(app)))")
+        let top = CGFloat(probeDouble(app, "sheetTop") ?? 0)
+        point(app, window.midX, top + 12).press(forDuration: 0.05, thenDragTo: point(app, window.midX, top - 300),
+                                                withVelocity: .slow, thenHoldForDuration: 0.3)
+        let full = Double(safeArea(app).top) + 16
+        XCTAssertTrue(waitUntil(5) { abs((probeDouble(app, "sheetTop") ?? -1) - full) < 2 }, "not at full (probe: \(probe(app)))")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        keepScreenshot("journal-sheet-full-long-light")
+        let content = element(app, "frame.sheet.content").frame
         let tile = element(app, "journal.sheet.tile.Distance").frame
-        point(app, window.midX, tile.midY).press(forDuration: 0.05, thenDragTo: point(app, window.midX, tile.midY - 200),
+        XCTAssertLessThan(tile.midY, content.maxY - 40, "the Distance tile is not on screen to drag (tile \(tile), content \(content))")
+        point(app, window.midX, tile.midY).press(forDuration: 0.05, thenDragTo: point(app, window.midX, tile.midY - 250),
                                                  withVelocity: .slow, thenHoldForDuration: 0.3)
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCTAssertEqual(probeDouble(app, "sheetTop") ?? -1, full, accuracy: 2,
                        "a drag on the content at full moved the sheet (sheetTouch=\(probe(app)["sheetTouch"] ?? "none"))")
+        let moved = tile.minY - element(app, "journal.sheet.tile.Distance").frame.minY
+        XCTAssertGreaterThan(moved, 50, "the content did not scroll: the tile moved \(moved) pt (sheetTouch=\(probe(app)["sheetTouch"] ?? "none"))")
         keepScreenshot("journal-sheet-full-scrolled-light")
     }
 
@@ -274,8 +318,8 @@ final class JournalUITests: XCTestCase {
         tapCentre(app, "journal.track.\(JournalLaunch.longWalk).share")
         RunLoop.current.run(until: Date().addingTimeInterval(3))
         keepScreenshot("journal-share-sheet-light")
-        closeShareSheet(app)
-        XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" }, "the cancel was not reported (journal: \(journal(app)))")
+        guard closeShareSheet(app) else { return }
+        XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" }, "sheet up, no cancel (journal: \(journal(app)))")
         XCTAssertEqual(journal(app)["shareFileLeft"], "0", "the shared file was not removed")
     }
 
@@ -289,8 +333,8 @@ final class JournalUITests: XCTestCase {
         // Read once the sheet is closed: under a presented sheet the page's probe may be out of the accessibility tree.
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         keepScreenshot("journal-share-partial-light")
-        closeShareSheet(app)
-        XCTAssertTrue(waitUntil(30) { journal(app)["shareResult"] == "CANCELLED" }, "the share sheet was not cancelled (journal: \(journal(app)))")
+        guard closeShareSheet(app) else { return }
+        XCTAssertTrue(waitUntil(30) { journal(app)["shareResult"] == "CANCELLED" }, "sheet up, no cancel (journal: \(journal(app)))")
         XCTAssertEqual(journal(app)["barAtShare"], partial, "the partial-file line was not in the bar when the share sheet opened")
     }
 

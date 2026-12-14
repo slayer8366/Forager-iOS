@@ -897,3 +897,26 @@ holder logs it, there is no retry and nothing is said; the next launch's sweep e
   arrival came during the walk, about 10 s before the tap. A test race, not a product fault. The walk now reads the card
   after each step (and before the first) and stops once it reads "Arrived", and the test logs the margin from seeing it
   to the tap (f534a31).
+- **The line at Return "missing" (app run 49023186694 attempt 2, job 150811065777, on 9bfc5d1):**
+  `testTheWayBackLineAndTheDistanceAreDrawn` counted the grey `[579, 579, 0, 0]`, the first failure F4's sampling caught.
+  Observed in the kept images (Labs/notes/ios-evidence/line-return-49023186694-a2/named/, 2-walked-0 to 5-walked-3):
+  images 0 and 1 are the same file, "Unable to calculate route", probe "atReturn=5;ahead=4", the line ahead faded, the grey
+  showing north of the dot and, by its colour, under the faded line too; images 2 and 3 are the same file, "396 ft by
+  trail", "atReturn=5;ahead=6", the line ahead current and opaque from just north of the dot to the start, over the whole
+  grey line and wider than it. Nothing else on the screen changed (dot, camera, theme). The test's gate had passed on the
+  withheld, faded line ahead; the next current route ran from a written point still north of the walker (inferred: a point
+  is kept every 5 s and 5 m, written every 30 s, read every 15 s). Verdict: a test fault, inferred, about 85 %; whether the
+  layer was still in the style under the line ahead could not be seen. `app-return-cover` settles it from the app's side:
+  the probe reads `atReturnPresent` (the style's layers hold the line at Return's current id), `current`, `version` and
+  `uncoveredDp` (how much of the line at Return lies clear of the line ahead and its casing); the test walks on to place
+  1.6 and stands, gates on a current route leaving 10 dp clear, asserts presence in all four images (read before and after
+  each) and the grey only in an image whose two reads share a route version and leave 10 dp clear. Plants on
+  `app-return-cover-plant`: the line at Return left out while the route is current (red at presence in image 0), and its
+  key and id on the route's version as before 51407b9 (red in Kotlin; in the UI test presence is read every 3.5 s and a
+  remade layer is missing for milliseconds, so it is not relied on there).
+- **The Exit tap after the hold (app run 49172315801, on 608fddd):** "Arrived" was read up to about 4.5 s after its 10 s
+  hold began and the tap followed about 6.5 s of pauses and lookups later, after the card had closed (the log, the kept
+  images: Labs/notes/ios-evidence/exit-hold-49172315801/); the walk now reads the card during each step by one
+  accessibility snapshot that also gives the X's frame, the sundown line and the record probe's `heldAtMs`, taps straight
+  from it, and asserts the margin (the hold's start plus 10 s, less the tap's own down time from the UIKit watcher, both on
+  system uptime) at 3 s or more.

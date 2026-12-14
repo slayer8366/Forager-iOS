@@ -2,7 +2,7 @@
 // tests 4 and 5). Every drag is a long press then a drag on the handle, at screen coordinates. Simulator-checked only.
 import XCTest
 
-final class MapFrameClusterUITests: XCTestCase {
+final class MapFrameClusterUITests: FrameUITestCase {
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
