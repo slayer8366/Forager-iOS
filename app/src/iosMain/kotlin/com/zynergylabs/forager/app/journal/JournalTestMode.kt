@@ -40,7 +40,8 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
     // The share sheet's own hook (its presentation's completion ran): the frame's test mode sets it only for its own share
     // argument, so it is chained here, not replaced.
     val earlier = IosFrameShare.onPresented
-    IosFrameShare.onPresented = { earlier?.invoke(); sheetUp = true }
+    // PLANT 10: the share sheet's hook left unset; sheetUp never turns 1.
+    IosFrameShare.onPresented = earlier
     probeMessages = frame.messages
     val seeded = Mutex()
     var seedDone = "journal-keep-db" in arguments
