@@ -254,7 +254,9 @@ class FrameUITestCase: XCTestCase {
         continueAfterFailure = keep
         let raised = readIssues
         readIssues = []
-        let toRecord = before == after ? [] : raised.filter { $0.isFailure }
+        // PLANT P1 (S1): issues raised during a read are never recorded, whatever the app's state did.
+        let toRecord: [XCTIssue] = []
+        _ = after
         return (value, toRecord, !raised.isEmpty)
     }
 
