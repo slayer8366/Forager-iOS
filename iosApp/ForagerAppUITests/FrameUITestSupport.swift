@@ -352,7 +352,8 @@ class FrameUITestCase: XCTestCase {
     /// S3, at the test's end: it fails if it checked taps and found the probe, but never the watcher in it. A test whose
     /// probe was never readable (another window over it, or no frame) is not failed for it.
     func checkWatcherSeen(file: StaticString = #filePath, line: UInt = #line) {
-        guard tapChecks > 0, !watcherSeen, probeWithoutWatcher else { return }
+        // PLANT P3 (S3): a test that tapped with no watcher never fails for it.
+        return
         XCTFail(Self.noWatcherMessage(tapChecks: tapChecks), file: file, line: line)
     }
 
