@@ -10551,3 +10551,19 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **At the Macs, one at a time:** `app`'s own check at 608fddd (started by the push), `app-return-cover` then its plant, `app-journal-small` then its plant, `app-alert-together` then its plant.
 **Owed:** a warning during the probe's read marks it "unavailable" (-380); -369's two alerts stacking and a clock set backwards; whether a real finger can meet the lost tap (a run on a real iPhone).
 **Notes:** Written by the planner session by hand. Next free ID -384.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-384
+**Timestamp:** 2026-12-14T03:19:04Z
+**Continues:** 2026-10-28-383
+**Title:** The line at Return's presence and the Exit margin: `app-return-cover` merged to `app` (a3eec59) on the owner's word, green first attempt, both plants exact; `app` at 608fddd red on a named lost tap and a late Exit
+**The owner's words, 2026-12-13, verbatim choice:** **"Merge (Recommended)"** (rejected: "Review first").
+**`app` at 608fddd (-383's merge), full 49172315717, not counted green:** app 49172315801 red in two UI tests, no rerun allowed. (1) `MapFrameSeamsUITests.swift:64`: "touch #1 cancelled by UIKit at 183ms (gate=ended); the control was not reached", the new classification naming a lost tap (418 taps, 1 cancelled). (2) `testTheWayBackLineAndTheDistanceAreDrawn`: record.nav.exit not found at the tap (FrameUITestSupport.swift:113). The line at Return held ([1524, 1524, 1524, 1524]).
+**The late Exit (the record coder; observed in the log, Labs/notes/ios-evidence/exit-hold-49172315801/):** no step added by `app-lost-tap-2` runs before the tap (the planner's guess, wrong); XCUITest lookups took 0.2 to 2.3 s on that runner. Inferred: the hold began at about 182.3 s (step 13's fix), the test saw "Arrived" at about 186.8 s, the screenshot, the sundown check and tapCentre's lookups took the rest, so the X was gone at about 193 s. The logged "tap 3.0 s later" measured to a print, not to the tap.
+**`app-return-cover` (test and probe only; in test mode the probe reads the line at Return's presence, how much of it lies clear of the line ahead, `heldAtMs` and `holdMs`):** presence asserted in every sample before and after its image; grey counted only where the route version is unchanged and at least 10 dp lies clear; the gate waits for a current route with the walker still at place 1.6; each walk step polls for "Arrived"; one snapshot gives the distance text, the X's frame, the sundown line and the hold's start; the margin `heldAtMs + holdMs - tap down` (the watcher's down time, the same clock) asserted at least 3000 ms. full 49181145600 on 25e089d (contains 608fddd): every job success, first attempt. Observed: "hold started 3081123, hold 10000 ms, tap down 3082206, margin 8917 ms"; presence 1 in all four images; grey [1769, 1770, 1770, 1770], counted in 4 of 4; 421 taps, 0 cancelled.
+**Plants, exact:** `app-return-cover-plant` e874712 ((a) the line omitted while the route is current, (b) the key carrying the route version, (c) the hold at 4 s): full 49187879882, Kotlin "418 tests completed, 6 failed", the six predicted (`WayBackLayersTest` four, `WayBackProbeTest` one, `RecordProbeTest` one); UI only `RecordScreenUITests.swift:370` at presence. `app-return-cover-plant-hold` 04a91ad ((c) alone, added by the coder because (a) fails first): Kotlin 1 failed, `RecordProbeTest.theTextEndsWithHeldAtMsAndTheHoldsLength`; UI at the margin, "margin 2087 ms" < 3000. Every other test and job green in both. The coder added `holdMs` unasked: with 10 s copied into the test, a 4 s hold would have passed. Merged as a3eec59, its tree equal to 25e089d's. Not independently reviewed (the owner's choice above).
+**At the Macs, one at a time:** `app`'s own check at a3eec59 (started by the push), `app-journal-small` then its plant, `app-alert-together` then its plant.
+**Owed:** as -383.
+**Notes:** Written by the planner session by hand. Next free ID -385.
