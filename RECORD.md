@@ -10629,3 +10629,16 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - Journal, share check, alerts (ea341ce, 6c1269d): nothing blocking. S1: a sheet later than 10 s opens for a removed file (the owner's choice above answers it); S2: only UIActivityViewController counts as a sheet up, so an activity opened from it may be called failed (not checked on iOS 26). Notes: the guard's product wiring untested; the together test checks identifiers, not titles; the sundown repeat caught with about 1 s to spare; an exact fix count.
 **Planned (local, building):** `app-review-tests` (probe S1 to S5, the record test's Exit wait and heldAtMs), `app-share-keep` (the owner's choice, S2, the wiring test), `ci-trim-6` (CI S1, S2); each with tests first and a plant. At the Macs one at a time.
 **Notes:** Written by the planner session by hand. Next free ID -389.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-389
+**Timestamp:** 2026-12-17T23:49:10Z
+**Continues:** 2026-10-28-388
+**Title:** The CI review fix `ci-trim-6` merged to `app` (0542f83) on the owner's word, green after GitHub could not place one job for four attempts
+**The owner's words, 2026-12-14, verbatim choice:** **"Merge (Recommended)"** (rejected: "Hold"). The merge itself was made on 2026-12-17 after the session restarted; the owner: "Try again". `app` had not moved from 6c1269d in between.
+**`ci-trim-6` at 4d5d23b (contains 6c1269d):** the dispatch step chooses its path by ref as well as event (`tools/full-plan.py dispatch-path`): a dispatch on refs/heads/app takes the push path, reusing `app`'s own push runs when live or green and never cancelling them; any other ref the branch path. New cases: waiting, requested, pending and a missing head_sha refused; null listing, error object and empty file exit non-zero; the refusal step before the controls and the dispatch step (text check). `full-plan-test.py` "OK: every full-plan case as predicted" (58 cases), `full-verdict-test.py` "OK: ..." (33), as reported by the CI coder. Plant ci-trim-6-plant f992236 (the event-only choice restored): red in the new S1 case only, "FAIL: 1 case(s) not as predicted" (local Python; no Mac run needed).
+**The check:** full 49356436825 red only because app-framework was "not acquired by Runner of type hosted even after multiple attempts" (GitHub's annotation: macOS arm64 capacity); the verdict's two reruns and two more by the planner (attempts 3 to 5); attempt 5 placed and green. Every job that ran passed in every attempt. The verdict run by hand with `--once`: "OK: all 3 runs on 4d5d23b... concluded success, every job success". Merged as 0542f83, its tree equal to 4d5d23b's.
+**At the Macs, one at a time:** `app`'s own check at 0542f83 (started by the push), `app-share-keep` then its plant, `app-review-tests` then its plant.
+**Notes:** Written by the planner session by hand. Next free ID -390.
