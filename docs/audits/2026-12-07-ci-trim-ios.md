@@ -1005,3 +1005,31 @@ What the runs showed:
 | `head_sha` filter dropped | a live push full at another commit | that one ("refuse 77") |
 | ref check dropped | a feature branch, a push full in progress listed | that one ("refuse 77") |
 | never refuse | in progress, queued, one finished and one in progress | those three ("proceed") |
+
+### 10.3 The review of `b3a4cf15`: S1 and S2 (`ci-trim-6`)
+
+Review: `notes/ios-reviews/2026-12-14-ci-refusal.md`. Nothing blocking; two should-fix items, built here. N1 to N4 are not
+built.
+
+- **S1.** Before: `full.yml`'s dispatch step chose its path by event alone, so a dispatch on `app` that passed the refusal
+  took the feature-branch path. `push-run app.yml` then said "replace", and app's own app.yml push run at that commit was
+  cancelled (for example, a rerun of its failed jobs). Now `tools/full-plan.py dispatch-path <event> <github-ref>`
+  chooses the path: a push takes "push", a dispatch on `refs/heads/app` takes "push", and a dispatch on any other ref
+  takes "branch". That includes a tag named `app`. On the push path, a dispatch on `app` reuses app's own push run of
+  each workflow at the commit when that run is live or green, and never cancels one. It dispatches only the workflows that
+  have none. It skips the 60 s wait, which is for a push only.
+- **S2.** New cases in `tools/full-plan-test.py`:
+  - push-full refuses on `waiting`, `requested` and `pending`;
+  - a live run with no `head_sha` refuses;
+  - a JSON `null` listing, an error object and an empty file each exit non-zero and print no decision (under `bash -e`,
+    `act=$(…)` fails the step);
+  - in `full.yml` the refusal step comes before "Gating - the controls" and before the dispatch step (read as text, no
+    PyYAML).
+- **Red first** (`5c01432`): the new cases were committed before the fix. Predicted and seen: every S2 case green (they
+  pin what the code already does), and the S1 case red (usage error, exit 2; the step still chose by event).
+- **After:** `python3 -I tools/full-plan-test.py` passes 58 cases (49 before, 9 new): "OK: every full-plan case as
+  predicted". `python3 -I tools/full-verdict-test.py` passes 33 cases, unchanged: "OK: every --skip-ok, rerun and fault
+  case as predicted".
+- **Plant** (`ci-trim-6-plant`, never merged): the old line `if [ "$GITHUB_EVENT_NAME" = push ]; then` is restored in
+  place of the choice by path. Predicted and seen: red in the S1 case only ("FAIL: 1 case(s) not as predicted"); the
+  other 57 cases OK.
