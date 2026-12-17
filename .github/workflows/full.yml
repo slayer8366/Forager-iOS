@@ -102,9 +102,15 @@ jobs:
           todo="app.yml shared.yml brouter.yml"
           ids=""
           ios=true
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            # Give the push's own runs time to be listed, then dispatch the workflows with no live push run on this commit.
-            sleep 60
+          # The review of b3a4cf15, S1: chosen by ref as well as event. A dispatch on app takes the push path, so app's
+          # own push runs (full ones there) are reused when live or green and never cancelled; the rest is dispatched.
+          path=$(python3 -I tools/full-plan.py dispatch-path "$GITHUB_EVENT_NAME" "$GITHUB_REF")
+          echo "$path"
+          path=${path%%:*}
+          if [ "$path" = push ]; then
+            # On a push, give the push's own runs time to be listed; then dispatch the workflows with no live or green
+            # push run on this commit.
+            if [ "$GITHUB_EVENT_NAME" = push ]; then sleep 60; fi
             todo=""
             live='[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "failure"
               and .conclusion != "startup_failure")] | sort_by(.created_at) | last | .id // empty'
