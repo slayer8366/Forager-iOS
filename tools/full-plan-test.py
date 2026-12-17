@@ -230,6 +230,63 @@ ok = cond == want_cond
 bad += not ok
 print(f"{'OK' if ok else 'FAIL'}: the step's condition: {cond}")
 
+print("== the review of b3a4cf15, S2: the other live statuses, and listings that must fail red")
+for name, rs, want in [
+    ("app, a push full waiting", [(77, "waiting", None)], "refuse 77"),
+    ("app, a push full requested", [(77, "requested", None)], "refuse 77"),
+    ("app, a push full pending", [(77, "pending", None)], "refuse 77"),
+]:
+    expect(name, ["push-full", "app", SHA10, pushfulls(*rs), "99"], 0, want)
+nohead = os.path.join(side, "push-fulls-nohead.json")
+with open(nohead, "w", encoding="utf-8") as f:
+    json.dump([{"id": 77, "status": "in_progress", "conclusion": None, "event": "push", "head_branch": "app"}], f)
+expect("app, a live push full with no head_sha (fails closed)", ["push-full", "app", SHA10, nohead, "99"], 0, "refuse 77")
+for name, content in [("a JSON null listing", "null"), ("an error object", '{"message": "Bad credentials"}'),
+                      ("an empty file", "")]:
+    p = os.path.join(side, "push-fulls-bad.json")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(content)
+    r = sh(sys.executable, "-I", plan, "push-full", "app", SHA10, p, "99")
+    said = [l for l in r.stdout.splitlines() if l.startswith(("proceed", "refuse"))]
+    ok = r.returncode != 0 and not said
+    bad += not ok
+    print(f"{'OK' if ok else 'FAIL'}: {name}: exit {r.returncode} (predicted non-zero, so act=$(...) fails the step under "
+          f"bash -e), decision printed: {said[0] if said else 'none'}")
+steps = [l.strip()[len("- name: "):] for l in wf if l.strip().startswith("- name: ")]
+def step_at(prefix):
+    return next((i for i, s in enumerate(steps) if s.startswith(prefix)), None)
+r_at, g_at, d_at = (step_at("Not while a push-started full checks this head"), step_at("Gating - the controls"),
+                    step_at("Dispatch app.yml, shared.yml and brouter.yml"))
+ok = None not in (r_at, g_at, d_at) and r_at < g_at and r_at < d_at
+bad += not ok
+print(f"{'OK' if ok else 'FAIL'}: full.yml's step order: the refusal (step {r_at}) before the controls (step {g_at}) and "
+      f"the dispatch (step {d_at})")
+
+print("== the review of b3a4cf15, S1: a dispatch on app takes the push path (reuse app's push runs, never cancel them)")
+problems = []
+for event, ref, want in [("push", "refs/heads/app", "push"), ("workflow_dispatch", "refs/heads/app", "push"),
+                         ("workflow_dispatch", "refs/heads/ci-x", "branch"), ("workflow_dispatch", "refs/tags/app", "branch")]:
+    r = sh(sys.executable, "-I", plan, "dispatch-path", event, ref)
+    got = (r.stdout.strip().splitlines() or ["(no line)"])[-1]
+    if r.returncode != 0 or got.split(":")[0] != want:
+        problems.append(f"dispatch-path {event} {ref}: exit {r.returncode}: {got} (predicted {want})")
+if d_at is None:
+    problems.append("no dispatch step")
+else:
+    s0 = next(i for i, l in enumerate(wf) if l.strip() == "- name: " + steps[d_at])
+    s1 = next((i for i, l in enumerate(wf[s0 + 1:], s0 + 1) if l.strip().startswith("- name: ")), len(wf))
+    body = [l.strip() for l in wf[s0:s1]]
+    if 'path=$(python3 -I tools/full-plan.py dispatch-path "$GITHUB_EVENT_NAME" "$GITHUB_REF")' not in body:
+        problems.append("the dispatch step does not ask full-plan.py dispatch-path")
+    if 'if [ "$path" = push ]; then' not in body:
+        problems.append("the dispatch step does not choose by $path")
+    if 'if [ "$GITHUB_EVENT_NAME" = push ]; then' in body:
+        problems.append("the dispatch step still chooses its path by event alone")
+ok = not problems
+bad += not ok
+print(f"{'OK' if ok else 'FAIL'}: S1: push->push, a dispatch on app->push, on a branch->branch, on a tag app->branch; "
+      f"full.yml chooses by it" + ("" if ok else ": " + "; ".join(problems)))
+
 shutil.rmtree(work, ignore_errors=True)
 shutil.rmtree(side, ignore_errors=True)
 print("OK: every full-plan case as predicted" if not bad else f"FAIL: {bad} case(s) not as predicted")

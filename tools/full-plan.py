@@ -19,6 +19,11 @@
         Part 10: <runs.json> is the API's list of full.yml's push runs on app at <sha>. On <ref> app, prints "refuse <id>"
         if one of them other than <own-run-id> is not completed (queued, in progress, waiting, requested, pending), else
         "proceed". On any other ref, "proceed" (a feature branch's dispatch is unaffected). Exit 0.
+    full-plan.py dispatch-path <event> <github-ref>
+        The review of b3a4cf15, S1: which path full.yml's dispatch step takes. "push" for a push, and for a dispatch on
+        refs/heads/app: app's own push runs at the commit are reused when live or green, never cancelled or replaced.
+        "branch" for a dispatch on any other ref (a tag named app included): a live feature push run of app.yml is
+        replaced. Exit 0.
 Exit 2 on a usage error.
 """
 import json
@@ -181,7 +186,19 @@ def push_full(ref, sha, runs_file, own=""):
     return 0
 
 
+def dispatch_path(event, ref):
+    if event == "push":
+        print("push: a push-started full reuses the push's own runs")
+    elif ref == "refs/heads/app":
+        print("push: a dispatch on app reuses app's own push runs (live or green) and never cancels them")
+    else:
+        print(f"branch: a dispatch on {ref}; a live feature push run of app.yml is replaced")
+    return 0
+
+
 def main(argv):
+    if len(argv) == 3 and argv[0] == "dispatch-path":
+        return dispatch_path(*argv[1:])
     if len(argv) == 3 and argv[0] == "brouter-ios":
         return brouter_ios(*argv[1:])
     if len(argv) == 4 and argv[0] == "app-moved":
