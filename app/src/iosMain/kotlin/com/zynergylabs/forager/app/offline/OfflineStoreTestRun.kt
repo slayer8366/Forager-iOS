@@ -1,0 +1,244 @@
+package com.zynergylabs.forager.app.offline
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.ComposeUIViewController
+import com.zynergylabs.forager.app.data.ForagerRepositories
+import com.zynergylabs.forager.app.data.local.OfflineRegionDao
+import com.zynergylabs.forager.app.domain.model.Region
+import com.zynergylabs.forager.app.frame.nowEpochMillis
+import com.zynergylabs.forager.app.map.IOException
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
+import org.maplibre.compose.map.DefaultMapRuntime
+import org.maplibre.compose.offline.offlineStorage
+import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileSize
+import platform.Foundation.NSNumber
+import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSString
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.NSUserDomainMask
+import platform.Foundation.stringWithContentsOfFile
+import platform.Foundation.writeToFile
+import platform.UIKit.UIScreen
+import platform.UIKit.UIViewController
+
+/*
+ * P3's simulator harness (RECORD -390): the real adapter ([IosOfflineMapRepository] over MapLibre's store in Application
+ * Support) against the UI tests' loopback tile server, as P0 (RECORD -392) did. A debug binary only, with the argument
+ * `offline-store-test`; nothing in the product path calls it. The servers' bases come only from the environment
+ * (OFFLINE_TEST_BASE, a listening loopback server; OFFLINE_TEST_DEAD_BASE, a loopback port nothing listens on), set by
+ * app.yml's step through the UI test; no file names them. Lines carry ids, counts and states, never a URL.
+ */
+
+const val OFFLINE_STORE_TEST_ARGUMENT = "offline-store-test"
+const val OFFLINE_STORE_TEST_PHASE_PREFIX = "offline-store-phase="
+const val OFFLINE_STORE_TEST_TAG = "offline.store"
+private const val TEST_FOLDER = "OfflineStoreTest"
+
+/** The test's areas, all at the synthetic point 0,0 (RECORD -331). */
+private val AREA_A = Region(0.0, 0.0, 1)
+private val AREA_B = Region(0.0, 0.0, 2)
+private val AREA_C = Region(0.0, 0.0, 1)
+private val AREA_D = Region(0.0, 0.0, 4)
+
+/** Counts the store's pause and resume calls, for the leave-and-come-back phase. */
+private class CountingStore(private val inner: PackStore) : PackStore by inner {
+    var pauses = 0
+    var resumes = 0
+
+    override fun pause(pack: StoredPack) {
+        pauses++
+        inner.pause(pack)
+    }
+
+    override fun resume(pack: StoredPack) {
+        resumes++
+        inner.resume(pack)
+    }
+}
+
+private class Run(val phase: String) {
+    val base: String? = env("OFFLINE_TEST_BASE")
+    val deadBase: String? = env("OFFLINE_TEST_DEAD_BASE")
+    val lines = mutableListOf<String>()
+    val text = MutableStateFlow("running")
+
+    fun say(line: String) {
+        lines += line
+        println("OFFLINE-STORE $line")
+        text.value = lines.joinToString(";")
+    }
+}
+
+/** The harness's view controller when its argument is present in a debug binary, else null. */
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+fun offlineStoreTestViewController(arguments: List<String>): UIViewController? {
+    if (OFFLINE_STORE_TEST_ARGUMENT !in arguments || !kotlin.native.Platform.isDebugBinary) return null
+    configureMapStore()
+    val phase = arguments.firstOrNull { it.startsWith(OFFLINE_STORE_TEST_PHASE_PREFIX) }?.removePrefix(OFFLINE_STORE_TEST_PHASE_PREFIX) ?: "none"
+    val run = Run(phase)
+    run.say("launched phase=$phase base=${if (run.base == null) "absent" else "present"} dead=${if (run.deadBase == null) "absent" else "present"}")
+    return ComposeUIViewController { Screen(run) }
+}
+
+@Composable
+private fun Screen(run: Run) {
+    var text by remember { mutableStateOf("running") }
+    LaunchedEffect(Unit) { run.text.collect { text = it } }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(Modifier.size(1.dp).semantics { contentDescription = text }.testTag(OFFLINE_STORE_TEST_TAG))
+        BasicText(text.takeLast(300))
+    }
+    LaunchedEffect(Unit) {
+        try {
+            val db = ForagerRepositories.open(testFolder() + "/forager-test.db")
+            val dao = db.database.offlineRegionDao()
+            when (run.phase) {
+                "download" -> download(run, dao)
+                "away" -> away(run, dao)
+                "relaunch" -> relaunch(run, dao)
+                else -> run.say("FAIL unknown phase")
+            }
+        } catch (e: Exception) {
+            run.say("FAIL exception=${e::class.simpleName}")
+        }
+        run.say("done")
+    }
+}
+
+private fun repository(run: Run, dao: OfflineRegionDao, base: String?, store: PackStore = realStore(), pauseLimitMs: Long = 300_000L) =
+    IosOfflineMapRepository(
+        store = store,
+        dao = dao,
+        styleUrl = { (base ?: "") + "/direct/style.json" },
+        foreground = IosForeground.inFront,
+        nowMs = ::nowEpochMillis,
+        warn = { run.say("warn ${it.take(120)}") },
+        pauseLimitMs = pauseLimitMs,
+    )
+
+private fun realStore(): PackStore =
+    MapLibrePackStore({ DefaultMapRuntime.instance.offlineStorage }, UIScreen.mainScreen.scale.toFloat(), MainScope())
+
+/** Phase 1, server up: A completes; B is listed again and again while it downloads and survives; C, on a dead port, fails. */
+private suspend fun download(run: Run, dao: OfflineRegionDao) {
+    if (run.base == null || run.deadBase == null) return run.say("FAIL no base in the environment")
+    val repo = repository(run, dao, run.base)
+    val a = repo.download("Area A", AREA_A) { _, _ -> }
+    val aId = a.getOrNull()?.id
+    run.say("download A ${if (a.isSuccess) "ok" else "failed ${a.exceptionOrNull()?.let { it::class.simpleName }}"} id=${aId ?: -1} tiles=${a.getOrNull()?.tileCount ?: -1} bytes=${a.getOrNull()?.sizeBytes ?: -1} row=${aId?.let { dao.getById(it) != null } ?: false}")
+    var listsDuring = 0
+    var bInFlightSeen = false
+    val b = coroutineScope {
+        val job = async { withTimeoutOrNull(180_000L) { repo.download("Area B", AREA_B) { _, _ -> } } ?: Result.failure(IOException("B did not finish in 180 s")) }
+        while (!job.isCompleted) {
+            if (repo.inFlightIds().isNotEmpty()) bInFlightSeen = true
+            repo.listRegions()
+            listsDuring++
+            delay(150)
+        }
+        job.await()
+    }
+    val bId = b.getOrNull()?.id
+    run.say("in-flight lists.during=$listsDuring inflight.seen=$bInFlightSeen download B ${if (b.isSuccess) "ok" else "failed"} id=${bId ?: -1}")
+    // C: its style on a port nothing listens on; with a 5 s pause limit, the download fails and its half-done area goes.
+    val dead = repository(run, dao, run.deadBase, pauseLimitMs = 5_000L)
+    val before = realStore().packs().map { it.id }.toSet()
+    val c = dead.download("Area C", AREA_C) { _, _ -> }
+    val after = realStore().packs().map { it.id }.toSet()
+    run.say(
+        "half-done C ${if (c.isFailure) "failed" else "ok"} ioexception=${c.exceptionOrNull() is IOException} " +
+            "cause=${c.exceptionOrNull()?.message?.contains("without progress") == true} packs.before=${before.size} " +
+            "packs.after=${after.size} new.left=${(after - before).size} rows=${dao.getAll().size}",
+    )
+    idsLine(run, dao, "after-download")
+    writeIds(listOfNotNull(aId, bId))
+}
+
+/** Phase 2, server up and slow: D downloads; the test sends the app away and back; the store must be paused and resumed. */
+private suspend fun away(run: Run, dao: OfflineRegionDao) {
+    if (run.base == null) return run.say("FAIL no base in the environment")
+    val store = CountingStore(realStore())
+    val repo = repository(run, dao, run.base, store = store)
+    var reported = false
+    val d = repo.download("Area D", AREA_D) { done, _ ->
+        if (done > 0 && !reported) {
+            reported = true
+            run.say("D started")
+        }
+    }
+    run.say("away D ${if (d.isSuccess) "ok" else "failed"} id=${d.getOrNull()?.id ?: -1} pauses=${store.pauses} resumes=${store.resumes}")
+    writeIds(readIds() + listOfNotNull(d.getOrNull()?.id))
+}
+
+/** Phase 3, server stopped, relaunched: the areas and their ids as before; one deleted, pack then row. */
+private suspend fun relaunch(run: Run, dao: OfflineRegionDao) {
+    val repo = repository(run, dao, run.base)
+    val saved = readIds().sorted()
+    val listed = repo.listRegions().getOrElse { run.say("FAIL list ${it::class.simpleName}"); emptyList() }
+    run.say("relaunch listed=${listed.size} ids.listed=${listed.map { it.id }.sorted().joinToString(",")} ids.saved=${saved.joinToString(",")} same=${listed.map { it.id }.sorted() == saved}")
+    idsLine(run, dao, "after-relaunch")
+    val first = saved.firstOrNull() ?: return run.say("FAIL no saved id")
+    val bytesBefore = bytes(mapStorePath())
+    val deleted = repo.deleteRegion(first)
+    val packsAfter = realStore().packs().map { it.id }
+    run.say(
+        "delete id=$first ${if (deleted.isSuccess) "ok" else "failed"} pack.gone=${first !in packsAfter} row.gone=${dao.getById(first) == null} " +
+            "listed.after=${repo.listRegions().getOrNull()?.size ?: -1} store.bytes.before=$bytesBefore after=${bytes(mapStorePath())}",
+    )
+}
+
+/** Every area's id as the store's packs give it (read by [regionIdOf], its hash checked) against the rows'. */
+private suspend fun idsLine(run: Run, dao: OfflineRegionDao, label: String) {
+    val packIds = realStore().packs().map { it.id }.sorted()
+    val rowIds = dao.getAll().map { it.id }.sorted()
+    run.say("ids $label packs=${packIds.joinToString(",")} rows=${rowIds.joinToString(",")} same=${packIds == rowIds}")
+}
+
+private fun env(name: String): String? = (NSProcessInfo.processInfo.environment[name] as? String)?.takeIf { it.isNotBlank() }
+
+@OptIn(ExperimentalForeignApi::class)
+private fun testFolder(): String {
+    val folder = (NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String) + "/" + TEST_FOLDER
+    NSFileManager.defaultManager.createDirectoryAtPath(folder, withIntermediateDirectories = true, attributes = null, error = null)
+    return folder
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun writeIds(ids: List<Long>) {
+    @Suppress("CAST_NEVER_SUCCEEDS")
+    (ids.joinToString(",") as NSString).writeToFile(testFolder() + "/ids.txt", atomically = true, encoding = NSUTF8StringEncoding, error = null)
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun readIds(): List<Long> =
+    NSString.stringWithContentsOfFile(testFolder() + "/ids.txt", NSUTF8StringEncoding, null)
+        ?.split(",")?.mapNotNull { it.trim().toLongOrNull() }.orEmpty()
+
+@OptIn(ExperimentalForeignApi::class)
+private fun bytes(path: String): Long =
+    (NSFileManager.defaultManager.attributesOfItemAtPath(path, error = null)?.get(NSFileSize) as? NSNumber)?.longLongValue ?: -1

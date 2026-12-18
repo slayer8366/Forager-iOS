@@ -47,6 +47,11 @@ targets:
         # The While Using prompt's words: drafted by the planner from Android's (RECORD -245, "Planner drafts
         # (Recommended)"); the owner's verbatim choice "Record and find the way back" (RECORD -282). app.yml checks the
         # built Info.plist carries exactly this string.
+        # P3 (RECORD -390): the offline store's UI tests download from a loopback tile server over plain HTTP, which App
+        # Transport Security refuses outside local networking (P0 ran with this key, RECORD -392). Local networking only: no
+        # host on the internet is opened by it. Whether the product keeps it is the planner's call (P3's report).
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         NSLocationWhenInUseUsageDescription: "Forager uses your location to record your track and show you the way back, including while the screen is off during a recording."
         # The barometer (RECORD -315, -316): the Motion & Fitness prompt's words, the owner's verbatim choice "Shorter version".
         # Without this key Core Motion's first use crashes the app (Apple); the provider's guard then reads no barometer.
