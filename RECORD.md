@@ -10657,3 +10657,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **What will change:** P0, an evidence branch `app-offline-probe`, never merged: behind a launch argument and #if DEBUG, a pack downloaded from a loopback server at 0,0 started by the CI step, drawn from the store after relaunch with the server stopped, listed and deleted; the tripwire expected red on that branch for the probe's own lines only. Then P1 (shared logic, a Forager piece), P2 (the placeholder and the tripwire change), P3 (the iOS storage adapter), P4 (the Journal's list), P5 (the picker and download), P6 (the map drawing from downloads), each planned, tested first and planted.
 **Finished when:** P1 to P6 are merged to `app` with their checks green and their plants as predicted. **Abandoned if:** P0 shows MapLibre Compose cannot download or draw a pack on the simulator, which goes back to the owner.
 **Notes:** Written by the planner session by hand. Next free ID -391.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-391
+**Timestamp:** 2026-12-18T03:07:10Z
+**Continues:** 2026-10-28-388, 2026-10-28-390
+**Title:** The Share review fixes merged to `app` (b5e201b) on the owner's word, green first attempt, plant exact; `app` green at 0542f83; P0 built
+**The owner's words, 2026-12-18, verbatim choice:** **"Merge (Recommended)"** (rejected: "Review first").
+**`app` at 0542f83 (-389's merge):** full 50186590871: "OK: all 3 runs on 0542f83... concluded success, every job success", first attempt; its dispatch step printed "push: a push-started full reuses the push's own runs" (the new path, live).
+**`app-share-keep` at c78786c (contains 0542f83):** the owner's "Keep it, as Android" (-388): after the 10 s check's FAILED the file is kept, the sheet's late answer removes it, otherwise the hourly sweep (`STALE_SHARE_MILLIS`, as Android's `deleteStaleExports`, `TrackGpxExporter.kt:73-93`, read by the planner) or the launch sweep. Android names exports per track (a second share overwrites); here each share is `tracks/<UUID>/<Android's name>`, so a kept file is never overwritten (internal only; the name the user sees is Android's). At the check, the sheet counts as up if the presenter taken before the seam presents any view controller (review S2). `JournalShareWiringTest` fails if the guard leaves the product wiring. full 50197383570: "OK: all 3 runs on c78786c... concluded success, every job success", first attempt.
+**Plant ba4a66e (predictions restated for 0542f83 as 5470145, unchanged):** full 50206070291, app 50206112228: Kotlin "434 tests completed, 3 failed", exactly the three predicted (`aFileIsKeptAfterTheChecksFailedAndTheSheetsLateAnswerRemovesIt`, `anyViewControllerPresentedOverThePresenterCountsAsUp`, `theAppsJournalSharesThroughTheGuardAndRemovesThroughItsRemover`); app-ui success (103 tests, 0 failures in the light pass). Merged as b5e201b, its tree equal to c78786c's. Not independently reviewed (the owner's choice above).
+**P0 (`app-offline-probe`, -390), local:** a1443e2 (UI tests, the loopback server in `tools/`, the CI job) and b0fbf2a (the probe, debug binary and launch argument only, the store under Application Support); plants 9e66617 (server never started) and 00c60f5 (a style no pack holds), each run alone. Expected tripwire reds, exactly: `OfflineProbe.kt:89` (the placeholder's scheme), `OfflineProbe.kt:320` (`BaseStyle.Uri`), and `https://tiles.invalid` in the binary. Read from the klib: in 0.20.0 a pack's id is internal (`regionId`, only in `toString()`).
+**At the Macs, one at a time:** `app`'s own check at b5e201b, P0 and its two plants, `app-review-tests` then its plant.
+**Notes:** Written by the planner session by hand. Next free ID -392.
