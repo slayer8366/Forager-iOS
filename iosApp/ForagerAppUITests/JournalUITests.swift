@@ -119,8 +119,9 @@ final class JournalUITests: FrameUITestCase {
     /// How long the share tests wait for the sheet's content after sheetUp=1.
     private static let shareContentWaitSeconds: TimeInterval = 30
     /// The sheet's Copy action (a Cell) and its file-name caption (an Other), as the test sees them (app 50301074527).
-    private static let shareCopyCell = "Copy"
-    private static let shareCaption = "LP.CaptionBar.TopCaption"
+    // PLANT J1: the content wait aimed at identifiers that never appear.
+    private static let shareCopyCell = "PLANT-J1-never"
+    private static let shareCaption = "PLANT-J1-never"
 
     /// The share sheet's cancel, read through journalIfThere: a probe gone after the dismissal (something opened over the
     /// page) fails as such, not as a query error; a readable probe with no cancel is "sheet up, no cancel".
