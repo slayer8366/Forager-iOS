@@ -69,12 +69,13 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
             )
         },
     )
+    val guard = JournalShareGuard(frame.share, IosSharedFiles)
     return JournalState(
         source = source,
         actions = actions,
         messages = frame.messages,
-        share = RecordingShare(JournalShareGuard(frame.share), frame.messages),
-        remover = IosSharedFiles,
+        share = RecordingShare(guard, frame.messages),
+        remover = guard.remover,
         prompt = IosRenamePrompt(),
         texts = texts,
         scope = scope,

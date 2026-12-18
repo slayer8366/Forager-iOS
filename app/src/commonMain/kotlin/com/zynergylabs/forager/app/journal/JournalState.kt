@@ -43,8 +43,9 @@ class JournalState(
     private val source: JournalTrackSource,
     val actions: JournalActions,
     private val messages: FrameMessages,
-    private val share: FrameShare,
-    private val remover: SharedFileRemover,
+    /** Internal for the wiring test (N3 of the 2026-12-14 review): the app's share seam must be the Journal's guard. */
+    internal val share: FrameShare,
+    internal val remover: SharedFileRemover,
     private val prompt: RenamePrompt?,
     val texts: JournalTexts,
     private val scope: CoroutineScope,

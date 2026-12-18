@@ -15,6 +15,9 @@ import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.test.runTest
 import platform.posix.memcpy
 import platform.Foundation.NSData
+import platform.Foundation.NSDate
+import platform.Foundation.NSFileModificationDate
+import platform.Foundation.dateWithTimeIntervalSinceNow
 import platform.Foundation.NSFileManager
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.NSTemporaryDirectory
@@ -68,7 +71,8 @@ class IosTrackActionsTest {
             val writer = IosGpxFileWriter(holder, folder = { out }, zone = { checkNotNull(NSTimeZone.timeZoneWithName("America/Los_Angeles")) })
             val shown = checkNotNull(repositories.tracks.getById("t1").getOrThrow())
             val file = writer.write(shown) as GpxFile.Written
-            assertEquals("$out/forager-track-2026-12-31-160000.gpx", file.path, "Android's name for the start in the phone's zone")
+            assertEquals("forager-track-2026-12-31-160000.gpx", file.path.substringAfterLast('/'), "Android's name for the start in the phone's zone")
+            assertEquals(out, file.path.substringBeforeLast('/').substringBeforeLast('/'), "not in a folder of its own under the shared folder")
             assertFalse(file.fullRecordMissing)
             val expected = GpxEncoder.encode(
                 GpxDocument(
@@ -110,7 +114,7 @@ class IosTrackActionsTest {
             val out = folder("protect-out")
             val writer = IosGpxFileWriter(holder, folder = { out })
             val file = writer.write(checkNotNull(repositories.tracks.getById("t1").getOrThrow())) as GpxFile.Written
-            assertEquals(setOf(out, file.path), writer.protectionSetOn, "class C set on the folder and the file")
+            assertEquals(setOf(out, file.path.substringBeforeLast('/'), file.path), writer.protectionSetOn, "class C set on the folders and the file")
         } finally {
             repositories.close()
         }
@@ -125,6 +129,52 @@ class IosTrackActionsTest {
             val file = writer.write(checkNotNull(repositories.tracks.getById("t1").getOrThrow()))
             assertTrue(file is GpxFile.NotWritten, "a file without its protection class was offered for sharing")
             assertTrue(NSFileManager.defaultManager.contentsOfDirectoryAtPath(out, null).orEmpty().isEmpty(), "the unprotected file was left")
+        } finally {
+            repositories.close()
+        }
+    }
+
+    // The owner, 2026-12-14 ("Keep it, as Android"): a file the guard's check answered FAILED for is kept, so a second Share
+    // of the same track must not overwrite it. Each share is written in a folder of its own, under Android's name
+    // (gpxExportFileName, as Android's TrackGpxExporter.fileNameFor), so the file the recipient sees keeps that name.
+    @Test
+    fun twoSharesOfOneTrackHaveFilesOfTheirOwnUnderAndroidsName() = runTest {
+        val (holder, repositories) = seeded("two")
+        try {
+            val out = folder("two-out")
+            val writer = IosGpxFileWriter(holder, folder = { out }, zone = { checkNotNull(NSTimeZone.timeZoneWithName("America/Los_Angeles")) })
+            val track = checkNotNull(repositories.tracks.getById("t1").getOrThrow())
+            val first = writer.write(track) as GpxFile.Written
+            val second = writer.write(track) as GpxFile.Written
+            assertTrue(first.path != second.path, "both shares were written to one path: ${first.path}")
+            assertEquals("forager-track-2026-12-31-160000.gpx", first.path.substringAfterLast('/'))
+            assertEquals("forager-track-2026-12-31-160000.gpx", second.path.substringAfterLast('/'))
+            assertTrue(NSFileManager.defaultManager.fileExistsAtPath(first.path), "the second share removed or moved the first's file")
+        } finally {
+            repositories.close()
+        }
+    }
+
+    // As Android's deleteStaleExports before each export (TrackGpxExporter.kt:73-93): what was shared more than an hour ago
+    // goes at the next write; anything newer stays (a kept file a late sheet may still use).
+    @Test
+    fun aShareOlderThanAnHourGoesAtTheNextWriteAndANewerOneStays() = runTest {
+        val (holder, repositories) = seeded("stale")
+        try {
+            val out = folder("stale-out")
+            assertEquals(null, writeUtf8("$out/old/old.gpx", "<gpx/>"))
+            assertEquals(null, writeUtf8("$out/new/new.gpx", "<gpx/>"))
+            assertTrue(
+                NSFileManager.defaultManager.setAttributes(
+                    mapOf<Any?, Any?>(NSFileModificationDate to NSDate.dateWithTimeIntervalSinceNow(-7_200.0)),
+                    ofItemAtPath = "$out/old",
+                    error = null,
+                ),
+                "the test could not age the old share",
+            )
+            IosGpxFileWriter(holder, folder = { out }).write(checkNotNull(repositories.tracks.getById("t1").getOrThrow()))
+            assertFalse(NSFileManager.defaultManager.fileExistsAtPath("$out/old"), "a share two hours old was not swept")
+            assertTrue(NSFileManager.defaultManager.fileExistsAtPath("$out/new/new.gpx"), "a share newer than an hour was swept")
         } finally {
             repositories.close()
         }
