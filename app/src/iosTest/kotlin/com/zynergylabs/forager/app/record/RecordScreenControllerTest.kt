@@ -12,6 +12,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -135,6 +138,57 @@ class RecordScreenControllerTest {
             assertFalse(rig.screen.state.value.arrivedHeld, "the X ends it at once")
             assertFalse(rig.screen.state.value.navigationShown)
             assertEquals(id, rig.holder.recordingTrackId.value)
+        } finally {
+            rig.close()
+        }
+    }
+
+    /**
+     * The record screen review of 2026-12-14, item 2: the UI tests' stamp of the hold's start is read where the state changes,
+     * not later on the main thread. The stamp's clock is read before the change that shows "Arrived" (so it can only make the
+     * Exit tap's margin smaller, never larger), and the stamp is handed over once, by the time the state shows the hold.
+     */
+    @Test
+    fun theHoldsStampIsReadWhereArrivedBeginsToBeHeld() = runTest {
+        // Written on the controller's threads, read here: state flows, not plain lists.
+        val clockReads = MutableStateFlow<List<Pair<Long, Boolean>>>(emptyList())
+        val stamps = MutableStateFlow<List<Pair<Long, Boolean>>>(emptyList())
+        val clock = MutableStateFlow(1_000L)
+        val rig = RecordScreenRig("arrived-stamp")
+        rig.arrivalStamp = object : ArrivalStamp {
+            override fun nowMillis(): Long {
+                val at = clock.updateAndGet { it + 7 }
+                clockReads.update { it + (at to rig.screen.state.value.arrivedHeld) }
+                return at
+            }
+
+            override fun held(atMillis: Long) {
+                stamps.update { it + (atMillis to rig.screen.state.value.arrivedHeld) }
+            }
+        }
+        rig.apply { open(arrivalHoldMillis = 120_000L) }
+        try {
+            rig.screen.tapRecord()
+            waitFor("recording") { rig.screen.state.value.isRecording }
+            val id = rig.screen.state.value.recordingTrackId!!
+            (1..20).forEach { rig.send(it) }
+            waitFor("twenty points stored") { rig.read(id).points.size >= 20 }
+            val start = rig.read(id).points.first()
+            val last = reading(20)
+            rig.sendAt(last.lat + 0.0001, last.lng, 21)
+            waitFor("start known to the screen") { rig.screen.state.value.returnToStart != null }
+            rig.screen.tapReturn()
+            waitFor("returning") { rig.screen.state.value.returning }
+            rig.sendAt(last.lat + 0.0002, last.lng, 22)
+            rig.sendAt(start.lat, start.lng, 23)
+            waitFor("Arrived held") { rig.screen.state.value.arrivedHeld }
+            waitFor("the hold's stamp handed over") { stamps.value.isNotEmpty() }
+            assertEquals(1, stamps.value.size, "one stamp for one hold: ${stamps.value}")
+            val (stamp, heldAtHandover) = stamps.value.single()
+            assertTrue(heldAtHandover, "the stamp was handed over before the state showed the hold")
+            val read = clockReads.value.firstOrNull { it.first == stamp }
+            assertNotNull(read, "the stamp is not a time the clock gave: $stamp, reads ${clockReads.value}")
+            assertFalse(read.second, "the stamp's clock was read after the state showed the hold (later than the change)")
         } finally {
             rig.close()
         }

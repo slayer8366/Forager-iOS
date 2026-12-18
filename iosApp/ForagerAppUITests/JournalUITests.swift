@@ -73,8 +73,7 @@ final class JournalUITests: FrameUITestCase {
     }
 
     /// Waits up to 15 s (past the guard's 10 s check, so a sheet that never came up shows FAILED) for the share sheet's presentation to complete (sheetUp=1: the frame's present completion ran), then
-    /// closes it by a drag down; Apple's "Close" was never found in any run read (app 49204440183 and three green runs), so it
-    /// is not waited for. When no sheet came up the test fails here, saying whether the seam was called at all and, if it
+    /// up to 30 s for the sheet's own content, then closes it with one tap on the page's title, outside the card. When no sheet came up the test fails here, saying whether the seam was called at all and, if it
     /// was, what the Journal did with no sheet (F3: FAILED, the file removed, "Couldn't open sharing.") and why the
     /// presentation did not happen (presentAt). Returns whether a sheet was up and closed.
     @discardableResult
@@ -93,9 +92,52 @@ final class JournalUITests: FrameUITestCase {
             }
             return false
         }
-        let w = app.windows.firstMatch.frame
-        point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
+        // The sheet's own content before it is dismissed (app 50236824111: the sheet came up blank and stayed blank about
+        // 14 s, and a drag on it did nothing). What the test sees of a drawn sheet (app 50301074527, app.debugDescription at
+        // sheetUp=1): a Cell 'actionGroupCell' labelled "Copy", and an Other 'LP.CaptionBar.TopCaption' labelled with the
+        // file's name. Up to 30 s (the blank phase seen was about 14 s), about one look a second.
+        let deadline = Date().addingTimeInterval(Self.shareContentWaitSeconds)
+        var shown = shareSheetContentShows(app)
+        while !shown && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            shown = shareSheetContentShows(app)
+        }
+        guard shown else {
+            let j = journalIfThere(app) ?? [:]
+            XCTFail("sheet presented, content never showed in \(Int(Self.shareContentWaitSeconds)) s " +
+                    "(sheetUp=\(j["sheetUp"] ?? "?") presentAt=\(j["presentAt"] ?? "?"))", file: file, line: line)
+            return false
+        }
+        // Dismissed by one tap outside the card on a point the app ignores: the page's title ("Journal", an Other, not a
+        // control; (40, 100), the card's top at y 498 in app 50301074527), no retry. Not the dismiss region's own hit point:
+        // in app 50311004398 that tap landed at (5, 437), closed the sheet and also reached the row beneath
+        // (_UIPassthroughScrollGestureRecognizer), opening the track's sheet over the page and its probe.
+        tapAbovePage(app)
         return true
+    }
+
+    /// How long the share tests wait for the sheet's content after sheetUp=1.
+    private static let shareContentWaitSeconds: TimeInterval = 30
+    /// The sheet's Copy action (a Cell) and its file-name caption (an Other), as the test sees them (app 50301074527).
+    private static let shareCopyCell = "Copy"
+    private static let shareCaption = "LP.CaptionBar.TopCaption"
+
+    /// The share sheet's cancel, read through journalIfThere: a probe gone after the dismissal (something opened over the
+    /// page) fails as such, not as a query error; a readable probe with no cancel is "sheet up, no cancel".
+    private func shareCancelled(_ app: XCUIApplication, within timeout: TimeInterval, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        if waitUntil(timeout, { journalIfThere(app)?["shareResult"] == "CANCELLED" }) { return true }
+        guard let j = journalIfThere(app) else {
+            XCTFail("journal probe not readable after the dismissal (probe: \(probe(app)))", file: file, line: line)
+            return false
+        }
+        XCTFail("sheet up, no cancel (journal: \(j))", file: file, line: line)
+        return false
+    }
+
+    private func shareSheetContentShows(_ app: XCUIApplication) -> Bool {
+        if app.cells[Self.shareCopyCell].exists { return true }
+        let caption = app.otherElements[Self.shareCaption]
+        return caption.exists && caption.label.contains("forager-track-")
     }
 
     func testTheListIsNewestFirstWithItsLinesAndTheTrackLeftOpenIsEnded() {
@@ -319,7 +361,7 @@ final class JournalUITests: FrameUITestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(3))
         keepScreenshot("journal-share-sheet-light")
         guard closeShareSheet(app) else { return }
-        XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" }, "sheet up, no cancel (journal: \(journal(app)))")
+        guard shareCancelled(app, within: 10) else { return }
         XCTAssertEqual(journal(app)["shareFileLeft"], "0", "the shared file was not removed")
     }
 
@@ -334,7 +376,7 @@ final class JournalUITests: FrameUITestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         keepScreenshot("journal-share-partial-light")
         guard closeShareSheet(app) else { return }
-        XCTAssertTrue(waitUntil(30) { journal(app)["shareResult"] == "CANCELLED" }, "sheet up, no cancel (journal: \(journal(app)))")
+        guard shareCancelled(app, within: 30) else { return }
         XCTAssertEqual(journal(app)["barAtShare"], partial, "the partial-file line was not in the bar when the share sheet opened")
     }
 
