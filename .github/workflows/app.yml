@@ -676,6 +676,33 @@ jobs:
           echo "Recorded: the Release device executable, in bytes: $(stat -f%z "$BIN")"
           [ "$fail" = 0 ] && echo "OK: the Release device app carries the manifest, declares every required-reason category its executable references, calls no disk-space API, passes the network tripwire, and runs iOS's SQLite only"
           exit "$fail"
+      # P3 (RECORD -390; the planner, 2026-12-18): the loopback tile server's App Transport Security exception
+      # (NSAllowsLocalNetworking) is the Debug build's only. The Release device app's Info.plist must carry no
+      # NSAppTransportSecurity at all (so neither that key nor any other exception), and a copy given the key must fail the
+      # same check (the control).
+      - name: The Release device app's Info.plist carries no App Transport Security exception, with a control (P3, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          fail=0
+          APP=build/xcode-release/Build/Products/Release-iphoneos/ForagerApp.app
+          ats_check() {
+            plutil -convert xml1 -o - "$1" > build/ats-check.xml 2>/dev/null || { echo "FAIL: $1 is not a property list plutil reads"; return 1; }
+            if grep -qE 'NSAppTransportSecurity|NSAllowsLocalNetworking|NSAllowsArbitraryLoads|NSExceptionDomains' build/ats-check.xml; then
+              echo "FAIL: $1 carries an App Transport Security key: $(grep -oE 'NSAppTransportSecurity|NSAllowsLocalNetworking|NSAllowsArbitraryLoads[A-Za-z]*|NSExceptionDomains' build/ats-check.xml | sort -u | tr '\n' ' ')"
+              return 1
+            fi
+            echo "OK: $1 carries no App Transport Security key"
+          }
+          [ -f "$APP/Info.plist" ] || { echo "FAIL: no $APP/Info.plist"; exit 1; }
+          ats_check "$APP/Info.plist" || fail=1
+          cp "$APP/Info.plist" build/ats-control.plist
+          plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' build/ats-control.plist
+          if ats_check build/ats-control.plist > build/ats-control.txt; then
+            cat build/ats-control.txt; echo "FAIL: the control (a Release Info.plist given NSAllowsLocalNetworking) passed the check"; fail=1
+          else
+            cat build/ats-control.txt; echo "OK: the control was refused"
+          fi
+          exit "$fail"
       # The review's S2 (frame part 2): a Release build ignores the UI tests' argument. The same Release configuration built for
       # the simulator (the device build cannot run here) and launched with frame-ui-test and frame-test-slots: its launch line
       # must say the argument was ignored, and must not say the probe is on.
@@ -1769,7 +1796,19 @@ jobs:
             TouchWatchTextTests/testTheOlderWatchersEndedTapsAreLifted \
             TouchWatchTextTests/testATouchNotInTheTextIsUnseenAndAnOpenOneIsOpen \
             TouchWatchTextTests/testTheGateIsTheGroupsLastStateElseTheRecognisersElseAbsent \
-            TouchWatchTextTests/testTheCountsAreReadAfterTheCaret
+            TouchWatchTextTests/testTheCountsAreReadAfterTheCaret \
+            TouchWatchTextTests/testTheDownTimeIsReadAndTheOlderWatcherHasNone \
+            TouchWatchTextTests/testAnUnseenTapThenATapAtTheSamePointTakesTheLaterTouch \
+            TouchWatchTextTests/testADragAtThePointBetweenTwoTapsIsNotTheSecondTap \
+            FrameUITestCaseControlTests/testTheOriginalSurvivesAReadThatFails \
+            FrameUITestCaseControlTests/testOnlyTheFirstFailureReadsTheProbe \
+            FrameUITestCaseControlTests/testAMessageWithTheProbeTakesNoRead \
+            FrameUITestCaseControlTests/testAWarningBeforeAFailureLeavesTheReadForTheFailure \
+            FrameUITestCaseControlTests/testAFailureDuringAQuietReadWhileTheAppStopsIsRecorded \
+            FrameUITestCaseControlTests/testAQueryFailureDuringAQuietReadWhileTheAppRunsIsKeptNotRecorded \
+            FrameUITestCaseControlTests/testAQuietReadPutsContinueAfterFailureBack \
+            FrameUITestCaseControlTests/testATestThatTapsWhileTheProbeShowsNoWatcherFails \
+            FrameUITestCaseControlTests/testATestThatTapsWithTheWatcherDoesNotFailForIt
       - name: Recorded, not gating - the record screen's UI lines (J), the way-back pixel counts with the runner's label
         if: ${{ !cancelled() }}
         run: grep -h -o 'RECORD-SCREEN [^<]*' build/ui/test.log build/ui/test-large.log 2>/dev/null || echo "no RECORD-SCREEN line"
@@ -1858,6 +1897,12 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui \
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | tee build/offline-store/build-for-testing.log
+      - name: The Debug app's Info.plist carries NSAllowsLocalNetworking, for the loopback server (P3, gating)
+        run: |
+          P=build/xcode-ui/Build/Products/Debug-iphonesimulator/ForagerApp.app/Info.plist
+          v=$(plutil -extract NSAppTransportSecurity.NSAllowsLocalNetworking raw -o - "$P" 2>/dev/null || echo "absent")
+          echo "Debug Info.plist NSAppTransportSecurity.NSAllowsLocalNetworking: $v"
+          [ "$v" = true ] || { echo "FAIL: the Debug app cannot reach the loopback server"; exit 1; }
       - name: The test server's own self-test (gating)
         run: python3 -I tools/offline-test-server.py selftest
       - name: Start the loopback tile server, tiles delayed 300 ms, and take a dead port (the bases go to the tests' environment, never to the log)

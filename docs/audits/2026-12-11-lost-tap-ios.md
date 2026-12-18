@@ -238,3 +238,26 @@ product change: no view is removed, no activation changes, and Compose's own pat
 - **Controls:** `TouchWatchTextTests` (no app launched) on the three captures (must classify as UIKit cancels) and their
   ended taps (must be lifted); the plant `app-lost-tap-2-plant` (the classifier ignores "cancelled") is predicted red on
   exactly the three capture tests. `UiKitTouchWatchTest` for the group and the counts.
+
+## 12. The independent review of 2026-12-14 (S1 to S5), built on app-review-tests, test mode only
+
+- **S1, issues during a read:** every issue raised while the probe or the touch line is read is printed in full
+  (`[issue during read]`: type, severity, description, detail, place) and kept. Once the read is over, a failure raised
+  while the app's state changed during the read (running before, stopped or crashed after) is recorded into the test as
+  raised; one raised while the state stayed the same is taken as the read's own query failing and stays printed only.
+  The rule is the app's state, not the issue's type: XCTest does not document which type a failed query raises.
+- **S2, the tap's own touch:** the first watcher entry at the tap's point whose down came at or after the moment the tap
+  was asked for (the runner's system uptime, taken in `tap()` just before XCUICoordinate.tap). The watcher's down is
+  `UITouch.timestamp`, system uptime too; the runner and the app are processes on the same Mac, so this is one clock
+  (inferred, not documented). An unseen tap's touch, or a drag's, began before the tap was asked for and is never taken.
+  `lastTouchSeq` is gone. If the two clocks ever differed, every tap would read as unseen, not as a false cancel.
+- **S3, no watcher:** at a test's end, a test that checked taps, read the probe, and never saw the watcher's counts in it
+  fails with "the UIKit touch watcher never showed in the probe ... no tap in this test could be checked". A test whose
+  probe was never readable is not failed for it. The end, not the first tap: the watcher installs up to 10 s after the
+  view appears, and any later tap the watcher saw clears it.
+- **S4:** the gate's list names FrameUITestCaseControlTests' tests and every TouchWatchTextTests test.
+- **S5:** controls that continueAfterFailure is true during, and back to the class's false after, both reads.
+- **The X in "Arrived" (the record review, item 1):** the card must be seen gone no later than 1 s before the hold could
+  close it by itself (margin less 1000 ms from just before the tap was asked for, at most 5 s); a "gone" from a query
+  that finished after that does not count. The hold's stamp is read in the controller just before the change that begins
+  the hold (item 2), so the margin can only be measured small, never large.

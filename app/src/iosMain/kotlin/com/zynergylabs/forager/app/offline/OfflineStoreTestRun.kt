@@ -59,6 +59,9 @@ const val OFFLINE_STORE_TEST_PHASE_PREFIX = "offline-store-phase="
 const val OFFLINE_STORE_TEST_TAG = "offline.store"
 private const val TEST_FOLDER = "OfflineStoreTest"
 
+/** C's bound: its 5 s pause limit plus time for MapLibre to report the unreachable style. */
+private const val C_BOUND_MS = 60_000L
+
 /** The test's areas, all at the synthetic point 0,0 (RECORD -331). */
 private val AREA_A = Region(0.0, 0.0, 1)
 private val AREA_B = Region(0.0, 0.0, 2)
@@ -168,7 +171,13 @@ private suspend fun download(run: Run, dao: OfflineRegionDao) {
     // C: its style on a port nothing listens on; with a 5 s pause limit, the download fails and its half-done area goes.
     val dead = repository(run, dao, run.deadBase, pauseLimitMs = 5_000L)
     val before = realStore().packs().map { it.id }.toSet()
-    val c = dead.download("Area C", AREA_C) { _, _ -> }
+    // Bounded well below the UI test's 600 s (the planner): with no error from MapLibre for an unreachable style the download
+    // would wait for ever, as Android's does; here that is a failure of its own, said in words, never a retry.
+    val c = withTimeoutOrNull(C_BOUND_MS) { dead.download("Area C", AREA_C) { _, _ -> } }
+    if (c == null) {
+        run.say("FAIL half-done C: no error reported for an unreachable style in ${C_BOUND_MS / 1000} s")
+        return
+    }
     val after = realStore().packs().map { it.id }.toSet()
     run.say(
         "half-done C ${if (c.isFailure) "failed" else "ok"} ioexception=${c.exceptionOrNull() is IOException} " +
