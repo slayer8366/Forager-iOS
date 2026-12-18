@@ -28,6 +28,10 @@ import platform.Foundation.NSDataWritingFileProtectionCompleteUntilFirstUserAuth
 import platform.Foundation.NSDate
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileModificationDate
+import platform.Foundation.NSUUID
+import platform.Foundation.timeIntervalSince1970
+import platform.Foundation.dateWithTimeIntervalSinceNow
 import platform.Foundation.NSTimeZone
 import platform.Foundation.create
 import platform.Foundation.dateWithTimeIntervalSince1970
@@ -69,8 +73,12 @@ fun sharedTrackRename(holder: ForagerDatabaseHolder) = TrackRename { id, typed -
  * - heights through `gpxHeightsAboveSeaLevel` with `NoSeaLevelConverter`, so `<trkpt>` and `<wpt>` carry no `<ele>`, as on
  *   an Android phone that cannot convert; the full record keeps the raw heights;
  * - `NETWORK_FIX_EXCLUSION_RULES` on the record, `GpxEncoder.encode`, the bytes as UTF-8;
- * - the name `gpxExportFileName` gives for the track's start in the phone's zone, in [folder].
- * A file that cannot be written is [GpxFile.NotWritten].
+ * - the name `gpxExportFileName` gives for the track's start in the phone's zone (Android's name), in a folder of its own
+ *   under [folder], one per share, so a second Share of a track never overwrites a file a late share sheet may still use
+ *   (the owner, 2026-12-14, "Keep it, as Android"; Android writes one name per track, `TrackGpxExporter.fileNameFor`);
+ * - before each write, what was shared more than an hour ago is removed ([STALE_SHARE_MILLIS]), as Android's
+ *   `deleteStaleExports` before each export (`TrackGpxExporter.kt:73-93`).
+ * A file that cannot be written is [GpxFile.NotWritten], and its folder removed.
  */
 class IosGpxFileWriter(
     private val holder: ForagerDatabaseHolder,
@@ -83,6 +91,8 @@ class IosGpxFileWriter(
      * the folder and on each file; a file whose class cannot be set is removed and not shared.
      */
     private val protect: (path: String, record: MutableSet<String>) -> Unit = ::setProtectionClassC,
+    /** The name of each share's own folder. */
+    private val shareFolderName: () -> String = { NSUUID().UUIDString },
 ) : GpxFileWriter {
     /** Every path whose class-C call succeeded, for the simulator test (the class cannot be read back there). */
     internal val protectionSetOn = mutableSetOf<String>()
@@ -105,15 +115,37 @@ class IosGpxFileWriter(
             zone().secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(millis / 1_000.0)).toInt()
         }
         val dir = folder()
-        val path = "$dir/$name"
-        writeUtf8(path, text)?.let { return GpxFile.NotWritten(it) }
+        removeStaleShares(dir)
+        val shareDir = "$dir/${shareFolderName()}"
+        val path = "$shareDir/$name"
+        writeUtf8(path, text)?.let {
+            NSFileManager.defaultManager.removeItemAtPath(shareDir, null)
+            return GpxFile.NotWritten(it)
+        }
         return try {
             protect(dir, protectionSetOn)
+            protect(shareDir, protectionSetOn)
             protect(path, protectionSetOn)
             GpxFile.Written(path, fullRecordMissing = recordRead.isFailure)
         } catch (e: Throwable) {
-            NSFileManager.defaultManager.removeItemAtPath(path, null)
+            NSFileManager.defaultManager.removeItemAtPath(shareDir, null)
             GpxFile.NotWritten(e)
+        }
+    }
+}
+
+/** How old a share may be before the next write removes it: Android's `STALE_EXPORT_AGE_MILLIS`, an hour. */
+const val STALE_SHARE_MILLIS = 3_600_000L
+
+/** Removes every entry of [folder] last modified more than [STALE_SHARE_MILLIS] ago; one that cannot go is logged and left. */
+internal fun removeStaleShares(folder: String) {
+    val manager = NSFileManager.defaultManager
+    val cutoff = NSDate.dateWithTimeIntervalSinceNow(-STALE_SHARE_MILLIS / 1_000.0)
+    manager.contentsOfDirectoryAtPath(folder, null)?.forEach { entry ->
+        val path = "$folder/$entry"
+        val modified = manager.attributesOfItemAtPath(path, null)?.get(NSFileModificationDate) as? NSDate ?: return@forEach
+        if (modified.timeIntervalSince1970 < cutoff.timeIntervalSince1970 && !manager.removeItemAtPath(path, null)) {
+            println("JOURNAL: couldn't remove the old share '$path'; it is left for the next pass")
         }
     }
 }
