@@ -10672,3 +10672,23 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **P0 (`app-offline-probe`, -390), local:** a1443e2 (UI tests, the loopback server in `tools/`, the CI job) and b0fbf2a (the probe, debug binary and launch argument only, the store under Application Support); plants 9e66617 (server never started) and 00c60f5 (a style no pack holds), each run alone. Expected tripwire reds, exactly: `OfflineProbe.kt:89` (the placeholder's scheme), `OfflineProbe.kt:320` (`BaseStyle.Uri`), and `https://tiles.invalid` in the binary. Read from the klib: in 0.20.0 a pack's id is internal (`regionId`, only in `toString()`).
 **At the Macs, one at a time:** `app`'s own check at b5e201b, P0 and its two plants, `app-review-tests` then its plant.
 **Notes:** Written by the planner session by hand. Next free ID -392.
+
+---
+
+**Kind:** observation
+**ID:** 2026-10-28-392
+**Timestamp:** 2026-12-18T06:03:20Z
+**Continues:** 2026-10-28-390, 2026-10-28-391
+**Title:** P0: MapLibre Compose 0.20.0 downloads, lists, draws from the store with the server stopped, and deletes offline packs on the iOS simulator; a URL rewrite reaches pack downloads; `app` green at b5e201b
+**`app` at b5e201b (-391's merge):** full 50214630851: "OK: all 3 runs on b5e201b... concluded success, every job success", first attempt.
+**P0, `app-offline-probe` at 52ddb48 (with app b5e201b), app run 50223640102, job offline-probe success; whole log kept at Labs/notes/ios-evidence/offline-probe-50223640102.log. Observed (the probe's own lines):**
+- Store: `appsupport.exists=true`, `caches-default.exists=false` before and after; the store under Application Support works (cacheFile).
+- Download from the loopback server at 0,0: two packs, `probe-direct` and `probe-placeholder`, each "end healthy status=complete resources=14/14 precise=true tiles=12".
+- Id: "created id.public=no id.toString=1" and "=2": the pack's id is not public API in 0.20.0; MapLibre's region id is readable only through toString().
+- URL rewrite: after the placeholder pack "interceptor ... rewritten=28 style=2 source=2 tile=24": a request interceptor reaches pack downloads, so a pack keyed under `https://tiles.invalid` can be filled from a test server.
+- After relaunch with the server stopped (the CI step killed it and checked the port refused): "list packs=2", both healthy; drawing from the store, direct and placeholder: "green fraction 1.000" each, "style=loaded"; the map never reported idle ("draw no-idle load=ready").
+- Delete: "store state=ready packs=3" (the two plus `probe-unserved`, whose error line was logged), "deleted=3", "list packs=0"; the store file stayed 73,728 bytes (it does not shrink on delete).
+**Tripwire (app-bundle and app-release-device red, as predicted plus one):** the real reds were exactly `OfflineProbe.kt:89` (URL scheme), `OfflineProbe.kt:320` (`BaseStyle.Uri`), `https://tiles.invalid` in the binary, and one not predicted: `https://tiles.invalid/placeholder/style.json` (a full URL kept as one string). Every other FAIL line in those steps belongs to the tripwire's and the privacy scan's own controls, each followed by its OK. The owner's allowance (-390) is exactly `https://tiles.invalid`; so the product (P2) must build the style's URL at run time from the allowed base and keep no other URL-shaped string in the binary.
+**The planner's calls on -390's waiting questions:** Q8, the store's folder: Application Support (shown to work; Caches can be purged by iOS). Q9 and Q1 together: the region id is MapLibre's own (as Android's `offline_regions.id`, -245's contract) but 0.20.0 exposes it only through toString(); before P3, a read-only check whether a newer MapLibre Compose exposes it; if none does, the question goes to the owner with options.
+**Not shown:** the real style (182 layers, glyphs, sprite) or the real server; a phone; the probe's plants (queued after `app-review-tests`).
+**Notes:** Written by the planner session by hand. Next free ID -393.
