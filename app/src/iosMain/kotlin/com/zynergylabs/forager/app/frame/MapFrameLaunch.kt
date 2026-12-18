@@ -67,8 +67,8 @@ internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Lo
 /** Whether the UI tests' probe, and with it test mode (and the UIKit touch watcher), is on: its argument, in a debug build. */
 internal fun frameProbeRequested(arguments: List<String>): Boolean = PROBE_ARGUMENT in arguments && frameTestArgumentsAllowed()
 
-/** TEST-FIRST STUB: whether the launch asks for the tile server's style. */
-internal fun frameServerStyleRequested(arguments: List<String>): Boolean = false
+/** Whether the launch asks for the tile server's style ([SERVER_STYLE_ARGUMENT]): in a debug binary only, as the test arguments. */
+internal fun frameServerStyleRequested(arguments: List<String>): Boolean = SERVER_STYLE_ARGUMENT in arguments && frameTestArgumentsAllowed()
 
 /** Whether the UI tests' launch arguments may act: in a debug binary only (Kotlin/Native's own flag for the link). */
 @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
