@@ -10,6 +10,7 @@ import com.zynergylabs.forager.app.location.LocationCancelRun
 import com.zynergylabs.forager.app.location.LocationRun
 import com.zynergylabs.forager.app.frame.frameProcess
 import com.zynergylabs.forager.app.journal.installJournal
+import com.zynergylabs.forager.app.offlineprobe.offlineProbeViewController
 import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIViewController
 
@@ -34,6 +35,8 @@ fun MainViewController(): UIViewController {
     IosAlerts.shared.installAtLaunch()
     val processStartEpochMillis = ProcessStart.epochMillis
     val arguments = NSProcessInfo.processInfo.arguments
+    // P0, the offline maps probe (evidence branch app-offline-probe, never merged): `offline-probe` in a debug binary only.
+    offlineProbeViewController(arguments.map { it.toString() })?.let { return it }
     if (arguments.any { it == G_LOCATION_ARGUMENT }) LocationRun.start()
     if (arguments.any { it == G_CANCEL_ARGUMENT }) LocationCancelRun.start()
     val local = arguments.any { it == A2_LOCAL_ARGUMENT }
