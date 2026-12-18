@@ -67,6 +67,12 @@ final class JournalUITests: FrameUITestCase {
         tap(app, at: CGPoint(x: window.minX + 40, y: window.minY + 100))
     }
 
+    /// DIAGNOSTIC ONLY (app-share-sheet-probe): the share tests' sheet probe.
+    private var sheetProbe: SheetProbe?
+
+    /// DIAGNOSTIC ONLY: a journal.probe poll of the share waits, timed, giving the sheet probe its turn.
+    private func sheetPoll<T>(_ read: () -> T) -> T { sheetProbe?.poll(read) ?? read() }
+
     /// The Journal's probe, or nil while it is not in the accessibility tree (read without failing the test).
     private func journalIfThere(_ app: XCUIApplication) -> [String: String]? {
         element(app, "journal.probe").exists ? journal(app) : nil
@@ -79,7 +85,9 @@ final class JournalUITests: FrameUITestCase {
     /// presentation did not happen (presentAt). Returns whether a sheet was up and closed.
     @discardableResult
     private func closeShareSheet(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        guard waitUntil(15, { journalIfThere(app)?["sheetUp"] == "1" }) else {
+        let probe = sheetProbe ?? SheetProbe(self, app)
+        sheetProbe = probe
+        guard waitUntil(15, { probe.poll({ journalIfThere(app) })?["sheetUp"] == "1" }) else {
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             guard let j = journalIfThere(app) else {
                 XCTFail("no sheet seen in 15 s, and the journal probe is not readable", file: file, line: line)
@@ -93,6 +101,7 @@ final class JournalUITests: FrameUITestCase {
             }
             return false
         }
+        probe.sheetIsUp() // DIAGNOSTIC: the first sheet read, before the drag
         let w = app.windows.firstMatch.frame
         point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
         return true
@@ -319,7 +328,7 @@ final class JournalUITests: FrameUITestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(3))
         keepScreenshot("journal-share-sheet-light")
         guard closeShareSheet(app) else { return }
-        XCTAssertTrue(waitUntil(10) { journal(app)["shareResult"] == "CANCELLED" }, "sheet up, no cancel (journal: \(journal(app)))")
+        XCTAssertTrue(waitUntil(10) { sheetPoll({ journal(app) })["shareResult"] == "CANCELLED" }, "sheet up, no cancel (journal: \(journal(app)))")
         XCTAssertEqual(journal(app)["shareFileLeft"], "0", "the shared file was not removed")
     }
 
@@ -334,7 +343,7 @@ final class JournalUITests: FrameUITestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         keepScreenshot("journal-share-partial-light")
         guard closeShareSheet(app) else { return }
-        XCTAssertTrue(waitUntil(30) { journal(app)["shareResult"] == "CANCELLED" }, "sheet up, no cancel (journal: \(journal(app)))")
+        XCTAssertTrue(waitUntil(30) { sheetPoll({ journal(app) })["shareResult"] == "CANCELLED" }, "sheet up, no cancel (journal: \(journal(app)))")
         XCTAssertEqual(journal(app)["barAtShare"], partial, "the partial-file line was not in the bar when the share sheet opened")
     }
 
@@ -423,5 +432,58 @@ final class JournalUITests: FrameUITestCase {
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a tap on the scrim did not close the half sheet")
         tapCentre(app, "journal.part.offline_maps")
         keepScreenshot("journal-offline-maps-dark")
+    }
+}
+
+/// DIAGNOSTIC ONLY (branch app-share-sheet-probe, never merged): what of the share sheet the UI test can see, and how long
+/// reads take, from the moment sheetUp turns 1 (app 50236824111: a blank sheet for about 14 s ignored the drag).
+/// At sheetUp=1 and then each 5 s up to 30 s, whenever the test's own waits give it a turn: the app's hierarchy
+/// (app.debugDescription) into an attachment kept even on success, and one line:
+///   [sheet probe] <test>: read=<n> t=<s since sheetUp> copy=<0|1> saveToFiles=<0|1> fileRow=<0|1> took=<s>
+/// Every journal.probe poll of the share waits, one line:
+///   [sheet poll] <test>: t=<s since sheetUp, or na before it> took=<s>
+final class SheetProbe {
+    private let test: XCTestCase
+    private let app: XCUIApplication
+    private var sheetUpAt: Date?
+    private var reads = 0
+
+    init(_ test: XCTestCase, _ app: XCUIApplication) { self.test = test; self.app = app }
+
+    private func since(_ d: Date) -> String {
+        guard let up = sheetUpAt else { return "na" }
+        return String(format: "%.2f", d.timeIntervalSince(up))
+    }
+
+    /// Times one journal.probe poll and gives the sheet reads their turn.
+    func poll<T>(_ read: () -> T) -> T {
+        let start = Date()
+        let value = read()
+        let end = Date()
+        print("[sheet poll] \(test.name): t=\(since(start)) took=\(String(format: "%.2f", end.timeIntervalSince(start)))")
+        tick()
+        return value
+    }
+
+    func sheetIsUp() {
+        if sheetUpAt == nil { sheetUpAt = Date(); tick() }
+    }
+
+    /// The read at sheetUp=1 and each 5 s after, up to 30 s.
+    func tick() {
+        guard let up = sheetUpAt, reads <= 6, Date().timeIntervalSince(up) >= Double(reads) * 5 else { return }
+        let start = Date()
+        let tree = app.debugDescription
+        let copy = app.buttons["Copy"].exists
+        let save = app.buttons["Save to Files"].exists
+        let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "forager-track-")).count > 0
+        let end = Date()
+        let attachment = XCTAttachment(string: tree)
+        attachment.name = "sheet-tree-\(reads)-t\(since(start))"
+        attachment.lifetime = .keepAlways
+        test.add(attachment)
+        print("[sheet probe] \(test.name): read=\(reads) t=\(since(start)) copy=\(copy ? 1 : 0) saveToFiles=\(save ? 1 : 0) " +
+              "fileRow=\(row ? 1 : 0) took=\(String(format: "%.2f", end.timeIntervalSince(start)))")
+        reads += 1
     }
 }
