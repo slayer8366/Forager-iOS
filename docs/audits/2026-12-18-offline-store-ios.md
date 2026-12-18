@@ -1,0 +1,15 @@
+# P3, the offline store on iOS: audit lines (branch app-offline-store)
+
+Short lines for the record, from the planner's calls on 2026-12-18 (RECORD -390, -392).
+
+- **The ambient cache moves with the store (accepted by the planner).** `configureMapStore()` gives the process's map
+  runtime `cacheFile` = Application Support/MapStore/maplibre-offline.db, excluded from backup. MapLibre keeps its ambient
+  cache (tiles seen while browsing) in the same database, so it moves there too, out of Caches; MapLibre caps it (50 MiB,
+  MapLibre Compose 0.20.0's default `maximumCacheSizeBytes`), and resources a downloaded area needs are never counted in it.
+- **App Transport Security: Debug only.** `NSAllowsLocalNetworking` (for the UI tests' loopback tile server) is added by a
+  Debug-only post-build script in iosApp/project.yml, never in XcodeGen's info properties; app-release-device fails a
+  Release device Info.plist with any App Transport Security key, with a control that a copy given the key is refused.
+- **Area C's bound.** The harness gives the download against an unreachable style 60 s; with no error reported in that
+  time it fails with "no error reported for an unreachable style in 60 s", well below the UI test's 600 s; no retry.
+- **The region id** is read from `OfflinePack.toString()` with the `hashCode()` cross-check (the owner: "Read it carefully
+  (Recommended)"); never logged.
