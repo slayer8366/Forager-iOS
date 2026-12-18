@@ -41,6 +41,8 @@ on:
       - 'tools/privacy-manifest-check.py'
       - 'tools/network-tripwire.py'
       - 'tools/clocation-guard.py'
+      # P0, the offline maps probe (evidence branch app-offline-probe, never merged): its loopback tile server.
+      - 'tools/offline-probe-server.py'
       # RECORD -313: the map frame's UI test result reader.
       - 'tools/xcresult-tests.py'
       # RECORD -355: the Xcode and simulator check before each macOS job's build.
@@ -1623,6 +1625,7 @@ jobs:
             -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -skip-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
             -skip-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
+            -skip-testing:ForagerAppUITests/OfflineProbeUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -1781,3 +1784,146 @@ jobs:
         with:
           name: frame-ui
           path: build/ui/
+
+  # P0, the offline maps probe (evidence branch app-offline-probe, never merged; the pre-build
+  # notes/ios-prebuild/2026-12-17-offline-maps.md, section 5). Its own job, on its branches and on a manual dispatch only. It
+  # builds as app-ui does, then runs OfflineProbeUITests in two passes around a loopback tile server (tools/offline-probe-server.py)
+  # that this job starts and stops: pass 1 with the server up (the downloads), pass 2 after it is stopped (relaunch, list, the
+  # error, the draws from the store, the delete). The server's base reaches the tests only through TEST_RUNNER_OFFLINE_PROBE_BASE
+  # and is never printed. No screenshot is kept (RECORD -212, "World view only"): the draws are judged by pixel counts.
+  offline-probe:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/app-offline-probe')
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+      - name: Restore Gradle's downloaded dependencies and wrapper (app-bundle's entries)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-app-bundle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-app-bundle-
+      - name: The Kotlin version, for the Kotlin/Native cache key (RECORD -263)
+        id: kotlin
+        run: |
+          v=$(sed -nE 's/^kotlin = "([^"]+)"$/\1/p' gradle/libs.versions.toml)
+          [ -n "$v" ] || { echo "FAIL: no 'kotlin = \"...\"' line in gradle/libs.versions.toml"; exit 1; }
+          echo "kotlin=$v" | tee -a "$GITHUB_OUTPUT"
+      - name: Restore the Kotlin/Native toolchain (RECORD -263)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            !~/.konan/*/klib/cache
+          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.kotlin }}
+      - name: Select Xcode 26.2 (RECORD -208), and fail unless it is the one selected
+        run: |
+          set -o pipefail
+          WANT="Xcode 26.2"
+          mkdir -p build
+          sudo xcode-select -s /Applications/Xcode_26.2.app
+          xcodebuild -version | tee build/xcodebuild-version.txt
+          got=$(head -n 1 build/xcodebuild-version.txt)
+          if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
+          echo "OK: the selected Xcode is $WANT"
+      - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.2
+      - name: XcodeGen 2.46.0, pinned
+        run: |
+          bash tools/fetch-pinned.sh build/xcodegen/xcodegen-2.46.0.zip \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip \
+            4278764 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+          unzip -q -o build/xcodegen/xcodegen-2.46.0.zip -d build/xcodegen
+          build/xcodegen/xcodegen/bin/xcodegen --version
+      - name: Generate the Xcode project
+        run: build/xcodegen/xcodegen/bin/xcodegen generate --spec iosApp/project.yml
+      - name: Create and boot probe-sim (iPhone 17, iOS 26.2)
+        timeout-minutes: 8
+        run: |
+          UDID=$(xcrun simctl create probe-sim "iPhone 17" com.apple.CoreSimulator.SimRuntime.iOS-26-2)
+          echo "UDID=$UDID" | tee -a "$GITHUB_ENV"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Build the app and its UI tests for the simulator
+        run: |
+          set -o pipefail
+          mkdir -p build/offline-probe
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | tee build/offline-probe/build-for-testing.log
+      - name: The probe server's own self-test (gating)
+        run: python3 -I tools/offline-probe-server.py selftest
+      - name: Start the loopback tile server (its base goes to the tests' environment, never to the log)
+        run: |
+          cd build/offline-probe
+          rm -f port counts
+          nohup python3 -I ../../tools/offline-probe-server.py serve port counts > server.log 2>&1 &
+          echo $! > server.pid
+          for i in $(seq 1 20); do [ -s port ] && break; sleep 0.5; done
+          [ -s port ] || { echo "FAIL: the server wrote no port in 10 s"; cat server.log; exit 1; }
+          echo "TEST_RUNNER_OFFLINE_PROBE_BASE=http://127.0.0.1:$(cat port)" >> "$GITHUB_ENV"
+          echo "OK: the server is listening (pid $(cat server.pid))"
+      - name: Pass 1, the server up - the downloads (gating)
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/offline-probe/pass1.xcresult \
+            -only-testing:ForagerAppUITests/OfflineProbeUITests/test1DownloadWithTheServerUp \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-probe/pass1.log
+      - name: The server's request counts after pass 1 (recorded)
+        if: ${{ !cancelled() }}
+        run: cat build/offline-probe/counts 2>/dev/null || echo "no counts file"
+      - name: Stop the server, and fail unless its port now refuses
+        if: ${{ !cancelled() }}
+        run: |
+          cd build/offline-probe
+          kill "$(cat server.pid)" && for i in $(seq 1 20); do kill -0 "$(cat server.pid)" 2>/dev/null || break; sleep 0.5; done
+          if kill -0 "$(cat server.pid)" 2>/dev/null; then echo "FAIL: the server is still running"; exit 1; fi
+          cat server.log
+          if curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$(cat port)/tiles/0/0/0.png"; then
+            echo "FAIL: the server's port still answers"; exit 1
+          fi
+          echo "OK: the server is stopped and its port refuses"
+      - name: Pass 2, the server stopped - relaunch, list, the error, the draws from the store, the delete (gating)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/offline-probe/pass2.xcresult \
+            -only-testing:ForagerAppUITests/OfflineProbeUITests/test2ListAfterARelaunchWithTheServerStopped \
+            -only-testing:ForagerAppUITests/OfflineProbeUITests/test3DrawTheDirectPackFromTheStore \
+            -only-testing:ForagerAppUITests/OfflineProbeUITests/test4DrawThePlaceholderPackFromTheStore \
+            -only-testing:ForagerAppUITests/OfflineProbeUITests/test5DeleteEveryPack \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-probe/pass2.log
+      - name: Gating - every probe test ran and passed
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun xcresulttool get test-results tests --path build/offline-probe/pass1.xcresult > build/offline-probe/tests1.json
+          xcrun xcresulttool get test-results tests --path build/offline-probe/pass2.xcresult > build/offline-probe/tests2.json
+          python3 -I tools/xcresult-tests.py build/offline-probe/tests1.json,build/offline-probe/tests2.json \
+            OfflineProbeUITests/test1DownloadWithTheServerUp \
+            OfflineProbeUITests/test2ListAfterARelaunchWithTheServerStopped \
+            OfflineProbeUITests/test3DrawTheDirectPackFromTheStore \
+            OfflineProbeUITests/test4DrawThePlaceholderPackFromTheStore \
+            OfflineProbeUITests/test5DeleteEveryPack
+      - name: Recorded, not gating - the probe's lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'OFFLINE-PROBE [^<]*' build/offline-probe/pass1.log build/offline-probe/pass2.log 2>/dev/null | grep -v -E '://|127\.0\.0\.1' || echo "no OFFLINE-PROBE line"
+      - name: Stop the server if a step above left it running
+        if: always()
+        run: if [ -f build/offline-probe/server.pid ]; then kill "$(cat build/offline-probe/server.pid)" 2>/dev/null || true; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: offline-probe
+          path: |
+            build/offline-probe/*.log
+            build/offline-probe/counts
+            build/offline-probe/*.json
