@@ -62,20 +62,204 @@ class IosOfflineMapRepository(
     private val reportWaitMs: Long = 10_000L,
 ) : OfflineMapRepository {
 
-    private fun stub(): Nothing = throw IOException("TEST-FIRST STUB")
+    /**
+     * Ids of areas a [download] in this process has created and not yet finished (Android's in-flight set, its picker-fixes
+     * F4): a listing never deletes these. Marked under [createLock] together with the create, and a listing reads the
+     * store's areas and this set under the same lock, so no listing sees a new area unmarked.
+     */
+    private val inFlight = mutableSetOf<Long>()
+    private val createLock = Mutex()
 
     override suspend fun download(
         name: String,
         region: Region,
         onProgress: (downloaded: Int, total: Int) -> Unit,
-    ): Result<OfflineRegionSummary> = runCatchingCancellable { stub() }
+    ): Result<OfflineRegionSummary> = download(name, region, onProgress, onRouteStep = {})
 
-    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable { stub() }
+    override suspend fun download(
+        name: String,
+        region: Region,
+        onProgress: (downloaded: Int, total: Int) -> Unit,
+        onRouteStep: () -> Unit,
+    ): Result<OfflineRegionSummary> = download(name, region, onProgress, onRouteStep, onPauseChanged = {})
 
-    override suspend fun deleteRegion(id: Long): Result<Unit> = runCatchingCancellable { stub() }
+    override suspend fun download(
+        name: String,
+        region: Region,
+        onProgress: (downloaded: Int, total: Int) -> Unit,
+        onRouteStep: () -> Unit,
+        onPauseChanged: (paused: Boolean) -> Unit,
+    ): Result<OfflineRegionSummary> = runCatchingCancellable {
+        val min = OfflineMapRepository.MIN_ZOOM
+        val max = OfflineMapRepository.MAX_ZOOM
+        val placeholder = RegionMetadata(name, region, min, max, downloadedAtEpochMillis = 0L).encodeRegionMetadata()
+        val pack = createLock.withLock {
+            store.create(styleUrl(), routeAreaFor(region), min, max, placeholder).also { inFlight += it.id }
+        }
+        val finished = try {
+            try {
+                awaitComplete(pack, onProgress, onPauseChanged)
+            } catch (e: Throwable) {
+                // Never leave a half-done area looking like a complete one, even when the caller stopped waiting.
+                withContext(NonCancellable) {
+                    try {
+                        store.delete(pack)
+                    } catch (d: IOException) {
+                        warn("Couldn't delete the half-done offline area ${pack.id}; the next listing removes it: ${d.message}")
+                    }
+                }
+                throw e
+            }
+        } finally {
+            inFlight -= pack.id
+        }
+        val downloadedAt = nowMs()
+        store.setMetadata(pack, RegionMetadata(name, region, min, max, downloadedAt).encodeRegionMetadata())
+        storeCall("write the offline area's row") {
+            dao.upsert(
+                OfflineRegionEntity(
+                    id = pack.id,
+                    name = name,
+                    lat = region.lat,
+                    lng = region.lng,
+                    radiusKm = region.radiusKm,
+                    minZoom = min,
+                    maxZoom = max,
+                    createdAtEpochMillis = downloadedAt,
+                ),
+            )
+        }
+        OfflineRegionSummary(
+            id = pack.id,
+            name = name,
+            region = region,
+            minZoom = min,
+            maxZoom = max,
+            tileCount = finished.completedTiles.toInt(),
+            sizeBytes = finished.completedBytes,
+            createdAtEpochMillis = downloadedAt,
+            styleUrl = pack.styleUrl,
+            routeData = RegionRouteData.NotFetched,
+        )
+    }
+
+    private sealed interface Event {
+        data class Progress(val progress: PackProgress) : Event
+        data class Foreground(val inFront: Boolean) : Event
+        data object GiveUp : Event
+    }
+
+    /** Resumes [pack] (while the app is in front) and waits for it to complete; throws [IOException] for every failure. */
+    private suspend fun awaitComplete(
+        pack: StoredPack,
+        onProgress: (downloaded: Int, total: Int) -> Unit,
+        onPauseChanged: (paused: Boolean) -> Unit,
+    ): PackProgress.Healthy = coroutineScope {
+        val events = Channel<Event>(Channel.UNLIMITED)
+        val watchers = listOf(
+            launch { foreground.collect { events.send(Event.Foreground(it)) } },
+            launch { pack.progress.collect { events.send(Event.Progress(it)) } },
+        )
+        val pause = DownloadPause(pauseLimitMs)
+        var completed = 0L
+        var away = true // until the first foreground event says otherwise
+        var resumed = false
+        var giveUpAtMs: Long? = null
+        var lastError = ""
+        try {
+            while (true) {
+                val due = giveUpAtMs?.takeIf { !away }
+                val event = if (due == null) {
+                    events.receive()
+                } else {
+                    withTimeoutOrNull((due - nowMs()).coerceAtLeast(0L)) { events.receive() } ?: Event.GiveUp
+                }
+                when (event) {
+                    is Event.Foreground -> {
+                        if (event.inFront && (away || !resumed)) {
+                            away = false
+                            resumed = true
+                            store.resume(pack)
+                            // The give-up clock starts again on return: the time away is not "no progress".
+                            if (giveUpAtMs != null) giveUpAtMs = nowMs() + pauseLimitMs
+                        } else if (!event.inFront && !away) {
+                            away = true
+                            store.pause(pack)
+                        }
+                    }
+                    Event.GiveUp -> throw IOException(
+                        "Offline map download failed: paused ${pauseLimitMs / 1000} s without progress ($lastError).",
+                    )
+                    is Event.Progress -> when (val p = event.progress) {
+                        PackProgress.NotReported, is PackProgress.Other -> Unit
+                        is PackProgress.Healthy -> {
+                            completed = p.completedResources
+                            onProgress(p.completedResources.toInt(), p.requiredResources.toInt())
+                            if (pause.onProgress(completed)) {
+                                giveUpAtMs = null
+                                onPauseChanged(false)
+                            }
+                            if (p.complete) return@coroutineScope p
+                        }
+                        is PackProgress.Error -> {
+                            val kind = if (p.pausable) DownloadErrorKind.Pausable else DownloadErrorKind.Final
+                            when (val decision = pause.onError(kind, completed, nowMs())) {
+                                is DownloadPauseDecision.Paused -> {
+                                    lastError = p.reason
+                                    giveUpAtMs = decision.giveUpAtMs
+                                    onPauseChanged(true)
+                                }
+                                DownloadPauseDecision.StillPaused -> lastError = p.reason
+                                DownloadPauseDecision.Fail -> throw IOException("Offline map download failed (${p.reason}).")
+                            }
+                        }
+                        is PackProgress.TileLimit -> throw IOException("Offline tile count limit exceeded (${p.limit}).")
+                    }
+                }
+            }
+            @Suppress("UNREACHABLE_CODE")
+            throw IllegalStateException("unreachable")
+        } finally {
+            watchers.forEach { it.cancel() }
+        }
+    }
+
+    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable {
+        val (packs, protectedIds) = createLock.withLock { store.packs() to inFlight.toSet() }
+        val live = packs.mapNotNull { pack ->
+            val reported = withTimeoutOrNull(reportWaitMs) { pack.progress.first { it !is PackProgress.NotReported } }
+            val p = reported as? PackProgress.Healthy
+            when {
+                reported == null -> {
+                    warn("Offline area ${pack.id}: no progress reported in ${reportWaitMs / 1000} s; kept, not shown.")
+                    null
+                }
+                p == null -> LiveRegion(pack.id, isComplete = false, metadata = pack.metadata, tileCount = 0, sizeBytes = 0, styleUrl = pack.styleUrl)
+                else -> LiveRegion(pack.id, p.complete, pack.metadata, p.completedTiles, p.completedBytes, pack.styleUrl)
+            }
+        }
+        val byId = packs.associateBy { it.id }
+        reconcileOfflineRegions(
+            live = live,
+            dao = dao,
+            inFlightIds = protectedIds,
+            deleteRegion = { id -> store.delete(byId.getValue(id)) },
+            warn = warn,
+            routes = routes,
+        )
+    }
+
+    override suspend fun listNotDownloadedRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable {
+        notDownloadedRegions(storeCall("read the offline areas' rows") { dao.getAll() }, store.packs().map { it.id }.toSet())
+    }
+
+    override suspend fun deleteRegion(id: Long): Result<Unit> = runCatchingCancellable {
+        store.packs().firstOrNull { it.id == id }?.let { store.delete(it) }
+        storeCall("delete the offline area's row") { dao.deleteById(id) }
+    }
 
     /** The ids a download in this process is still downloading (for the tests). */
-    internal fun inFlightIds(): Set<Long> = emptySet()
+    internal fun inFlightIds(): Set<Long> = inFlight.toSet()
 }
 
 /** The first release's routes: none (RECORD -390, "Map tiles only"). Every area reads as not fetched. */
