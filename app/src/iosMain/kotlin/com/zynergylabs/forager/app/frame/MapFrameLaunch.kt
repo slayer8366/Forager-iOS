@@ -23,6 +23,9 @@ const val MAP_FRAME_ARGUMENT = "map-frame"
 internal const val PROBE_ARGUMENT = "frame-ui-test"
 private const val RESET_PLACEMENT_ARGUMENT = "frame-reset-placement"
 
+/** P2 (RECORD -390): asks the frame for the tile server's style ([MapFrameSlots.baseStyleFromServer]); a debug build only. */
+internal const val SERVER_STYLE_ARGUMENT = "frame-server-style"
+
 /**
  * The frame's process-level parts (the review's S1): the screen-state holder, its cluster store, the platform with its
  * one `CLLocationManager`, the share seam, and the process's slots ([mapFrameSlots]), made at the first [frameProcess]
@@ -44,6 +47,7 @@ internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Lo
         // argument can put test words in the Journal or the panel, or clear a person's cluster placement.
         val testsAllowed = frameTestArgumentsAllowed()
         if (testsAllowed && RESET_PLACEMENT_ARGUMENT in arguments) store.clear()
+        if (frameServerStyleRequested(arguments)) slots.baseStyleFromServer = true
         state = MapScreenState(store, ::nowEpochMillis, processStartEpochMillis, share)
         val asked = PROBE_ARGUMENT in arguments
         val testing = frameProbeRequested(arguments)
@@ -62,6 +66,9 @@ internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Lo
 
 /** Whether the UI tests' probe, and with it test mode (and the UIKit touch watcher), is on: its argument, in a debug build. */
 internal fun frameProbeRequested(arguments: List<String>): Boolean = PROBE_ARGUMENT in arguments && frameTestArgumentsAllowed()
+
+/** TEST-FIRST STUB: whether the launch asks for the tile server's style. */
+internal fun frameServerStyleRequested(arguments: List<String>): Boolean = false
 
 /** Whether the UI tests' launch arguments may act: in a debug binary only (Kotlin/Native's own flag for the link). */
 @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
