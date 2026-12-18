@@ -112,7 +112,9 @@ final class JournalUITests: FrameUITestCase {
         // control; (40, 100), the card's top at y 498 in app 50301074527), no retry. Not the dismiss region's own hit point:
         // in app 50311004398 that tap landed at (5, 437), closed the sheet and also reached the row beneath
         // (_UIPassthroughScrollGestureRecognizer), opening the track's sheet over the page and its probe.
-        // PLANT J2: the dismissal tap removed; the sheet stays up.
+        // PLANT J3: J2 taken out; the dismissal tap lands on a row (as the dismiss region's own hit point did in app
+        // 50311004398) instead of the page's title.
+        tap(app, at: CGPoint(x: 5, y: 437))
         return true
     }
 
