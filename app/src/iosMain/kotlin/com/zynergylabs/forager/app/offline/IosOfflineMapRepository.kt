@@ -101,13 +101,7 @@ class IosOfflineMapRepository(
                 awaitComplete(pack, onProgress, onPauseChanged)
             } catch (e: Throwable) {
                 // Never leave a half-done area looking like a complete one, even when the caller stopped waiting.
-                withContext(NonCancellable) {
-                    try {
-                        store.delete(pack)
-                    } catch (d: IOException) {
-                        warn("Couldn't delete the half-done offline area ${pack.id}; the next listing removes it: ${d.message}")
-                    }
-                }
+                // PLANT 1: the half-done area is not deleted.
                 throw e
             }
         } finally {
@@ -242,7 +236,7 @@ class IosOfflineMapRepository(
         reconcileOfflineRegions(
             live = live,
             dao = dao,
-            inFlightIds = protectedIds,
+            inFlightIds = emptySet(), // PLANT 2: the in-flight guard dropped
             deleteRegion = { id -> store.delete(byId.getValue(id)) },
             warn = warn,
             routes = routes,

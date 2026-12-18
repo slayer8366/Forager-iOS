@@ -27,8 +27,6 @@ internal fun readRegionId(text: String, hash: Int): Long {
         ?: throw IOException("the offline pack's text does not begin with its region id (${text.length} characters, not shown)")
     val id = digits.toLongOrNull()
         ?: throw IOException("the offline pack's region id does not fit a Long (${digits.length} digits)")
-    if (id.hashCode() != hash) {
-        throw IOException("the offline pack's region id read from its text does not match its hash; not used")
-    }
+    // PLANT 3: the hash cross-check dropped.
     return id
 }
