@@ -110,16 +110,16 @@ final class JournalUITests: FrameUITestCase {
         }
         // Dismissed by Apple's own region outside the sheet (identifier 'PopoverDismissRegion', label "dismiss popup",
         // covering the window behind the card; app 50301074527), not by a drag: one tap, no other way, no retry.
-        app.otherElements[Self.shareDismissRegion].tap()
+        // PLANT J2: the dismissal tap removed; the sheet stays up.
+        _ = Self.shareDismissRegion
         return true
     }
 
     /// How long the share tests wait for the sheet's content after sheetUp=1.
     private static let shareContentWaitSeconds: TimeInterval = 30
     /// The sheet's Copy action (a Cell) and its file-name caption (an Other), as the test sees them (app 50301074527).
-    // PLANT J1: the content wait aimed at identifiers that never appear.
-    private static let shareCopyCell = "PLANT-J1-never"
-    private static let shareCaption = "PLANT-J1-never"
+    private static let shareCopyCell = "Copy"
+    private static let shareCaption = "LP.CaptionBar.TopCaption"
     /// The region behind the share sheet whose tap dismisses it.
     private static let shareDismissRegion = "PopoverDismissRegion"
 
