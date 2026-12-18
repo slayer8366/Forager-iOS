@@ -100,7 +100,8 @@ targets:
       - name: Debug only - App Transport Security local networking, for the UI tests' loopback tile server
         basedOnDependencyAnalysis: false
         script: |
-          if [ "$CONFIGURATION" = "Debug" ]; then
+          # PLANT 4: the key added in every configuration, Release included.
+          if [ "$CONFIGURATION" = "Debug" ] || [ "$CONFIGURATION" = "Release" ]; then
             P="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
             /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "$P" 2>/dev/null || true
             /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$P"
