@@ -10642,3 +10642,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The check:** full 49356436825 red only because app-framework was "not acquired by Runner of type hosted even after multiple attempts" (GitHub's annotation: macOS arm64 capacity); the verdict's two reruns and two more by the planner (attempts 3 to 5); attempt 5 placed and green. Every job that ran passed in every attempt. The verdict run by hand with `--once`: "OK: all 3 runs on 4d5d23b... concluded success, every job success". Merged as 0542f83, its tree equal to 4d5d23b's.
 **At the Macs, one at a time:** `app`'s own check at 0542f83 (started by the push), `app-share-keep` then its plant, `app-review-tests` then its plant.
 **Notes:** Written by the planner session by hand. Next free ID -390.
+
+---
+
+**Kind:** intent
+**ID:** 2026-10-28-390
+**Timestamp:** 2026-12-18T02:21:55Z
+**Continues:** 2026-10-28-244, 2026-10-28-243, 2026-10-28-389
+**Title:** Offline maps for the first release begin, with a placeholder for the tile server; the owner's scope, pause rule and tripwire allowance; P0, the simulator probe, dispatched
+**The owner's words, 2026-12-17, verbatim:** "Use a placeholder for now and keep going" (the tile server's address stays "Later", -243). Verbatim choices: scope **"Map tiles only (Recommended)"** (rejected: "Everything Android has"; trail routes per area, the drop-off map copy and the Trail Map detail check come after the first release); leaving the app during a download **"Pause and resume (Recommended)"** (rejected: "Ask iOS for a few minutes", "True background download"); the tripwire **"Allow exactly those (Recommended)"** (rejected: "Not yet"): exactly the string `https://tiles.invalid` (a reserved name, RFC 2606) and the one `BaseStyle.Uri` call site, each allowed by file and full line as -351 and -354 did; every other address still fails CI.
+**Pre-build report (read-only):** Labs/notes/ios-prebuild/2026-12-17-offline-maps.md. Read there: Android's offline maps use MapLibre's offline manager (zoom 10 to 15, a 6000-tile budget), the panel in the Journal, no background worker; the `offline_regions` table and its migrations are already in iOS's `:shared` (pin c38f2f5e2); MapLibre Compose 0.20.0 has an iOS offline API (read from the klib, nothing built); unverified on the simulator: the pack id, the store's location (defaults to Caches), downloads through a URL rewrite, drawing from the store.
+**Following Android under the standing rule (-363), not asked:** the area is picked from the Journal; the map uses downloads as Android does (to be stated exactly in P6's plan).
+**Waiting on evidence or the owner:** Q1 the region id, Q8 the store's folder, Q9 the MapLibre Compose version (P0's evidence); Q7 how the tripwire allows the real address (when the owner gives it).
+**What will change:** P0, an evidence branch `app-offline-probe`, never merged: behind a launch argument and #if DEBUG, a pack downloaded from a loopback server at 0,0 started by the CI step, drawn from the store after relaunch with the server stopped, listed and deleted; the tripwire expected red on that branch for the probe's own lines only. Then P1 (shared logic, a Forager piece), P2 (the placeholder and the tripwire change), P3 (the iOS storage adapter), P4 (the Journal's list), P5 (the picker and download), P6 (the map drawing from downloads), each planned, tested first and planted.
+**Finished when:** P1 to P6 are merged to `app` with their checks green and their plants as predicted. **Abandoned if:** P0 shows MapLibre Compose cannot download or draw a pack on the simulator, which goes back to the owner.
+**Notes:** Written by the planner session by hand. Next free ID -391.
