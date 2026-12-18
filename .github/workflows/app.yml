@@ -1315,7 +1315,7 @@ jobs:
           # The review's S1 (RECORD -330): the network tripwire (tools/network-tripwire.py) on the app's own sources (the
           # fetched Forager shared/ included) and on this binary; three controls, each refused: a source copy with a tile URL,
           # a strings copy with a new URL, an nm copy importing nw_connection_create.
-          SRC=(--source app/src/commonMain --source app/src/iosMain --source app/src/iosDatabase --source iosApp --source shared/build/fetched/shared/src/commonMain)
+          SRC=(--source app/src/commonMain --source app/src/iosMain --source app/src/iosDatabase --source iosApp --source shared/build/fetched/shared/src/commonMain --source shared/build/fetched/shared/src/iosMain)
           echo "== the network tripwire"
           # RECORD -351: the binaries read directly too, their ASCII and UTF-16LE strings (Kotlin/Native's string constants).
           targs=("${args[@]}"); for f in "$APP/ForagerApp" "$APP/ForagerApp.debug.dylib"; do [ -f "$f" ] && targs+=(--binary "$f"); done
