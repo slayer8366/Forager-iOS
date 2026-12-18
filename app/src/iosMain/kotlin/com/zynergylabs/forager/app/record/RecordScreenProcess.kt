@@ -69,6 +69,7 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
                 returnWatch = IosAlerts.shared.returnWatch,
                 readTrack = { id -> repositories.tracks.getById(id) },
                 scope = work,
+                arrivalStamp = probe?.let { holdStamp(it) },
             )
             // Forager back in front: an end that failed after a Stop is tried again (review S2, the owner's 2026-12-10
             // ruling). Kept for the process, as this object is.
@@ -77,7 +78,6 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
             }
             bindSheets(made)
             bindDot(made, holder)
-            probe?.let { bindHoldStamp(made, it) }
             ready.value = made
             made.start()
         }
@@ -85,15 +85,14 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
 
     /**
      * Under the UI tests' argument only: the record probe's stamp of when "Arrived" begins to be held, at system uptime (the
-     * clock of UITouch.timestamp, which the UIKit touch watcher writes as each touch's down), read on the main thread as the
-     * state reaches it. The stamp can lag the hold's own start by the main thread's turn, so a margin worked out from it is
-     * at most that much too large.
+     * clock of UITouch.timestamp, which the UIKit touch watcher writes as each touch's down), read in the controller just
+     * before the change that begins the hold (review of 2026-12-14, item 2), then shown by the probe on the main thread.
      */
-    private fun bindHoldStamp(controller: RecordScreenController, probe: RecordProbe) {
-        main.launch {
-            controller.state.map { it.arrivedHeld }.distinctUntilChanged().collect { held ->
-                probe.hold(held, (NSProcessInfo.processInfo.systemUptime * 1000.0).toLong())
-            }
+    private fun holdStamp(probe: RecordProbe): ArrivalStamp = object : ArrivalStamp {
+        override fun nowMillis(): Long = (NSProcessInfo.processInfo.systemUptime * 1000.0).toLong()
+
+        override fun held(atMillis: Long) {
+            main.launch { probe.heldAt(atMillis) }
         }
     }
 

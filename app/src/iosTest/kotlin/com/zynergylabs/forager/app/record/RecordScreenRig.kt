@@ -58,6 +58,9 @@ class RecordScreenRig(private val name: String) {
     var endAgainFails = 0
     val endAgainCalls = MutableStateFlow(0)
 
+    /** The UI tests' stamp of the hold's start (test mode only, review 2026-12-14 item 2); none unless a test sets it. */
+    var arrivalStamp: ArrivalStamp? = null
+
     /** Track reads that fail before the real one is read (review S4). */
     var readFailures = 0
 
@@ -173,6 +176,7 @@ class RecordScreenRig(private val name: String) {
         },
         scope = scope,
         arrivalHoldMillis = arrivalHoldMillis,
+        arrivalStamp = arrivalStamp,
         pollMillis = TEST_POLL_MILLIS,
         tickMillis = TEST_TICK_MILLIS,
         promptGraceMillis = promptGraceMillis,
