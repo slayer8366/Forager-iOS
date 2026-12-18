@@ -15,7 +15,6 @@ const val NOT_HELD = -1L
  */
 class RecordProbe {
     private var wayBack = WayBackProbe.NONE
-    private var held = false
     var heldAtMs = NOT_HELD
         private set
     private val out = MutableStateFlow(recordProbeText(wayBack, heldAtMs))
@@ -26,10 +25,9 @@ class RecordProbe {
         publish()
     }
 
-    /** The display's hold is now [nowHeld], seen at [nowMs] (system uptime, ms). */
-    fun hold(nowHeld: Boolean, nowMs: Long) {
-        heldAtMs = heldStampAfter(held, nowHeld, nowMs, heldAtMs)
-        held = nowHeld
+    /** A hold of "Arrived" began at [atMs] (system uptime, ms), as the controller stamped it (ArrivalStamp). */
+    fun heldAt(atMs: Long) {
+        heldAtMs = atMs
         publish()
     }
 
@@ -37,9 +35,6 @@ class RecordProbe {
         out.value = recordProbeText(wayBack, heldAtMs)
     }
 }
-
-/** The hold's stamp after a change from [wasHeld] to [nowHeld] at [nowMs]: a new stamp only when a hold begins. */
-fun heldStampAfter(wasHeld: Boolean, nowHeld: Boolean, nowMs: Long, stamp: Long): Long = if (nowHeld && !wasHeld) nowMs else stamp
 
 /**
  * The probe's text: the way back's fields, then `heldAtMs`, then `holdMs`, the hold's length the app runs with

@@ -42,6 +42,16 @@ internal fun epochMillisNow(): Long = kotlin.time.Clock.System.now().toEpochMill
 const val ARRIVAL_HOLD_MILLIS = 10_000L
 
 /**
+ * Test mode only (the UI tests' record probe, review of 2026-12-14 item 2): the hold of "Arrived" is stamped where the
+ * controller makes it, not when the main thread later sees it. [nowMillis] is read before each change of the return's
+ * state; [held] is given that time when the change began a hold. Called on the controller's own threads.
+ */
+interface ArrivalStamp {
+    fun nowMillis(): Long
+    fun held(atMillis: Long)
+}
+
+/**
  * The record screen's logic (dispatch 2026-12-05-record-screen-ios; report `docs/audits/2026-12-05-record-screen-ios.md`):
  * Record, the Stop sheet, Return and "Exit navigation?", the permission flow (section 3), W5 to W7 and the notification
  * prompt (section 4), and the way back (section 5). The frame's slots draw [state]; every tap comes here.
@@ -63,6 +73,8 @@ class RecordScreenController(
     private val readTrack: suspend (String) -> Result<Track?>,
     private val scope: CoroutineScope,
     private val arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS,
+    /** Test mode only (the UI tests' record probe): the hold's start, stamped where it begins. None in the product. */
+    private val arrivalStamp: ArrivalStamp? = null,
     pollMillis: Long = TRACK_POLL_MILLIS,
     tickMillis: Long = ROUTE_TICK_MILLIS,
     /** How long a start waits, after Forager becomes active again, for a permission answer before it is dropped (F2). */
@@ -363,6 +375,8 @@ class RecordScreenController(
     private suspend fun watchReturn() {
         combine(returnWatch.state, recording.recordingTrackId) { watch, id -> watch to id }.collect { (watch, id) ->
             val wasReturning = state.value.returning
+            // Test mode only: the clock read before the change, so a hold's stamp is never later than the hold's start.
+            val stampAt = arrivalStamp?.nowMillis()
             val startAt = startPoint?.second?.let { LatLng(it.lat, it.lng) }
             var change: ReturnChange? = null
             mutableState.update { now -> returnChangeAfter(now, watch, id, startAt).also { change = it }.state }
@@ -370,7 +384,10 @@ class RecordScreenController(
             // The route's tick follows the watch's return, so a screen that joins during a return (N3) draws it too.
             if (made.state.returning && !wasReturning) ticks.beginReturn(watch.trackId!!)
             if (!made.state.returning) ticks.endReturn()
-            if (made.arrived) holdArrived()
+            if (made.arrived) {
+                holdArrived()
+                if (stampAt != null) arrivalStamp?.held(stampAt)
+            }
         }
     }
 

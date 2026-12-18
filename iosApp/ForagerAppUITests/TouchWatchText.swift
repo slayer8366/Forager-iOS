@@ -95,12 +95,15 @@ enum TouchWatchText {
         return (t, e, c)
     }
 
-    /// The tap's own touch: the first entry numbered after [after] (an unnumbered entry from the older watcher always counts
-    /// as after) whose down lies at [p] (the watcher writes whole points, truncated; one point either way is taken).
-    static func classify(_ text: String, after: Int, at p: CGPoint) -> TapOutcome {
+    /// The tap's own touch (the review of 2026-12-14, S2): the first entry at [p] (the watcher writes whole points,
+    /// truncated; one point either way is taken) whose down came at or after [since], the runner's system uptime in ms just
+    /// before the tap was asked for. The watcher's downs are UITouch.timestamp, system uptime too; the runner and the app
+    /// run on the same machine, so their uptimes are one clock (inferred, not documented by Apple). A touch from before the
+    /// tap (an unseen tap's, a drag's) can never be taken for it. An entry from the older watcher has no down and counts.
+    static func classify(_ text: String, since: Int, at p: CGPoint) -> TapOutcome {
         let px = Int(p.x), py = Int(p.y)
         let mine = entries(text).first { t in
-            (t.seq.map { $0 > after } ?? true) && abs(t.x - px) <= 1 && abs(t.y - py) <= 1
+            (downMillis(t).map { $0 >= since } ?? true) && abs(t.x - px) <= 1 && abs(t.y - py) <= 1
         }
         guard let t = mine else { return .unseen }
         switch t.phase {

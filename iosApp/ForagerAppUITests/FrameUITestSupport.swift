@@ -102,9 +102,12 @@ extension XCTestCase {
 
     /// A tap at [p]; then, in a FrameUITestCase, the tap's own touch is looked up in the UIKit watcher's text and a touch that
     /// UIKit cancelled fails the test there, with the watcher's entry (T1, FrameUITestCase.checkTap). Never tapped again.
+    /// The tap's own touch is the first at [p] whose down came after the tap was asked for (the review of 2026-12-14, S2).
     func tap(_ app: XCUIApplication, at p: CGPoint, file: StaticString = #filePath, line: UInt = #line) {
+        let since = FrameUITestCase.uptimeMillis()
+        (self as? FrameUITestCase)?.lastTapRequestedAt = since
         point(app, p.x, p.y).tap()
-        (self as? FrameUITestCase)?.checkTap(app, at: p, file: file, line: line)
+        (self as? FrameUITestCase)?.checkTap(app, at: p, since: since, file: file, line: line)
     }
 
     func tapCentre(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -195,8 +198,19 @@ class FrameUITestCase: XCTestCase {
     private var nestedIssues = 0
 
     override func record(_ issue: XCTIssue) {
-        // An issue raised while the probe is read: swallowed, counted, never recorded into the test.
-        if reading { nestedIssues += 1; return }
+        // An issue raised while the probe or the touch line is read: kept and printed in full, never silently lost (the
+        // review of 2026-12-14, S1). Once the read is over, a failure raised while the app's state changed (it stopped or
+        // crashed during the read) is recorded into the test as raised; one raised while the app's state stayed as it was
+        // is the read's own query failing, and stays printed only.
+        if reading {
+            nestedIssues += 1
+            readIssues.append(issue)
+            issuesDuringReads.append(issue)
+            print("[issue during read] \(name): type=\(issue.type.rawValue) severity=\(issue.severity.rawValue) " +
+                  "\(issue.compactDescription)\(issue.detailedDescription.map { " | \($0)" } ?? "")" +
+                  "\(issue.sourceCodeContext.location.map { " at \($0.fileURL.lastPathComponent):\($0.lineNumber)" } ?? "")")
+            return
+        }
         // Not a failure (a warning): no read, passed on unchanged; one line saying what it carries.
         if !issue.isFailure {
             print("[issue not a failure] \(name): type=\(issue.type.rawValue) severity=\(issue.severity.rawValue) \(issue.compactDescription)")
@@ -204,69 +218,109 @@ class FrameUITestCase: XCTestCase {
             return
         }
         var original = issue
+        var raisedInRead: [XCTIssue] = []
         if probeReads == 0 && !issue.compactDescription.contains("probe:") {
-            let probe = guardedRead()
+            let (probe, toRecord) = guardedRead()
+            raisedInRead = toRecord
             print("[probe at failure] \(name): \(probe)")
             probeAtFailure = probe
             original.add(XCTAttachment(string: probe))
         }
         recordIntoXCTest(original)
+        for raised in raisedInRead { record(raised) }
     }
 
-    /// The probe, or why not, without recording or interrupting: nested issues are swallowed by [record] above.
-    private func guardedRead() -> String {
+    /// The probe, or why not, without recording or interrupting: issues raised meanwhile are kept by [record] above; those
+    /// raised while the app's state changed are handed back, to be recorded after the original.
+    private func guardedRead() -> (String, [XCTIssue]) {
         probeReads += 1
+        let app = XCUIApplication()
+        let (text, toRecord, failed) = whileReading(app, from: appStateOf(app)) { readProbeAtFailure() }
+        return (failed ? "probe: unavailable (query failed)" : text, toRecord)
+    }
+
+    /// Runs [read] with continueAfterFailure true and issues kept (S1, S5): returns its result, the failures raised while
+    /// [app]'s state changed during it (from [before], its state as the read began; for the caller to record once the read
+    /// is over), and whether any issue was raised.
+    private func whileReading<T>(_ app: XCUIApplication, from before: XCUIApplication.State, _ read: () -> T) -> (T, [XCTIssue], Bool) {
         let keep = continueAfterFailure
         continueAfterFailure = true
         reading = true
         nestedIssues = 0
-        let text = readProbeAtFailure()
+        readIssues = []
+        let value = read()
+        let after = appStateOf(app)
         reading = false
         continueAfterFailure = keep
-        return nestedIssues > 0 ? "probe: unavailable (query failed)" : text
+        let raised = readIssues
+        readIssues = []
+        let toRecord = before == after ? [] : raised.filter { $0.isFailure }
+        return (value, toRecord, !raised.isEmpty)
     }
 
     // T1 and T3 (docs/audits/2026-12-11-lost-tap-ios.md, section 11): the tap check and the per-test count of touches.
 
-    /// The number of the last touch a tap check took as its own, in this launch (the watcher numbers from 1 per launch).
-    private(set) var lastTouchSeq = 0
+    /// The app's state; a control replaces it (FrameUITestCaseControlTests).
+    var appStateOf: (XCUIApplication) -> XCUIApplication.State = { $0.state }
+    /// The frame probe's label, or nil if it is not there; a control replaces it.
+    var readProbeLabel: (XCUIApplication) -> String? = { app in
+        let probe = app.descendants(matching: .any).matching(identifier: "frame.probe").firstMatch
+        return probe.exists ? probe.label : nil
+    }
+    /// Every issue raised during a read in this test, as raised (for the control; each is also printed).
+    private(set) var issuesDuringReads: [XCTIssue] = []
+    private var readIssues: [XCTIssue] = []
+
+    /// The runner's system uptime in ms: the clock of the watcher's downs (UITouch.timestamp), on the same machine.
+    static func uptimeMillis() -> Int { Int(ProcessInfo.processInfo.systemUptime * 1000) }
+
+    /// When the last tap() was asked for (uptimeMillis), so a test can find that tap's touch itself.
+    var lastTapRequestedAt = 0
     private var launches = 0
     private var lastCounts: (taps: Int, ended: Int, cancelled: Int)?
     private var priorCounts = (taps: 0, ended: 0, cancelled: 0)
     /// An earlier launch's counts were taken from the last read before it, not read at its end.
     private var countsPartial = false
+    /// S3: tap checks in this test; whether a read ever showed the watcher (its counts); whether one showed the probe without.
+    private var tapChecks = 0
+    private var watcherSeen = false
+    private var probeWithoutWatcher = false
 
-    /// The probe's `touches` value, read without recording into the test or stopping it (as the read at a failure is), or
-    /// nil if the app or the probe is not there.
+    /// The probe's `touches` value, read without stopping the test (as the read at a failure is), or nil if the app or the
+    /// probe is not there. Issues raised meanwhile are printed; a failure raised while the app's state changed is recorded
+    /// once the read is over (S1).
     func quietTouches(_ app: XCUIApplication) -> String? {
-        let keep = continueAfterFailure
-        continueAfterFailure = true
-        reading = true
-        nestedIssues = 0
-        defer { reading = false; continueAfterFailure = keep }
-        guard app.state == .runningForeground || app.state == .runningBackground else { return nil }
-        let probe = app.descendants(matching: .any).matching(identifier: "frame.probe").firstMatch
-        guard probe.exists else { return nil }
-        let label = probe.label
-        guard nestedIssues == 0 else { return nil }
-        for pair in label.split(separator: ";") where pair.hasPrefix("touches=") {
-            let text = String(pair.dropFirst("touches=".count))
-            if let c = TouchWatchText.counts(text) { lastCounts = c }
-            return text
+        let before = appStateOf(app)
+        guard before == .runningForeground || before == .runningBackground else { return nil }
+        let (text, toRecord, failed) = whileReading(app, from: before) { () -> String? in
+            guard let label = readProbeLabel(app) else { return nil }
+            for pair in label.split(separator: ";") where pair.hasPrefix("touches=") {
+                return String(pair.dropFirst("touches=".count))
+            }
+            return nil
         }
-        return nil
+        for raised in toRecord { record(raised) }
+        guard !failed, let text else { return nil }
+        if let c = TouchWatchText.counts(text) {
+            lastCounts = c
+            watcherSeen = true
+        } else {
+            probeWithoutWatcher = true
+        }
+        return text
     }
 
-    /// T1: after a tap at [p], its own touch in the watcher's text (the first numbered after the last one taken, at [p]),
-    /// polled for up to 2 s while it is not yet written or still open. Cancelled by UIKit: the test fails here, with the
-    /// entry. Lifted: nothing. Open or not seen (a touch on another window, or no watcher): a line, no failure, as the
-    /// test's own assertion still follows. No retry of any kind.
-    func checkTap(_ app: XCUIApplication, at p: CGPoint, file: StaticString, line: UInt) {
+    /// T1: after a tap at [p], its own touch in the watcher's text (the first at [p] whose down came at or after [since],
+    /// when the tap was asked for), polled for up to 2 s while it is not yet written or still open. Cancelled by UIKit: the
+    /// test fails here, with the entry. Lifted: nothing. Open or not seen (a touch on another window, or no watcher): a
+    /// line, no failure, as the test's own assertion still follows. No retry of any kind.
+    func checkTap(_ app: XCUIApplication, at p: CGPoint, since: Int, file: StaticString, line: UInt) {
+        tapChecks += 1
         var outcome = TapOutcome.unseen
         let end = Date().addingTimeInterval(2)
         poll: while true {
             if let text = quietTouches(app) {
-                outcome = TouchWatchText.classify(text, after: lastTouchSeq, at: p)
+                outcome = TouchWatchText.classify(text, since: since, at: p)
                 switch outcome {
                 case .lifted, .cancelled: break poll
                 case .open, .unseen: break
@@ -276,21 +330,39 @@ class FrameUITestCase: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
         switch outcome {
-        case .lifted(let t):
-            if let s = t.seq { lastTouchSeq = s }
+        case .lifted:
+            break
         case .cancelled(let t):
-            if let s = t.seq { lastTouchSeq = s }
             XCTFail(TouchWatchText.failureMessage(t), file: file, line: line)
         case .open(let t):
-            if let s = t.seq { lastTouchSeq = s }
             print("[tap open] \(name): after 2 s \(t.raw)")
         case .unseen:
-            print("[tap unseen] \(name): no watcher entry at \(Int(p.x)),\(Int(p.y)) after #\(lastTouchSeq)")
+            print("[tap unseen] \(name): no watcher entry at \(Int(p.x)),\(Int(p.y)) with its down after \(since)")
         }
     }
 
+    /// S3's message: a test that tapped, whose probe was read but never showed the watcher.
+    static func noWatcherMessage(tapChecks: Int) -> String {
+        "the UIKit touch watcher never showed in the probe (no counts in its touch line) after \(tapChecks) tap check(s): " +
+            "no tap in this test could be checked"
+    }
+
+    /// S3, at the test's end: it fails if it checked taps and found the probe, but never the watcher in it. A test whose
+    /// probe was never readable (another window over it, or no frame) is not failed for it.
+    func checkWatcherSeen(file: StaticString = #filePath, line: UInt = #line) {
+        guard tapChecks > 0, !watcherSeen, probeWithoutWatcher else { return }
+        XCTFail(Self.noWatcherMessage(tapChecks: tapChecks), file: file, line: line)
+    }
+
+    /// For the controls only: forget their tap checks, so the test's own end does not judge them.
+    func resetTapChecksForControl() {
+        tapChecks = 0
+        watcherSeen = false
+        probeWithoutWatcher = false
+    }
+
     /// Before a launch by launchFrame: an earlier launch's counts are kept (read now if the app still runs, else as last
-    /// read), and the touch numbers start again.
+    /// read).
     func willLaunch(_ app: XCUIApplication) {
         if launches > 0 {
             if quietTouches(app).flatMap({ TouchWatchText.counts($0) }) == nil { countsPartial = true }
@@ -301,13 +373,13 @@ class FrameUITestCase: XCTestCase {
         }
         launches += 1
         lastCounts = nil
-        lastTouchSeq = 0
     }
 
     /// T3: one line per test, green or red: every touch the watcher saw in the test's launches, how many ended and how many
-    /// UIKit cancelled.
+    /// UIKit cancelled. Then S3's check.
     override func tearDownWithError() throws {
         try super.tearDownWithError()
+        defer { checkWatcherSeen() }
         guard launches > 0 else { print("[taps] \(name): no app launched"); return }
         if quietTouches(XCUIApplication()).flatMap({ TouchWatchText.counts($0) }) == nil { countsPartial = true }
         let c: (taps: Int, ended: Int, cancelled: Int)

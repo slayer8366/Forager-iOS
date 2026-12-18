@@ -18,15 +18,15 @@ final class TouchWatchTextTests: XCTestCase {
     // The down time (app run 49172315801: the Exit tap's margin inside "Arrived"'s hold is measured from it).
 
     func testTheDownTimeIsReadAndTheOlderWatcherHasNone() {
-        guard case .lifted(let t) = TouchWatchText.classify(Self.tabTap48958881115, after: 0, at: CGPoint(x: 201, y: 808)) else {
+        guard case .lifted(let t) = TouchWatchText.classify(Self.tabTap48958881115, since: 1726900, at: CGPoint(x: 201, y: 808)) else {
             return XCTFail("not classified as lifted")
         }
         XCTAssertEqual(TouchWatchText.downMillis(t), 1726970)
-        guard case .cancelled(let c) = TouchWatchText.classify(Self.tabTap48958881115, after: 5, at: CGPoint(x: 67, y: 808)) else {
+        guard case .cancelled(let c) = TouchWatchText.classify(Self.tabTap48958881115, since: 1734900, at: CGPoint(x: 67, y: 808)) else {
             return XCTFail("not classified as a UIKit cancel")
         }
         XCTAssertEqual(TouchWatchText.downMillis(c), 1734928)
-        guard case .cancelled(let old) = TouchWatchText.classify(Self.returnTap379, after: 0, at: CGPoint(x: 370, y: 547)) else {
+        guard case .cancelled(let old) = TouchWatchText.classify(Self.returnTap379, since: 0, at: CGPoint(x: 370, y: 547)) else {
             return XCTFail("the older watcher's entry not classified")
         }
         XCTAssertNil(TouchWatchText.downMillis(old), "the older watcher wrote no down time")
@@ -35,7 +35,7 @@ final class TouchWatchTextTests: XCTestCase {
     // The three captures: a UIKit cancel each, with its number, time and gate, and the failure's own words.
 
     func testTheTabTapOf48958881115IsAUIKitCancel() {
-        guard case .cancelled(let t) = TouchWatchText.classify(Self.tabTap48958881115, after: 5, at: CGPoint(x: 67, y: 808)) else {
+        guard case .cancelled(let t) = TouchWatchText.classify(Self.tabTap48958881115, since: 1734900, at: CGPoint(x: 67, y: 808)) else {
             return XCTFail("not classified as a UIKit cancel")
         }
         XCTAssertEqual(t.seq, 6)
@@ -46,7 +46,7 @@ final class TouchWatchTextTests: XCTestCase {
     }
 
     func testTheLandscapeTapOf49023186694IsAUIKitCancel() {
-        guard case .cancelled(let t) = TouchWatchText.classify(Self.landscapeTap49023186694, after: 1,
+        guard case .cancelled(let t) = TouchWatchText.classify(Self.landscapeTap49023186694, since: 1193000,
                                                                at: CGPoint(x: 142.0, y: 324.33)) else {
             return XCTFail("not classified as a UIKit cancel")
         }
@@ -58,7 +58,7 @@ final class TouchWatchTextTests: XCTestCase {
     }
 
     func testTheReturnTapOf379IsAUIKitCancel() {
-        guard case .cancelled(let t) = TouchWatchText.classify(Self.returnTap379, after: 0, at: CGPoint(x: 370, y: 547)) else {
+        guard case .cancelled(let t) = TouchWatchText.classify(Self.returnTap379, since: 0, at: CGPoint(x: 370, y: 547)) else {
             return XCTFail("not classified as a UIKit cancel")
         }
         XCTAssertNil(t.seq)
@@ -68,14 +68,17 @@ final class TouchWatchTextTests: XCTestCase {
                        "touch #? cancelled by UIKit at 186ms (gate=absent); the control was not reached: 370,547/active/safe:cancelled@186ms[UIScrollViewPanGestureRecognizer=possible,ForagerApp_kobjc12=failed,_UIDragLiftGestureRecognizer=failed,_UIRelationshipGestureRecognizer=possible,_UIRelationshipGestureRecognizer=possible]")
     }
 
-    // The touches that ended as taps do: lifted, each found by its number after the one before.
+    // The touches that ended as taps do: lifted, each found as the first at its point with its down after the tap was asked for.
 
     func testTheEndedTapsOf48958881115AreLifted() {
-        let taps: [(after: Int, at: CGPoint, seq: Int)] = [(0, CGPoint(x: 201, y: 808), 1), (1, CGPoint(x: 67, y: 808), 2),
-                                                           (2, CGPoint(x: 138, y: 780), 3), (3, CGPoint(x: 67, y: 808), 4),
-                                                           (4, CGPoint(x: 264, y: 780), 5)]
+        // Each tap asked for shortly before its touch's down (the downs are the capture's own).
+        let taps: [(since: Int, at: CGPoint, seq: Int)] = [(1_726_900, CGPoint(x: 201, y: 808), 1),
+                                                           (1_728_600, CGPoint(x: 67, y: 808), 2),
+                                                           (1_730_200, CGPoint(x: 138, y: 780), 3),
+                                                           (1_731_900, CGPoint(x: 67, y: 808), 4),
+                                                           (1_733_400, CGPoint(x: 264, y: 780), 5)]
         for tap in taps {
-            guard case .lifted(let t) = TouchWatchText.classify(Self.tabTap48958881115, after: tap.after, at: tap.at) else {
+            guard case .lifted(let t) = TouchWatchText.classify(Self.tabTap48958881115, since: tap.since, at: tap.at) else {
                 XCTFail("touch #\(tap.seq) not lifted"); continue
             }
             XCTAssertEqual(t.seq, tap.seq)
@@ -83,7 +86,7 @@ final class TouchWatchTextTests: XCTestCase {
     }
 
     func testTheEndedTapOf49023186694IsLifted() {
-        guard case .lifted(let t) = TouchWatchText.classify(Self.landscapeTap49023186694, after: 0, at: CGPoint(x: 201, y: 808)) else {
+        guard case .lifted(let t) = TouchWatchText.classify(Self.landscapeTap49023186694, since: 1178300, at: CGPoint(x: 201, y: 808)) else {
             return XCTFail("touch #1 not lifted")
         }
         XCTAssertEqual(t.seq, 1)
@@ -92,7 +95,7 @@ final class TouchWatchTextTests: XCTestCase {
 
     func testTheOlderWatchersEndedTapsAreLifted() {
         for p in [CGPoint(x: 370, y: 495), CGPoint(x: 370, y: 547)] {
-            guard case .lifted = TouchWatchText.classify(Self.returnTapsEnded379Era, after: 0, at: p) else {
+            guard case .lifted = TouchWatchText.classify(Self.returnTapsEnded379Era, since: 0, at: p) else {
                 XCTFail("the tap at \(p) not lifted"); continue
             }
         }
@@ -101,11 +104,11 @@ final class TouchWatchTextTests: XCTestCase {
     // The rest of the classifier's reading.
 
     func testATouchNotInTheTextIsUnseenAndAnOpenOneIsOpen() {
-        XCTAssertEqual(TouchWatchText.classify(Self.tabTap48958881115, after: 6, at: CGPoint(x: 67, y: 808)), .unseen,
-                       "a touch numbered at or before `after` is not this tap's")
-        XCTAssertEqual(TouchWatchText.classify(Self.tabTap48958881115, after: 0, at: CGPoint(x: 10, y: 10)), .unseen)
+        XCTAssertEqual(TouchWatchText.classify(Self.tabTap48958881115, since: 1735000, at: CGPoint(x: 67, y: 808)), .unseen,
+                       "a touch whose down came before the tap was asked for is not this tap's")
+        XCTAssertEqual(TouchWatchText.classify(Self.tabTap48958881115, since: 1726900, at: CGPoint(x: 10, y: 10)), .unseen)
         guard case .open(let t) = TouchWatchText.classify("#1 1,2/active/safe@100:open(type=direct,r=21.0,gate=possible@0)",
-                                                          after: 0, at: CGPoint(x: 1, y: 2)) else {
+                                                          since: 50, at: CGPoint(x: 1, y: 2)) else {
             return XCTFail("not open")
         }
         XCTAssertEqual(t.seq, 1)
@@ -128,5 +131,34 @@ final class TouchWatchTextTests: XCTestCase {
         XCTAssertEqual(c?.cancelled, 1)
         XCTAssertNil(TouchWatchText.counts(Self.tabTap48958881115), "the captures' watcher had no counts")
         XCTAssertEqual(TouchWatchText.entries("downs=0:uikit=^taps=0,ended=0,cancelled=0").count, 0)
+    }
+
+    // The review of 2026-12-14, S2: a tap's own touch is the first at its point whose down came at or after the tap was asked
+    // for (the runner's system uptime, the clock of the watcher's downs), not the first numbered after the last touch a check
+    // took, which an unseen tap or a drag at the same point could shift.
+
+    static let unseenThenSamePoint = "#1 100,200/active/safe@5000:ended@66ms[]|#2 100,200/active/safe@9000:ended@66ms[]"
+
+    /// The first tap's check saw no entry (it was written late); the second tap, at the same point, was asked for at 8950.
+    func testAnUnseenTapThenATapAtTheSamePointTakesTheLaterTouch() {
+        guard case .lifted(let t) = TouchWatchText.classify(Self.unseenThenSamePoint, since: 8_950, at: CGPoint(x: 100, y: 200)) else {
+            return XCTFail("not lifted")
+        }
+        XCTAssertEqual(t.seq, 2, "the earlier, unseen tap's touch was taken for this one")
+        XCTAssertEqual(TouchWatchText.classify("#1 100,200/active/safe@5000:ended@66ms[]", since: 8_950, at: CGPoint(x: 100, y: 200)),
+                       .unseen, "a touch from before the tap was taken while the tap's own was not yet written")
+    }
+
+    static let dragBetween = "#1 100,200/active/safe@5000:ended@66ms[]|" +
+        "#2 100,200/active/safe@7000:cancelled@900ms{app=active,moves=14}[_UISystemGestureGateGestureRecognizer=ended]" +
+        "(type=direct,r=20.0,gate=possible@0>ended@880)|" +
+        "#3 100,200/active/safe@9000:ended@66ms[]"
+
+    /// A tap checked (#1), then a drag from the same point that UIKit cancelled (#2, not through tap()), then a tap there.
+    func testADragAtThePointBetweenTwoTapsIsNotTheSecondTap() {
+        guard case .lifted(let t) = TouchWatchText.classify(Self.dragBetween, since: 8_950, at: CGPoint(x: 100, y: 200)) else {
+            return XCTFail("the drag's cancel was taken for the tap's touch")
+        }
+        XCTAssertEqual(t.seq, 3, "another touch at the point was taken for the tap's")
     }
 }
