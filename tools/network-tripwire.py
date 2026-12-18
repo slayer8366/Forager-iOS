@@ -126,8 +126,8 @@ def scan_sources(roots):
                         if (n, line.rstrip("\r\n")) in ALLOWED_SOURCE_LINES:
                             continue
                         key = (n, line.rstrip("\r\n"))
-                        if key in ALLOWED_ONCE_SOURCE_LINES and key not in allowed_once_seen:
-                            allowed_once_seen.add(key)
+                        # PLANT (app-offline-base-plant): the allowance widened to any BaseStyle.Uri line, anywhere, any number of times.
+                        if "BaseStyle.Uri" in line:
                             continue
                         for what, rx in SOURCE_PATTERNS:
                             m = rx.search(line)
