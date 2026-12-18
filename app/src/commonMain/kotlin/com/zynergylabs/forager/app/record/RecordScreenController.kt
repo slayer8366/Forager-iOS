@@ -387,7 +387,9 @@ class RecordScreenController(
             if (!made.state.returning) ticks.endReturn()
             if (made.arrived) {
                 holdArrived()
-                if (stampAt != null) arrivalStamp?.held(stampAt)
+                // PLANT P7 (record item 2): the stamp's clock read after the change, as the late main-thread stamp was.
+                arrivalStamp?.let { it.held(it.nowMillis()) }
+                if (stampAt == null) Unit
             }
         }
     }
