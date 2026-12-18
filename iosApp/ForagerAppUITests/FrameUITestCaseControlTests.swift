@@ -35,10 +35,19 @@ final class FrameUITestCaseControlTests: FrameUITestCase {
     /// original does not stop the test: the stop is XCTest's, in the default seam.)
     func testTheOriginalSurvivesAReadThatFails() {
         continueAfterFailure = false
-        readProbeAtFailure = { XCTFail("the probe's query failed"); return "never shown" }
+        appStateOf = { _ in .runningForeground }
+        var duringRead: Bool?
+        readProbeAtFailure = { [unowned self] in
+            duringRead = self.continueAfterFailure
+            XCTFail("the probe's query failed")
+            return "never shown"
+        }
         startCapturing()
         XCTFail(Self.original)
         stopCapturing()
+        // S5 (review of 2026-12-14): true during the read, false again after it, as the class set it.
+        XCTAssertEqual(duringRead, true, "continueAfterFailure was not true during the read at a failure")
+        XCTAssertEqual(continueAfterFailure, false, "continueAfterFailure was not put back after the read at a failure")
         XCTAssertEqual(captured.map(\.compactDescription), ["failed - " + Self.original], "not exactly the original")
         XCTAssertEqual(captured.map(\.attachments.count), [1], "the probe not attached once")
         XCTAssertEqual(probeAtFailure, "probe: unavailable (query failed)")
@@ -96,6 +105,90 @@ final class FrameUITestCaseControlTests: FrameUITestCase {
         XCTAssertNil(probeAfterWarning, "a warning took the probe")
         XCTAssertEqual(probeReads, 1, "the failure after a warning was not read")
         XCTAssertEqual(probeAtFailure, "touches=downs=1")
+        checked = true
+    }
+
+    // The review of 2026-12-14: S1 (an issue raised during a read is never silently lost), S3 (a test that taps fails when
+    // the watcher never showed), S5 (continueAfterFailure is put back after the quiet read). No app is launched: the app's
+    // state and the probe's label come from the class's seams.
+
+    /// S1: the app stops during the read of the touch line (its state before the read was running, after it not): the
+    /// failure raised then is recorded into the test once the read is over, as it was raised.
+    func testAFailureDuringAQuietReadWhileTheAppStopsIsRecorded() {
+        continueAfterFailure = true
+        readProbeAtFailure = { "touches=downs=1" }
+        var states: [XCUIApplication.State] = [.runningForeground, .notRunning]
+        appStateOf = { _ in states.count > 1 ? states.removeFirst() : states[0] }
+        readProbeLabel = { _ in XCTFail("the app crashed (test)"); return nil }
+        startCapturing()
+        let text = quietTouches(XCUIApplication())
+        stopCapturing()
+        XCTAssertNil(text, "a touch line from a read that failed")
+        XCTAssertEqual(captured.map(\.compactDescription), ["failed - the app crashed (test)"],
+                       "the failure raised while the app stopped was not recorded, or not as raised")
+        XCTAssertEqual(issuesDuringReads.map(\.compactDescription), ["failed - the app crashed (test)"], "not kept as raised")
+        checked = true
+    }
+
+    /// S1: the read's own query fails while the app goes on running: kept and printed, not recorded into the test.
+    func testAQueryFailureDuringAQuietReadWhileTheAppRunsIsKeptNotRecorded() {
+        continueAfterFailure = true
+        readProbeAtFailure = { "touches=downs=1" }
+        appStateOf = { _ in .runningForeground }
+        readProbeLabel = { _ in XCTFail("the query failed (test)"); return nil }
+        startCapturing()
+        let text = quietTouches(XCUIApplication())
+        stopCapturing()
+        XCTAssertNil(text)
+        XCTAssertEqual(captured.count, 0, "the read's own query failure was recorded into the test")
+        XCTAssertEqual(issuesDuringReads.map(\.compactDescription), ["failed - the query failed (test)"], "not kept as raised")
+        checked = true
+    }
+
+    /// S5: the quiet read sets continueAfterFailure true while it reads and puts the class's false back after.
+    func testAQuietReadPutsContinueAfterFailureBack() {
+        continueAfterFailure = false
+        appStateOf = { _ in .runningForeground }
+        var duringRead: Bool?
+        readProbeLabel = { [unowned self] _ in
+            duringRead = self.continueAfterFailure
+            return "safeTop=0.0;touches=downs=0:uikit=^taps=0,ended=0,cancelled=0;sheetTouch=none"
+        }
+        let text = quietTouches(XCUIApplication())
+        XCTAssertEqual(text, "downs=0:uikit=^taps=0,ended=0,cancelled=0")
+        XCTAssertEqual(duringRead, true, "continueAfterFailure was not true during the quiet read")
+        XCTAssertEqual(continueAfterFailure, false, "continueAfterFailure was not put back after the quiet read")
+    }
+
+    /// S3: a tap check that finds the probe but no watcher in it (no counts: "uikit=none"), and no read in the test that
+    /// shows the watcher: the test fails at its end, saying so.
+    func testATestThatTapsWhileTheProbeShowsNoWatcherFails() {
+        continueAfterFailure = true
+        readProbeAtFailure = { "touches=downs=1" }
+        appStateOf = { _ in .runningForeground }
+        readProbeLabel = { _ in "safeTop=0.0;touches=downs=1:ups=1:uikit=none;sheetTouch=none" }
+        startCapturing()
+        checkTap(XCUIApplication(), at: CGPoint(x: 10, y: 10), since: 0, file: #filePath, line: #line)
+        checkWatcherSeen()
+        stopCapturing()
+        resetTapChecksForControl()
+        XCTAssertEqual(captured.map(\.compactDescription), ["failed - " + FrameUITestCase.noWatcherMessage(tapChecks: 1)],
+                       "a test that tapped with no watcher did not fail, or not with its message")
+        checked = true
+    }
+
+    /// S3: the same tap check where the probe carries the watcher's counts: no failure.
+    func testATestThatTapsWithTheWatcherDoesNotFailForIt() {
+        continueAfterFailure = true
+        readProbeAtFailure = { "touches=downs=1" }
+        appStateOf = { _ in .runningForeground }
+        readProbeLabel = { _ in "safeTop=0.0;touches=downs=1:ups=1:uikit=#1 10,10/active/safe@5:ended@66ms[]^taps=1,ended=1,cancelled=0" }
+        startCapturing()
+        checkTap(XCUIApplication(), at: CGPoint(x: 10, y: 10), since: 0, file: #filePath, line: #line)
+        checkWatcherSeen()
+        stopCapturing()
+        resetTapChecksForControl()
+        XCTAssertEqual(captured.count, 0, "a test with the watcher failed for it")
         checked = true
     }
 }
