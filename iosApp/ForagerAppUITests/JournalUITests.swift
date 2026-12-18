@@ -73,8 +73,7 @@ final class JournalUITests: FrameUITestCase {
     }
 
     /// Waits up to 15 s (past the guard's 10 s check, so a sheet that never came up shows FAILED) for the share sheet's presentation to complete (sheetUp=1: the frame's present completion ran), then
-    /// closes it by a drag down; Apple's "Close" was never found in any run read (app 49204440183 and three green runs), so it
-    /// is not waited for. When no sheet came up the test fails here, saying whether the seam was called at all and, if it
+    /// up to 30 s for the sheet's own content, then closes it with one tap on the region behind it. When no sheet came up the test fails here, saying whether the seam was called at all and, if it
     /// was, what the Journal did with no sheet (F3: FAILED, the file removed, "Couldn't open sharing.") and why the
     /// presentation did not happen (presentAt). Returns whether a sheet was up and closed.
     @discardableResult
@@ -93,9 +92,40 @@ final class JournalUITests: FrameUITestCase {
             }
             return false
         }
-        let w = app.windows.firstMatch.frame
-        point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
+        // The sheet's own content before it is dismissed (app 50236824111: the sheet came up blank and stayed blank about
+        // 14 s, and a drag on it did nothing). What the test sees of a drawn sheet (app 50301074527, app.debugDescription at
+        // sheetUp=1): a Cell 'actionGroupCell' labelled "Copy", and an Other 'LP.CaptionBar.TopCaption' labelled with the
+        // file's name. Up to 30 s (the blank phase seen was about 14 s), about one look a second.
+        let deadline = Date().addingTimeInterval(Self.shareContentWaitSeconds)
+        var shown = shareSheetContentShows(app)
+        while !shown && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            shown = shareSheetContentShows(app)
+        }
+        guard shown else {
+            let j = journalIfThere(app) ?? [:]
+            XCTFail("sheet presented, content never showed in \(Int(Self.shareContentWaitSeconds)) s " +
+                    "(sheetUp=\(j["sheetUp"] ?? "?") presentAt=\(j["presentAt"] ?? "?"))", file: file, line: line)
+            return false
+        }
+        // Dismissed by Apple's own region outside the sheet (identifier 'PopoverDismissRegion', label "dismiss popup",
+        // covering the window behind the card; app 50301074527), not by a drag: one tap, no other way, no retry.
+        app.otherElements[Self.shareDismissRegion].tap()
         return true
+    }
+
+    /// How long the share tests wait for the sheet's content after sheetUp=1.
+    private static let shareContentWaitSeconds: TimeInterval = 30
+    /// The sheet's Copy action (a Cell) and its file-name caption (an Other), as the test sees them (app 50301074527).
+    private static let shareCopyCell = "Copy"
+    private static let shareCaption = "LP.CaptionBar.TopCaption"
+    /// The region behind the share sheet whose tap dismisses it.
+    private static let shareDismissRegion = "PopoverDismissRegion"
+
+    private func shareSheetContentShows(_ app: XCUIApplication) -> Bool {
+        if app.cells[Self.shareCopyCell].exists { return true }
+        let caption = app.otherElements[Self.shareCaption]
+        return caption.exists && caption.label.contains("forager-track-")
     }
 
     func testTheListIsNewestFirstWithItsLinesAndTheTrackLeftOpenIsEnded() {
