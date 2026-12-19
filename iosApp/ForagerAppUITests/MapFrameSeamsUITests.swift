@@ -117,7 +117,8 @@ final class MapFrameSeamsUITests: FrameUITestCase {
             return
         }
         keepScreenshot("frame-share-sheet-light")
-        tap(app, at: Self.shareDismissPoint)
+        // PLANT F1 (the Journal coder's 19ece80): the dismissal tap removed; the sheet stays up.
+        _ = Self.shareDismissPoint
         XCTAssertTrue(waitUntil(10) { probe(app)["shareResult"] == "CANCELLED" },
                       "the cancel was not reported after one tap at (100, 300) (probe: \(probe(app)))")
     }

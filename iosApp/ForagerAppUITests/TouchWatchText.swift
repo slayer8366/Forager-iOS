@@ -147,7 +147,8 @@ enum TapRetap {
     /// [outcomes]: the tap's touch, then the re-tap's if there was one, in order.
     static func decide(_ outcomes: [TapOutcome]) -> TapDecision {
         guard case .cancelled(let last)? = outcomes.last else { return .pass }
-        if outcomes.count == 1 { return .retap(last) }
+        // PLANT 2 (app-retap-plants-a): a cancelled touch is always tapped again, however many re-taps came before.
+        if outcomes.count >= 1 { return .retap(last) }
         guard case .cancelled(let first) = outcomes[0] else { return .pass }
         return .fail(bothCancelledMessage(first, last))
     }
