@@ -116,20 +116,28 @@ final class OfflinePickerUITests: XCTestCase {
     }
 
     /// The picker closed while its download runs and opened again: the download goes on to its end (it is the process's).
+    /// 5 km at 0,0 (164 tiles from zoom 10 to 15, every one inside the loopback server's box, each held 1 s by pass 3's
+    /// server), so the download lasts long enough to be closed during it (run 50501539944: 1 km ended before it was seen).
     func testTheDownloadOutlivesThePicker() {
         let app = launch("picker")
         XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "idle" })
         let before = Int(pickerProbe(app)["areas"] ?? "") ?? -1
         radiusToOne(app)
+        // 5 km: the slider's position for (5 - 1) / (24 - 1); its thumb snaps to the whole kilometre.
+        app.sliders["Radius"].adjust(toNormalizedSliderPosition: 4.0 / 23.0)
+        XCTAssertTrue(pickerWait(10) { self.pickerElement(app, "offline.picker.estimate").label == "~164 tiles" },
+                      "not 5 km: \(pickerElement(app, "offline.picker.estimate").label)")
         downloadThroughTheConfirmation(app, expectBody: "around the pin · about")
         XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "downloading" }, "no download started: \(pickerProbe(app))")
         pickerTap(pickerElement(app, "offline.picker.toggle"))
-        XCTAssertTrue(pickerWait(5) { self.pickerProbe(app)["shown"] == "false" }, "the picker did not close")
+        XCTAssertTrue(pickerWait(5) { self.pickerProbe(app)["shown"] == "false" }, "the picker did not close (toggles=\(pickerProbe(app)["toggles"] ?? "?"))")
         Thread.sleep(forTimeInterval: 3)
         pickerTap(pickerElement(app, "offline.picker.toggle"))
         XCTAssertTrue(pickerWait(5) { self.pickerProbe(app)["shown"] == "true" }, "the picker did not open again")
         XCTAssertTrue(pickerWait(240) { self.pickerProbe(app)["status"] == "succeeded" }, "the download did not outlive the picker: \(pickerProbe(app))")
         let p = pickerProbe(app)
+        print("OFFLINE-PICKER outlives after: \(p)")
+        XCTAssertEqual(p["toggles"], "2", "the toggle's taps that reached the harness")
         XCTAssertEqual(p["ended"], "1")
         XCTAssertEqual(Int(p["areas"] ?? "") ?? -1, before + 1)
     }

@@ -13,3 +13,8 @@ Short lines for the record, from the planner's calls on 2026-12-18 (RECORD -390,
   time it fails with "no error reported for an unreachable style in 60 s", well below the UI test's 600 s; no retry.
 - **The region id** is read from `OfflinePack.toString()` with the `hashCode()` cross-check (the owner: "Read it carefully
   (Recommended)"); never logged.
+- **The app's own printed output does not reach the CI job's log** (app run 50501539944: neither harness's "launched" line
+  appeared, nor any line the app printed). The UI tests' log lines are the test runner's own `print`s; anything a test
+  should read from the app goes in a probe's text (P3's harness lines already did; P5's harness now puts its phase, its base
+  being present and its toggle taps, `toggles=N`, in its probe).
+
