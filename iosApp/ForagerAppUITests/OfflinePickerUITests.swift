@@ -4,7 +4,8 @@
 // started again after P3's tests); the frame's passes skip this class.
 //
 // The server's base comes only from the runner's environment (TEST_RUNNER_OFFLINE_TEST_BASE). Taps are at screen
-// coordinates. The harness's probe carries the status, counts and the number of areas, never a URL.
+// coordinates. The helpers are named apart from FrameUITestSupport's XCTestCase extension (element, probe, waitUntil,
+// tapCentre), which a same-named method here would override (app run 50490527252). The harness's probe carries the status, counts and the number of areas, never a URL.
 #if DEBUG
 import XCTest
 import UIKit
@@ -22,24 +23,24 @@ final class OfflinePickerUITests: XCTestCase {
         app.launchEnvironment = ["OFFLINE_TEST_BASE": base]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
-        XCTAssertTrue(element(app, "offline.picker.probe").waitForExistence(timeout: 60), "no harness probe")
+        XCTAssertTrue(pickerElement(app, "offline.picker.probe").waitForExistence(timeout: 60), "no harness probe")
         return app
     }
 
-    private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+    private func pickerElement(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
-    private func probe(_ app: XCUIApplication) -> [String: String] {
+    private func pickerProbe(_ app: XCUIApplication) -> [String: String] {
         var out: [String: String] = [:]
-        for pair in element(app, "offline.picker.probe").label.split(separator: ";") {
+        for pair in pickerElement(app, "offline.picker.probe").label.split(separator: ";") {
             let kv = pair.split(separator: "=", maxSplits: 1)
             if kv.count == 2 { out[String(kv[0])] = String(kv[1]) }
         }
         return out
     }
 
-    private func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+    private func pickerWait(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if condition() { return true }
@@ -48,7 +49,7 @@ final class OfflinePickerUITests: XCTestCase {
         return condition()
     }
 
-    private func tapCentre(_ e: XCUIElement) {
+    private func pickerTap(_ e: XCUIElement) {
         e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
@@ -57,31 +58,31 @@ final class OfflinePickerUITests: XCTestCase {
         let slider = app.sliders["Radius"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider")
         slider.adjust(toNormalizedSliderPosition: 0.0)
-        XCTAssertTrue(waitUntil(10) { self.element(app, "offline.picker.estimate").label.hasPrefix("~") }, "no estimate line")
+        XCTAssertTrue(pickerWait(10) { self.pickerElement(app, "offline.picker.estimate").label.hasPrefix("~") }, "no estimate line")
     }
 
     /// Download Maps, the confirmation, Download.
     private func downloadThroughTheConfirmation(_ app: XCUIApplication, expectBody: String) {
-        tapCentre(element(app, "offline.picker.download"))
+        pickerTap(pickerElement(app, "offline.picker.download"))
         let alert = app.alerts["Download this area?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
         let body = alert.staticTexts.allElementsBoundByIndex.map { $0.label }.joined(separator: " | ")
         print("OFFLINE-PICKER confirmation: \(body)")
         XCTAssertTrue(body.contains(expectBody), "the confirmation's body: \(body)")
-        tapCentre(alert.buttons["Download"])
+        pickerTap(alert.buttons["Download"])
     }
 
     /// Opened on the whole world, 1 km at the world's centre, Download Maps, the confirmation, the download to its end:
     /// one area more, the end said once, the tile server reached only through the rewrite.
     func testPickConfirmAndDownloadAnArea() {
         let app = launch("picker")
-        XCTAssertTrue(waitUntil(20) { self.probe(app)["status"] == "idle" })
-        let before = Int(probe(app)["areas"] ?? "") ?? -1
+        XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "idle" })
+        let before = Int(pickerProbe(app)["areas"] ?? "") ?? -1
         radiusToOne(app)
-        print("OFFLINE-PICKER \(element(app, "offline.picker.pinat").label) \(element(app, "offline.picker.estimate").label)")
+        print("OFFLINE-PICKER \(pickerElement(app, "offline.picker.pinat").label) \(pickerElement(app, "offline.picker.estimate").label)")
         downloadThroughTheConfirmation(app, expectBody: "1 km around the pin · about")
-        XCTAssertTrue(waitUntil(240) { self.probe(app)["status"] == "succeeded" }, "the download did not succeed: \(probe(app))")
-        let p = probe(app)
+        XCTAssertTrue(pickerWait(240) { self.pickerProbe(app)["status"] == "succeeded" }, "the download did not succeed: \(pickerProbe(app))")
+        let p = pickerProbe(app)
         print("OFFLINE-PICKER after: \(p)")
         XCTAssertEqual(p["ended"], "1")
         XCTAssertEqual(Int(p["areas"] ?? "") ?? -1, before + 1, "the area is not listed")
@@ -91,18 +92,18 @@ final class OfflinePickerUITests: XCTestCase {
     /// The picker closed while its download runs and opened again: the download goes on to its end (it is the process's).
     func testTheDownloadOutlivesThePicker() {
         let app = launch("picker")
-        XCTAssertTrue(waitUntil(20) { self.probe(app)["status"] == "idle" })
-        let before = Int(probe(app)["areas"] ?? "") ?? -1
+        XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "idle" })
+        let before = Int(pickerProbe(app)["areas"] ?? "") ?? -1
         radiusToOne(app)
         downloadThroughTheConfirmation(app, expectBody: "around the pin · about")
-        XCTAssertTrue(waitUntil(20) { self.probe(app)["status"] == "downloading" }, "no download started: \(probe(app))")
-        tapCentre(element(app, "offline.picker.toggle"))
-        XCTAssertTrue(waitUntil(5) { self.probe(app)["shown"] == "false" }, "the picker did not close")
+        XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "downloading" }, "no download started: \(pickerProbe(app))")
+        pickerTap(pickerElement(app, "offline.picker.toggle"))
+        XCTAssertTrue(pickerWait(5) { self.pickerProbe(app)["shown"] == "false" }, "the picker did not close")
         Thread.sleep(forTimeInterval: 3)
-        tapCentre(element(app, "offline.picker.toggle"))
-        XCTAssertTrue(waitUntil(5) { self.probe(app)["shown"] == "true" }, "the picker did not open again")
-        XCTAssertTrue(waitUntil(240) { self.probe(app)["status"] == "succeeded" }, "the download did not outlive the picker: \(probe(app))")
-        let p = probe(app)
+        pickerTap(pickerElement(app, "offline.picker.toggle"))
+        XCTAssertTrue(pickerWait(5) { self.pickerProbe(app)["shown"] == "true" }, "the picker did not open again")
+        XCTAssertTrue(pickerWait(240) { self.pickerProbe(app)["status"] == "succeeded" }, "the download did not outlive the picker: \(pickerProbe(app))")
+        let p = pickerProbe(app)
         XCTAssertEqual(p["ended"], "1")
         XCTAssertEqual(Int(p["areas"] ?? "") ?? -1, before + 1)
     }
@@ -111,13 +112,13 @@ final class OfflinePickerUITests: XCTestCase {
     /// words before anything is asked of the repository.
     func testOverTheBudgetIsRefusedBeforeAnyDownload() {
         let app = launch("budget")
-        XCTAssertTrue(waitUntil(20) { self.element(app, "offline.picker.estimate").label.contains("exceeds your remaining budget of") },
-                      "the estimate line does not say the budget is exceeded: \(element(app, "offline.picker.estimate").label)")
+        XCTAssertTrue(pickerWait(20) { self.pickerElement(app, "offline.picker.estimate").label.contains("exceeds your remaining budget of") },
+                      "the estimate line does not say the budget is exceeded: \(pickerElement(app, "offline.picker.estimate").label)")
         downloadThroughTheConfirmation(app, expectBody: "around the pin · about")
-        XCTAssertTrue(waitUntil(20) { self.probe(app)["status"] == "failed" }, "no refusal: \(probe(app))")
-        let status = element(app, "offline.picker.status").label
+        XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "failed" }, "no refusal: \(pickerProbe(app))")
+        let status = pickerElement(app, "offline.picker.status").label
         XCTAssertTrue(status.hasPrefix("This region needs about ") && status.hasSuffix("Delete a region or pick a smaller radius."), "status: \(status)")
-        let p = probe(app)
+        let p = pickerProbe(app)
         XCTAssertEqual(p["downloads"], "0", "a download was asked of the repository over the budget")
         XCTAssertEqual(p["ended"], "0")
     }
@@ -126,15 +127,15 @@ final class OfflinePickerUITests: XCTestCase {
     func testADragOnTheMapMovesThePin() {
         let app = launch("picker")
         radiusToOne(app)
-        let map = element(app, "offline.picker.map")
+        let map = pickerElement(app, "offline.picker.map")
         XCTAssertTrue(map.waitForExistence(timeout: 10))
-        let pin = element(app, "offline.picker.pinat")
+        let pin = pickerElement(app, "offline.picker.pinat")
         Thread.sleep(forTimeInterval: 2)
         let before = pin.label
         let start = map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let end = map.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2))
         start.press(forDuration: 0.1, thenDragTo: end)
-        XCTAssertTrue(waitUntil(10) { pin.label != before }, "\"Pin at\" did not move: \(before)")
+        XCTAssertTrue(pickerWait(10) { pin.label != before }, "\"Pin at\" did not move: \(before)")
         print("OFFLINE-PICKER drag: \(before) -> \(pin.label)")
     }
 }
