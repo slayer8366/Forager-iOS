@@ -98,6 +98,7 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
                 processStartedAtEpochMillis = frame.processStartEpochMillis,
                 watchedTrackId = { null },
             )
+            com.zynergylabs.forager.app.offline.WindowProbe.start()
             JournalOffline(
                 OfflineMapsState(
                     repository = { processOfflineMapRepository(holder) },
@@ -208,8 +209,10 @@ internal fun journalTestProbe(): String =
     "shareResult=$lastShare;barAtShare=$barAtShare;shareFileLeft=${if (lastSharePath.isNotEmpty() && NSFileManager.defaultManager.fileExistsAtPath(lastSharePath)) 1 else 0}" +
         ";sheetUp=${if (sheetUp) 1 else 0};barNow=${probeMessages?.current?.message?.text ?: "no bar"};presentAt=$presentAt" +
         ";offline.deleted=${TestOfflineMaps.deleted.joinToString(",").ifEmpty { "none" }}" +
-        // P5: whether a view controller is presented over the root (the confirmation), for the end-to-end tests' waits.
-        ";presented=${if (com.zynergylabs.forager.app.offline.presentedNow()) 1 else 0}"
+        // P5: whether a view controller is presented over the root (the confirmation), for the end-to-end tests' waits; with
+        // `journal-offline-real`, the window probe's samples after each close (closes, afterClose) too.
+        ";presented=${if (com.zynergylabs.forager.app.offline.presentedNow()) 1 else 0}" +
+        ";${com.zynergylabs.forager.app.offline.WindowProbe.text().substringAfter(';')}"
 
 /** The frame's share seam, with what it reported kept for the probe. */
 private class RecordingShare(private val inner: FrameShare, private val messages: FrameMessages) : FrameShare {

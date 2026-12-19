@@ -65,17 +65,31 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertTrue(waitUntil(5) { self.journal(app)["presented"] == "0" }, "the app still presents a view controller: \(probes(app))")
     }
 
-    /// The radius set exactly: adjust to [km]'s place, then step until "Radius:" reads one of [labels] (km or mi).
-    private func setRadius(_ app: XCUIApplication, km: Int, labels: [String]) {
+
+    /// The radius set exactly (app run 50524099243: adjust lands off by one or two kilometres, and stepping it by a quarter of a
+    /// kilometre's width moved nothing or jumped): a search on the slider's position, by halves, reading "Radius:" each time,
+    /// to [km] in kilometres or its whole miles (as the picker prints them). It needs only that a further position never gives
+    /// a smaller radius.
+    private func setRadius(_ app: XCUIApplication, km: Int) {
         let slider = app.sliders["Radius"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider")
         let radius = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Radius: '")).firstMatch
-        let base = Double(km - 1) / 23.0
-        for k in [0, 1, -1, 2, -2, 3, -3, 4, -4] {
-            slider.adjust(toNormalizedSliderPosition: CGFloat(min(1.0, max(0.0, base + Double(k) * 0.25 / 23.0))))
-            if waitUntil(2, { labels.contains(radius.label) }) { return }
+        func reading() -> (Int, Bool)? {
+            let parts = radius.label.replacingOccurrences(of: "Radius: ", with: "").split(separator: " ")
+            guard parts.count == 2, let n = Int(parts[0]) else { return nil }
+            return (n, parts[1] == "mi")
         }
-        XCTFail("the radius never read \(labels): \(radius.label)")
+        var lo = 0.0, hi = 1.0
+        for _ in 0..<12 {
+            let p = (lo + hi) / 2
+            slider.adjust(toNormalizedSliderPosition: CGFloat(p))
+            Thread.sleep(forTimeInterval: 0.3)
+            guard let (n, miles) = reading() else { continue }
+            let want = miles ? Int((Double(km) * 0.621371).rounded()) : km
+            if n == want { return }
+            if n < want { lo = p } else { hi = p }
+        }
+        XCTFail("the radius never read \(km) km: \(radius.label)")
     }
 
     private func rows(_ app: XCUIApplication) -> [String] {
@@ -89,6 +103,66 @@ final class OfflineJournalUITests: FrameUITestCase {
         return "journal: \(j.exists ? j.label : "absent") | frame: \(f.exists ? f.label : "absent")"
     }
 
+    /// The product question (the planner, after app run 50524099243), through the real Journal: the confirmation opened and
+    /// answered Cancel (nothing downloads), then the Journal's Tracks segment tapped 0.2, 0.5, 1, 2 and 3 s after XCUITest sees
+    /// it gone (each round from the Offline maps part), each landed (the part changed) or lost, with the window probe's samples
+    /// from the close. Gated as the harness's was: the taps at 2 and 3 s land; from 1 s on, presented=0 and ignoring=0.
+    func testTapsOnTheJournalAfterTheConfirmationClosesLand() {
+        let app = launchJournalOnTheRealStore()
+        var report: [String] = []
+        for delay in [0.2, 0.5, 1.0, 2.0, 3.0] {
+            if journal(app)["part"] != "OFFLINE_MAPS" {
+                tapCentre(app, "journal.part.offline_maps")
+                XCTAssertTrue(waitUntil(5) { self.journal(app)["part"] == "OFFLINE_MAPS" }, "the Offline maps part did not come back: \(probes(app))")
+            }
+            Thread.sleep(forTimeInterval: 1)
+            let button = element(app, "offline.picker.download").frame
+            tap(app, at: CGPoint(x: button.midX, y: button.midY))
+            let alert = app.alerts["Download this area?"]
+            XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
+            alert.buttons["Cancel"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the confirmation did not go away")
+            Thread.sleep(forTimeInterval: delay)
+            tapCentre(app, "journal.part.tracks")
+            let landed = waitUntil(2) { self.journal(app)["part"] == "TRACKS" }
+            let j = journal(app)
+            report.append("\(delay)s=\(landed ? "landed" : "lost")")
+            print("OFFLINE-JOURNAL tap \(delay) s after the close: \(landed ? "landed" : "lost"); afterClose: \(j["afterClose"] ?? "none")")
+            if delay >= 2.0 { XCTAssertTrue(landed, "a tap \(delay) s after the confirmation closed was lost: \(probes(app))") }
+            let late = (j["afterClose"] ?? "").split(separator: "|").filter { s in
+                (Int(s.split(separator: ":").first?.dropLast(2) ?? "") ?? 0) >= 1000
+            }
+            XCTAssertFalse(late.isEmpty, "no window samples from 1 s after the close: \(probes(app))")
+            XCTAssertTrue(late.allSatisfy { $0.contains("presented=0") && $0.contains("ignoring=0") },
+                          "a view controller still presented, or interaction ignored, 1 s or more after the close: \(late)")
+        }
+        print("OFFLINE-JOURNAL taps after the close: \(report.joined(separator: ", "))")
+    }
+
+    /// The download outlives the picker (moved here from the harness, app run 50524099243): a 5 km download (a store of its
+    /// own) started, the Journal switched to Tracks (the picker leaves the composition) for 3 s and back; the download goes on
+    /// to its end and the area reaches the list.
+    func testTheDownloadOutlivesThePickerLeavingTheJournalPart() {
+        let app = launchJournalOnTheRealStore()
+        let before = rows(app)
+        setRadius(app, km: 5)
+        let button = element(app, "offline.picker.download").frame
+        tap(app, at: CGPoint(x: button.midX, y: button.midY))
+        let alert = app.alerts["Download this area?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
+        alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        waitDismissed(app, alert)
+        let status = element(app, "offline.picker.status")
+        XCTAssertTrue(status.exists && status.label.hasSuffix("%"), "no download running before leaving: \(status.exists ? status.label : "no status") | \(probes(app))")
+        tapCentre(app, "journal.part.tracks")
+        XCTAssertTrue(waitUntil(5) { self.journal(app)["part"] == "TRACKS" }, "the Tracks part did not open: \(probes(app))")
+        Thread.sleep(forTimeInterval: 3)
+        tapCentre(app, "journal.part.offline_maps")
+        XCTAssertTrue(waitUntil(5) { self.journal(app)["part"] == "OFFLINE_MAPS" }, "the Offline maps part did not come back: \(probes(app))")
+        XCTAssertTrue(waitUntil(240) { self.rows(app).count == before.count + 1 },
+                      "the download did not outlive the picker: \(probes(app))")
+    }
+
     /// The product path (app run 50508171648's lost tap): while a 5 km download runs in the real Journal, a tap on the
     /// Journal's own control (the Tracks part, then Offline maps again) takes, through the frame's tap check (FrameUITestCase:
     /// what UIKit and Compose each saw of it).
@@ -96,7 +170,7 @@ final class OfflineJournalUITests: FrameUITestCase {
         let app = launchJournalOnTheRealStore()
         let slider = app.sliders["Radius"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
-        setRadius(app, km: 5, labels: ["Radius: 5 km", "Radius: 3 mi"])
+        setRadius(app, km: 5)
         let button = element(app, "offline.picker.download").frame
         tap(app, at: CGPoint(x: button.midX, y: button.midY))
         let alert = app.alerts["Download this area?"]
