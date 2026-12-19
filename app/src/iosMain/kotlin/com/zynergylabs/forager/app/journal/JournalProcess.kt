@@ -104,7 +104,8 @@ internal fun productJournalState(
         texts = texts,
         scope = scope,
         recordingChanges = recordingChanges,
-        // P4: the Offline maps list over the process's one repository; P5 wires its picker in place of NoOfflineMapsSlots.
+        // P4: the Offline maps list over the process's one repository; P5's picker and its downloads in its slots, over that
+        // same repository (its in-flight set keeps a listing from deleting an area still downloading).
         offline = JournalOffline(
             OfflineMapsState(
                 repository = { processOfflineMapRepository(holder) },
@@ -113,7 +114,7 @@ internal fun productJournalState(
                 scope = scope,
                 now = ::nowEpochMillis,
             ),
-            NoOfflineMapsSlots,
+            com.zynergylabs.forager.app.offline.journalOfflineMapsSlots(frame) { processOfflineMapRepository(holder) },
         ),
     )
 }

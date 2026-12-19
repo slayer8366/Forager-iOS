@@ -11,6 +11,7 @@ Serves a synthetic map at 0,0 and nothing else, generated in memory (no fixture 
   /direct/tiles.json       its TileJSON, tiles under this server's own base
   /placeholder/style.json  the same style with every URL under the placeholder base (the pre-build's section 4.2), so the
   /placeholder/tiles.json  app reaches it only through its request interceptor's rewrite
+  /style/trail-v4.json     the placeholder style again, at the product's own style path (P5's picker, rewritten here)
   /tiles/{z}/{x}/{y}.png   a solid #00C000 256 px PNG for every tile z0..15 that meets the box -0.05..0.05 (after the
                            delay, if one is given); 404 elsewhere
 Anything else is a 404 (the probe's "wrong" style among them).
@@ -119,6 +120,11 @@ def handler(counts):
         def do_GET(self):
             own = f"http://{HOST}:{self.server.server_address[1]}"
             parts = self.path.split("?")[0].strip("/").split("/")
+            if parts == ["style", "trail-v4.json"]:
+                # P5: the product's own style path (P2's TRAIL_STYLE_PATH) on the placeholder base, which the app's test
+                # interceptor sends here: the placeholder style, so its TileJSON and tiles come here the same way.
+                body = json.dumps(style(PLACEHOLDER_BASE + "/placeholder")).encode()
+                return self.send(200, body, "application/json", "style")
             if len(parts) == 2 and parts[0] in ("direct", "placeholder") and parts[1] in ("style.json", "tiles.json"):
                 base = (own if parts[0] == "direct" else PLACEHOLDER_BASE) + "/" + parts[0]
                 if parts[1] == "style.json":
@@ -180,6 +186,10 @@ def selftest():
     doc = json.loads(body) if code == 200 else {}
     if code != 200 or not doc.get("sources", {}).get("probe", {}).get("url", "").startswith(PLACEHOLDER_BASE + "/"):
         fails.append("placeholder style")
+    code, body = get("/style/trail-v4.json")
+    doc = json.loads(body) if code == 200 else {}
+    if code != 200 or doc.get("sources", {}).get("probe", {}).get("url") != PLACEHOLDER_BASE + "/placeholder/tiles.json":
+        fails.append("the product's style path")
     code, body = get("/placeholder/tiles.json")
     if code != 200 or not json.loads(body)["tiles"][0].startswith(PLACEHOLDER_BASE + "/tiles/"):
         fails.append("placeholder tilejson")

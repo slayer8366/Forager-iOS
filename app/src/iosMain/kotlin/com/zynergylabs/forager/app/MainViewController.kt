@@ -11,6 +11,7 @@ import com.zynergylabs.forager.app.location.LocationRun
 import com.zynergylabs.forager.app.frame.frameProcess
 import com.zynergylabs.forager.app.journal.installJournal
 import com.zynergylabs.forager.app.offline.configureMapStore
+import com.zynergylabs.forager.app.offline.offlinePickerTestViewController
 import com.zynergylabs.forager.app.offline.offlineStoreTestViewController
 import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIViewController
@@ -38,6 +39,8 @@ fun MainViewController(): UIViewController {
     val arguments = NSProcessInfo.processInfo.arguments
     // P3 (RECORD -390): the offline store's simulator harness, `offline-store-test` in a debug binary only.
     offlineStoreTestViewController(arguments.map { it.toString() })?.let { return it }
+    // P5 (RECORD -390): the picker's simulator harness, `offline-picker-test` in a debug binary only.
+    offlinePickerTestViewController(arguments.map { it.toString() })?.let { return it }
     if (arguments.any { it == G_LOCATION_ARGUMENT }) LocationRun.start()
     if (arguments.any { it == G_CANCEL_ARGUMENT }) LocationCancelRun.start()
     val local = arguments.any { it == A2_LOCAL_ARGUMENT }
