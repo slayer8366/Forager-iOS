@@ -168,7 +168,7 @@ final class FrameUITestCaseControlTests: FrameUITestCase {
         appStateOf = { _ in .runningForeground }
         readProbeLabel = { _ in "safeTop=0.0;touches=downs=1:ups=1:uikit=none;sheetTouch=none" }
         startCapturing()
-        checkTap(XCUIApplication(), at: CGPoint(x: 10, y: 10), since: 0, file: #filePath, line: #line)
+        _ = checkTap(XCUIApplication(), at: CGPoint(x: 10, y: 10), since: 0)
         checkWatcherSeen()
         stopCapturing()
         resetTapChecksForControl()
@@ -184,7 +184,7 @@ final class FrameUITestCaseControlTests: FrameUITestCase {
         appStateOf = { _ in .runningForeground }
         readProbeLabel = { _ in "safeTop=0.0;touches=downs=1:ups=1:uikit=#1 10,10/active/safe@5:ended@66ms[]^taps=1,ended=1,cancelled=0" }
         startCapturing()
-        checkTap(XCUIApplication(), at: CGPoint(x: 10, y: 10), since: 0, file: #filePath, line: #line)
+        _ = checkTap(XCUIApplication(), at: CGPoint(x: 10, y: 10), since: 0)
         checkWatcherSeen()
         stopCapturing()
         resetTapChecksForControl()

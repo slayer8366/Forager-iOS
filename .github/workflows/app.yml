@@ -1941,7 +1941,16 @@ jobs:
             FrameUITestCaseControlTests/testAQueryFailureDuringAQuietReadWhileTheAppRunsIsKeptNotRecorded \
             FrameUITestCaseControlTests/testAQuietReadPutsContinueAfterFailureBack \
             FrameUITestCaseControlTests/testATestThatTapsWhileTheProbeShowsNoWatcherFails \
-            FrameUITestCaseControlTests/testATestThatTapsWithTheWatcherDoesNotFailForIt
+            FrameUITestCaseControlTests/testATestThatTapsWithTheWatcherDoesNotFailForIt \
+            TapRetapTests/testALiftTakesNoRetap \
+            TapRetapTests/testAnOpenOrUnseenTouchTakesNoRetap \
+            TapRetapTests/testACancelThenALiftRetapsOnceAndPasses \
+            TapRetapTests/testTwoCancelsFailNamingBoth \
+            TapRetapTests/testTheRetapLineCarriesTheEvidence
+      # The owner's ruling of 2026-12-19, "Re-tap once, logged": every re-tap and each pass's sum, from the saved logs.
+      - name: Recorded, not gating - the re-taps after a UIKit cancel
+        if: ${{ !cancelled() }}
+        run: grep -h -o '\[re-tap[^<]*' build/ui/test.log build/ui/test-dark.log build/ui/test-large.log 2>/dev/null || echo "no re-tap line"
       - name: Recorded, not gating - the record screen's UI lines (J), the way-back pixel counts with the runner's label
         if: ${{ !cancelled() }}
         run: grep -h -o 'RECORD-SCREEN [^<]*' build/ui/test.log build/ui/test-large.log 2>/dev/null || echo "no RECORD-SCREEN line"
