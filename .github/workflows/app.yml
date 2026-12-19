@@ -746,7 +746,18 @@ jobs:
             fi
             echo "OK: $1 carries no App Transport Security key"
           }
-          [ -f "$APP/Info.plist" ] || { echo "FAIL: no $APP/Info.plist"; exit 1; }
+          # P3-JUDGE-BEGIN
+          judgeable() { return 0; }  # TEST-FIRST STUB: P3, a half-built app is not judged
+          mkdir -p "build/halfbuilt-ats/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-ats/ForagerApp.app/" 2>/dev/null || true
+          if judgeable "build/halfbuilt-ats/ForagerApp.app" > "build/halfbuilt-ats.txt"; then
+            cat "build/halfbuilt-ats.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1
+          elif grep -q "^REFUSED: no executable" "build/halfbuilt-ats.txt"; then
+            echo "OK: the control (the app copied without its executable) was refused"
+          else
+            cat "build/halfbuilt-ats.txt"; echo "FAIL: the control was refused, but not for its missing executable"; exit 1
+          fi
+          judgeable "$APP" || exit 1
+          # P3-JUDGE-END
           ats_check "$APP/Info.plist" || fail=1
           cp "$APP/Info.plist" build/ats-control.plist
           plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' build/ats-control.plist
@@ -1270,6 +1281,18 @@ jobs:
             return $ok
           }
           fail=0
+          # P3-JUDGE-BEGIN
+          judgeable() { return 0; }  # TEST-FIRST STUB: P3, a half-built app is not judged
+          mkdir -p "build/halfbuilt-location/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-location/ForagerApp.app/" 2>/dev/null || true
+          if judgeable "build/halfbuilt-location/ForagerApp.app" > "build/halfbuilt-location.txt"; then
+            cat "build/halfbuilt-location.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1
+          elif grep -q "^REFUSED: no executable" "build/halfbuilt-location.txt"; then
+            echo "OK: the control (the app copied without its executable) was refused"
+          else
+            cat "build/halfbuilt-location.txt"; echo "FAIL: the control was refused, but not for its missing executable"; exit 1
+          fi
+          judgeable "$APP" || exit 1
+          # P3-JUDGE-END
           for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
             echo "== $f"; plutil -p "$f" | grep -A3 -E 'UIBackgroundModes|NSLocation' || true
             if check "$f"; then echo "OK: $f carries both keys"; else echo "FAIL: $f"; fail=1; fi
@@ -1304,6 +1327,18 @@ jobs:
             [ "$words" = "$MOTION_PROMPT_WORDS" ] || { echo "  $f: NSMotionUsageDescription is '$words', not the owner's words"; return 1; }
           }
           fail=0
+          # P3-JUDGE-BEGIN
+          judgeable() { return 0; }  # TEST-FIRST STUB: P3, a half-built app is not judged
+          mkdir -p "build/halfbuilt-motion/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-motion/ForagerApp.app/" 2>/dev/null || true
+          if judgeable "build/halfbuilt-motion/ForagerApp.app" > "build/halfbuilt-motion.txt"; then
+            cat "build/halfbuilt-motion.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1
+          elif grep -q "^REFUSED: no executable" "build/halfbuilt-motion.txt"; then
+            echo "OK: the control (the app copied without its executable) was refused"
+          else
+            cat "build/halfbuilt-motion.txt"; echo "FAIL: the control was refused, but not for its missing executable"; exit 1
+          fi
+          judgeable "$APP" || exit 1
+          # P3-JUDGE-END
           for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
             echo "== $f"; plutil -p "$f" | grep -E 'NSMotion' || true
             if check "$f"; then echo "OK: $f carries the owner's motion line"; else echo "FAIL: $f"; fail=1; fi
@@ -1330,6 +1365,18 @@ jobs:
           echo "the screen's key: $KEY; the screen's P: $P"
           check() { [ "$(plutil -extract "NSLocationTemporaryUsageDescriptionDictionary.$KEY" raw -o - "$1" 2>/dev/null || true)" = "$P" ]; }
           fail=0
+          # P3-JUDGE-BEGIN
+          judgeable() { return 0; }  # TEST-FIRST STUB: P3, a half-built app is not judged
+          mkdir -p "build/halfbuilt-purpose/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-purpose/ForagerApp.app/" 2>/dev/null || true
+          if judgeable "build/halfbuilt-purpose/ForagerApp.app" > "build/halfbuilt-purpose.txt"; then
+            cat "build/halfbuilt-purpose.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1
+          elif grep -q "^REFUSED: no executable" "build/halfbuilt-purpose.txt"; then
+            echo "OK: the control (the app copied without its executable) was refused"
+          else
+            cat "build/halfbuilt-purpose.txt"; echo "FAIL: the control was refused, but not for its missing executable"; exit 1
+          fi
+          judgeable "$APP" || exit 1
+          # P3-JUDGE-END
           for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
             if check "$f"; then echo "OK: $f carries P under $KEY"; else echo "FAIL: $f does not carry P under $KEY"; plutil -p "$f" | grep -A3 Temporary || true; fail=1; fi
           done
