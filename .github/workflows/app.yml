@@ -455,6 +455,7 @@ jobs:
             com.zynergylabs.forager.app.frame.UiKitTouchWatchTest \
             com.zynergylabs.forager.app.offline.RegionIdReaderTest \
             com.zynergylabs.forager.app.offline.IosOfflineMapRepositoryTest \
+            com.zynergylabs.forager.app.offline.ProductStyleUrlTest \
             com.zynergylabs.forager.app.frame.FrameBaseStyleTest \
             com.zynergylabs.forager.app.frame.FrameAltitudeTest \
             com.zynergylabs.forager.app.location.IosSeaLevelTest \
