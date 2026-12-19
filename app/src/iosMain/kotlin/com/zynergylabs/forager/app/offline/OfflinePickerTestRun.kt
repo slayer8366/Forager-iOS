@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -70,7 +73,6 @@ import platform.UIKit.UIViewController
 const val OFFLINE_PICKER_TEST_ARGUMENT = "offline-picker-test"
 const val OFFLINE_PICKER_PHASE_PREFIX = "offline-picker-phase="
 const val OFFLINE_PICKER_PROBE_TAG = "offline.picker.probe"
-const val OFFLINE_PICKER_TOGGLE_TAG = "offline.picker.toggle"
 
 /**
  * The UI tests' interceptor: the placeholder base to the loopback server, nothing else touched; counts what it rewrote, and
@@ -178,6 +180,45 @@ internal fun windowsText(): String {
     return "windows=[$list];presented=${if (presentedNow()) 1 else 0};ignoring=${if (app.isIgnoringInteractionEvents()) 1 else 0}"
 }
 
+/**
+ * The window probe for the UI tests (debug only; started by the picker harness and by `journal-offline-real`): watches, every
+ * 100 ms on the main thread, whether a view controller is presented over the root; at each close (presented 1 -> 0) it
+ * records the windows every 100 ms for 2 s. [text] is its probe fields: presented, closes, afterClose (the last close's
+ * samples, ';' written as '&').
+ */
+object WindowProbe {
+    private var started = false
+    private var presented = false
+    private var closes = 0
+    private var afterClose = "none"
+
+    fun start() {
+        if (started) return
+        started = true
+        MainScope().launch {
+            var samples = mutableListOf<String>()
+            var sampling = -1
+            while (true) {
+                delay(100)
+                val now = presentedNow()
+                if (presented && !now) {
+                    closes++
+                    samples = mutableListOf()
+                    sampling = 0
+                }
+                presented = now
+                if (sampling in 0..20) {
+                    samples += "${sampling * 100}ms:${windowsText().replace(';', '&')}"
+                    sampling++
+                    afterClose = samples.joinToString("|")
+                }
+            }
+        }
+    }
+
+    fun text(): String = "presented=${if (presented) 1 else 0};closes=$closes;afterClose=$afterClose"
+}
+
 /** Whether the key window's root view controller has a view controller presented (the confirmation, while it is up). */
 @Suppress("DEPRECATION")
 internal fun presentedNow(): Boolean = UIApplication.sharedApplication.keyWindow?.rootViewController?.presentedViewController != null
@@ -193,8 +234,6 @@ internal fun freshTestStorePath(folder: String): String {
 @Composable
 private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, downloadCalls: () -> Int, rewrite: LoopbackRewrite, launched: String) {
     val colors = frameColors()
-    var shown by remember { mutableStateOf(true) }
-    var toggles by remember { mutableIntStateOf(0) }
     // The main thread's heartbeat: a tick every 100 ms on it; the longest gap beyond the 100 ms is how long it was held.
     var mainGapMaxMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
@@ -206,28 +245,13 @@ private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, dow
             if (gap > mainGapMaxMs) mainGapMaxMs = gap
         }
     }
-    // The window probe: the confirmation's close as the app sees it (presented 1 -> 0), then the windows every 100 ms for
-    // 2 s from that moment (the last close's samples kept), and the windows now.
-    var presented by remember { mutableStateOf(false) }
-    var closes by remember { mutableIntStateOf(0) }
-    var afterClose by remember { mutableStateOf("none") }
+    // The window probe (WindowProbe), read on every recomposition; the heartbeat above recomposes nothing, so a tick does.
+    var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
-        var samples = mutableListOf<String>()
-        var sampling = -1
+        WindowProbe.start()
         while (true) {
-            delay(100)
-            val now = presentedNow()
-            if (presented && !now) {
-                closes++
-                samples = mutableListOf()
-                sampling = 0
-            }
-            presented = now
-            if (sampling in 0..20) {
-                samples += "${sampling * 100}ms:${windowsText().replace(';', '&')}"
-                sampling++
-                afterClose = samples.joinToString("|")
-            }
+            delay(250)
+            tick++
         }
     }
     var ended by remember { mutableIntStateOf(0) }
@@ -240,21 +264,14 @@ private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, dow
         is PickerStatus.Downloading -> "downloading"
         is PickerStatus.Failed -> "failed"
     }
-    val probe = "status=$statusName;areas=${areas.size};ended=$ended;downloads=${downloadCalls()};rewritten=${rewrite.rewritten};shown=$shown" +
-        ";toggles=$toggles;$launched;mainGapMaxMs=$mainGapMaxMs;${rewrite.probeText()};presented=${if (presented) 1 else 0}" +
-        ";closes=$closes;afterClose=$afterClose"
+    val probe = "status=$statusName;areas=${areas.size};ended=$ended;downloads=${downloadCalls()};rewritten=${rewrite.rewritten}" +
+        ";$launched;mainGapMaxMs=$mainGapMaxMs;${rewrite.probeText()};${WindowProbe.text()};tick=$tick"
     Column(Modifier.fillMaxSize().background(colors.page)) {
         Box(Modifier.size(1.dp).semantics { contentDescription = probe }.testTag(OFFLINE_PICKER_PROBE_TAG))
-        BasicText(
-            if (shown) "Close picker" else "Open picker",
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
-                // Each tap the toggle receives, counted in the probe (`toggles`): a lost tap reads 0, one that arrived 1.
-                toggles++
-                shown = !shown
-            }.padding(12.dp)
-                .semantics { contentDescription = if (shown) "Close picker" else "Open picker" }.testTag(OFFLINE_PICKER_TOGGLE_TAG),
-        )
-        if (shown) Column(Modifier.verticalScroll(rememberScrollState())) { slots.Picker(Modifier) }
+        // Below the safe area's top (app run 50524099243: the old Close/Open toggle sat at y 1 to 49 pt, under the status bar and
+        // the Dynamic Island, safe top 62 pt, where the system keeps touches; it never took one in any run). The tests that
+        // closed the picker moved to the real Journal (OfflineJournalUITests); the harness keeps the picker alone.
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState())) { slots.Picker(Modifier) }
     }
 }
 

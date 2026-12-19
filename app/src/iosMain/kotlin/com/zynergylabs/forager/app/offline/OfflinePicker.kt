@@ -55,6 +55,7 @@ import com.zynergylabs.forager.app.journal.OfflineMapsSlots
 import com.zynergylabs.forager.app.journal.bodyMedium
 import com.zynergylabs.forager.app.journal.bodySmall
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.map.rememberMapState
@@ -118,6 +119,7 @@ internal fun OfflinePicker(
     var radiusTouched by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     val mapState = rememberMapState(baseStyle = frameBaseStyle(true))
+    val pickerScope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(status) { if (status == PickerStatus.Succeeded) name = "" }
 
     Column(modifier.fillMaxWidth().semantics { contentDescription = "Offline maps picker" }.testTag(PICKER_TAG)) {
@@ -160,8 +162,8 @@ internal fun OfflinePicker(
             )
             val enabled = pinIsAPlace && status !is PickerStatus.Downloading
             DownloadButton(enabled, colors) {
-                // PLANT 2: no confirmation; Download Maps downloads at once.
-                downloads.start(name, pinRegion)
+                // PLANT 3: the download run in the picker's own scope, so it ends when the picker leaves the composition.
+                confirm.ask(CONFIRM_TITLE, confirmBody(name, radiusKm, shownUnit, estimate)) { pickerScope.launch { downloads.run(name, pinRegion) } }
             }
             StatusUnder(status, downloads.statusLine(), colors)
         }

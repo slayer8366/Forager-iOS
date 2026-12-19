@@ -2117,14 +2117,12 @@ jobs:
           xcrun xcresulttool get test-results tests --path build/offline-store/pass3.xcresult > build/offline-store/tests3.json
           python3 -I tools/xcresult-tests.py build/offline-store/tests1.json,build/offline-store/tests2.json,build/offline-store/tests3.json \
             OfflinePickerUITests/testPickConfirmAndDownloadAnArea \
-            OfflinePickerUITests/testTheDownloadOutlivesThePicker \
             OfflinePickerUITests/testOverTheBudgetIsRefusedBeforeAnyDownload \
             OfflinePickerUITests/testADragOnTheMapMovesThePin \
             OfflineJournalUITests/testThePickerInTheJournalDownloadsAnAreaIntoItsListAndItsMapTakesItsDrags \
             OfflineJournalUITests/testAJournalControlTakesATapWhileADownloadRuns \
-            OfflinePickerUITests/testATapAfterACancelledConfirmationReachesThePicker \
-            OfflinePickerUITests/testATapWhileADownloadRunsReachesThePicker \
-            OfflinePickerUITests/testTapsAfterTheConfirmationClosesLandFromTheEndOfItsDismissal \
+            OfflineJournalUITests/testTapsOnTheJournalAfterTheConfirmationClosesLand \
+            OfflineJournalUITests/testTheDownloadOutlivesThePickerLeavingTheJournalPart \
             OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \
             OfflineStoreUITests/test2LeavingPausesAndComingBackResumes \
             OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped
