@@ -62,11 +62,10 @@ class OfflineMapsState(
 
     /** The budget's used side: every area on disk by its estimate, the pending one included (its tiles are still there). */
     val tilesUsed: Long
-        // PLANT K4: the pending area left out of the budget.
-        get() = regions.orEmpty().filter { it.id !in committing && it.id != pending?.first }.budgetTilesUsed()
+        get() = regions.orEmpty().filter { it.id !in committing }.budgetTilesUsed()
 
     fun isStale(region: OfflineRegionSummary): Boolean =
-        region.isDownloaded && isOfflineRegionStale(region.createdAtEpochMillis, now(), staleThresholdDays + 1) // PLANT K2: a day late
+        region.isDownloaded && isOfflineRegionStale(region.createdAtEpochMillis, now(), staleThresholdDays)
 
     /** The clock the rows' "downloaded … ago" and Stale read. */
     fun nowForRows(): Long = now()
@@ -120,6 +119,7 @@ class OfflineMapsState(
             ),
         )
         pending = id to handle
+        commit(id) // PLANT K3: the delete written at once; Undo brings back nothing.
     }
 
     private fun undo(id: Long) {
