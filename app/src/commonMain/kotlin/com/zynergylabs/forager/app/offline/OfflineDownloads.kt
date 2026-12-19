@@ -77,10 +77,55 @@ class OfflineDownloads(
      * Starts downloading [region] under [typedName] (blank: "Region N") in this holder's own scope, after the budget
      * check; false, starting nothing, while another download runs.
      */
-    fun start(typedName: String, region: Region): Boolean = false // TEST-FIRST STUB
+    fun start(typedName: String, region: Region): Boolean {
+        if (running) return false
+        statusFlow.value = PickerStatus.Downloading(0, 0)
+        scope.launch { run(typedName, region) }
+        return true
+    }
 
-    /** TEST-FIRST STUB. */
-    suspend fun run(typedName: String, region: Region) = Unit
+    /** The download itself; [start] runs it in the holder's scope. A store that cannot open is a failed download. */
+    suspend fun run(typedName: String, region: Region) {
+        statusFlow.value = PickerStatus.Downloading(0, 0)
+        val repo = try {
+            repository()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            statusFlow.value = PickerStatus.Failed(DOWNLOAD_FAILED)
+            endedFlow.emit(Unit)
+            return
+        }
+        repo.listRegions().onSuccess { areasFlow.value = it }
+        val estimate = estimateServedOfflineTileCount(region)
+        val remaining = OfflineMapRepository.TILE_COUNT_LIMIT - areasFlow.value.budgetTilesUsed()
+        if (estimate > remaining) {
+            statusFlow.value = PickerStatus.Failed(budgetRefusal(estimate, remaining))
+            return
+        }
+        val name = areaName(typedName, areasFlow.value.size)
+        val result = repo.download(
+            name,
+            region,
+            onProgress = { done, total ->
+                val paused = (statusFlow.value as? PickerStatus.Downloading)?.paused == true
+                statusFlow.value = PickerStatus.Downloading(done, total, paused)
+            },
+            onRouteStep = {},
+            onPauseChanged = { paused ->
+                val now = statusFlow.value as? PickerStatus.Downloading ?: PickerStatus.Downloading(0, 0)
+                statusFlow.value = now.copy(paused = paused)
+            },
+        )
+        if (result.isSuccess) {
+            lastPick.save(region)
+            statusFlow.value = PickerStatus.Succeeded
+        } else {
+            statusFlow.value = PickerStatus.Failed(DOWNLOAD_FAILED)
+        }
+        refresh()
+        endedFlow.emit(Unit)
+    }
 
     /** The status line under the button, Android's (`OfflineMapsSideBySide.kt:147-177`); null for none. */
     fun statusLine(): String? = when (val s = status.value) {
