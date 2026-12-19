@@ -139,7 +139,11 @@ private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, dow
         Box(Modifier.size(1.dp).semantics { contentDescription = probe }.testTag(OFFLINE_PICKER_PROBE_TAG))
         BasicText(
             if (shown) "Close picker" else "Open picker",
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { shown = !shown }.padding(12.dp)
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
+                // Each tap the toggle receives, for the UI tests' log (the harness is a debug binary's only).
+                println("[picker harness] toggle tapped: shown $shown -> ${!shown}")
+                shown = !shown
+            }.padding(12.dp)
                 .semantics { contentDescription = if (shown) "Close picker" else "Open picker" }.testTag(OFFLINE_PICKER_TOGGLE_TAG),
         )
         if (shown) Column(Modifier.verticalScroll(rememberScrollState())) { slots.Picker(Modifier) }
