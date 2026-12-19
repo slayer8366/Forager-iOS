@@ -57,6 +57,8 @@ class JournalState(
      * report; the follow-up's recording item). Read by [followRecording] while the page is shown.
      */
     private val recordingChanges: Flow<Any?> = emptyFlow(),
+    /** The Offline maps part's list and P5's slots (P4); none: the part shows its empty line only. */
+    val offline: JournalOffline? = null,
 ) {
     var part by mutableStateOf(JournalPart.TRACKS)
 

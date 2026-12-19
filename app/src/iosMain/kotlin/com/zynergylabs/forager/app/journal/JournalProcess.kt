@@ -10,6 +10,11 @@ import com.zynergylabs.forager.app.frame.PROBE_ARGUMENT
 import com.zynergylabs.forager.app.recording.IosRecordingWatches
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import com.zynergylabs.forager.app.frame.nowEpochMillis
+import com.zynergylabs.forager.app.offline.IosOfflineMapRepository
+import com.zynergylabs.forager.app.offline.iosOfflineMapRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.merge
@@ -99,7 +104,30 @@ internal fun productJournalState(
         texts = texts,
         scope = scope,
         recordingChanges = recordingChanges,
+        // P4: the Offline maps list over the process's one repository; P5 wires its picker in place of NoOfflineMapsSlots.
+        offline = JournalOffline(
+            OfflineMapsState(
+                repository = { processOfflineMapRepository(holder) },
+                messages = frame.messages,
+                texts = texts,
+                scope = scope,
+                now = ::nowEpochMillis,
+            ),
+            NoOfflineMapsSlots,
+        ),
     )
+}
+
+private var offlineRepository: IosOfflineMapRepository? = null
+private val offlineRepositoryLock = Mutex()
+
+/**
+ * The process's one offline-map repository (P3's adapter over the store and the database's `offline_regions`), made on first
+ * use. P5's download must go through this same instance: its in-flight set is what keeps a listing from deleting an area
+ * still downloading. Main thread.
+ */
+suspend fun processOfflineMapRepository(holder: ForagerDatabaseHolder): IosOfflineMapRepository = offlineRepositoryLock.withLock {
+    offlineRepository ?: iosOfflineMapRepository(holder.repositories().database.offlineRegionDao()).also { offlineRepository = it }
 }
 
 /**
