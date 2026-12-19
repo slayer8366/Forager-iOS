@@ -10722,3 +10722,21 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Merged as ae37ddb**, its tree equal to bdff120's. Not independently reviewed (the owner's choice above). Owed with P2: A2-3's attribution, once real tiles can show; Q7 and the secret (-393).
 **At the Macs:** `app`'s own check at ae37ddb (started by the push), then `app-offline-store` (P3) with app merged in, its plant, and its plants 1 to 3 on `app-offline-store-plant-123`.
 **Notes:** Written by the planner session by hand. Next free ID -395.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-395
+**Timestamp:** 2026-12-19T10:54:39Z
+**Continues:** 2026-10-28-390, 2026-10-28-394
+**Title:** Offline maps P3, the iOS storage adapter, merged to `app` (e64b4f9) on the owner's word, green first attempt, both plants exact; `app` green at ae37ddb; half-built apps refused by the release checks
+**The owner's words, 2026-12-19, verbatim choice:** **"Merge (Recommended)"** (rejected: "Review first").
+**`app` at ae37ddb (-394's merge):** full 50424731524: "OK: all 3 runs on ae37ddb... concluded success, every job success", first attempt.
+**`app-offline-store` at 4f47f28 (with app ae37ddb; wired to P2: a product download's style is `tileServerUrl(TRAIL_STYLE_PATH)`, `ProductStyleUrlTest`):** full 50432340344 every job success, first attempt. Observed in the offline-store job (log kept in Labs/notes/ios-evidence/offline-store-50432359770/): "download A ok id=1 tiles=20"; "in-flight lists.during=6 inflight.seen=true download B ok id=2"; "half-done C failed ioexception=true cause=true ... new.left=0 rows=2"; "ids after-download packs=1,2 rows=1,2 same=true"; "away D ok id=4 pauses=1 resumes=2"; Debug Info.plist `NSAllowsLocalNetworking: true`; Release "carries no App Transport Security key", its control refused.
+**The ATS plant's first run (e4c4626, app 50438914644) showed neither way:** the Release build stopped at `:shared:kspKotlinIosArm64`, unable to download two room3 iosarm64 klibs from dl.google.com, before the planted script ran; the ATS step then judged the half-built app's Info.plist and printed OK. A weakness of the check (the coder's own finding). Fixed test-first (76c521a, efb7b46): a guard refuses to judge an app with no executable or no Info.plist ("REFUSED: ... a half-built app is not judged"), with a control, on the ATS step and on app-bundle's location, motion and purpose-key steps (the others already refused); the Debug-only ATS script runs under `set -eu`. The coder resolved one conflict on the plant branch itself (the plant's condition line beside `set -eu`), reported; kept by the planner.
+**`app-offline-store` at efb7b46:** full 50453499109: "OK: all 3 runs on efb7b46... concluded success, every job success", "contains app's head ae37ddb", first attempt.
+**Plants, exact:** `app-offline-store-plant-123` (half-done delete skipped; in-flight guard dropped; id read without its hash check): app 50446165296, Kotlin "458 tests completed, 6 failed", exactly the six named (`IosOfflineMapRepositoryTest` three, `RegionIdReaderTest` three); offline-store test1 and test3 red, test2 green; app-ui green. `app-offline-store-plant` (the key added for Release too), rerun on efb7b46: app 50459930026, red only at "The Release device app's Info.plist carries no App Transport Security exception": "FAIL: .../Release-iphoneos/ForagerApp.app/Info.plist carries an App Transport Security key: NSAllowsLocalNetworking"; every other job green.
+**Merged as e64b4f9**, its tree equal to efb7b46's. Not independently reviewed (the owner's choice above).
+**Next, planned:** P4, the Journal's list of offline areas (the Journal coder), and P5, picking and downloading an area (the offline maps coder), in parallel, each with a pre-build read of Android's screens first; the seam between them fixed by the planner (below). Then P6, the map drawing from downloads.
+**At the Macs:** `app`'s own check at e64b4f9 (started by the push).
+**Notes:** Written by the planner session by hand. Next free ID -396.
