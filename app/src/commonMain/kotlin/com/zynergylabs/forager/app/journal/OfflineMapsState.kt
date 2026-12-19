@@ -1,0 +1,153 @@
+package com.zynergylabs.forager.app.journal
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.zynergylabs.forager.app.domain.DEFAULT_STALE_THRESHOLD_DAYS
+import com.zynergylabs.forager.app.domain.OfflineMapRepository
+import com.zynergylabs.forager.app.domain.OfflineRegionSummary
+import com.zynergylabs.forager.app.domain.budgetTilesUsed
+import com.zynergylabs.forager.app.domain.isOfflineRegionStale
+import com.zynergylabs.forager.app.frame.FrameMessage
+import com.zynergylabs.forager.app.frame.FrameMessageDuration
+import com.zynergylabs.forager.app.frame.FrameMessageHandle
+import com.zynergylabs.forager.app.frame.FrameMessages
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+
+/**
+ * The Journal's Offline maps list (P4, RECORD -390), Android's rules (pre-build Labs/notes/ios-prebuild/2026-12-19-offline-list.md):
+ * - **The list** is read on [load] (the part calls it when shown and on each download's end, [follow]); until a read has
+ *   succeeded nothing is listed. A failed read keeps what was last read and says "Couldn't read offline regions."
+ *   (`AvailabilityOfflineMaps.kt:148-151`). The listing returns complete areas only (shared `reconcileOfflineRegions`), so a
+ *   download in progress is never a row; its progress is the picker's (the planner's Q3, as Android).
+ * - **Delete** (`AvailabilityOfflineRegionDeletes.kt`): one area pending at a time; its row leaves at once and the bar says
+ *   "Offline map deleted" with "Undo" for its long time; the area's tiles stay, and still count in the budget, until the bar
+ *   ends any other way, which writes the delete (MapLibre's area, then its row: the repository's). A second delete ends the
+ *   first's bar, which writes the first. A delete being written leaves the list and the budget at once; a failed one comes
+ *   back where it was with "Couldn't delete that region.". As the Journal's tracks, nothing is written when the process ends
+ *   with a delete pending: the area stays, the safe way.
+ * - **Stale** past [staleThresholdDays] (Android's default, 60; Android has no screen to change it).
+ * Main thread only: [scope] is the main thread's, as the frame's messages require.
+ */
+class OfflineMapsState(
+    /** The process's repository (opened on first use). */
+    private val repository: suspend () -> OfflineMapRepository,
+    private val messages: FrameMessages,
+    val texts: JournalTexts,
+    private val scope: CoroutineScope,
+    private val now: () -> Long,
+    private val staleThresholdDays: Int = DEFAULT_STALE_THRESHOLD_DAYS,
+    private val log: (String) -> Unit = { println("JOURNAL: $it") },
+) {
+    /** What the last successful read returned, less the areas whose delete is being written; null before any. */
+    var regions: List<OfflineRegionSummary>? by mutableStateOf(null)
+        private set
+
+    var errorMessage: String? by mutableStateOf(null)
+        private set
+
+    /** The area whose delete waits on its bar, and the bar. */
+    private var pending: Pair<Long, FrameMessageHandle>? by mutableStateOf(null)
+
+    /** Areas whose delete is being written: out of the list and the budget until the write answers. */
+    private var committing: Set<Long> by mutableStateOf(emptySet())
+
+    /** The rows: the list less the pending area. */
+    val shown: List<OfflineRegionSummary>?
+        get() = regions?.filter { it.id != pending?.first && it.id !in committing }
+
+    /** The budget's used side: every area on disk by its estimate, the pending one included (its tiles are still there). */
+    val tilesUsed: Long
+        get() = regions.orEmpty().filter { it.id !in committing }.budgetTilesUsed()
+
+    fun isStale(region: OfflineRegionSummary): Boolean =
+        region.isDownloaded && isOfflineRegionStale(region.createdAtEpochMillis, now(), staleThresholdDays)
+
+    /** The clock the rows' "downloaded … ago" and Stale read. */
+    fun nowForRows(): Long = now()
+
+    fun region(id: Long): OfflineRegionSummary? = regions?.firstOrNull { it.id == id }
+
+    /** Bumped by every read asked for: only the latest one's answer is kept. */
+    private var reads = 0
+
+    fun load(): Job {
+        val asked = ++reads
+        return scope.launch {
+            val read = try {
+                repository().listRegions()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Result.failure(e)
+            }
+            if (asked != reads) return@launch
+            read
+                .onSuccess { list -> regions = list; if (errorMessage == OFFLINE_READ_FAILED) errorMessage = null }
+                .onFailure { error ->
+                    log("Couldn't read offline regions: $error")
+                    errorMessage = OFFLINE_READ_FAILED
+                }
+        }
+    }
+
+    /** Reads the list again on each of [downloadsEnded] (P5's), while the part is shown. Returns only when cancelled. */
+    suspend fun follow(downloadsEnded: Flow<Unit>) {
+        downloadsEnded.collect {
+            log("An offline map download ended; reading again")
+            load()
+        }
+    }
+
+    fun delete(id: Long) {
+        if (region(id) == null || id == pending?.first || id in committing) return
+        // One pending at a time, as Android: the one already waiting is written now (its bar ended), shown or not.
+        pending?.second?.dismiss()
+        errorMessage = null
+        lateinit var handle: FrameMessageHandle
+        handle = messages.post(
+            FrameMessage(
+                text = OFFLINE_MAP_DELETED,
+                actionLabel = UNDO,
+                onAction = { undo(id) },
+                duration = FrameMessageDuration.LONG,
+                onEnded = { commit(id) },
+            ),
+        )
+        pending = id to handle
+    }
+
+    private fun undo(id: Long) {
+        if (pending?.first == id) pending = null
+    }
+
+    private fun commit(id: Long) {
+        if (pending?.first != id) return
+        pending = null
+        committing = committing + id
+        scope.launch {
+            val written = try {
+                repository().deleteRegion(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Result.failure(e)
+            }
+            written
+                .onSuccess {
+                    regions = regions?.filter { it.id != id }
+                    committing = committing - id
+                    load()
+                }
+                .onFailure { error ->
+                    log("Couldn't delete offline region $id: $error")
+                    committing = committing - id
+                    errorMessage = OFFLINE_DELETE_FAILED
+                }
+        }
+    }
+}

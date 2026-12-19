@@ -63,6 +63,7 @@ fun JournalPage(
     colors: FrameColors,
     padding: PaddingValues,
     probe: (() -> String)? = null,
+    onOpenOfflineDetails: (Long) -> Unit = {},
     onOpenDetails: (String) -> Unit,
 ) {
     // Read on each showing, then again whenever a recording starts or its end is stored until the page leaves (the
@@ -79,13 +80,15 @@ fun JournalPage(
             val rows = state.shown
             val label = probe() + ";rows=${rows?.size ?: -1};hidden=${state.hidden.size}" +
                 ";order=${rows?.joinToString(",") { it.id }.orEmpty()};part=${state.part.name};unit=${state.texts.unit.name};fontScale=${LocalDensity.current.fontScale}" +
-                rows.orEmpty().joinToString("") { ";title.${it.id}=${trackTitle(it, state.texts)};line.${it.id}=${trackSubtitle(it, state.texts)}" }
+                rows.orEmpty().joinToString("") { ";title.${it.id}=${trackTitle(it, state.texts)};line.${it.id}=${trackSubtitle(it, state.texts)}" } +
+                (state.offline?.state?.let { offlineProbe(it) } ?: "")
             Box(Modifier.size(1.dp).semantics { contentDescription = label }.testTag("journal.probe"))
         }
         JournalSegments(state.part, colors, sides.padding(horizontal = 16.dp, vertical = 4.dp)) { state.part = it }
         when (state.part) {
             JournalPart.TRACKS -> TrackList(state, colors, padding, sides, onOpenDetails)
-            JournalPart.OFFLINE_MAPS -> EmptyLine(EMPTY_OFFLINE_MAPS_LINE, colors, sides)
+            JournalPart.OFFLINE_MAPS -> state.offline?.let { OfflineMapsPart(it, colors, padding, sides, onOpenOfflineDetails) }
+                ?: EmptyLine(EMPTY_OFFLINE_MAPS_LINE, colors, sides)
         }
     }
 }
@@ -177,4 +180,15 @@ private fun TrackList(state: JournalState, colors: FrameColors, padding: Padding
 @Composable
 private fun EmptyLine(text: String, colors: FrameColors, sides: Modifier) {
     BasicText(text, sides.padding(16.dp).testTag(JOURNAL_EMPTY_TAG), style = bodyMedium(colors))
+}
+
+/** Test mode only: the Offline maps list as the probe line carries it (its rows, each row's line, Stale, the budget, a failure). */
+private fun offlineProbe(state: OfflineMapsState): String {
+    val rows = state.shown
+    return ";offline.rows=${rows?.joinToString(",") { it.id.toString() } ?: "none"};offline.budget=${tileBudgetLine(state.tilesUsed)}" +
+        ";offline.error=${state.errorMessage ?: "none"}" +
+        rows.orEmpty().joinToString("") { region ->
+            ";offline.line.${region.id}=${offlineRowParts(region, state.texts, state.nowForRows()).joinToString(" · ")}" +
+                ";offline.stale.${region.id}=${if (state.isStale(region)) 1 else 0}"
+        }
 }

@@ -16,6 +16,9 @@ enum JournalLaunch {
     static let recording = "ui-recording"
     static let leftOpen = "ui-left-open"
     static let coarse = "ui-coarse"
+    static let offlineEmpty = "journal-offline-empty"
+    static let offlineReadFails = "journal-offline-read-fails"
+    static let offlineDeleteFails = "journal-offline-delete-fails"
 }
 
 final class JournalUITests: FrameUITestCase {
@@ -390,10 +393,11 @@ final class JournalUITests: FrameUITestCase {
     }
 
     func testOfflineMapsShowsItsEmptyLineAndThePartIsKeptAcrossATabChange() {
-        let app = openJournal()
+        let app = openJournal([JournalLaunch.offlineEmpty])
         tapCentre(app, "journal.part.offline_maps")
+        // Android's words (the owner, 2026-12-19: "Android's words (Recommended)"; OfflineRegionsList.kt:135).
         XCTAssertTrue(waitUntil(5) { element(app, "journal.empty").label ==
-            "No offline maps yet. Download an area from the map to use it without signal." }, "no empty line")
+            "No maps downloaded yet. Pan the map to an area and tap Download Maps." }, "no empty line")
         keepScreenshot("journal-offline-maps-light")
         tapCentre(app, "frame.tab.maps")
         tapCentre(app, "frame.tab.journal")
@@ -465,5 +469,85 @@ final class JournalUITests: FrameUITestCase {
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a tap on the scrim did not close the half sheet")
         tapCentre(app, "journal.part.offline_maps")
         keepScreenshot("journal-offline-maps-dark")
+    }
+
+    // P4, the Offline maps list (pre-build Labs/notes/ios-prebuild/2026-12-19-offline-list.md): two test areas, "Ridge loop"
+    // (8 km, 18.8 MB, 11 hours before the launch) and "Old creek" (3 km, 2.45 MB, 61 days before: Stale), from a stand-in
+    // repository (JournalTestMode.kt).
+
+    private func openOfflineMaps(_ extra: [String] = []) -> XCUIApplication {
+        let app = openJournal(extra)
+        tapCentre(app, "journal.part.offline_maps")
+        XCTAssertTrue(waitUntil(10) { (journal(app)["offline.rows"] ?? "none") != "none" || journal(app)["offline.error"] != "none" },
+                      "the offline list was never read (journal: \(journal(app)))")
+        return app
+    }
+
+    func testTheOfflineListShowsItsAreasUnderThePickerWithStaleAndTheBudget() {
+        let app = openOfflineMaps()
+        let j = journal(app)
+        XCTAssertEqual(j["offline.rows"], "1,2", "journal: \(j)")
+        let km = j["unit"] == "KILOMETERS"
+        XCTAssertEqual(j["offline.line.1"], "Ridge loop · \(km ? "8 km" : "5 mi") radius · 18.8 MB · downloaded 11 hours ago")
+        XCTAssertEqual(j["offline.line.2"], "Old creek · \(km ? "3 km" : "2 mi") radius · 2.5 MB · downloaded 61 days ago")
+        XCTAssertEqual(j["offline.stale.1"], "0")
+        XCTAssertEqual(j["offline.stale.2"], "1")
+        XCTAssertTrue(element(app, "journal.offline.row.2.stale").exists, "no Stale beside the old area")
+        XCTAssertTrue((j["offline.budget"] ?? "").range(of: "^Tile budget: [0-9]+ / 6000$", options: .regularExpression) != nil,
+                      "budget line: \(j["offline.budget"] ?? "none")")
+        XCTAssertEqual(element(app, "journal.offline.heading").label, "Downloaded Maps")
+        XCTAssertLessThanOrEqual(element(app, "journal.offline.picker").frame.maxY, element(app, "journal.offline.heading").frame.minY,
+                                 "the picker is not above the list")
+        XCTAssertEqual(element(app, "journal.offline.row.1.delete").label, "Delete Ridge loop")
+        keepScreenshot("journal-offline-list-light")
+    }
+
+    func testTheTrashButtonDeletesWithUndoAndTheBarsEndWritesIt() {
+        let app = openOfflineMaps()
+        let budget = journal(app)["offline.budget"]
+        tapCentre(app, "journal.offline.row.2.delete")
+        XCTAssertTrue(waitUntil(5) { journal(app)["offline.rows"] == "1" }, "the row did not leave (journal: \(journal(app)))")
+        XCTAssertEqual(element(app, "frame.message.text").label, "Offline map deleted")
+        XCTAssertEqual(journal(app)["offline.budget"], budget, "the pending area left the budget")
+        tapCentre(app, "frame.message.action")
+        XCTAssertTrue(waitUntil(5) { journal(app)["offline.rows"] == "1,2" }, "Undo did not bring the row back (journal: \(journal(app)))")
+        XCTAssertEqual(journal(app)["offline.deleted"], "none", "Undo still deleted it")
+        tapCentre(app, "journal.offline.row.2.delete")
+        XCTAssertTrue(waitUntil(15) { journal(app)["offline.deleted"] == "2" }, "the bar's end did not write the delete (journal: \(journal(app)))")
+        XCTAssertEqual(journal(app)["offline.rows"], "1")
+    }
+
+    func testAFullSwipeDeletesAnArea() {
+        let app = openOfflineMaps()
+        let f = element(app, "journal.offline.row.1").frame
+        point(app, f.maxX - 20, f.midY).press(forDuration: 0.05, thenDragTo: point(app, f.maxX - 20 - 300, f.midY),
+                                                   withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(waitUntil(5) { journal(app)["offline.rows"] == "2" }, "the full swipe did not delete (journal: \(journal(app)))")
+        XCTAssertEqual(element(app, "frame.message.text").label, "Offline map deleted")
+    }
+
+    func testATapOnAnAreaOpensItsDetails() {
+        let app = openOfflineMaps()
+        let f = element(app, "journal.offline.row.1").frame
+        tap(app, at: CGPoint(x: f.minX + 40, y: f.midY))
+        XCTAssertTrue(element(app, "journal.offline.sheet.title").waitForExistence(timeout: 5), "no details sheet")
+        XCTAssertEqual(element(app, "journal.offline.sheet.title").label, "Ridge loop")
+        for field in ["Radius", "Centre", "Tiles", "Size", "Downloaded"] {
+            XCTAssertTrue(element(app, "journal.offline.sheet.\(field)").exists, "no \(field)")
+        }
+        XCTAssertTrue(element(app, "journal.offline.sheet.Size").label.contains("18.8 MB"), element(app, "journal.offline.sheet.Size").label)
+        keepScreenshot("journal-offline-details-light")
+    }
+
+    func testAFailedReadAndAFailedDeleteSaySo() {
+        let failedRead = openOfflineMaps([JournalLaunch.offlineReadFails])
+        XCTAssertEqual(journal(failedRead)["offline.error"], "Couldn't read offline regions.")
+        XCTAssertEqual(journal(failedRead)["offline.rows"], "none", "rows listed though no read succeeded")
+        failedRead.terminate()
+        let app = openOfflineMaps([JournalLaunch.offlineDeleteFails])
+        tapCentre(app, "journal.offline.row.1.delete")
+        XCTAssertTrue(waitUntil(15) { journal(app)["offline.error"] == "Couldn't delete that region." },
+                      "no failure line (journal: \(journal(app)))")
+        XCTAssertEqual(journal(app)["offline.rows"], "1,2", "the area did not come back")
     }
 }
