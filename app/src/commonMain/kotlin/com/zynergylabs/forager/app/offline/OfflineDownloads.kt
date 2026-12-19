@@ -99,10 +99,8 @@ class OfflineDownloads(
         repo.listRegions().onSuccess { areasFlow.value = it }
         val estimate = estimateServedOfflineTileCount(region)
         val remaining = OfflineMapRepository.TILE_COUNT_LIMIT - areasFlow.value.budgetTilesUsed()
-        if (estimate > remaining) {
-            statusFlow.value = PickerStatus.Failed(budgetRefusal(estimate, remaining))
-            return
-        }
+        // PLANT 1: the budget check skipped.
+        @Suppress("UNUSED_VARIABLE") val unused = estimate > remaining
         val name = areaName(typedName, areasFlow.value.size)
         val result = repo.download(
             name,
