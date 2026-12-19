@@ -14,6 +14,17 @@ import com.zynergylabs.forager.app.frame.FrameShareResult
 import com.zynergylabs.forager.app.frame.IosFrameShare
 import com.zynergylabs.forager.app.frame.MapScreenState
 import kotlinx.coroutines.CoroutineScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.zynergylabs.forager.app.domain.OfflineMapRepository
+import com.zynergylabs.forager.app.domain.OfflineRegionSummary
+import com.zynergylabs.forager.app.domain.model.Region
+import com.zynergylabs.forager.app.frame.nowEpochMillis
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import platform.Foundation.NSFileManager
@@ -79,7 +90,106 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
         prompt = IosRenamePrompt(),
         texts = texts,
         scope = scope,
+        offline = if (com.zynergylabs.forager.app.offline.journalOfflineRealRequested(arguments)) {
+            // P5 end to end (`journal-offline-real`): the real repository (P4's process one) on its own test database, and
+            // P5's picker over it.
+            val holder = com.zynergylabs.forager.app.data.ForagerDatabaseHolder(
+                open = { com.zynergylabs.forager.app.data.ForagerRepositories.open(com.zynergylabs.forager.app.offline.journalOfflineRealDatabasePath()) },
+                processStartedAtEpochMillis = frame.processStartEpochMillis,
+                watchedTrackId = { null },
+            )
+            com.zynergylabs.forager.app.offline.WindowProbe.start()
+            JournalOffline(
+                OfflineMapsState(
+                    repository = { processOfflineMapRepository(holder) },
+                    messages = frame.messages,
+                    texts = texts,
+                    scope = scope,
+                    now = ::nowEpochMillis,
+                ),
+                com.zynergylabs.forager.app.offline.journalOfflineRealSlots { processOfflineMapRepository(holder) },
+            )
+        } else {
+            JournalOffline(
+                OfflineMapsState(
+                    repository = { TestOfflineMaps },
+                    messages = frame.messages,
+                    texts = texts,
+                    scope = scope,
+                    now = ::nowEpochMillis,
+                ),
+                TestOfflineMapsSlots,
+            ).also { TestOfflineMaps.seed(arguments, frame.processStartEpochMillis) }
+        },
     )
+}
+
+/**
+ * The Offline maps list's areas in test mode (P4), from a stand-in repository with test names and synthetic places near 0,0:
+ * "Ridge loop" (8 km, 18.8 MB, downloaded 11 hours before the launch) and "Old creek" (3 km, 2.45 MB, 61 days before: Stale).
+ * `journal-offline-empty`: none; `journal-offline-read-fails`: every read fails; `journal-offline-delete-fails`: every delete
+ * fails. What was deleted is in the probe (`offline.deleted`).
+ */
+private object TestOfflineMaps : OfflineMapRepository {
+    private var areas: List<OfflineRegionSummary> = emptyList()
+    private var readFails = false
+    private var deleteFails = false
+    var deleted: List<Long> by mutableStateOf(emptyList())
+        private set
+
+    fun seed(arguments: List<String>, launch: Long) {
+        readFails = "journal-offline-read-fails" in arguments
+        deleteFails = "journal-offline-delete-fails" in arguments
+        areas = if ("journal-offline-empty" in arguments) emptyList() else listOf(
+            area(1L, "Ridge loop", 8, 18_800_000L, launch - 11 * 3_600_000L),
+            area(2L, "Old creek", 3, 2_450_000L, launch - 61 * 86_400_000L),
+        )
+    }
+
+    private fun area(id: Long, name: String, radiusKm: Int, bytes: Long, at: Long) = OfflineRegionSummary(
+        id = id,
+        name = name,
+        region = Region(lat = 0.01 * id, lng = 0.01 * id, radiusKm = radiusKm),
+        minZoom = OfflineMapRepository.MIN_ZOOM,
+        maxZoom = OfflineMapRepository.MAX_ZOOM,
+        tileCount = 100,
+        sizeBytes = bytes,
+        createdAtEpochMillis = at,
+    )
+
+    override suspend fun download(name: String, region: Region, onProgress: (downloaded: Int, total: Int) -> Unit): Result<OfflineRegionSummary> =
+        Result.failure(IllegalStateException("UI test: no downloads in the Journal's test mode"))
+
+    override suspend fun download(name: String, region: Region, onProgress: (downloaded: Int, total: Int) -> Unit, onRouteStep: () -> Unit): Result<OfflineRegionSummary> =
+        download(name, region, onProgress)
+
+    override suspend fun download(
+        name: String,
+        region: Region,
+        onProgress: (downloaded: Int, total: Int) -> Unit,
+        onRouteStep: () -> Unit,
+        onPauseChanged: (paused: Boolean) -> Unit,
+    ): Result<OfflineRegionSummary> = download(name, region, onProgress)
+
+    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> =
+        if (readFails) Result.failure(IllegalStateException("UI test: a read that fails")) else Result.success(areas)
+
+    override suspend fun deleteRegion(id: Long): Result<Unit> {
+        if (deleteFails) return Result.failure(IllegalStateException("UI test: a delete that fails"))
+        areas = areas.filter { it.id != id }
+        deleted = deleted + id
+        return Result.success(Unit)
+    }
+}
+
+/** The picker's place in test mode: an empty box P5 fills in the app; no download ever ends. */
+private object TestOfflineMapsSlots : OfflineMapsSlots {
+    @Composable
+    override fun Picker(modifier: Modifier) {
+        Box(modifier.height(1.dp))
+    }
+
+    override val downloadsEnded: Flow<Unit> = emptyFlow()
 }
 
 private var lastShare: String by mutableStateOf("none")
@@ -97,7 +207,12 @@ private var probeMessages: FrameMessages? = null
  */
 internal fun journalTestProbe(): String =
     "shareResult=$lastShare;barAtShare=$barAtShare;shareFileLeft=${if (lastSharePath.isNotEmpty() && NSFileManager.defaultManager.fileExistsAtPath(lastSharePath)) 1 else 0}" +
-        ";sheetUp=${if (sheetUp) 1 else 0};barNow=${probeMessages?.current?.message?.text ?: "no bar"};presentAt=$presentAt"
+        ";sheetUp=${if (sheetUp) 1 else 0};barNow=${probeMessages?.current?.message?.text ?: "no bar"};presentAt=$presentAt" +
+        ";offline.deleted=${TestOfflineMaps.deleted.joinToString(",").ifEmpty { "none" }}" +
+        // P5: whether a view controller is presented over the root (the confirmation), for the end-to-end tests' waits; with
+        // `journal-offline-real`, the window probe's samples after each close (closes, afterClose) too.
+        ";presented=${if (com.zynergylabs.forager.app.offline.presentedNow()) 1 else 0}" +
+        ";${com.zynergylabs.forager.app.offline.WindowProbe.text().substringAfter(';')}"
 
 /** The frame's share seam, with what it reported kept for the probe. */
 private class RecordingShare(private val inner: FrameShare, private val messages: FrameMessages) : FrameShare {
