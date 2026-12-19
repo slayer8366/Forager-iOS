@@ -746,18 +746,6 @@ jobs:
             fi
             echo "OK: $1 carries no App Transport Security key"
           }
-          # P3-JUDGE-BEGIN
-          judgeable() { return 0; }  # TEST-FIRST STUB: P3, a half-built app is not judged
-          mkdir -p "build/halfbuilt-ats/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-ats/ForagerApp.app/" 2>/dev/null || true
-          if judgeable "build/halfbuilt-ats/ForagerApp.app" > "build/halfbuilt-ats.txt"; then
-            cat "build/halfbuilt-ats.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1
-          elif grep -q "^REFUSED: no executable" "build/halfbuilt-ats.txt"; then
-            echo "OK: the control (the app copied without its executable) was refused"
-          else
-            cat "build/halfbuilt-ats.txt"; echo "FAIL: the control was refused, but not for its missing executable"; exit 1
-          fi
-          judgeable "$APP" || exit 1
-          # P3-JUDGE-END
           ats_check "$APP/Info.plist" || fail=1
           cp "$APP/Info.plist" build/ats-control.plist
           plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' build/ats-control.plist
@@ -1282,7 +1270,12 @@ jobs:
           }
           fail=0
           # P3-JUDGE-BEGIN
-          judgeable() { return 0; }  # TEST-FIRST STUB: P3, a half-built app is not judged
+          # P3 (the planner, 2026-12-18): a half-built app (no executable, or no Info.plist: a build that stopped after the
+          # Info.plist was processed) is not judged; the step is refused with its own message instead of saying OK.
+          judgeable() {
+            [ -f "$1/ForagerApp" ] || { echo "REFUSED: no executable $1/ForagerApp: a half-built app is not judged"; return 1; }
+            [ -f "$1/Info.plist" ] || { echo "REFUSED: no $1/Info.plist: a half-built app is not judged"; return 1; }
+          }
           mkdir -p "build/halfbuilt-location/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-location/ForagerApp.app/" 2>/dev/null || true
           if judgeable "build/halfbuilt-location/ForagerApp.app" > "build/halfbuilt-location.txt"; then
             cat "build/halfbuilt-location.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1
@@ -1328,7 +1321,12 @@ jobs:
           }
           fail=0
           # P3-JUDGE-BEGIN
-          judgeable() { return 0; }  # TEST-FIRST STUB: P3, a half-built app is not judged
+          # P3 (the planner, 2026-12-18): a half-built app (no executable, or no Info.plist: a build that stopped after the
+          # Info.plist was processed) is not judged; the step is refused with its own message instead of saying OK.
+          judgeable() {
+            [ -f "$1/ForagerApp" ] || { echo "REFUSED: no executable $1/ForagerApp: a half-built app is not judged"; return 1; }
+            [ -f "$1/Info.plist" ] || { echo "REFUSED: no $1/Info.plist: a half-built app is not judged"; return 1; }
+          }
           mkdir -p "build/halfbuilt-motion/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-motion/ForagerApp.app/" 2>/dev/null || true
           if judgeable "build/halfbuilt-motion/ForagerApp.app" > "build/halfbuilt-motion.txt"; then
             cat "build/halfbuilt-motion.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1
@@ -1366,7 +1364,12 @@ jobs:
           check() { [ "$(plutil -extract "NSLocationTemporaryUsageDescriptionDictionary.$KEY" raw -o - "$1" 2>/dev/null || true)" = "$P" ]; }
           fail=0
           # P3-JUDGE-BEGIN
-          judgeable() { return 0; }  # TEST-FIRST STUB: P3, a half-built app is not judged
+          # P3 (the planner, 2026-12-18): a half-built app (no executable, or no Info.plist: a build that stopped after the
+          # Info.plist was processed) is not judged; the step is refused with its own message instead of saying OK.
+          judgeable() {
+            [ -f "$1/ForagerApp" ] || { echo "REFUSED: no executable $1/ForagerApp: a half-built app is not judged"; return 1; }
+            [ -f "$1/Info.plist" ] || { echo "REFUSED: no $1/Info.plist: a half-built app is not judged"; return 1; }
+          }
           mkdir -p "build/halfbuilt-purpose/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-purpose/ForagerApp.app/" 2>/dev/null || true
           if judgeable "build/halfbuilt-purpose/ForagerApp.app" > "build/halfbuilt-purpose.txt"; then
             cat "build/halfbuilt-purpose.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1

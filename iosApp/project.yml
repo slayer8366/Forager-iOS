@@ -100,6 +100,8 @@ targets:
       - name: Debug only - App Transport Security local networking, for the UI tests' loopback tile server
         basedOnDependencyAnalysis: false
         script: |
+          # A failed PlistBuddy, or an unset build setting, fails the build (the planner, 2026-12-18), never a silent skip.
+          set -eu
           if [ "$CONFIGURATION" = "Debug" ]; then
             P="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
             /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "$P" 2>/dev/null || true
