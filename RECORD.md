@@ -10707,3 +10707,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **The lost tap, a fourth capture (run 50347381907, under plant P2):** touch #20 at (67, 808) cancelled at 177 ms, moves 0, the app active; the gate fields read `possible/possible@0>ended/ended@177`: both gates stayed "possible" until the cancel itself.
 **At the Macs, one at a time:** `app`'s own check at ffdcfa8, `app-offline-base` (P2) with app merged in, then its plant, `app-offline-store` (P3) then its plant.
 **Notes:** Written by the planner session by hand. Next free ID -394.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-394
+**Timestamp:** 2026-12-19T01:22:26Z
+**Continues:** 2026-10-28-390, 2026-10-28-393
+**Title:** Offline maps P2, the tile base and the tripwire's allowance, merged to `app` (ae37ddb) on the owner's word; `app` green at ffdcfa8; a lost tap with its gate "failed"
+**The owner's words, 2026-12-18, verbatim choice:** **"Merge (Recommended)"** (rejected: "Review first").
+**`app` at ffdcfa8 (-393's merge):** full 50379827010: "OK: all 3 runs on ffdcfa8... concluded success, every job success" (one verdict rerun of shared-ios, not placed on a runner).
+**`app-offline-base` at bdff120 (with app ffdcfa8):** full 50392468438 red only at app-klibs: "fatal: unable to access 'https://github.com/slayer8366/Forager.git/': SSL connection timeout" during `:shared:fetchForagerShared`, before anything of P2 compiled. One rerun of the failed jobs allowed by the planner; the rerun also re-ran a red app-ui the planner had not yet read (a lapse of the kind in -381); read after: `Step2PanelPixelsUITests.swift:121` "touch #1 cancelled by UIKit at 183ms (gate=failed); the control was not reached", the known lost tap in a test P2 does not touch (a fifth capture; the gate read "failed" this time). Attempt 2 every job green; the verdict by hand: "OK: all 3 runs on bdff120... concluded success, every job success".
+**Plant (`app-offline-base-plant`, the allowance widened to any `BaseStyle.Uri`; predictions restated for ffdcfa8 before it ran):** app 50413127802: red in app-bundle only, at exactly "FAIL: the tripwire control 'source-base-style-twice' passed" and "... 'source-base-style-elsewhere' passed"; every other control refused as before, `binary-full-style-url` refused; app-framework (its control relink refused for `https://control-base.invalid`), app-ui and app-release-device green. As predicted.
+**Merged as ae37ddb**, its tree equal to bdff120's. Not independently reviewed (the owner's choice above). Owed with P2: A2-3's attribution, once real tiles can show; Q7 and the secret (-393).
+**At the Macs:** `app`'s own check at ae37ddb (started by the push), then `app-offline-store` (P3) with app merged in, its plant, and its plants 1 to 3 on `app-offline-store-plant-123`.
+**Notes:** Written by the planner session by hand. Next free ID -395.
