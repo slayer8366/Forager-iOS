@@ -3,6 +3,8 @@ package com.zynergylabs.forager.app.offline
 import com.zynergylabs.forager.app.data.excludeFromBackup
 import com.zynergylabs.forager.app.data.local.OfflineRegionDao
 import com.zynergylabs.forager.app.frame.nowEpochMillis
+import com.zynergylabs.forager.app.map.TRAIL_STYLE_PATH
+import com.zynergylabs.forager.app.map.tileServerUrl
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,8 +76,16 @@ object IosForeground {
     }
 }
 
-/** The adapter over the process's store and [dao]; [styleUrl] as [IosOfflineMapRepository] says. Main thread. */
-fun iosOfflineMapRepository(dao: OfflineRegionDao, styleUrl: () -> String): IosOfflineMapRepository =
+/**
+ * The style every product download is built against (P3 meets P2, RECORD -394): Trail Map v4 on the tile server, its
+ * address joined at run time from P2's generated base (map/TileServer.kt), so the binary gains no URL-shaped string: the
+ * base and the path are its strings already. The same URL P6's frame loads ([frameBaseStyle]'s server style), as Android
+ * downloads and draws its offline areas in one style URL (`TrailStyle.kt` `offlineDownloadStyleUrl`).
+ */
+internal val productStyleUrl: () -> String = { tileServerUrl(TRAIL_STYLE_PATH) }
+
+/** The adapter over the process's store and [dao]; [styleUrl] as [IosOfflineMapRepository] says (the product's by default). Main thread. */
+fun iosOfflineMapRepository(dao: OfflineRegionDao, styleUrl: () -> String = productStyleUrl): IosOfflineMapRepository =
     IosOfflineMapRepository(
         store = MapLibrePackStore({ DefaultMapRuntime.instance.offlineStorage }, UIScreen.mainScreen.scale.toFloat(), MainScope()),
         dao = dao,

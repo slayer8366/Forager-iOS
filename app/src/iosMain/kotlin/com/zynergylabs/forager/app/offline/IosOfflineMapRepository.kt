@@ -46,8 +46,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The first release takes map tiles only (RECORD -390), so [routes] fetches nothing and no route step is reported.
  * Every failure is the shared IOException with a message and its cause; nothing here logs a URL.
  *
- * [styleUrl] is the style an area is downloaded against: the product passes P2's `tileServerUrl(TRAIL_STYLE_PATH)` (the
- * frame's style, branch app-offline-base) when P5 wires this in; the tests pass their loopback server's.
+ * [styleUrl] is the style an area is downloaded against: the product's is P2's `tileServerUrl(TRAIL_STYLE_PATH)`
+ * ([productStyleUrl], the default of [iosOfflineMapRepository]); the tests pass their loopback server's.
  */
 class IosOfflineMapRepository(
     private val store: PackStore,

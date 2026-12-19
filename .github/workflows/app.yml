@@ -66,6 +66,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # P2 (RECORD -390): the tile server's base, read by app/build.gradle.kts (generateTileServerBase) in every build of the
+  # app; unset or empty, the build carries the placeholder https://tiles.invalid. The owner's repository variable (RECORD
+  # -212, "Share it, keep address out of the repo"), still unset (-243, "Later"). OPEN before it is set: a repository
+  # variable is not masked, so a step's env header and the tripwire's URL line would print it (pre-build P2 report).
+  FORAGER_TILE_BASE: ${{ vars.FORAGER_TILE_BASE }}
   # RECORD -272, -273: the source ids embedded in the two SQLite builds that could reach the app (read from their static
   # libraries: androidx.sqlite:sqlite-bundled 2.7.1's libandroidXBundledSqlite.a, SQLite 3.50.1; MapLibre Native FFI
   # 0.202610.0's libmaplibre-native-c.a, member sqlite3.c.o, SQLite 3.45.3). From RECORD -322 (the owner: "Switch to iOS's
@@ -259,6 +264,24 @@ jobs:
           fi
           [ "$fail" = 0 ] && echo "OK: the framework was linked in this job and its binary is arm64"
           exit "$fail"
+      # P2 (RECORD -390): the build with no FORAGER_TILE_BASE carries exactly the placeholder base, and no URL built on it:
+      # the generated constant is the placeholder, generateTileServerBase said so, and the only URL-shaped string in the
+      # framework's binary that names tiles.invalid is the base itself (the P0 run, RECORD -392, found a whole style URL kept).
+      - name: The tile base - a build with no FORAGER_TILE_BASE carries exactly the placeholder (P2, gating)
+        run: |
+          fail=0
+          G=app/build/generated/tileServerBase/kotlin/com/zynergylabs/forager/app/map/TileServerBase.kt
+          BIN=app/build/bin/iosSimulatorArm64/debugFramework/ForagerApp.framework/ForagerApp
+          if [ -n "${FORAGER_TILE_BASE:-}" ]; then echo "FAIL: FORAGER_TILE_BASE is set in this job (its value is not printed); this check needs it unset"; exit 1; fi
+          grep -F 'OK: generateTileServerBase: the placeholder' build/app-framework.log || { echo "FAIL: generateTileServerBase did not say it wrote the placeholder"; fail=1; }
+          n=$(grep -cxF 'internal val TILE_SERVER_BASE: String = "https://tiles.invalid"' "$G" 2>/dev/null || true)
+          [ "$n" = 1 ] || { echo "FAIL: $G does not hold the placeholder base exactly once ($n)"; fail=1; }
+          python3 -I tools/network-tripwire.py --binary "$BIN" > build/tile-base-scan.txt 2>&1 || true
+          got=$(grep -E '^URL-shaped strings in the binary:' build/tile-base-scan.txt | tr ' ' '\n' | grep -F 'tiles.invalid' | sort -u | tr '\n' ' ')
+          echo "the framework's URL-shaped strings naming tiles.invalid: ${got:-none}"
+          [ "$got" = "https://tiles.invalid " ] || { echo "FAIL: the framework's binary does not carry exactly the base and nothing built on it"; fail=1; }
+          [ "$fail" = 0 ] && echo "OK: the build with no FORAGER_TILE_BASE carries exactly https://tiles.invalid, and no URL built on it"
+          exit "$fail"
       # A2-1 (RECORD -225; docs/audits/2026-11-19-app-phase-a2/a2-1.md): MapLibre Native's C library must be in the linked
       # framework, not merely declared. Fails unless nm shows _mln_c_version defined (T) in the framework's binary.
       - name: MapLibre Native in the framework (A2-1, gating)
@@ -432,6 +455,8 @@ jobs:
             com.zynergylabs.forager.app.frame.UiKitTouchWatchTest \
             com.zynergylabs.forager.app.offline.RegionIdReaderTest \
             com.zynergylabs.forager.app.offline.IosOfflineMapRepositoryTest \
+            com.zynergylabs.forager.app.offline.ProductStyleUrlTest \
+            com.zynergylabs.forager.app.frame.FrameBaseStyleTest \
             com.zynergylabs.forager.app.frame.FrameAltitudeTest \
             com.zynergylabs.forager.app.location.IosSeaLevelTest \
             com.zynergylabs.forager.app.frame.FrameSheetTouchTest \
@@ -520,6 +545,34 @@ jobs:
         if: always()
         run: |
           grep -nE 'konanc|stdlib|kotlin-native-prebuilt|konan/kotlin-native|-library|Arguments = ' build/app-framework.log | grep -v 'Resource missing' | head -80 || true
+      # P2 (RECORD -390), last in this job because it relinks the framework: a build given another base in FORAGER_TILE_BASE
+      # (a reserved .invalid name) carries it, and the network tripwire refuses that binary for exactly that URL; a base with a
+      # path is refused by the build before anything is compiled. Its value is printed nowhere but in these control names.
+      - name: The tile base - a different base fails the binary scan, a base with a path is refused (P2 controls, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          fail=0
+          G=app/build/generated/tileServerBase/kotlin/com/zynergylabs/forager/app/map/TileServerBase.kt
+          BIN=app/build/bin/iosSimulatorArm64/debugFramework/ForagerApp.framework/ForagerApp
+          FORAGER_TILE_BASE=https://control-base.invalid ./gradlew --no-daemon --console=plain :app:linkDebugFrameworkIosSimulatorArm64 2>&1 | tee build/tile-base-control.log
+          grep -F 'OK: generateTileServerBase: a base from FORAGER_TILE_BASE (not printed)' build/tile-base-control.log || { echo "FAIL: generateTileServerBase did not take the variable"; fail=1; }
+          grep -qxF 'internal val TILE_SERVER_BASE: String = "https://control-base.invalid"' "$G" || { echo "FAIL: $G does not hold the control base"; fail=1; }
+          if python3 -I tools/network-tripwire.py --binary "$BIN" > build/tile-base-control-scan.txt 2>&1; then
+            cat build/tile-base-control-scan.txt; echo "FAIL: the tripwire passed the framework built with another base"; fail=1
+          elif grep -F "FAIL: the binary carries the URL 'https://control-base.invalid', not on the recorded list" build/tile-base-control-scan.txt; then
+            echo "OK: the tripwire refused the framework built with another base, for that base"
+          else
+            grep -E '^FAIL' build/tile-base-control-scan.txt | head -5; echo "FAIL: the tripwire refused the control build, but not for its base"; fail=1
+          fi
+          if FORAGER_TILE_BASE=https://control-base.invalid/style.json ./gradlew --no-daemon --console=plain :app:help > build/tile-base-path.log 2>&1; then
+            echo "FAIL: the build accepted a base with a path"; fail=1
+          elif grep -F 'FORAGER_TILE_BASE is not a bare https base' build/tile-base-path.log; then
+            echo "OK: the build refused a base with a path"
+          else
+            tail -20 build/tile-base-path.log; echo "FAIL: the build failed on a base with a path, but not for the base"; fail=1
+          fi
+          exit "$fail"
       # RECORD -266: only a push to app writes, only when every step above succeeded (success()), and only when the restore
       # above missed its exact key, so a red or partial job never replaces a good entry and no other branch writes at all.
       - name: Save Gradle's downloaded dependencies and wrapper, on a green push to app only (RECORD -266)
@@ -1395,6 +1448,36 @@ jobs:
             echo "OK: the tripwire control 'binary-utf16-url' was refused for its planted UTF-16LE URL"
           else
             echo "FAIL: the tripwire control 'binary-utf16-url' did not name its planted UTF-16LE URL"; fail=1
+          fi
+          # P2 (RECORD -390, the owner: "Allow exactly those (Recommended)"): the one BaseStyle.Uri line is allowed once, in its
+          # own file. A second copy of it in that file, or the same line in another file, fails; so does a whole URL built on the
+          # placeholder base in the binary, where only the base is allowed.
+          F=app/src/commonMain/kotlin/com/zynergylabs/forager/app/frame/FrameBaseStyle.kt
+          SL=$(grep -F 'BaseStyle.Uri(' "$F" || true)
+          rm -rf build/privacy/c-style-twice && mkdir -p build/privacy/c-style-twice && cp "$F" build/privacy/c-style-twice/
+          printf '%s\n' "$SL" >> build/privacy/c-style-twice/FrameBaseStyle.kt
+          tripwire_control source-base-style-twice --source build/privacy/c-style-twice
+          if [ "$(grep -c "FrameBaseStyle.kt:[0-9]*: networking API 'BaseStyle.Uri'" build/privacy/tripwire-control-source-base-style-twice.txt)" = 1 ]; then
+            echo "OK: the tripwire control 'source-base-style-twice' was refused for the second copy alone"
+          else
+            echo "FAIL: the tripwire control 'source-base-style-twice' did not name exactly one BaseStyle.Uri line"; fail=1
+          fi
+          rm -rf build/privacy/c-style-elsewhere && mkdir -p build/privacy/c-style-elsewhere && cp "$F" build/privacy/c-style-elsewhere/
+          printf 'package c\n%s\n' "$SL" > build/privacy/c-style-elsewhere/OtherStyle.kt
+          tripwire_control source-base-style-elsewhere --source build/privacy/c-style-elsewhere
+          if grep -q "OtherStyle.kt:[0-9]*: networking API 'BaseStyle.Uri'" build/privacy/tripwire-control-source-base-style-elsewhere.txt && \
+             ! grep -q "FrameBaseStyle.kt:" build/privacy/tripwire-control-source-base-style-elsewhere.txt; then
+            echo "OK: the tripwire control 'source-base-style-elsewhere' was refused for the other file alone"
+          else
+            echo "FAIL: the tripwire control 'source-base-style-elsewhere' did not name exactly the other file's line"; fail=1
+          fi
+          cp "$B" build/privacy/c-binary-style-url
+          python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + "https://tiles.invalid/style/trail-v4.json".encode("utf-16-le") + b"\x00\x00")' build/privacy/c-binary-style-url
+          tripwire_control binary-full-style-url --binary build/privacy/c-binary-style-url
+          if grep -qF "the binary carries the URL 'https://tiles.invalid/style/trail-v4.json'" build/privacy/tripwire-control-binary-full-style-url.txt; then
+            echo "OK: the tripwire control 'binary-full-style-url' was refused for the whole style URL"
+          else
+            echo "FAIL: the tripwire control 'binary-full-style-url' did not name the whole style URL"; fail=1
           fi
           # Recorded, not gating: where SQLite's statfs and fstatfs live now, iOS's own libsqlite3 (a system library).
           L=$(find /Library/Developer/CoreSimulator -path '*RuntimeRoot/usr/lib/libsqlite3.dylib' 2>/dev/null | head -1 || true)

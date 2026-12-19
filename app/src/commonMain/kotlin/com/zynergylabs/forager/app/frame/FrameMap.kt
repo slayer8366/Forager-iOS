@@ -5,7 +5,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
-import com.zynergylabs.forager.app.A2_LOCAL_STYLE_JSON
 import com.zynergylabs.forager.app.domain.LocationFix
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -17,7 +16,6 @@ import org.maplibre.compose.layers.LocationIndicatorDefaults
 import org.maplibre.compose.layers.LocationIndicatorLayer
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.rememberMapState
-import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Position
 import org.maplibre.spatialk.units.extensions.meters
 
@@ -29,12 +27,12 @@ private val LAST_KNOWN_GREY = Color(0xFFA1B0C0)
 private const val FIRST_POSITION_ZOOM = 16.0
 
 /**
- * The map under the frame: A2-2's test style (one background layer, no tiles; the frame must not depend on tiles), the
- * slot's layers, then the dot on top.
+ * The map under the frame: A2-2's test style (one background layer, no tiles; the frame must not depend on tiles), or, when
+ * the slots ask ([MapFrameSlots.baseStyleFromServer], P2), the tile server's style; the slot's layers, then the dot on top.
  */
 @Composable
 internal fun rememberFrameMapState(state: MapScreenState, slots: MapFrameSlots): MapState =
-    rememberMapState(baseStyle = BaseStyle.Json(A2_LOCAL_STYLE_JSON)) {
+    rememberMapState(baseStyle = frameBaseStyle(slots.baseStyleFromServer)) {
         slots.mapLayerSections.forEach { it() }
         FramePositionLayer(state)
     }
