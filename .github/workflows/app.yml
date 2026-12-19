@@ -1791,6 +1791,7 @@ jobs:
             -skip-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
             -skip-testing:ForagerAppUITests/OfflineStoreUITests \
             -skip-testing:ForagerAppUITests/OfflinePickerUITests \
+            -skip-testing:ForagerAppUITests/OfflineJournalUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -2105,6 +2106,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/offline-store/pass3.xcresult \
             -only-testing:ForagerAppUITests/OfflinePickerUITests \
+            -only-testing:ForagerAppUITests/OfflineJournalUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass3.log
       - name: Gating - every offline store test ran and passed
         if: ${{ !cancelled() }}
@@ -2117,12 +2119,13 @@ jobs:
             OfflinePickerUITests/testTheDownloadOutlivesThePicker \
             OfflinePickerUITests/testOverTheBudgetIsRefusedBeforeAnyDownload \
             OfflinePickerUITests/testADragOnTheMapMovesThePin \
+            OfflineJournalUITests/testThePickerInTheJournalDownloadsAnAreaIntoItsListAndItsMapTakesItsDrags \
             OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \
             OfflineStoreUITests/test2LeavingPausesAndComingBackResumes \
             OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped
       - name: Recorded, not gating - the harness's lines
         if: ${{ !cancelled() }}
-        run: grep -h -o -E 'OFFLINE-(STORE|PICKER) [^<]*' build/offline-store/pass1.log build/offline-store/pass2.log build/offline-store/pass3.log 2>/dev/null | grep -v -E '://|127\.0\.0\.1' || echo "no OFFLINE-STORE or OFFLINE-PICKER line"
+        run: grep -h -o -E 'OFFLINE-(STORE|PICKER|JOURNAL) [^<]*' build/offline-store/pass1.log build/offline-store/pass2.log build/offline-store/pass3.log 2>/dev/null | grep -v -E '://|127\.0\.0\.1' || echo "no OFFLINE-STORE or OFFLINE-PICKER line"
       - name: Stop the server if a step above left it running
         if: always()
         run: if [ -f build/offline-store/server.pid ]; then kill "$(cat build/offline-store/server.pid)" 2>/dev/null || true; fi

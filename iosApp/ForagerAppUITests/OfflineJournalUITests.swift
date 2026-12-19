@@ -1,0 +1,81 @@
+// P5 end to end (RECORD -390; the planner, 2026-12-19): the picker inside the real Journal, not the harness. The frame in
+// its UI-test mode with the Journal's test mode and `journal-offline-real`: the Journal's Offline maps part over the real
+// repository (P4's processOfflineMapRepository, P3's adapter and store) on its own test database, P5's picker and its
+// download, and P4's list; the map runtime's request interceptor sends the tile server's placeholder base to the loopback
+// server (OFFLINE_TEST_BASE, from the runner's environment). Debug builds only: every argument here acts only when the frame's
+// test arguments may (a debug binary). Run by app.yml's offline-store job in pass 3; the frame's passes skip this class.
+#if DEBUG
+import XCTest
+import UIKit
+
+final class OfflineJournalUITests: FrameUITestCase {
+    private func launchJournalOnTheRealStore() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [FrameLaunch.frame, FrameLaunch.probe, FrameLaunch.resetPlacement, "journal-test", "journal-offline-real"]
+        let base = ProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] ?? ""
+        XCTAssertFalse(base.isEmpty, "no OFFLINE_TEST_BASE in the test runner's environment")
+        app.launchEnvironment = ["OFFLINE_TEST_BASE": base]
+        willLaunch(app)
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
+        XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "no frame.probe: the frame is not shown")
+        tapCentre(app, "frame.tab.journal")
+        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page (probe: \(probe(app)))")
+        tapCentre(app, "journal.part.offline_maps")
+        XCTAssertTrue(waitUntil(20) { self.journal(app)["offline.budget"] != nil }, "the offline list was never read (journal: \(journal(app)))")
+        return app
+    }
+
+    private func journal(_ app: XCUIApplication) -> [String: String] {
+        var out: [String: String] = [:]
+        for pair in element(app, "journal.probe").label.split(separator: ";") {
+            let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            if kv.count == 2 { out[kv[0]] = kv[1] }
+        }
+        return out
+    }
+
+    private func rows(_ app: XCUIApplication) -> [String] {
+        (journal(app)["offline.rows"] ?? "").split(separator: ",").map(String.init).filter { $0 != "none" }
+    }
+
+    /// In the real Journal: a small area downloaded through the picker against the loopback server appears in P4's
+    /// "Downloaded Maps" with its row line, after the download's end; then a drag on the picker's map moves "Pin at" while
+    /// the Journal's page stays where it was (its part control and its "Downloaded Maps" heading do not move).
+    func testThePickerInTheJournalDownloadsAnAreaIntoItsListAndItsMapTakesItsDrags() {
+        let app = launchJournalOnTheRealStore()
+        let before = rows(app)
+        print("OFFLINE-JOURNAL rows before: \(before)")
+
+        // The download: 1 km at the world's centre (the owner's whole-world opening; no position, no last pick here).
+        let slider = app.sliders["Radius"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
+        slider.adjust(toNormalizedSliderPosition: 0.0)
+        XCTAssertTrue(waitUntil(10) { self.element(app, "offline.picker.estimate").label.hasPrefix("~") }, "no estimate line")
+        let button = element(app, "offline.picker.download").frame
+        tap(app, at: CGPoint(x: button.midX, y: button.midY))
+        let alert = app.alerts["Download this area?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
+        alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(waitUntil(240) { self.rows(app).count == before.count + 1 },
+                      "the area did not reach the list after the download's end (journal: \(journal(app)))")
+        let added = rows(app).first { !before.contains($0) } ?? "?"
+        let line = journal(app)["offline.line.\(added)"] ?? ""
+        print("OFFLINE-JOURNAL new row \(added): \(line)")
+        XCTAssertTrue(line.hasPrefix("Region ") && line.contains(" radius · ") && line.contains(" · downloaded "), "row line: \(line)")
+
+        // The drag: the map moves under the pin; the page around it does not scroll.
+        let map = element(app, "offline.picker.map")
+        let part = element(app, "journal.part.offline_maps").frame
+        let heading = element(app, "journal.offline.heading").frame
+        let pinBefore = element(app, "offline.picker.pinat").label
+        let from = map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        let to = map.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2))
+        from.press(forDuration: 0.1, thenDragTo: to)
+        XCTAssertTrue(waitUntil(10) { self.element(app, "offline.picker.pinat").label != pinBefore }, "\"Pin at\" did not move: \(pinBefore)")
+        XCTAssertEqual(element(app, "journal.part.offline_maps").frame.minY, part.minY, accuracy: 1, "the Journal's page moved under the drag")
+        XCTAssertEqual(element(app, "journal.offline.heading").frame.minY, heading.minY, accuracy: 1, "the list scrolled under the drag")
+        print("OFFLINE-JOURNAL drag: \(pinBefore) -> \(element(app, "offline.picker.pinat").label)")
+    }
+}
+#endif
