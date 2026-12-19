@@ -130,11 +130,11 @@ final class OfflinePickerUITests: XCTestCase {
         downloadThroughTheConfirmation(app, expectBody: "around the pin · about")
         XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "downloading" }, "no download started: \(pickerProbe(app))")
         pickerTap(pickerElement(app, "offline.picker.toggle"))
-        XCTAssertTrue(pickerWait(5) { self.pickerProbe(app)["shown"] == "false" }, "the picker did not close (toggles=\(pickerProbe(app)["toggles"] ?? "?"))")
+        XCTAssertTrue(pickerWait(5) { self.pickerProbe(app)["shown"] == "false" }, "the picker did not close: \(probeLine(app))")
         Thread.sleep(forTimeInterval: 3)
         pickerTap(pickerElement(app, "offline.picker.toggle"))
         XCTAssertTrue(pickerWait(5) { self.pickerProbe(app)["shown"] == "true" }, "the picker did not open again")
-        XCTAssertTrue(pickerWait(240) { self.pickerProbe(app)["status"] == "succeeded" }, "the download did not outlive the picker: \(pickerProbe(app))")
+        XCTAssertTrue(pickerWait(240) { self.pickerProbe(app)["status"] == "succeeded" }, "the download did not outlive the picker: \(probeLine(app))")
         let p = pickerProbe(app)
         print("OFFLINE-PICKER outlives after: \(p)")
         XCTAssertEqual(p["toggles"], "2", "the toggle's taps that reached the harness")
@@ -155,6 +155,54 @@ final class OfflinePickerUITests: XCTestCase {
         let p = pickerProbe(app)
         XCTAssertEqual(p["downloads"], "0", "a download was asked of the repository over the budget")
         XCTAssertEqual(p["ended"], "0")
+    }
+
+    /// The probe as one line, for a failure's message (every field: status, toggles, mainGapMaxMs, the interceptor's
+    /// calls and times, what UIKit saw of each touch).
+    private func probeLine(_ app: XCUIApplication) -> String {
+        let e = pickerElement(app, "offline.picker.probe")
+        return e.exists ? e.label : "absent"
+    }
+
+    /// 5 km (the slider's thumb lands on 5 or 6 km; either is 164 tiles, all inside the loopback server's box).
+    private func radiusToFive(_ app: XCUIApplication) {
+        radiusToOne(app)
+        app.sliders["Radius"].adjust(toNormalizedSliderPosition: 4.0 / 23.0)
+        XCTAssertTrue(pickerWait(10) { self.pickerElement(app, "offline.picker.estimate").label == "~164 tiles" },
+                      "not 5 km: \(pickerElement(app, "offline.picker.estimate").label)")
+    }
+
+    /// Separating test 1 (app run 50508171648): a tap after a confirmation answered Cancel, with no download at all, reaches
+    /// the harness's toggle. Red here (toggles=0) points at the alert's dismissal, not at a download.
+    func testATapAfterACancelledConfirmationReachesThePicker() {
+        let app = launch("picker")
+        XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "idle" })
+        radiusToOne(app)
+        pickerTap(pickerElement(app, "offline.picker.download"))
+        let alert = app.alerts["Download this area?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
+        pickerTap(alert.buttons["Cancel"])
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the \"Download this area?\" confirmation did not go away")
+        XCTAssertEqual(pickerProbe(app)["status"], "idle", "Cancel started something: \(probeLine(app))")
+        pickerTap(pickerElement(app, "offline.picker.toggle"))
+        XCTAssertTrue(pickerWait(5) { self.pickerProbe(app)["toggles"] == "1" && self.pickerProbe(app)["shown"] == "false" },
+                      "the tap after a cancelled confirmation did not reach the toggle: \(probeLine(app))")
+    }
+
+    /// Separating test 2: a tap 8 s after the confirmation went, while a 5 km download runs, reaches the harness's toggle.
+    /// Red here (toggles=0, status=downloading) points at the running download (the main thread: mainGapMaxMs, and whether the
+    /// test's own rewrite took it: interceptMsTotal, interceptMsMax), not at the alert.
+    func testATapWhileADownloadRunsReachesThePicker() {
+        let app = launch("picker")
+        XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "idle" })
+        radiusToFive(app)
+        downloadThroughTheConfirmation(app, expectBody: "around the pin · about 164 tiles")
+        Thread.sleep(forTimeInterval: 8)
+        XCTAssertEqual(pickerProbe(app)["status"], "downloading", "the download ended before the tap could be made: \(probeLine(app))")
+        pickerTap(pickerElement(app, "offline.picker.toggle"))
+        XCTAssertTrue(pickerWait(5) { self.pickerProbe(app)["toggles"] == "1" },
+                      "the tap during a running download did not reach the toggle: \(probeLine(app))")
+        print("OFFLINE-PICKER tap during a download: \(probeLine(app))")
     }
 
     /// A drag on the map moves the map under the pin ("Pin at" changes): the map owns its drags inside a scrolling page.

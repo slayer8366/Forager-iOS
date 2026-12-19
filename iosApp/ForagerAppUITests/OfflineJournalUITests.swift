@@ -61,6 +61,39 @@ final class OfflineJournalUITests: FrameUITestCase {
         (journal(app)["offline.rows"] ?? "").split(separator: ",").map(String.init).filter { $0 != "none" }
     }
 
+    /// The Journal's probe and the frame's (its touch line with what UIKit saw), for a failure's message.
+    private func probes(_ app: XCUIApplication) -> String {
+        let j = element(app, "journal.probe")
+        let f = element(app, "frame.probe")
+        return "journal: \(j.exists ? j.label : "absent") | frame: \(f.exists ? f.label : "absent")"
+    }
+
+    /// The product path (app run 50508171648's lost tap): while a 5 km download runs in the real Journal, a tap on the
+    /// Journal's own control (the Tracks part, then Offline maps again) takes, through the frame's tap check (FrameUITestCase:
+    /// what UIKit and Compose each saw of it).
+    func testAJournalControlTakesATapWhileADownloadRuns() {
+        let app = launchJournalOnTheRealStore()
+        let slider = app.sliders["Radius"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
+        slider.adjust(toNormalizedSliderPosition: 4.0 / 23.0)
+        XCTAssertTrue(waitUntil(10) { self.element(app, "offline.picker.estimate").label == "~164 tiles" },
+                      "not 5 km: \(element(app, "offline.picker.estimate").label)")
+        let button = element(app, "offline.picker.download").frame
+        tap(app, at: CGPoint(x: button.midX, y: button.midY))
+        let alert = app.alerts["Download this area?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
+        alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the \"Download this area?\" confirmation did not go away")
+        Thread.sleep(forTimeInterval: 8)
+        let status = element(app, "offline.picker.status")
+        XCTAssertTrue(status.exists && status.label.hasSuffix("%"), "no download running at the tap: \(status.exists ? status.label : "no status") | \(probes(app))")
+        tapCentre(app, "journal.part.tracks")
+        XCTAssertTrue(waitUntil(5) { self.journal(app)["part"] == "TRACKS" }, "the tap during a download did not reach the Journal: \(probes(app))")
+        tapCentre(app, "journal.part.offline_maps")
+        XCTAssertTrue(waitUntil(5) { self.journal(app)["part"] == "OFFLINE_MAPS" }, "the second tap did not reach the Journal: \(probes(app))")
+        print("OFFLINE-JOURNAL taps during a download: \(probes(app))")
+    }
+
     /// In the real Journal: a small area downloaded through the picker against the loopback server appears in P4's
     /// "Downloaded Maps" with its row line, after the download's end; then a drag on the picker's map moves "Pin at" while
     /// the Journal's page stays where it was (its part control and its "Downloaded Maps" heading do not move).

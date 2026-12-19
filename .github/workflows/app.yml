@@ -2121,6 +2121,9 @@ jobs:
             OfflinePickerUITests/testOverTheBudgetIsRefusedBeforeAnyDownload \
             OfflinePickerUITests/testADragOnTheMapMovesThePin \
             OfflineJournalUITests/testThePickerInTheJournalDownloadsAnAreaIntoItsListAndItsMapTakesItsDrags \
+            OfflineJournalUITests/testAJournalControlTakesATapWhileADownloadRuns \
+            OfflinePickerUITests/testATapAfterACancelledConfirmationReachesThePicker \
+            OfflinePickerUITests/testATapWhileADownloadRunsReachesThePicker \
             OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \
             OfflineStoreUITests/test2LeavingPausesAndComingBackResumes \
             OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped
