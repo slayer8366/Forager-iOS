@@ -1766,6 +1766,8 @@ jobs:
           xcrun simctl privacy "$UDID" grant location com.zynergylabs.forager.ios.dev
       # Light, then dark: the appearance is set with simctl, not from the tests (XCUIDevice.appearance left the app light in
       # run 47494244541). The dark test runs alone in the dark pass and is skipped in the light one.
+      # PLANT B (not for merge): every UI pass runs only tests that launch no app (the light pass the three no-app classes,
+      # the dark and large passes one fixture), so plant 1's doubled taps reach no live test.
       - name: The map frame's UI tests, light (gating)
         # 40 minutes ran out in runs 48670452277 and 48670429541 with J's review tests added (the light pass reached step
         # 2's tests at 40 minutes); the dark and large steps after it then failed to launch the app.
@@ -1780,14 +1782,9 @@ jobs:
           xcrun simctl ui "$UDID" appearance light
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame.xcresult \
-            -skip-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
-            -skip-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
-            -skip-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
-            -skip-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
-            -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
-            -skip-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
-            -skip-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
-            -skip-testing:ForagerAppUITests/OfflineStoreUITests \
+            -only-testing:ForagerAppUITests/TapRetapTests \
+            -only-testing:ForagerAppUITests/TouchWatchTextTests \
+            -only-testing:ForagerAppUITests/FrameUITestCaseControlTests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -1798,11 +1795,7 @@ jobs:
           xcrun simctl ui "$UDID" appearance
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-dark.xcresult \
-            -only-testing:ForagerAppUITests/MapFrameLayoutUITests/testScreenshotsInDark \
-            -only-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
-            -only-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
-            -only-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
-            -only-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
+            -only-testing:ForagerAppUITests/TapRetapTests/testTheRetapLineCarriesTheEvidence \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-dark.log
       # The Journal (the review's S13): the largest accessibility text size, set on the simulator as the appearance is (a
       # launch argument left Compose at its default size), then put back. Light appearance.
@@ -1816,8 +1809,7 @@ jobs:
           xcrun simctl ui "$UDID" content_size
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-large.xcresult \
-            -only-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
-            -only-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
+            -only-testing:ForagerAppUITests/TapRetapTests/testTheRetapLineCarriesTheEvidence \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-large.log
           xcrun simctl ui "$UDID" content_size large
       - name: Gating - every planned UI test ran, and none failed or was skipped

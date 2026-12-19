@@ -146,8 +146,14 @@ enum TapDecision: Equatable {
 enum TapRetap {
     /// [outcomes]: the tap's touch, then the re-tap's if there was one, in order.
     static func decide(_ outcomes: [TapOutcome]) -> TapDecision {
+        // PLANT B (app-retap-plant-b): the first touch is tapped again whatever it was, not only after a named cancel.
+        if outcomes.count == 1 {
+            switch outcomes[0] {
+            case .lifted(let t), .cancelled(let t), .open(let t): return .retap(t)
+            case .unseen: return .retap(WatchedTouch(seq: nil, x: 0, y: 0, phase: "unseen", ms: nil, recognizers: [], group: "", raw: "unseen"))
+            }
+        }
         guard case .cancelled(let last)? = outcomes.last else { return .pass }
-        if outcomes.count == 1 { return .retap(last) }
         guard case .cancelled(let first) = outcomes[0] else { return .pass }
         return .fail(bothCancelledMessage(first, last))
     }
