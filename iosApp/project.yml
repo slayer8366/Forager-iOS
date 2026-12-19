@@ -91,6 +91,26 @@ targets:
           cd "$SRCROOT/.."
           ./gradlew --console=plain :app:embedAndSignAppleFrameworkForXcode
 
+    # P3 (RECORD -390; the planner, 2026-12-18: "must not be in the product"): the offline store's UI tests download from a
+    # loopback tile server over plain HTTP, which App Transport Security refuses outside local networking (P0 ran with the
+    # key, RECORD -392). XcodeGen's info properties are one set for every configuration, so the key is added here, to the
+    # built Info.plist of the Debug configuration only; Release gets none, and app.yml's app-release-device job fails a
+    # Release Info.plist with any App Transport Security key.
+    postBuildScripts:
+      - name: Debug only - App Transport Security local networking, for the UI tests' loopback tile server
+        basedOnDependencyAnalysis: false
+        script: |
+          # A failed PlistBuddy, or an unset build setting, fails the build (the planner, 2026-12-18), never a silent skip.
+          set -eu
+          if [ "$CONFIGURATION" = "Debug" ]; then
+            P="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+            /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "$P" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$P"
+            echo "Debug: NSAllowsLocalNetworking added to the built Info.plist"
+          else
+            echo "$CONFIGURATION: no App Transport Security key added"
+          fi
+
   # The map frame's UI tests (dispatch 2026-12-05-map-frame-ios; pre-build docs/audits/2026-12-05-map-frame-ios.md, section
   # 6): XCUITest, run by app.yml's app-ui job on a simulator. Taps at screen coordinates only. Unsigned, as the app.
   ForagerAppUITests:

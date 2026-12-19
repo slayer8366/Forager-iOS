@@ -1,0 +1,272 @@
+package com.zynergylabs.forager.app.offline
+
+import com.zynergylabs.forager.app.data.local.OfflineRegionDao
+import com.zynergylabs.forager.app.data.local.OfflineRegionEntity
+import com.zynergylabs.forager.app.domain.OfflineMapRepository
+import com.zynergylabs.forager.app.domain.model.GeoBoundingBox
+import com.zynergylabs.forager.app.domain.model.Region
+import com.zynergylabs.forager.app.map.IOException
+import com.zynergylabs.forager.app.map.RegionMetadata
+import com.zynergylabs.forager.app.map.encodeRegionMetadata
+import com.zynergylabs.forager.app.map.toRegionMetadata
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+
+/**
+ * P3 (RECORD -390): the iPhone adapter's rules, Android's (`MapLibreOfflineMapRepository.kt`), on a fake store and a fake
+ * table, in virtual time. The real store is OfflineStoreUITests' (the loopback server, as P0).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class IosOfflineMapRepositoryTest {
+    private class FakePack(override val id: Long, override val styleUrl: String, var meta: ByteArray?) : StoredPack {
+        override val metadata: ByteArray? get() = meta
+        val flow = MutableStateFlow<PackProgress>(PackProgress.NotReported)
+        override val progress: StateFlow<PackProgress> = flow
+    }
+
+    private class FakeStore : PackStore {
+        val packs = mutableListOf<FakePack>()
+        val calls = mutableListOf<String>()
+        var nextId = 1L
+        var failPacks = false
+
+        override suspend fun packs(): List<StoredPack> {
+            if (failPacks) throw IOException("Couldn't read the offline areas.", IllegalStateException("the store's own failure"))
+            return packs.toList()
+        }
+
+        override suspend fun create(styleUrl: String, bounds: GeoBoundingBox, minZoom: Double, maxZoom: Double, metadata: ByteArray): StoredPack {
+            calls += "create"
+            return FakePack(nextId++, styleUrl, metadata).also { packs += it }
+        }
+
+        override fun resume(pack: StoredPack) {
+            calls += "resume ${pack.id}"
+        }
+
+        override fun pause(pack: StoredPack) {
+            calls += "pause ${pack.id}"
+        }
+
+        override suspend fun delete(pack: StoredPack) {
+            calls += "delete ${pack.id}"
+            packs.removeAll { it.id == pack.id }
+        }
+
+        override suspend fun setMetadata(pack: StoredPack, metadata: ByteArray) {
+            calls += "metadata ${pack.id}"
+            (pack as FakePack).meta = metadata
+        }
+
+        fun pack(id: Long) = packs.single { it.id == id }
+    }
+
+    private class FakeDao : OfflineRegionDao {
+        val rows = mutableMapOf<Long, OfflineRegionEntity>()
+        val calls = mutableListOf<String>()
+
+        override suspend fun getAll(): List<OfflineRegionEntity> = rows.values.toList()
+
+        override suspend fun getById(id: Long): OfflineRegionEntity? = rows[id]
+
+        override suspend fun getForDay(dayStartInclusive: Long, dayEndExclusive: Long): List<OfflineRegionEntity> =
+            rows.values.filter { it.createdAtEpochMillis in dayStartInclusive until dayEndExclusive }
+
+        override suspend fun upsert(region: OfflineRegionEntity) {
+            calls += "upsert ${region.id}"
+            rows[region.id] = region
+        }
+
+        override suspend fun deleteById(id: Long) {
+            calls += "delete row $id"
+            rows.remove(id)
+        }
+    }
+
+    private val area = Region(0.0, 0.0, 2)
+    private val limit = 300_000L
+
+    private class Harness(val store: FakeStore, val dao: FakeDao, val foreground: MutableStateFlow<Boolean>, val warnings: MutableList<String>, val repo: IosOfflineMapRepository)
+
+    private fun TestScope.harness(): Harness {
+        val store = FakeStore()
+        val dao = FakeDao()
+        val foreground = MutableStateFlow(true)
+        val warnings = mutableListOf<String>()
+        val repo = IosOfflineMapRepository(store, dao, { "style" }, foreground, { testScheduler.currentTime }, { warnings += it }, pauseLimitMs = limit, reportWaitMs = 1_000L)
+        return Harness(store, dao, foreground, warnings, repo)
+    }
+
+    private fun healthy(done: Long, of: Long, complete: Boolean = done == of) =
+        PackProgress.Healthy(done, of, completedTiles = done, completedBytes = done * 100, complete = complete, downloading = !complete)
+
+    @Test
+    fun aDownloadCreatesPausedResumesWaitsThenWritesTheMetadataAndTheRow() = runTest {
+        val h = harness()
+        advanceTimeBy(5_000)
+        val result = async { h.repo.download("Area", area) { _, _ -> } }
+        runCurrent()
+        assertEquals(listOf("create", "resume 1"), h.store.calls, "created, then resumed")
+        assertNotNull(h.store.pack(1).metadata?.toRegionMetadata()).also { assertEquals(0L, it.downloadedAtEpochMillis, "placeholder first") }
+        assertTrue(h.dao.rows.isEmpty(), "no row before completion")
+        h.store.pack(1).flow.value = healthy(3, 10)
+        runCurrent()
+        h.store.pack(1).flow.value = healthy(10, 10)
+        val summary = result.await().getOrThrow()
+        assertEquals(1L, summary.id)
+        assertEquals(10, summary.tileCount)
+        assertEquals(1_000L, summary.sizeBytes)
+        val written = assertNotNull(h.store.pack(1).metadata?.toRegionMetadata())
+        assertEquals(RegionMetadata("Area", area, OfflineMapRepository.MIN_ZOOM, OfflineMapRepository.MAX_ZOOM, summary.createdAtEpochMillis), written)
+        assertTrue(summary.createdAtEpochMillis > 0)
+        assertEquals("Area", h.dao.rows[1L]?.name)
+        assertTrue(h.repo.inFlightIds().isEmpty())
+    }
+
+    @Test
+    fun aFinalErrorDeletesTheHalfDoneAreaAndFailsWithAnIOException() = runTest {
+        val h = harness()
+        val result = async { h.repo.download("Area", area) { _, _ -> } }
+        runCurrent()
+        h.store.pack(1).flow.value = healthy(2, 10)
+        runCurrent()
+        h.store.pack(1).flow.value = PackProgress.Error(pausable = false, reason = "NotFound")
+        val failure = result.await().exceptionOrNull()
+        assertIs<IOException>(failure)
+        assertTrue("delete 1" in h.store.calls, "the half-done area was not deleted")
+        assertTrue(h.store.packs.isEmpty())
+        assertTrue(h.dao.rows.isEmpty())
+        assertTrue(h.repo.inFlightIds().isEmpty())
+    }
+
+    @Test
+    fun aConnectionErrorPausesAndProgressContinuesIt() = runTest {
+        val h = harness()
+        val paused = mutableListOf<Boolean>()
+        val result = async { h.repo.download("Area", area, { _, _ -> }, {}, { paused += it }) }
+        runCurrent()
+        h.store.pack(1).flow.value = healthy(2, 10)
+        runCurrent()
+        h.store.pack(1).flow.value = PackProgress.Error(pausable = true, reason = "Connection")
+        runCurrent()
+        advanceTimeBy(limit - 1_000)
+        runCurrent()
+        h.store.pack(1).flow.value = healthy(3, 10)
+        runCurrent()
+        assertEquals(listOf(true, false), paused)
+        h.store.pack(1).flow.value = healthy(10, 10)
+        assertTrue(result.await().isSuccess)
+    }
+
+    @Test
+    fun aPauseWithNoProgressGivesUpAfterTheLimitAndDeletes() = runTest {
+        val h = harness()
+        val result = async { h.repo.download("Area", area) { _, _ -> } }
+        runCurrent()
+        h.store.pack(1).flow.value = PackProgress.Error(pausable = true, reason = "Connection")
+        runCurrent()
+        advanceTimeBy(limit + 1)
+        val failure = result.await().exceptionOrNull()
+        assertIs<IOException>(failure)
+        assertTrue(failure.message.orEmpty().contains("without progress"))
+        assertTrue(h.store.packs.isEmpty(), "the half-done area was not deleted")
+    }
+
+    @Test
+    fun aListingWhileDownloadingNeverDeletesTheAreaInFlight() = runTest {
+        val h = harness()
+        val result = async { h.repo.download("Area", area) { _, _ -> } }
+        runCurrent()
+        h.store.pack(1).flow.value = healthy(2, 10)
+        runCurrent()
+        val listed = h.repo.listRegions().getOrThrow()
+        assertTrue(listed.isEmpty(), "an incomplete area was shown")
+        assertTrue(h.store.packs.any { it.id == 1L }, "the area in flight was deleted by a listing")
+        h.store.pack(1).flow.value = healthy(10, 10)
+        assertTrue(result.await().isSuccess)
+    }
+
+    @Test
+    fun aListingDeletesAnAbandonedHalfDoneAreaAndShowsACompleteOne() = runTest {
+        val h = harness()
+        val done = FakePack(5, "style", RegionMetadata("Done", area, 10.0, 15.0, 1_000L).encodeRegionMetadata()).also { it.flow.value = healthy(4, 4) }
+        val abandoned = FakePack(6, "style", RegionMetadata("Gone", area, 10.0, 15.0, 0L).encodeRegionMetadata()).also { it.flow.value = healthy(1, 4) }
+        h.store.packs += listOf(done, abandoned)
+        h.dao.rows[5L] = OfflineRegionEntity(5, "Done", 0.0, 0.0, 2, 10.0, 15.0, 1_000L)
+        val listed = h.repo.listRegions().getOrThrow()
+        assertEquals(listOf(5L), listed.map { it.id })
+        assertTrue("delete 6" in h.store.calls)
+        assertEquals("style", listed.single().styleUrl)
+    }
+
+    @Test
+    fun anAreaMapLibreHasNotReportedIsKeptNotShownAndNotDeleted() = runTest {
+        val h = harness()
+        h.store.packs += FakePack(7, "style", RegionMetadata("Quiet", area, 10.0, 15.0, 0L).encodeRegionMetadata())
+        val listed = h.repo.listRegions().getOrThrow()
+        assertTrue(listed.isEmpty())
+        assertFalse(h.store.calls.any { it.startsWith("delete") })
+        assertTrue(h.warnings.any { it.contains("no progress reported") })
+    }
+
+    @Test
+    fun leavingTheAppPausesComingBackResumesAndTheClockWaits() = runTest {
+        val h = harness()
+        val result = async { h.repo.download("Area", area) { _, _ -> } }
+        runCurrent()
+        h.store.pack(1).flow.value = PackProgress.Error(pausable = true, reason = "Connection")
+        runCurrent()
+        h.foreground.value = false
+        runCurrent()
+        advanceTimeBy(limit * 3)
+        runCurrent()
+        assertFalse(result.isCompleted, "the give-up clock ran while the app was away")
+        h.foreground.value = true
+        runCurrent()
+        assertEquals(listOf("create", "resume 1", "pause 1", "resume 1"), h.store.calls)
+        h.store.pack(1).flow.value = healthy(10, 10)
+        assertTrue(result.await().isSuccess)
+    }
+
+    @Test
+    fun deleteRemovesTheAreaThenTheRow() = runTest {
+        val h = harness()
+        h.store.packs += FakePack(9, "style", null)
+        h.dao.rows[9L] = OfflineRegionEntity(9, "Nine", 0.0, 0.0, 2, 10.0, 15.0, 1L)
+        h.repo.deleteRegion(9).getOrThrow()
+        assertEquals(listOf("delete 9"), h.store.calls)
+        assertEquals(listOf("delete row 9"), h.dao.calls)
+        assertNull(h.dao.rows[9L])
+    }
+
+    @Test
+    fun aStoreFailureIsTheSharedIOExceptionWithItsCause() = runTest {
+        val h = harness()
+        h.store.failPacks = true
+        val failure = h.repo.listRegions().exceptionOrNull()
+        assertIs<IOException>(failure)
+        assertNotNull(failure.cause)
+    }
+
+    @Test
+    fun storeCallWrapsAnyOtherFailureWithItsCause() = runTest {
+        val cause = IllegalStateException("native")
+        val failure = runCatching { storeCall("read the offline areas") { throw cause } }.exceptionOrNull()
+        assertIs<IOException>(failure)
+        assertEquals("Couldn't read the offline areas.", failure.message)
+        assertEquals(cause, failure.cause)
+    }
+}

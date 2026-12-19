@@ -27,8 +27,13 @@
 # TrackRepository.rename, TrackDao.updateName, RoomTrackRepository.rename and RenameTrackUseCase in commonMain, and Forager's
 # first common test, RenameTrackUseCaseCommonTest, under src/commonTest (compiled here beside this repository's own common
 # tests), tree 52978400; the schemas, fixture, replay and GPX golden folders unchanged (c16a3d47, a12bf027, 412378c1, 20199cd3).
+# Offline maps P1 (RECORD -390, the planner's pin for P3): Forager pre-main 970abaac5, the merge of shared-offline-maps (PR #541,
+# Forager RECORD -2328): the offline maps' shared logic, its common tests and, for the first time, platform folders
+# src/iosMain and src/jvmMain (the actuals for the radians, IOException, the one-decimal text and the metadata loader), tree
+# 68101ee7; the schemas, fixture, replay, GPX and MGRS golden folders unchanged (c16a3d47, a12bf027, 412378c1, 20199cd3,
+# 2f213903). From this pin :shared compiles the fetched src/iosMain and src/jvmMain too (shared/build.gradle.kts).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=c38f2f5e28902af7c1812a4b237148261b4b9aa4
+commit=970abaac54a8a9fcf8a7c88aa8df4e3357ae816e
 path=shared
-tree=52978400f6d28f0f2c62c5bac9bdfbf2583c1ac5
+tree=68101ee7e30e2d08888cb0b14f0fd27d07d89244

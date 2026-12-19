@@ -41,6 +41,8 @@ on:
       - 'tools/privacy-manifest-check.py'
       - 'tools/network-tripwire.py'
       - 'tools/clocation-guard.py'
+      # P3 (RECORD -390): the offline store's loopback tile server.
+      - 'tools/offline-test-server.py'
       # RECORD -313: the map frame's UI test result reader.
       - 'tools/xcresult-tests.py'
       # RECORD -355: the Xcode and simulator check before each macOS job's build.
@@ -451,6 +453,9 @@ jobs:
             com.zynergylabs.forager.app.frame.FrameMessageDismissPressTest \
             com.zynergylabs.forager.app.frame.FrameStripReadoutTest \
             com.zynergylabs.forager.app.frame.UiKitTouchWatchTest \
+            com.zynergylabs.forager.app.offline.RegionIdReaderTest \
+            com.zynergylabs.forager.app.offline.IosOfflineMapRepositoryTest \
+            com.zynergylabs.forager.app.offline.ProductStyleUrlTest \
             com.zynergylabs.forager.app.frame.FrameBaseStyleTest \
             com.zynergylabs.forager.app.frame.FrameAltitudeTest \
             com.zynergylabs.forager.app.location.IosSeaLevelTest \
@@ -723,6 +728,32 @@ jobs:
           echo "Recorded: _sqlite3_ exports in the device tbd only: $(comm -23 build/release-scan/tbd.txt build/release-scan/tbd-sim.txt | tr '\n' ' '); in the simulator tbd only: $(comm -13 build/release-scan/tbd.txt build/release-scan/tbd-sim.txt | tr '\n' ' ')"
           echo "Recorded: the Release device executable, in bytes: $(stat -f%z "$BIN")"
           [ "$fail" = 0 ] && echo "OK: the Release device app carries the manifest, declares every required-reason category its executable references, calls no disk-space API, passes the network tripwire, and runs iOS's SQLite only"
+          exit "$fail"
+      # P3 (RECORD -390; the planner, 2026-12-18): the loopback tile server's App Transport Security exception
+      # (NSAllowsLocalNetworking) is the Debug build's only. The Release device app's Info.plist must carry no
+      # NSAppTransportSecurity at all (so neither that key nor any other exception), and a copy given the key must fail the
+      # same check (the control).
+      - name: The Release device app's Info.plist carries no App Transport Security exception, with a control (P3, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          fail=0
+          APP=build/xcode-release/Build/Products/Release-iphoneos/ForagerApp.app
+          ats_check() {
+            plutil -convert xml1 -o - "$1" > build/ats-check.xml 2>/dev/null || { echo "FAIL: $1 is not a property list plutil reads"; return 1; }
+            if grep -qE 'NSAppTransportSecurity|NSAllowsLocalNetworking|NSAllowsArbitraryLoads|NSExceptionDomains' build/ats-check.xml; then
+              echo "FAIL: $1 carries an App Transport Security key: $(grep -oE 'NSAppTransportSecurity|NSAllowsLocalNetworking|NSAllowsArbitraryLoads[A-Za-z]*|NSExceptionDomains' build/ats-check.xml | sort -u | tr '\n' ' ')"
+              return 1
+            fi
+            echo "OK: $1 carries no App Transport Security key"
+          }
+          ats_check "$APP/Info.plist" || fail=1
+          cp "$APP/Info.plist" build/ats-control.plist
+          plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' build/ats-control.plist
+          if ats_check build/ats-control.plist > build/ats-control.txt; then
+            cat build/ats-control.txt; echo "FAIL: the control (a Release Info.plist given NSAllowsLocalNetworking) passed the check"; fail=1
+          else
+            cat build/ats-control.txt; echo "OK: the control was refused"
+          fi
           exit "$fail"
       # The review's S2 (frame part 2): a Release build ignores the UI tests' argument. The same Release configuration built for
       # the simulator (the device build cannot run here) and launched with frame-ui-test and frame-test-slots: its launch line
@@ -1238,6 +1269,23 @@ jobs:
             return $ok
           }
           fail=0
+          # P3-JUDGE-BEGIN
+          # P3 (the planner, 2026-12-18): a half-built app (no executable, or no Info.plist: a build that stopped after the
+          # Info.plist was processed) is not judged; the step is refused with its own message instead of saying OK.
+          judgeable() {
+            [ -f "$1/ForagerApp" ] || { echo "REFUSED: no executable $1/ForagerApp: a half-built app is not judged"; return 1; }
+            [ -f "$1/Info.plist" ] || { echo "REFUSED: no $1/Info.plist: a half-built app is not judged"; return 1; }
+          }
+          mkdir -p "build/halfbuilt-location/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-location/ForagerApp.app/" 2>/dev/null || true
+          if judgeable "build/halfbuilt-location/ForagerApp.app" > "build/halfbuilt-location.txt"; then
+            cat "build/halfbuilt-location.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1
+          elif grep -q "^REFUSED: no executable" "build/halfbuilt-location.txt"; then
+            echo "OK: the control (the app copied without its executable) was refused"
+          else
+            cat "build/halfbuilt-location.txt"; echo "FAIL: the control was refused, but not for its missing executable"; exit 1
+          fi
+          judgeable "$APP" || exit 1
+          # P3-JUDGE-END
           for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
             echo "== $f"; plutil -p "$f" | grep -A3 -E 'UIBackgroundModes|NSLocation' || true
             if check "$f"; then echo "OK: $f carries both keys"; else echo "FAIL: $f"; fail=1; fi
@@ -1272,6 +1320,23 @@ jobs:
             [ "$words" = "$MOTION_PROMPT_WORDS" ] || { echo "  $f: NSMotionUsageDescription is '$words', not the owner's words"; return 1; }
           }
           fail=0
+          # P3-JUDGE-BEGIN
+          # P3 (the planner, 2026-12-18): a half-built app (no executable, or no Info.plist: a build that stopped after the
+          # Info.plist was processed) is not judged; the step is refused with its own message instead of saying OK.
+          judgeable() {
+            [ -f "$1/ForagerApp" ] || { echo "REFUSED: no executable $1/ForagerApp: a half-built app is not judged"; return 1; }
+            [ -f "$1/Info.plist" ] || { echo "REFUSED: no $1/Info.plist: a half-built app is not judged"; return 1; }
+          }
+          mkdir -p "build/halfbuilt-motion/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-motion/ForagerApp.app/" 2>/dev/null || true
+          if judgeable "build/halfbuilt-motion/ForagerApp.app" > "build/halfbuilt-motion.txt"; then
+            cat "build/halfbuilt-motion.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1
+          elif grep -q "^REFUSED: no executable" "build/halfbuilt-motion.txt"; then
+            echo "OK: the control (the app copied without its executable) was refused"
+          else
+            cat "build/halfbuilt-motion.txt"; echo "FAIL: the control was refused, but not for its missing executable"; exit 1
+          fi
+          judgeable "$APP" || exit 1
+          # P3-JUDGE-END
           for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
             echo "== $f"; plutil -p "$f" | grep -E 'NSMotion' || true
             if check "$f"; then echo "OK: $f carries the owner's motion line"; else echo "FAIL: $f"; fail=1; fi
@@ -1298,6 +1363,23 @@ jobs:
           echo "the screen's key: $KEY; the screen's P: $P"
           check() { [ "$(plutil -extract "NSLocationTemporaryUsageDescriptionDictionary.$KEY" raw -o - "$1" 2>/dev/null || true)" = "$P" ]; }
           fail=0
+          # P3-JUDGE-BEGIN
+          # P3 (the planner, 2026-12-18): a half-built app (no executable, or no Info.plist: a build that stopped after the
+          # Info.plist was processed) is not judged; the step is refused with its own message instead of saying OK.
+          judgeable() {
+            [ -f "$1/ForagerApp" ] || { echo "REFUSED: no executable $1/ForagerApp: a half-built app is not judged"; return 1; }
+            [ -f "$1/Info.plist" ] || { echo "REFUSED: no $1/Info.plist: a half-built app is not judged"; return 1; }
+          }
+          mkdir -p "build/halfbuilt-purpose/ForagerApp.app" && cp "$APP/Info.plist" "build/halfbuilt-purpose/ForagerApp.app/" 2>/dev/null || true
+          if judgeable "build/halfbuilt-purpose/ForagerApp.app" > "build/halfbuilt-purpose.txt"; then
+            cat "build/halfbuilt-purpose.txt"; echo "FAIL: the control (the app copied without its executable) was judged"; exit 1
+          elif grep -q "^REFUSED: no executable" "build/halfbuilt-purpose.txt"; then
+            echo "OK: the control (the app copied without its executable) was refused"
+          else
+            cat "build/halfbuilt-purpose.txt"; echo "FAIL: the control was refused, but not for its missing executable"; exit 1
+          fi
+          judgeable "$APP" || exit 1
+          # P3-JUDGE-END
           for f in iosApp/ForagerApp/Info.plist "$APP/Info.plist"; do
             if check "$f"; then echo "OK: $f carries P under $KEY"; else echo "FAIL: $f does not carry P under $KEY"; plutil -p "$f" | grep -A3 Temporary || true; fail=1; fi
           done
@@ -1367,7 +1449,7 @@ jobs:
           # The review's S1 (RECORD -330): the network tripwire (tools/network-tripwire.py) on the app's own sources (the
           # fetched Forager shared/ included) and on this binary; three controls, each refused: a source copy with a tile URL,
           # a strings copy with a new URL, an nm copy importing nw_connection_create.
-          SRC=(--source app/src/commonMain --source app/src/iosMain --source app/src/iosDatabase --source iosApp --source shared/build/fetched/shared/src/commonMain)
+          SRC=(--source app/src/commonMain --source app/src/iosMain --source app/src/iosDatabase --source iosApp --source shared/build/fetched/shared/src/commonMain --source shared/build/fetched/shared/src/iosMain)
           echo "== the network tripwire"
           # RECORD -351: the binaries read directly too, their ASCII and UTF-16LE strings (Kotlin/Native's string constants).
           targs=("${args[@]}"); for f in "$APP/ForagerApp" "$APP/ForagerApp.debug.dylib"; do [ -f "$f" ] && targs+=(--binary "$f"); done
@@ -1705,6 +1787,7 @@ jobs:
             -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -skip-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
             -skip-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
+            -skip-testing:ForagerAppUITests/OfflineStoreUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -1875,3 +1958,149 @@ jobs:
         with:
           name: frame-ui
           path: build/ui/
+
+  # P3, the offline store (RECORD -390; P0's run, RECORD -392): the real adapter over MapLibre's store in Application Support,
+  # against a loopback tile server this job starts and stops (tools/offline-test-server.py), in OfflineStoreUITests' order:
+  # test1 and test2 with the server up (each tile delayed 300 ms, so a download lasts long enough to be listed during and to
+  # leave the app during), then the server stopped and its port checked refused, then test3 after a relaunch. As app-ui, a
+  # final-check job (RECORD -347): on a manual dispatch, full.yml's run and pushes to app. The bases reach the tests only
+  # through TEST_RUNNER_ variables, never printed; no screenshot is kept.
+  offline-store:
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'
+    runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21.0.13+9'
+      - name: Restore Gradle's downloaded dependencies and wrapper (app-bundle's entries)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-app-bundle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.workflow }}-app-bundle-
+      - name: The Kotlin version, for the Kotlin/Native cache key (RECORD -263)
+        id: kotlin
+        run: |
+          v=$(sed -nE 's/^kotlin = "([^"]+)"$/\1/p' gradle/libs.versions.toml)
+          [ -n "$v" ] || { echo "FAIL: no 'kotlin = \"...\"' line in gradle/libs.versions.toml"; exit 1; }
+          echo "kotlin=$v" | tee -a "$GITHUB_OUTPUT"
+      - name: Restore the Kotlin/Native toolchain (RECORD -263)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            !~/.konan/*/klib/cache
+          key: konan-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.kotlin }}
+      - name: Select Xcode 26.2 (RECORD -208), and fail unless it is the one selected
+        run: |
+          set -o pipefail
+          WANT="Xcode 26.2"
+          mkdir -p build
+          sudo xcode-select -s /Applications/Xcode_26.2.app
+          xcodebuild -version | tee build/xcodebuild-version.txt
+          got=$(head -n 1 build/xcodebuild-version.txt)
+          if [ "$got" != "$WANT" ]; then echo "FAIL: the selected Xcode prints '$got', expected '$WANT'"; exit 1; fi
+          echo "OK: the selected Xcode is $WANT"
+      - name: The selected Xcode 26.2 and the iOS 26.2 simulator runtime exist (RECORD -355, gating)
+        run: bash tools/ios-sim-check.sh 26.2
+      - name: XcodeGen 2.46.0, pinned
+        run: |
+          bash tools/fetch-pinned.sh build/xcodegen/xcodegen-2.46.0.zip \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip \
+            4278764 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+          unzip -q -o build/xcodegen/xcodegen-2.46.0.zip -d build/xcodegen
+          build/xcodegen/xcodegen/bin/xcodegen --version
+      - name: Generate the Xcode project
+        run: build/xcodegen/xcodegen/bin/xcodegen generate --spec iosApp/project.yml
+      - name: Create and boot store-sim (iPhone 17, iOS 26.2)
+        timeout-minutes: 8
+        run: |
+          UDID=$(xcrun simctl create store-sim "iPhone 17" com.apple.CoreSimulator.SimRuntime.iOS-26-2)
+          echo "UDID=$UDID" | tee -a "$GITHUB_ENV"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Build the app and its UI tests for the simulator
+        run: |
+          set -o pipefail
+          mkdir -p build/offline-store
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | tee build/offline-store/build-for-testing.log
+      - name: The Debug app's Info.plist carries NSAllowsLocalNetworking, for the loopback server (P3, gating)
+        run: |
+          P=build/xcode-ui/Build/Products/Debug-iphonesimulator/ForagerApp.app/Info.plist
+          v=$(plutil -extract NSAppTransportSecurity.NSAllowsLocalNetworking raw -o - "$P" 2>/dev/null || echo "absent")
+          echo "Debug Info.plist NSAppTransportSecurity.NSAllowsLocalNetworking: $v"
+          [ "$v" = true ] || { echo "FAIL: the Debug app cannot reach the loopback server"; exit 1; }
+      - name: The test server's own self-test (gating)
+        run: python3 -I tools/offline-test-server.py selftest
+      - name: Start the loopback tile server, tiles delayed 300 ms, and take a dead port (the bases go to the tests' environment, never to the log)
+        run: |
+          cd build/offline-store
+          rm -f port dead counts
+          nohup python3 -I ../../tools/offline-test-server.py serve port counts 300 > server.log 2>&1 &
+          echo $! > server.pid
+          for i in $(seq 1 20); do [ -s port ] && break; sleep 0.5; done
+          [ -s port ] || { echo "FAIL: the server wrote no port in 10 s"; cat server.log; exit 1; }
+          python3 -I ../../tools/offline-test-server.py deadport dead
+          if curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$(cat dead)/"; then echo "FAIL: the dead port answers"; exit 1; fi
+          echo "TEST_RUNNER_OFFLINE_TEST_BASE=http://127.0.0.1:$(cat port)" >> "$GITHUB_ENV"
+          echo "TEST_RUNNER_OFFLINE_TEST_DEAD_BASE=http://127.0.0.1:$(cat dead)" >> "$GITHUB_ENV"
+          echo "OK: the server is listening (pid $(cat server.pid)), and the dead port refuses"
+      - name: Pass 1, the server up - downloads, a listing during one, a half-done area, leaving and coming back (gating)
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/offline-store/pass1.xcresult \
+            -only-testing:ForagerAppUITests/OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \
+            -only-testing:ForagerAppUITests/OfflineStoreUITests/test2LeavingPausesAndComingBackResumes \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass1.log
+      - name: The server's request counts after pass 1 (recorded)
+        if: ${{ !cancelled() }}
+        run: cat build/offline-store/counts 2>/dev/null || echo "no counts file"
+      - name: Stop the server, and fail unless its port now refuses
+        if: ${{ !cancelled() }}
+        run: |
+          cd build/offline-store
+          kill "$(cat server.pid)" && for i in $(seq 1 20); do kill -0 "$(cat server.pid)" 2>/dev/null || break; sleep 0.5; done
+          if kill -0 "$(cat server.pid)" 2>/dev/null; then echo "FAIL: the server is still running"; exit 1; fi
+          cat server.log
+          if curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$(cat port)/tiles/0/0/0.png"; then echo "FAIL: the server's port still answers"; exit 1; fi
+          echo "OK: the server is stopped and its port refuses"
+      - name: Pass 2, the server stopped - a relaunch, the areas and their ids, a delete (gating)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/offline-store/pass2.xcresult \
+            -only-testing:ForagerAppUITests/OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass2.log
+      - name: Gating - every offline store test ran and passed
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun xcresulttool get test-results tests --path build/offline-store/pass1.xcresult > build/offline-store/tests1.json
+          xcrun xcresulttool get test-results tests --path build/offline-store/pass2.xcresult > build/offline-store/tests2.json
+          python3 -I tools/xcresult-tests.py build/offline-store/tests1.json,build/offline-store/tests2.json \
+            OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \
+            OfflineStoreUITests/test2LeavingPausesAndComingBackResumes \
+            OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped
+      - name: Recorded, not gating - the harness's lines
+        if: ${{ !cancelled() }}
+        run: grep -h -o 'OFFLINE-STORE [^<]*' build/offline-store/pass1.log build/offline-store/pass2.log 2>/dev/null | grep -v -E '://|127\.0\.0\.1' || echo "no OFFLINE-STORE line"
+      - name: Stop the server if a step above left it running
+        if: always()
+        run: if [ -f build/offline-store/server.pid ]; then kill "$(cat build/offline-store/server.pid)" 2>/dev/null || true; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: offline-store
+          path: |
+            build/offline-store/*.log
+            build/offline-store/counts
+            build/offline-store/*.json

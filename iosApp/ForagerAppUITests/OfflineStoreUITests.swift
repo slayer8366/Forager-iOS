@@ -1,0 +1,105 @@
+// P3, the offline store (RECORD -390): the real adapter over MapLibre's store in Application Support, against a loopback tile
+// server, as P0 (RECORD -392) did. Run only by app.yml's offline-store job, in order: test1 and test2 with the server up (tiles
+// delayed 300 ms each), then the job stops the server, then test3; the frame's passes skip this class.
+//
+// The bases come only from the runner's environment: the job sets TEST_RUNNER_OFFLINE_TEST_BASE and
+// TEST_RUNNER_OFFLINE_TEST_DEAD_BASE, which the test runner sees without the prefix and hands to the app. Nothing here names
+// them. The app's lines carry ids, counts and states only; each is printed with the prefix "OFFLINE-STORE".
+#if DEBUG
+import XCTest
+import UIKit
+
+final class OfflineStoreUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = true
+    }
+
+    private func launch(_ phase: String) -> (XCUIApplication, XCUIElement) {
+        let app = XCUIApplication()
+        app.launchArguments = ["offline-store-test", "offline-store-phase=\(phase)"]
+        let env = ProcessInfo.processInfo.environment
+        var launchEnv: [String: String] = [:]
+        for key in ["OFFLINE_TEST_BASE", "OFFLINE_TEST_DEAD_BASE"] {
+            let value = env[key] ?? ""
+            XCTAssertFalse(value.isEmpty, "no \(key) in the test runner's environment")
+            launchEnv[key] = value
+        }
+        app.launchEnvironment = launchEnv
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
+        let probe = app.descendants(matching: .any).matching(identifier: "offline.store").firstMatch
+        XCTAssertTrue(probe.waitForExistence(timeout: 60), "no offline.store: the harness is not shown")
+        return (app, probe)
+    }
+
+    private func lines(_ probe: XCUIElement) -> [String] {
+        probe.exists ? probe.label.split(separator: ";").map(String.init) : []
+    }
+
+    /// Waits until the harness says [word] (or the timeout), then prints every line.
+    private func wait(_ probe: XCUIElement, for word: String, _ timeout: TimeInterval, phase: String) -> [String] {
+        let deadline = Date().addingTimeInterval(timeout)
+        var seen: [String] = []
+        while Date() < deadline {
+            seen = lines(probe)
+            if seen.contains(where: { $0 == word || $0.hasPrefix(word) }) { break }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        return seen
+    }
+
+    private func report(_ seen: [String], _ phase: String) {
+        for line in seen { print("OFFLINE-STORE \(phase): \(line)") }
+        XCTAssertTrue(seen.contains("done"), "the harness did not finish its \(phase) phase")
+        XCTAssertFalse(seen.contains { $0.hasPrefix("FAIL") }, "the harness reported a failure")
+    }
+
+    private func line(_ seen: [String], _ prefix: String) -> String? { seen.first { $0.hasPrefix(prefix) } }
+
+    /// Server up: A completes with its row; B survives listings made while it downloads; C (on a port nothing listens on)
+    /// fails after the 5 s pause limit and leaves no area and no row; every pack's id, read from its text with the hash
+    /// checked, is its row's.
+    func test1DownloadsInFlightAndHalfDone() {
+        let (_, probe) = launch("download")
+        let seen = wait(probe, for: "done", 600, phase: "download")
+        report(seen, "download")
+        let a = line(seen, "download A ") ?? ""
+        XCTAssertTrue(a.hasPrefix("download A ok") && a.contains("row=true") && !a.contains("tiles=0 ") && !a.contains("tiles=-1"), "A: \(a)")
+        let b = line(seen, "in-flight ") ?? ""
+        XCTAssertTrue(b.contains("inflight.seen=true") && b.contains("download B ok") && !b.contains("lists.during=0 "), "B: \(b)")
+        let c = line(seen, "half-done C ") ?? ""
+        XCTAssertTrue(c.hasPrefix("half-done C failed ioexception=true cause=true") && c.contains("new.left=0") && c.hasSuffix("rows=2"), "C: \(c)")
+        let ids = line(seen, "ids after-download ") ?? ""
+        XCTAssertTrue(ids.hasSuffix("same=true") && !ids.contains("packs= "), "ids: \(ids)")
+    }
+
+    /// Server up, slow: D starts; the app goes to the home screen for 4 s and comes back; the store was paused once and
+    /// resumed twice (at the start and on return), and D completes.
+    func test2LeavingPausesAndComingBackResumes() {
+        let (app, probe) = launch("away")
+        let started = wait(probe, for: "D started", 120, phase: "away")
+        XCTAssertTrue(started.contains("D started"), "D never reported progress")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come back")
+        let seen = wait(probe, for: "done", 600, phase: "away")
+        report(seen, "away")
+        let d = line(seen, "away D ") ?? ""
+        XCTAssertTrue(d.hasPrefix("away D ok") && d.hasSuffix("pauses=1 resumes=2"), "D: \(d)")
+    }
+
+    /// Server stopped, relaunched: the three areas listed with the ids saved before; one deleted, its pack then its row.
+    func test3AfterARelaunchWithTheServerStopped() {
+        let (_, probe) = launch("relaunch")
+        let seen = wait(probe, for: "done", 180, phase: "relaunch")
+        report(seen, "relaunch")
+        let listed = line(seen, "relaunch ") ?? ""
+        XCTAssertTrue(listed.hasPrefix("relaunch listed=3 ") && listed.hasSuffix("same=true"), "relaunch: \(listed)")
+        let ids = line(seen, "ids after-relaunch ") ?? ""
+        XCTAssertTrue(ids.hasSuffix("same=true"), "ids: \(ids)")
+        let deleted = line(seen, "delete id=") ?? ""
+        XCTAssertTrue(deleted.contains(" ok pack.gone=true row.gone=true listed.after=2 "), "delete: \(deleted)")
+    }
+}
+#endif

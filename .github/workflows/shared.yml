@@ -107,6 +107,20 @@ env:
     com.zynergylabs.forager.app.domain.RenameTrackUseCaseCommonTest
     com.zynergylabs.forager.app.domain.MgrsConverterTest
     com.zynergylabs.forager.app.domain.MgrsGoldenVectorsComparisonTest
+    com.zynergylabs.forager.app.domain.DigitGlyphsTest
+    com.zynergylabs.forager.app.domain.DownloadPauseCommonTest
+    com.zynergylabs.forager.app.domain.LocaliseDecimalTextTest
+    com.zynergylabs.forager.app.domain.model.FormatDistanceMetersCommonTest
+    com.zynergylabs.forager.app.domain.model.TimeSpanFormatCommonTest
+    com.zynergylabs.forager.app.domain.OfflineRegionStalenessCommonTest
+    com.zynergylabs.forager.app.domain.OfflineTileEstimateCommonTest
+    com.zynergylabs.forager.app.domain.OneDecimalTextTest
+    com.zynergylabs.forager.app.domain.SlippyMapTileRadiansTest
+    com.zynergylabs.forager.app.domain.TrackReadStatusTest
+    com.zynergylabs.forager.app.map.OfflineRegionMetadataCommonTest
+    com.zynergylabs.forager.app.map.OfflineRegionReconciliationCommonTest
+    com.zynergylabs.forager.app.map.ReconciliationStoreFailureCommonTest
+    com.zynergylabs.forager.app.map.RegionMetadataNumberParseCommonTest
   # RECORD -275: JVM-only classes. The tie-order copy compares the moved search with java.util.PriorityQueue, which only the
   # JVM has; the stand-ins' check compares JdkRandom and jdkToRadians with java.util.Random and Math.toRadians.
   JVM_ONLY_CLASSES: >-

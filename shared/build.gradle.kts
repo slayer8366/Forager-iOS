@@ -269,6 +269,14 @@ kotlin {
         // simulator runs the driver and configuration the app ships (app/src/iosDatabase/kotlin; outside shared/src, so
         // checkOwnSources does not see it, and it is test code here). RECORD -322: that driver is Room's native one over
         // iOS's libsqlite3, and the iOS test binary carries no SQLite of its own (the bundled one is the JVM's only).
+        // From Forager 970abaac5 (offline maps P1, Forager RECORD -2328) shared/ carries platform folders: the iOS and JVM
+        // actuals of its expect declarations. Both compile from the same pinned fetch; nothing of this repository's own.
+        iosMain {
+            kotlin.srcDir(files(fetchedShared.map { it.dir("src/iosMain/kotlin") }).builtBy(fetchForagerShared))
+        }
+        jvmMain {
+            kotlin.srcDir(files(fetchedShared.map { it.dir("src/jvmMain/kotlin") }).builtBy(fetchForagerShared))
+        }
         iosTest {
             kotlin.srcDir(rootProject.layout.projectDirectory.dir("app/src/iosDatabase/kotlin"))
             kotlin.srcDir(jvmAndIosTest)
