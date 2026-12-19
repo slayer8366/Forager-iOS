@@ -31,7 +31,7 @@ interface JournalTexts {
 
 const val EMPTY_TRACKS_LINE = "No recorded tracks yet. Tap the record button on the map to record one."
 /** Android's empty list (`OfflineRegionsList.kt:135`; the owner, 2026-12-19: "Android's words (Recommended)"). */
-const val EMPTY_OFFLINE_MAPS_LINE = "No offline maps yet. Download an area from the map to use it without signal."
+const val EMPTY_OFFLINE_MAPS_LINE = "No maps downloaded yet. Pan the map to an area and tap Download Maps."
 const val RECORDING_ROW_LINE = "recording"
 const val IMPORTED_LABEL = "Imported"
 const val NO_TIMES_IN_FILE = "No times in file"

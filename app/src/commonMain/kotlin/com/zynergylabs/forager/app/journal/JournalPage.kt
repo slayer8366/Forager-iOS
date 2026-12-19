@@ -87,7 +87,8 @@ fun JournalPage(
         JournalSegments(state.part, colors, sides.padding(horizontal = 16.dp, vertical = 4.dp)) { state.part = it }
         when (state.part) {
             JournalPart.TRACKS -> TrackList(state, colors, padding, sides, onOpenDetails)
-            JournalPart.OFFLINE_MAPS -> EmptyLine(EMPTY_OFFLINE_MAPS_LINE, colors, sides)
+            JournalPart.OFFLINE_MAPS -> state.offline?.let { OfflineMapsPart(it, colors, padding, sides, onOpenOfflineDetails) }
+                ?: EmptyLine(EMPTY_OFFLINE_MAPS_LINE, colors, sides)
         }
     }
 }
