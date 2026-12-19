@@ -11,8 +11,30 @@ import XCTest
 import UIKit
 
 final class OfflinePickerUITests: XCTestCase {
+    private var current: XCUIApplication?
+    private var reported = false
+
     override func setUp() {
         continueAfterFailure = false
+        current = nil
+        reported = false
+    }
+
+    /// On a test's first failure: the harness probe printed, and the app's element hierarchy printed and attached (text only,
+    /// no picture: RECORD -212, "World view only").
+    override func record(_ issue: XCTIssue) {
+        if !reported, let app = current {
+            reported = true
+            let probe = app.descendants(matching: .any).matching(identifier: "offline.picker.probe").firstMatch
+            print("OFFLINE-PICKER failure probe: \(probe.exists ? probe.label : "absent")")
+            let hierarchy = app.debugDescription
+            print("OFFLINE-PICKER failure hierarchy:\n\(hierarchy)")
+            let attachment = XCTAttachment(string: hierarchy)
+            attachment.name = "hierarchy at the first failure"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        super.record(issue)
     }
 
     private func launch(_ phase: String) -> XCUIApplication {
@@ -21,6 +43,7 @@ final class OfflinePickerUITests: XCTestCase {
         let base = ProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] ?? ""
         XCTAssertFalse(base.isEmpty, "no OFFLINE_TEST_BASE in the test runner's environment")
         app.launchEnvironment = ["OFFLINE_TEST_BASE": base]
+        current = app
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
         XCTAssertTrue(pickerElement(app, "offline.picker.probe").waitForExistence(timeout: 60), "no harness probe")
@@ -70,6 +93,9 @@ final class OfflinePickerUITests: XCTestCase {
         print("OFFLINE-PICKER confirmation: \(body)")
         XCTAssertTrue(body.contains(expectBody), "the confirmation's body: \(body)")
         pickerTap(alert.buttons["Download"])
+        // The next tap waits for the alert to be gone (run 50494989181: a tap about 1 s after Download did not close the
+        // picker; inferred lost to the alert's dismissal).
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the \"Download this area?\" confirmation did not go away")
     }
 
     /// Opened on the whole world, 1 km at the world's centre, Download Maps, the confirmation, the download to its end:

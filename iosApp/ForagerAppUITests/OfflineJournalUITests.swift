@@ -9,6 +9,26 @@ import XCTest
 import UIKit
 
 final class OfflineJournalUITests: FrameUITestCase {
+    private var current: XCUIApplication?
+    private var reported = false
+
+    /// On the first failure: the Journal's probe printed, and the app's element hierarchy printed and attached (text only, no
+    /// picture), before the frame's own record (FrameUITestCase) takes the issue.
+    override func record(_ issue: XCTIssue) {
+        if !reported, let app = current {
+            reported = true
+            let probe = app.descendants(matching: .any).matching(identifier: "journal.probe").firstMatch
+            print("OFFLINE-JOURNAL failure probe: \(probe.exists ? probe.label : "absent")")
+            let hierarchy = app.debugDescription
+            print("OFFLINE-JOURNAL failure hierarchy:\n\(hierarchy)")
+            let attachment = XCTAttachment(string: hierarchy)
+            attachment.name = "hierarchy at the first failure"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        super.record(issue)
+    }
+
     private func launchJournalOnTheRealStore() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [FrameLaunch.frame, FrameLaunch.probe, FrameLaunch.resetPlacement, "journal-test", "journal-offline-real"]
@@ -16,6 +36,8 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertFalse(base.isEmpty, "no OFFLINE_TEST_BASE in the test runner's environment")
         app.launchEnvironment = ["OFFLINE_TEST_BASE": base]
         willLaunch(app)
+        current = app
+        reported = false
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
         XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "no frame.probe: the frame is not shown")
@@ -57,6 +79,7 @@ final class OfflineJournalUITests: FrameUITestCase {
         let alert = app.alerts["Download this area?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
         alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the \"Download this area?\" confirmation did not go away")
         XCTAssertTrue(waitUntil(240) { self.rows(app).count == before.count + 1 },
                       "the area did not reach the list after the download's end (journal: \(journal(app)))")
         let added = rows(app).first { !before.contains($0) } ?? "?"
