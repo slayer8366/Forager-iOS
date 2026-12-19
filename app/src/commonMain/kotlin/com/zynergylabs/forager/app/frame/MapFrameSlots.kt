@@ -86,6 +86,13 @@ class MapFrameSlots(
         get() = landscapePill.value
         set(v) = landscapePill.install(v)
 
+    /**
+     * P2 (RECORD -390): the frame's base style. false (the default, and every product launch today) draws A2-2's local
+     * style; true loads the tile server's style by its URL ([frameBaseStyle]), which P6 will use. Set at launch only, before
+     * the map is composed; today only by the `frame-server-style` argument in a debug build.
+     */
+    var baseStyleFromServer: Boolean by mutableStateOf(false)
+
     /** The Tools tab's page in place of the empty one (night mode's Settings row, RECORD -336). One installer. */
     var toolsPage: (@Composable () -> Unit)?
         get() = tools.value
