@@ -61,7 +61,7 @@ const val OFFLINE_PICKER_PROBE_TAG = "offline.picker.probe"
 const val OFFLINE_PICKER_TOGGLE_TAG = "offline.picker.toggle"
 
 /** The UI tests' interceptor: the placeholder base to the loopback server, nothing else touched; counts what it rewrote. */
-private class LoopbackRewrite(private val base: String?) : MapRequestInterceptor {
+internal class LoopbackRewrite(private val base: String?) : MapRequestInterceptor {
     var rewritten = 0
 
     override fun rewriteUrl(request: MapResourceRequest): String? {
@@ -152,3 +152,44 @@ private fun testFolder(): String {
     NSFileManager.defaultManager.createDirectoryAtPath(folder, withIntermediateDirectories = true, attributes = null, error = null)
     return folder
 }
+
+/**
+ * `journal-offline-real` (P5 end to end; with the frame's UI-test probe and the Journal's test mode, so a debug binary only):
+ * the Journal's Offline maps part over the real repository on its own test database, with P5's picker.
+ */
+const val JOURNAL_OFFLINE_REAL_ARGUMENT = "journal-offline-real"
+
+/** Whether this launch is the end-to-end test's: the argument, the frame's UI-test probe, a debug binary. */
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+fun journalOfflineRealRequested(arguments: List<String>): Boolean =
+    JOURNAL_OFFLINE_REAL_ARGUMENT in arguments && "frame-ui-test" in arguments && kotlin.native.Platform.isDebugBinary
+
+/** The interceptor for that launch, to the loopback server named by OFFLINE_TEST_BASE. */
+fun journalOfflineRealRewrite(): MapRequestInterceptor =
+    LoopbackRewrite((NSProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] as? String)?.takeIf { it.isNotBlank() })
+
+/** The test database of that launch: Application Support/JournalOfflineTest/forager-test.db. */
+@OptIn(ExperimentalForeignApi::class)
+fun journalOfflineRealDatabasePath(): String {
+    val folder = (NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String) + "/JournalOfflineTest"
+    NSFileManager.defaultManager.createDirectoryAtPath(folder, withIntermediateDirectories = true, attributes = null, error = null)
+    return "$folder/forager-test.db"
+}
+
+/**
+ * P5's picker for that launch, over [repository] (the process's one, P4's): the product's IosOfflineMapsSlots and
+ * OfflineDownloads, with no stored pick and no position, so it opens on the whole world as the owner ruled.
+ */
+fun journalOfflineRealSlots(repository: suspend () -> OfflineMapRepository): com.zynergylabs.forager.app.journal.OfflineMapsSlots =
+    IosOfflineMapsSlots(
+        downloads = OfflineDownloads(
+            repository = repository,
+            scope = MainScope(),
+            lastPick = object : LastPickStore {
+                override fun load(): Region? = null
+                override fun save(region: Region) = Unit
+            },
+        ),
+        position = { null },
+        unit = { DistanceUnit.KILOMETERS },
+    )

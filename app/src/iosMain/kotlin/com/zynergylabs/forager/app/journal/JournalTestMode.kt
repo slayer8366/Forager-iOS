@@ -90,16 +90,36 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
         prompt = IosRenamePrompt(),
         texts = texts,
         scope = scope,
-        offline = JournalOffline(
-            OfflineMapsState(
-                repository = { TestOfflineMaps },
-                messages = frame.messages,
-                texts = texts,
-                scope = scope,
-                now = ::nowEpochMillis,
-            ),
-            TestOfflineMapsSlots,
-        ).also { TestOfflineMaps.seed(arguments, frame.processStartEpochMillis) },
+        offline = if (com.zynergylabs.forager.app.offline.journalOfflineRealRequested(arguments)) {
+            // P5 end to end (`journal-offline-real`): the real repository (P4's process one) on its own test database, and
+            // P5's picker over it.
+            val holder = com.zynergylabs.forager.app.data.ForagerDatabaseHolder(
+                open = { com.zynergylabs.forager.app.data.ForagerRepositories.open(com.zynergylabs.forager.app.offline.journalOfflineRealDatabasePath()) },
+                processStartedAtEpochMillis = frame.processStartEpochMillis,
+                watchedTrackId = { null },
+            )
+            JournalOffline(
+                OfflineMapsState(
+                    repository = { processOfflineMapRepository(holder) },
+                    messages = frame.messages,
+                    texts = texts,
+                    scope = scope,
+                    now = ::nowEpochMillis,
+                ),
+                com.zynergylabs.forager.app.offline.journalOfflineRealSlots { processOfflineMapRepository(holder) },
+            )
+        } else {
+            JournalOffline(
+                OfflineMapsState(
+                    repository = { TestOfflineMaps },
+                    messages = frame.messages,
+                    texts = texts,
+                    scope = scope,
+                    now = ::nowEpochMillis,
+                ),
+                TestOfflineMapsSlots,
+            ).also { TestOfflineMaps.seed(arguments, frame.processStartEpochMillis) }
+        },
     )
 }
 
