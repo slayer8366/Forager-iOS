@@ -66,30 +66,30 @@ final class OfflineJournalUITests: FrameUITestCase {
     }
 
 
-    /// The radius set exactly (app run 50524099243: adjust lands off by one or two kilometres, and stepping it by a quarter of a
-    /// kilometre's width moved nothing or jumped): a search on the slider's position, by halves, reading "Radius:" each time,
-    /// to [km] in kilometres or its whole miles (as the picker prints them). It needs only that a further position never gives
-    /// a smaller radius.
-    private func setRadius(_ app: XCUIApplication, km: Int) {
+    /// A radius from 5 to 8 km, whichever the slider gives (app run 50528190349: a search for exactly 5 km ended at 7 km,
+    /// since XCUITest's adjust moves the thumb only approximately, and not at all for a small change, so a reading can be
+    /// stale and the search turn the wrong way). A test that only needs a download long enough to act during it takes any
+    /// of these: 164 to 288 tiles, every one inside the loopback server's box (±0.1°). Returns the kilometres read.
+    @discardableResult
+    private func radiusFiveToEight(_ app: XCUIApplication) -> Int {
         let slider = app.sliders["Radius"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider")
         let radius = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Radius: '")).firstMatch
-        func reading() -> (Int, Bool)? {
+        func km() -> Int? {
             let parts = radius.label.replacingOccurrences(of: "Radius: ", with: "").split(separator: " ")
             guard parts.count == 2, let n = Int(parts[0]) else { return nil }
-            return (n, parts[1] == "mi")
+            return parts[1] == "mi" ? Int((Double(n) / 0.621371).rounded()) : n
         }
-        var lo = 0.0, hi = 1.0
-        for _ in 0..<12 {
-            let p = (lo + hi) / 2
+        for p in [0.22, 0.18, 0.26, 0.2, 0.24, 0.16, 0.28, 0.3, 0.14] {
             slider.adjust(toNormalizedSliderPosition: CGFloat(p))
             Thread.sleep(forTimeInterval: 0.3)
-            guard let (n, miles) = reading() else { continue }
-            let want = miles ? Int((Double(km) * 0.621371).rounded()) : km
-            if n == want { return }
-            if n < want { lo = p } else { hi = p }
+            if let k = km(), (5...8).contains(k) {
+                print("OFFLINE-JOURNAL radius \(radius.label), estimate \(element(app, "offline.picker.estimate").label)")
+                return k
+            }
         }
-        XCTFail("the radius never read \(km) km: \(radius.label)")
+        XCTFail("the radius never read 5 to 8 km: \(radius.label)")
+        return -1
     }
 
     private func rows(_ app: XCUIApplication) -> [String] {
@@ -145,7 +145,7 @@ final class OfflineJournalUITests: FrameUITestCase {
     func testTheDownloadOutlivesThePickerLeavingTheJournalPart() {
         let app = launchJournalOnTheRealStore()
         let before = rows(app)
-        setRadius(app, km: 5)
+        radiusFiveToEight(app)
         let button = element(app, "offline.picker.download").frame
         tap(app, at: CGPoint(x: button.midX, y: button.midY))
         let alert = app.alerts["Download this area?"]
@@ -170,7 +170,7 @@ final class OfflineJournalUITests: FrameUITestCase {
         let app = launchJournalOnTheRealStore()
         let slider = app.sliders["Radius"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
-        setRadius(app, km: 5)
+        radiusFiveToEight(app)
         let button = element(app, "offline.picker.download").frame
         tap(app, at: CGPoint(x: button.midX, y: button.midY))
         let alert = app.alerts["Download this area?"]

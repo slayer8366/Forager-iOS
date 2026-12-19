@@ -17,4 +17,11 @@ Short lines for the record, from the planner's calls on 2026-12-18 (RECORD -390,
   appeared, nor any line the app printed). The UI tests' log lines are the test runner's own `print`s; anything a test
   should read from the app goes in a probe's text (P3's harness lines already did; P5's harness now puts its phase, its base
   being present and its toggle taps, `toggles=N`, in its probe).
+- **The lost taps in the picker harness (P5, app runs 50494989181 to 50524099243) were the harness's own layout.** Its
+  Close/Open toggle sat at y 1 to 49 pt, under the status bar and the Dynamic Island (safe top 62 pt), where the system keeps
+  touches; it took no tap in any run, before an alert or after. The harness's picker now sits inside the safe area and its
+  toggle is gone; the tests that closed the picker moved to the real Journal.
+- **The delay measurement (app run 50528190349), through the real Journal:** after the confirmation answered Cancel, the
+  Journal's Tracks segment tapped 0.2, 0.5, 1, 2 and 3 s after XCUITest saw it gone: every tap landed; the window probe from
+  each close showed one key window, nothing presented and interaction on. Not a product fault.
 

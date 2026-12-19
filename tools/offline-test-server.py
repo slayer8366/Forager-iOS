@@ -12,7 +12,7 @@ Serves a synthetic map at 0,0 and nothing else, generated in memory (no fixture 
   /placeholder/style.json  the same style with every URL under the placeholder base (the pre-build's section 4.2), so the
   /placeholder/tiles.json  app reaches it only through its request interceptor's rewrite
   /style/trail-v4.json     the placeholder style again, at the product's own style path (P5's picker, rewritten here)
-  /tiles/{z}/{x}/{y}.png   a solid #00C000 256 px PNG for every tile z0..15 that meets the box -0.05..0.05 (after the
+  /tiles/{z}/{x}/{y}.png   a solid #00C000 256 px PNG for every tile z0..15 that meets the box -0.1..0.1 (after the
                            delay, if one is given); 404 elsewhere
 Anything else is a 404 (the probe's "wrong" style among them).
 
@@ -37,7 +37,7 @@ import zlib
 
 HOST = "127.0.0.1"
 PLACEHOLDER_BASE = "https://tiles.invalid"  # P2's placeholder base (unused by P3's tests; kept from P0)
-BOX = (-0.05, -0.05, 0.05, 0.05)  # west, south, east, north
+BOX = (-0.1, -0.1, 0.1, 0.1)  # west, south, east, north (P5: every tile of an area up to 8 km at 0,0 is inside)
 MAX_ZOOM = 15
 TILE_DELAY_S = 0.0
 TILE_RGB = (0x00, 0xC0, 0x00)

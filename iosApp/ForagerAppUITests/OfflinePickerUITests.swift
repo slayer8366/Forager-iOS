@@ -85,32 +85,6 @@ final class OfflinePickerUITests: XCTestCase {
     }
 
 
-    /// The radius set exactly (app run 50524099243: adjust lands off by one or two kilometres, and stepping it by a quarter of a
-    /// kilometre's width moved nothing or jumped): a search on the slider's position, by halves, reading "Radius:" each time,
-    /// to [km] in kilometres or its whole miles (as the picker prints them). It needs only that a further position never gives
-    /// a smaller radius.
-    private func setRadius(_ app: XCUIApplication, km: Int) {
-        let slider = app.sliders["Radius"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider")
-        let radius = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Radius: '")).firstMatch
-        func reading() -> (Int, Bool)? {
-            let parts = radius.label.replacingOccurrences(of: "Radius: ", with: "").split(separator: " ")
-            guard parts.count == 2, let n = Int(parts[0]) else { return nil }
-            return (n, parts[1] == "mi")
-        }
-        var lo = 0.0, hi = 1.0
-        for _ in 0..<12 {
-            let p = (lo + hi) / 2
-            slider.adjust(toNormalizedSliderPosition: CGFloat(p))
-            Thread.sleep(forTimeInterval: 0.3)
-            guard let (n, miles) = reading() else { continue }
-            let want = miles ? Int((Double(km) * 0.621371).rounded()) : km
-            if n == want { return }
-            if n < want { lo = p } else { hi = p }
-        }
-        XCTFail("the radius never read \(km) km: \(radius.label)")
-    }
-
     /// After the confirmation: gone from XCUITest's view and from the app's (no view controller presented over the root).
     private func waitDismissed(_ app: XCUIApplication, _ alert: XCUIElement) {
         XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the \"Download this area?\" confirmation did not go away")
