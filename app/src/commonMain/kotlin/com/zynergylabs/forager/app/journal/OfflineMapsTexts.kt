@@ -35,8 +35,7 @@ const val OFFLINE_READ_FAILED = "Couldn't read offline regions."
 fun tileBudgetLine(tilesUsed: Long): String = "Tile budget: $tilesUsed / ${OfflineMapRepository.TILE_COUNT_LIMIT}"
 
 /** An area's size, "18.8 MB": bytes over 1,000,000 to one place, the phone's decimal separator (`OfflineRegionsList.kt:281`). */
-// PLANT K1: the size in kilobytes.
-fun offlineSizeLabel(sizeBytes: Long, separator: Char = '.'): String = "${oneDecimal(sizeBytes / 1_000.0, separator)} KB"
+fun offlineSizeLabel(sizeBytes: Long, separator: Char = '.'): String = "${oneDecimal(sizeBytes / 1_000_000.0, separator)} MB"
 
 /**
  * How long ago, coarse (Android's `relativeTimeLabel`, `AvailabilityPureFunctions.kt:43-60`): "just now", "5 minutes ago",
