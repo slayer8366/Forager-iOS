@@ -191,4 +191,49 @@ final class FrameUITestCaseControlTests: FrameUITestCase {
         XCTAssertEqual(captured.count, 0, "a test with the watcher failed for it")
         checked = true
     }
+
+    // The owner's ruling of 2026-12-19 ("Re-tap once, logged"): the tap helper's own path (tapChecked, which tap(app, at:)
+    // runs with the real tap and the real check), driven here with a counting tap and a scripted check, no app launched.
+
+    /// A lifted touch: one tap, no re-tap, no "[re-tap]" line, nothing fails.
+    func testTheHelperTapsALiftedTouchOnce() {
+        continueAfterFailure = true
+        readProbeAtFailure = { "touches=downs=1" }
+        var taps = 0
+        startCapturing()
+        tapChecked(at: CGPoint(x: 67, y: 808), tapOnce: { taps += 1 }, check: { _ in .lifted(TapRetapTests.lifted4) },
+                   file: #filePath, line: #line)
+        stopCapturing()
+        let (retapsSeen, lines) = (retaps, retapLog)
+        resetRetapsForControl()
+        XCTAssertEqual(taps, 1, "a lifted touch was tapped again")
+        XCTAssertEqual(retapsSeen, 0, "a re-tap counted after a lift")
+        XCTAssertEqual(lines, [], "a [re-tap] line after a lift")
+        XCTAssertEqual(captured.count, 0, "a failure after a lift")
+        checked = true
+    }
+
+    /// A touch UIKit cancelled, then a lift: two taps, one re-tap, one "[re-tap]" line naming the first touch, no failure,
+    /// and no third tap or check.
+    func testTheHelperTapsACancelledTouchTwiceAndNoMore() {
+        continueAfterFailure = true
+        readProbeAtFailure = { "touches=downs=1" }
+        var taps = 0, checks = 0
+        var outcomes: [TapOutcome] = [.cancelled(TapRetapTests.cancelled6), .lifted(TapRetapTests.lifted4)]
+        let p = CGPoint(x: 67, y: 808)
+        startCapturing()
+        tapChecked(at: p, tapOnce: { taps += 1 }, check: { _ in
+            checks += 1
+            return outcomes.isEmpty ? .lifted(TapRetapTests.lifted4) : outcomes.removeFirst()
+        }, file: #filePath, line: #line)
+        stopCapturing()
+        let (retapsSeen, lines) = (retaps, retapLog)
+        resetRetapsForControl()
+        XCTAssertEqual(taps, 2, "not exactly one re-tap")
+        XCTAssertEqual(checks, 2, "not exactly two checks")
+        XCTAssertEqual(retapsSeen, 1)
+        XCTAssertEqual(lines, [TapRetap.retapLine(test: name, touch: TapRetapTests.cancelled6, at: p)])
+        XCTAssertEqual(captured.count, 0, "a failure after a cancel then a lift")
+        checked = true
+    }
 }

@@ -1946,7 +1946,9 @@ jobs:
             TapRetapTests/testAnOpenOrUnseenTouchTakesNoRetap \
             TapRetapTests/testACancelThenALiftRetapsOnceAndPasses \
             TapRetapTests/testTwoCancelsFailNamingBoth \
-            TapRetapTests/testTheRetapLineCarriesTheEvidence
+            TapRetapTests/testTheRetapLineCarriesTheEvidence \
+            FrameUITestCaseControlTests/testTheHelperTapsALiftedTouchOnce \
+            FrameUITestCaseControlTests/testTheHelperTapsACancelledTouchTwiceAndNoMore
       # The owner's ruling of 2026-12-19, "Re-tap once, logged": every re-tap and each pass's sum, from the saved logs.
       - name: Recorded, not gating - the re-taps after a UIKit cancel
         if: ${{ !cancelled() }}
