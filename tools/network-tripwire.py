@@ -21,6 +21,12 @@ Since RECORD -351 (the owner: "Allow exactly those two lines (Recommended)"):
 - a `--binary` file is read directly and its strings taken in both encodings: runs of printable ASCII (as `strings -a`) and
   runs of printable UTF-16LE (as `strings -el`), since Kotlin/Native keeps a string constant as UTF-16, which `strings`
   never shows (the planner's ruling, RECORD -351). Their URLs are checked against EXPECTED_URLS as --strings files' are.
+Since RECORD -390 (the owner: "Allow exactly those (Recommended)"):
+- the binary may carry exactly the string https://tiles.invalid (TILE_PLACEHOLDER_URLS), the tile server's placeholder base
+  that app/build.gradle.kts generates when FORAGER_TILE_BASE is unset; with `--binary` it must be seen, as the GPX
+  allowances must; any URL built on it (a path after it) is still refused;
+- one source line is allowed once (ALLOWED_ONCE_SOURCE_LINES): the frame's BaseStyle.Uri call site, by its file's name and
+  its whole text; a second copy of it, in that file or any other scanned file, fails as any BaseStyle.Uri line does.
 Standard library only. Exit 2 on a usage or read error.
 """
 import argparse
@@ -53,6 +59,12 @@ EXPECTED_URLS |= {
     "https://issuetracker.google.com/issues/new?component=413107&template=1096568.",  # a Compose error message
     "https://youtrack.jetbrains.com/issue/CMP-720",  # a Compose Multiplatform message
 }
+# RECORD -390 (the owner: "Allow exactly those (Recommended)"): the tile server's placeholder base, a reserved name (RFC 2606)
+# that never resolves; source: app/build.gradle.kts (generateTileServerBase) writes it into the generated TileServerBase.kt
+# when FORAGER_TILE_BASE is unset, and map/TileServer.kt builds every tile-server URL from it at run time, so the base alone is
+# in the binary. Whether the binary scan sees it is printed on every run and, with --binary, gated.
+TILE_PLACEHOLDER_URLS = {"https://tiles.invalid"}
+EXPECTED_URLS |= TILE_PLACEHOLDER_URLS
 EXPECTED_IMPORTS = {
     "_OBJC_CLASS_$_NSURL", "_OBJC_CLASS_$_NSURLComponents", "_OBJC_CLASS_$_NSURLQueryItem",
     "_OBJC_CLASS_$_NSURLSession", "_OBJC_CLASS_$_NSURLSessionConfiguration",  # MapLibre Native's HTTPFileSource
@@ -78,12 +90,18 @@ ALLOWED_SOURCE_LINES = {
     ("GpxEncoder.kt", '    private const val FORAGER_NAMESPACE = "https://zynergy-labs.com/forager/gpx/1"'),
     ("GpxEncoder.kt", '            "<gpx version=\\"1.1\\" creator=\\"Forager\\" xmlns=\\"http://www.topografix.com/GPX/1/1\\" " +'),
 }
+# RECORD -390: the frame's base-style seam, the one BaseStyle.Uri call site (P6 draws downloaded areas through it), by file
+# name and whole text, allowed once across every source scanned.
+ALLOWED_ONCE_SOURCE_LINES = {
+    ("FrameBaseStyle.kt", "private fun serverStyle(): BaseStyle = BaseStyle.Uri(tileServerUrl(TRAIL_STYLE_PATH))"),
+}
 ALLOWED_SOURCE_LINE = re.compile(r'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1\.0//EN" "http://www\.apple\.com/DTDs/PropertyList-1\.0\.dtd">')
 COMMENT = re.compile(r"^\s*(//|/\*|\*|#|<!--)")
 
 
 def scan_sources(roots):
     findings, files = [], 0
+    allowed_once_seen = set()
     for root in roots:
         if not os.path.isdir(root):
             raise OSError(f"no folder {root}")
@@ -106,6 +124,10 @@ def scan_sources(roots):
                         if COMMENT.match(line) or ALLOWED_SOURCE_LINE.search(line):
                             continue
                         if (n, line.rstrip("\r\n")) in ALLOWED_SOURCE_LINES:
+                            continue
+                        key = (n, line.rstrip("\r\n"))
+                        if key in ALLOWED_ONCE_SOURCE_LINES and key not in allowed_once_seen:
+                            allowed_once_seen.add(key)
                             continue
                         for what, rx in SOURCE_PATTERNS:
                             m = rx.search(line)
@@ -180,8 +202,11 @@ def main():
         for x in sorted(GPX_NAMESPACE_URLS):
             print(f"RECORD -351's GPX namespace {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
         # The review's S11: with the binaries read (--binary), an allowance not seen there fails, so a stale one cannot stay.
+        for x in sorted(TILE_PLACEHOLDER_URLS):
+            print(f"RECORD -390's tile placeholder {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
         if a.binary:
             fail += [f"'{x}' is allowed (RECORD -351) but not seen in the binary scan" for x in sorted(GPX_NAMESPACE_URLS - urls)]
+            fail += [f"'{x}' is allowed (RECORD -390) but not seen in the binary scan" for x in sorted(TILE_PLACEHOLDER_URLS - urls)]
         fail += [f"the binary carries the URL '{x}', not on the recorded list" for x in sorted(urls - EXPECTED_URLS)]
     if fail:
         for x in fail:
