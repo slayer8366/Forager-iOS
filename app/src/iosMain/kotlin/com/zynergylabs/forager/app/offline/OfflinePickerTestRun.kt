@@ -35,6 +35,16 @@ import com.zynergylabs.forager.app.frame.frameColors
 import com.zynergylabs.forager.app.map.TILE_SERVER_BASE
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.runtime.mutableLongStateOf
+import com.zynergylabs.forager.app.frame.UiKitTouchWatch
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.AtomicLong
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.time.TimeSource
+import platform.Foundation.NSThread
 import org.maplibre.compose.resource.MapRequestInterceptor
 import org.maplibre.compose.resource.MapResourceRequest
 import platform.Foundation.NSApplicationSupportDirectory
@@ -60,15 +70,43 @@ const val OFFLINE_PICKER_PHASE_PREFIX = "offline-picker-phase="
 const val OFFLINE_PICKER_PROBE_TAG = "offline.picker.probe"
 const val OFFLINE_PICKER_TOGGLE_TAG = "offline.picker.toggle"
 
-/** The UI tests' interceptor: the placeholder base to the loopback server, nothing else touched; counts what it rewrote. */
+/**
+ * The UI tests' interceptor: the placeholder base to the loopback server, nothing else touched; counts what it rewrote, and
+ * how many calls ran, how many on the main thread, and the total and longest time spent in them (app run 50508171648: a tap
+ * lost while a download ran; if the main thread is the cause, this separates the test's own rewrite from the product's work).
+ */
+@OptIn(ExperimentalAtomicApi::class)
 internal class LoopbackRewrite(private val base: String?) : MapRequestInterceptor {
-    var rewritten = 0
+    private val rewrittenCount = AtomicInt(0)
+    private val calls = AtomicInt(0)
+    private val onMain = AtomicInt(0)
+    private val nanosTotal = AtomicLong(0L)
+    private val nanosMax = AtomicLong(0L)
+    val rewritten: Int get() = rewrittenCount.load()
 
     override fun rewriteUrl(request: MapResourceRequest): String? {
-        if (base == null || !request.url.startsWith(TILE_SERVER_BASE)) return null
-        rewritten++
-        return base + request.url.removePrefix(TILE_SERVER_BASE)
+        val mark = TimeSource.Monotonic.markNow()
+        try {
+            if (base == null || !request.url.startsWith(TILE_SERVER_BASE)) return null
+            rewrittenCount.incrementAndFetch()
+            return base + request.url.removePrefix(TILE_SERVER_BASE)
+        } finally {
+            val nanos = mark.elapsedNow().inWholeNanoseconds
+            calls.incrementAndFetch()
+            if (NSThread.isMainThread) onMain.incrementAndFetch()
+            nanosTotal.fetchAndAdd(nanos)
+            while (true) {
+                val max = nanosMax.load()
+                if (nanos <= max || nanosMax.compareAndSet(max, nanos)) break
+            }
+        }
     }
+
+    /** interceptCalls, interceptOnMain, interceptMsTotal, interceptMsMax, for the probe. */
+    fun probeText(): String =
+        "interceptCalls=${calls.load()};interceptOnMain=${onMain.load()};interceptMsTotal=${ms(nanosTotal.load())};interceptMsMax=${ms(nanosMax.load())}"
+
+    private fun ms(nanos: Long): String = (nanos / 1_000L).let { "${it / 1000}.${(it % 1000).toString().padStart(3, '0')}" }
 }
 
 /** The repository with [extra] areas added to every listing and its downloads counted (phase `budget`). */
@@ -118,14 +156,31 @@ fun offlinePickerTestViewController(arguments: List<String>): UIViewController? 
     val slots = IosOfflineMapsSlots(downloads, position = { null }, unit = { DistanceUnit.KILOMETERS })
     // The app's own printed output never reaches the CI job's log (app run 50501539944): what a test should read goes in the probe.
     val launched = "phase=$phase;base=${if (base == null) "absent" else "present"}"
-    return ComposeUIViewController { Harness(slots, downloads, { counted?.downloads ?: -1 }, { rewrite.rewritten }, launched) }
+    // The frame's UIKit touch watcher (test mode, debug only; iosApp/ForagerApp/TouchWatch.swift): what UIKit saw of each
+    // touch, in the probe (`uikit=`), beside what reached Compose (`toggles`).
+    UiKitTouchWatch.request { uikitTouches.value = it }
+    return ComposeUIViewController { Harness(slots, downloads, { counted?.downloads ?: -1 }, rewrite, launched) }
 }
 
+private val uikitTouches = MutableStateFlow("")
+
 @Composable
-private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, downloadCalls: () -> Int, rewritten: () -> Int, launched: String) {
+private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, downloadCalls: () -> Int, rewrite: LoopbackRewrite, launched: String) {
     val colors = frameColors()
     var shown by remember { mutableStateOf(true) }
     var toggles by remember { mutableIntStateOf(0) }
+    // The main thread's heartbeat: a tick every 100 ms on it; the longest gap beyond the 100 ms is how long it was held.
+    var mainGapMaxMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        var last = TimeSource.Monotonic.markNow()
+        while (true) {
+            delay(100)
+            val gap = last.elapsedNow().inWholeMilliseconds - 100
+            last = TimeSource.Monotonic.markNow()
+            if (gap > mainGapMaxMs) mainGapMaxMs = gap
+        }
+    }
+    val uikit by uikitTouches.collectAsState()
     var ended by remember { mutableIntStateOf(0) }
     val status by downloads.status.collectAsState()
     val areas by downloads.areas.collectAsState()
@@ -136,8 +191,8 @@ private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, dow
         is PickerStatus.Downloading -> "downloading"
         is PickerStatus.Failed -> "failed"
     }
-    val probe = "status=$statusName;areas=${areas.size};ended=$ended;downloads=${downloadCalls()};rewritten=${rewritten()};shown=$shown" +
-        ";toggles=$toggles;$launched"
+    val probe = "status=$statusName;areas=${areas.size};ended=$ended;downloads=${downloadCalls()};rewritten=${rewrite.rewritten};shown=$shown" +
+        ";toggles=$toggles;$launched;mainGapMaxMs=$mainGapMaxMs;${rewrite.probeText()};uikit=${uikit.ifEmpty { "none" }}"
     Column(Modifier.fillMaxSize().background(colors.page)) {
         Box(Modifier.size(1.dp).semantics { contentDescription = probe }.testTag(OFFLINE_PICKER_PROBE_TAG))
         BasicText(
