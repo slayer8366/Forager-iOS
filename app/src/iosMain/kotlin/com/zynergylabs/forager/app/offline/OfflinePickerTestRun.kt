@@ -116,14 +116,16 @@ fun offlinePickerTestViewController(arguments: List<String>): UIViewController? 
         },
     )
     val slots = IosOfflineMapsSlots(downloads, position = { null }, unit = { DistanceUnit.KILOMETERS })
-    println("OFFLINE-PICKER launched phase=$phase base=${if (base == null) "absent" else "present"}")
-    return ComposeUIViewController { Harness(slots, downloads, { counted?.downloads ?: -1 }, { rewrite.rewritten }) }
+    // The app's own printed output never reaches the CI job's log (app run 50501539944): what a test should read goes in the probe.
+    val launched = "phase=$phase;base=${if (base == null) "absent" else "present"}"
+    return ComposeUIViewController { Harness(slots, downloads, { counted?.downloads ?: -1 }, { rewrite.rewritten }, launched) }
 }
 
 @Composable
-private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, downloadCalls: () -> Int, rewritten: () -> Int) {
+private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, downloadCalls: () -> Int, rewritten: () -> Int, launched: String) {
     val colors = frameColors()
     var shown by remember { mutableStateOf(true) }
+    var toggles by remember { mutableIntStateOf(0) }
     var ended by remember { mutableIntStateOf(0) }
     val status by downloads.status.collectAsState()
     val areas by downloads.areas.collectAsState()
@@ -134,14 +136,15 @@ private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, dow
         is PickerStatus.Downloading -> "downloading"
         is PickerStatus.Failed -> "failed"
     }
-    val probe = "status=$statusName;areas=${areas.size};ended=$ended;downloads=${downloadCalls()};rewritten=${rewritten()};shown=$shown"
+    val probe = "status=$statusName;areas=${areas.size};ended=$ended;downloads=${downloadCalls()};rewritten=${rewritten()};shown=$shown" +
+        ";toggles=$toggles;$launched"
     Column(Modifier.fillMaxSize().background(colors.page)) {
         Box(Modifier.size(1.dp).semantics { contentDescription = probe }.testTag(OFFLINE_PICKER_PROBE_TAG))
         BasicText(
             if (shown) "Close picker" else "Open picker",
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
-                // Each tap the toggle receives, for the UI tests' log (the harness is a debug binary's only).
-                println("[picker harness] toggle tapped: shown $shown -> ${!shown}")
+                // Each tap the toggle receives, counted in the probe (`toggles`): a lost tap reads 0, one that arrived 1.
+                toggles++
                 shown = !shown
             }.padding(12.dp)
                 .semantics { contentDescription = if (shown) "Close picker" else "Open picker" }.testTag(OFFLINE_PICKER_TOGGLE_TAG),

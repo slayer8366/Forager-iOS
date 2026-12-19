@@ -2092,7 +2092,8 @@ jobs:
         run: |
           cd build/offline-store
           rm -f port counts
-          nohup python3 -I ../../tools/offline-test-server.py serve port counts 300 > server-picker.log 2>&1 &
+          # Each tile held 1 s (P5: the outlives test's 5 km download, 164 tiles, must last long enough to be closed during it).
+          nohup python3 -I ../../tools/offline-test-server.py serve port counts 1000 > server-picker.log 2>&1 &
           echo $! > server.pid
           for i in $(seq 1 20); do [ -s port ] && break; sleep 0.5; done
           [ -s port ] || { echo "FAIL: the server wrote no port in 10 s"; cat server-picker.log; exit 1; }
