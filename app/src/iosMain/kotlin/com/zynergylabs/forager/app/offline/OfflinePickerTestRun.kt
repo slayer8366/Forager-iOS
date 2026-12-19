@@ -36,15 +36,17 @@ import com.zynergylabs.forager.app.map.TILE_SERVER_BASE
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.mutableLongStateOf
-import com.zynergylabs.forager.app.frame.UiKitTouchWatch
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.time.TimeSource
 import platform.Foundation.NSThread
+import platform.Foundation.NSUUID
+import platform.UIKit.UIApplication
+import platform.UIKit.UIWindow
+import platform.UIKit.UIWindowScene
 import org.maplibre.compose.resource.MapRequestInterceptor
 import org.maplibre.compose.resource.MapResourceRequest
 import platform.Foundation.NSApplicationSupportDirectory
@@ -139,7 +141,8 @@ fun offlinePickerTestViewController(arguments: List<String>): UIViewController? 
     val phase = arguments.firstOrNull { it.startsWith(OFFLINE_PICKER_PHASE_PREFIX) }?.removePrefix(OFFLINE_PICKER_PHASE_PREFIX) ?: "picker"
     val base = (NSProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] as? String)?.takeIf { it.isNotBlank() }
     val rewrite = LoopbackRewrite(base)
-    configureMapStore(rewrite)
+    // Each launch its own store file, so no tile a previous test stored makes a download instant (app run 50516714669).
+    configureMapStore(rewrite, freshTestStorePath("OfflinePickerTest"))
     var counted: BudgetSpent? = null
     val downloads = OfflineDownloads(
         repository = onceRepository {
@@ -156,13 +159,36 @@ fun offlinePickerTestViewController(arguments: List<String>): UIViewController? 
     val slots = IosOfflineMapsSlots(downloads, position = { null }, unit = { DistanceUnit.KILOMETERS })
     // The app's own printed output never reaches the CI job's log (app run 50501539944): what a test should read goes in the probe.
     val launched = "phase=$phase;base=${if (base == null) "absent" else "present"}"
-    // The frame's UIKit touch watcher (test mode, debug only; iosApp/ForagerApp/TouchWatch.swift): what UIKit saw of each
-    // touch, in the probe (`uikit=`), beside what reached Compose (`toggles`).
-    UiKitTouchWatch.request { uikitTouches.value = it }
     return ComposeUIViewController { Harness(slots, downloads, { counted?.downloads ?: -1 }, rewrite, launched) }
 }
 
-private val uikitTouches = MutableStateFlow("")
+/**
+ * The app's windows as UIKit has them, and whether the key window's root has a view controller presented and whether the app
+ * ignores interaction: what decides where a touch goes after the confirmation closes (app run 50516714669). One entry per
+ * window: class, key or not, hidden or not, level.
+ */
+@Suppress("DEPRECATION")
+internal fun windowsText(): String {
+    val app = UIApplication.sharedApplication
+    val windows = app.connectedScenes.mapNotNull { it as? UIWindowScene }.flatMap { scene -> scene.windows.mapNotNull { it as? UIWindow } }
+    val list = windows.joinToString(",") { w ->
+        val cls = w.description?.substringBefore(':')?.removePrefix("<") ?: "?"
+        "$cls/${if (w.isKeyWindow()) "key" else "-"}/${if (w.hidden) "hidden" else "shown"}/${w.windowLevel.toInt()}"
+    }
+    return "windows=[$list];presented=${if (presentedNow()) 1 else 0};ignoring=${if (app.isIgnoringInteractionEvents()) 1 else 0}"
+}
+
+/** Whether the key window's root view controller has a view controller presented (the confirmation, while it is up). */
+@Suppress("DEPRECATION")
+internal fun presentedNow(): Boolean = UIApplication.sharedApplication.keyWindow?.rootViewController?.presentedViewController != null
+
+/** A store file of its own for this launch, under Application Support/[folder] (the UI tests only). */
+@OptIn(ExperimentalForeignApi::class)
+internal fun freshTestStorePath(folder: String): String {
+    val dir = (NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String) + "/" + folder
+    NSFileManager.defaultManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
+    return "$dir/store-${NSUUID().UUIDString}.db"
+}
 
 @Composable
 private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, downloadCalls: () -> Int, rewrite: LoopbackRewrite, launched: String) {
@@ -180,7 +206,30 @@ private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, dow
             if (gap > mainGapMaxMs) mainGapMaxMs = gap
         }
     }
-    val uikit by uikitTouches.collectAsState()
+    // The window probe: the confirmation's close as the app sees it (presented 1 -> 0), then the windows every 100 ms for
+    // 2 s from that moment (the last close's samples kept), and the windows now.
+    var presented by remember { mutableStateOf(false) }
+    var closes by remember { mutableIntStateOf(0) }
+    var afterClose by remember { mutableStateOf("none") }
+    LaunchedEffect(Unit) {
+        var samples = mutableListOf<String>()
+        var sampling = -1
+        while (true) {
+            delay(100)
+            val now = presentedNow()
+            if (presented && !now) {
+                closes++
+                samples = mutableListOf()
+                sampling = 0
+            }
+            presented = now
+            if (sampling in 0..20) {
+                samples += "${sampling * 100}ms:${windowsText().replace(';', '&')}"
+                sampling++
+                afterClose = samples.joinToString("|")
+            }
+        }
+    }
     var ended by remember { mutableIntStateOf(0) }
     val status by downloads.status.collectAsState()
     val areas by downloads.areas.collectAsState()
@@ -192,7 +241,8 @@ private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, dow
         is PickerStatus.Failed -> "failed"
     }
     val probe = "status=$statusName;areas=${areas.size};ended=$ended;downloads=${downloadCalls()};rewritten=${rewrite.rewritten};shown=$shown" +
-        ";toggles=$toggles;$launched;mainGapMaxMs=$mainGapMaxMs;${rewrite.probeText()};uikit=${uikit.ifEmpty { "none" }}"
+        ";toggles=$toggles;$launched;mainGapMaxMs=$mainGapMaxMs;${rewrite.probeText()};presented=${if (presented) 1 else 0}" +
+        ";closes=$closes;afterClose=$afterClose"
     Column(Modifier.fillMaxSize().background(colors.page)) {
         Box(Modifier.size(1.dp).semantics { contentDescription = probe }.testTag(OFFLINE_PICKER_PROBE_TAG))
         BasicText(
@@ -229,6 +279,9 @@ fun journalOfflineRealRequested(arguments: List<String>): Boolean =
 /** The interceptor for that launch, to the loopback server named by OFFLINE_TEST_BASE. */
 fun journalOfflineRealRewrite(): MapRequestInterceptor =
     LoopbackRewrite((NSProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] as? String)?.takeIf { it.isNotBlank() })
+
+/** That launch's own store file (no tile from an earlier test in it). */
+fun journalOfflineRealStorePath(): String = freshTestStorePath("JournalOfflineTest")
 
 /** The test database of that launch: Application Support/JournalOfflineTest/forager-test.db. */
 @OptIn(ExperimentalForeignApi::class)

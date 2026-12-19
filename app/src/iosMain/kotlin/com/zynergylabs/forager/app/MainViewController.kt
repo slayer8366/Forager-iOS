@@ -13,6 +13,7 @@ import com.zynergylabs.forager.app.journal.installJournal
 import com.zynergylabs.forager.app.offline.configureMapStore
 import com.zynergylabs.forager.app.offline.journalOfflineRealRequested
 import com.zynergylabs.forager.app.offline.journalOfflineRealRewrite
+import com.zynergylabs.forager.app.offline.journalOfflineRealStorePath
 import com.zynergylabs.forager.app.offline.offlinePickerTestViewController
 import com.zynergylabs.forager.app.offline.offlineStoreTestViewController
 import platform.Foundation.NSProcessInfo
@@ -52,7 +53,7 @@ fun MainViewController(): UIViewController {
     if (!local) {
         // P3 (RECORD -390, -392): the map runtime's store under Application Support, before the frame's first map.
         // P5 end to end (`journal-offline-real`, a debug binary only): the store with the UI tests' loopback rewrite; else the product's.
-        if (journalOfflineRealRequested(arguments.map { it.toString() })) configureMapStore(journalOfflineRealRewrite()) else configureMapStore()
+        if (journalOfflineRealRequested(arguments.map { it.toString() })) configureMapStore(journalOfflineRealRewrite(), journalOfflineRealStorePath()) else configureMapStore()
         val args = arguments.map { it.toString() }
         val controller = mapFrameViewController(args, processStartEpochMillis)
         // Step 4's Journal in the frame's Journal slot (RECORD -345, -348), over the process's one frame holder.

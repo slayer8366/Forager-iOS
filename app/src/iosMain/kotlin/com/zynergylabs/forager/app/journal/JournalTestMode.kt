@@ -207,7 +207,9 @@ private var probeMessages: FrameMessages? = null
 internal fun journalTestProbe(): String =
     "shareResult=$lastShare;barAtShare=$barAtShare;shareFileLeft=${if (lastSharePath.isNotEmpty() && NSFileManager.defaultManager.fileExistsAtPath(lastSharePath)) 1 else 0}" +
         ";sheetUp=${if (sheetUp) 1 else 0};barNow=${probeMessages?.current?.message?.text ?: "no bar"};presentAt=$presentAt" +
-        ";offline.deleted=${TestOfflineMaps.deleted.joinToString(",").ifEmpty { "none" }}"
+        ";offline.deleted=${TestOfflineMaps.deleted.joinToString(",").ifEmpty { "none" }}" +
+        // P5: whether a view controller is presented over the root (the confirmation), for the end-to-end tests' waits.
+        ";presented=${if (com.zynergylabs.forager.app.offline.presentedNow()) 1 else 0}"
 
 /** The frame's share seam, with what it reported kept for the probe. */
 private class RecordingShare(private val inner: FrameShare, private val messages: FrameMessages) : FrameShare {
