@@ -17,7 +17,8 @@ Serves a synthetic map at 0,0 and nothing else, generated in memory (no fixture 
   /topo/{z}/{x}/{y}.png    P6b: Topo's raster as the app's test interceptor sends it here, a solid #C06000 tile for every
                            tile z0..19, everywhere (after the delay, if one is given)
   /street/{z}/{x}/{y}.png  P6b: Street's raster the same way, a solid #8000C0 tile
-  /agents                  P6b: the User-Agent header of every request above, by route: each distinct value with its count
+  /agents                  P6b: the User-Agent header of every request above, by route (Topo's and Street's rasters apart, as
+                           raster:topo and raster:street): each distinct value with its count
                            (JSON); this route is not itself counted. The header's value is all that is kept of a request.
 Anything else is a 404 (the probe's "wrong" style among them).
 
@@ -109,10 +110,10 @@ class Counts:
         with self.lock:
             return json.dumps(self.agents, sort_keys=True).encode()
 
-    def add(self, what, agent=None):
+    def add(self, what, agent=None, label=None):
         with self.lock:
             self.n[what] += 1
-            by = self.agents.setdefault(what, {})
+            by = self.agents.setdefault(label or what, {})
             key = agent if agent is not None else "(none)"
             by[key] = by.get(key, 0) + 1
             if self.path:
@@ -130,8 +131,8 @@ def handler(counts):
         def log_message(self, *args):
             pass
 
-        def send(self, code, body, kind, what):
-            counts.add(what, self.headers.get("User-Agent"))
+        def send(self, code, body, kind, what, label=None):
+            counts.add(what, self.headers.get("User-Agent"), label)
             self.send_response(code)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
@@ -179,7 +180,7 @@ def handler(counts):
                 if 0 <= z <= RASTER_MAX_ZOOM and 0 <= x < (1 << z) and 0 <= y < (1 << z):
                     if TILE_DELAY_S:
                         time.sleep(TILE_DELAY_S)
-                    return self.send(200, RASTER_TILES[parts[0]], "image/png", "raster")
+                    return self.send(200, RASTER_TILES[parts[0]], "image/png", "raster", "raster:" + parts[0])
             return self.send(404, b"", "text/plain", "missing")
 
     return H
@@ -251,7 +252,7 @@ def selftest():
     get("/street/0/0/0.png", agent="Probe-Agent/2 (test)")
     code, body = get("/agents")
     agents = json.loads(body) if code == 200 else {}
-    if agents.get("raster", {}).get("Probe-Agent/2 (test)") != 1 or "agents" in agents:
+    if agents.get("raster:street", {}).get("Probe-Agent/2 (test)") != 1 or "agents" in agents:
         fails.append(f"the agents tally: {agents}")
     if get("/agents")[0] != 200 or json.loads(get("/agents")[1]) != agents:
         fails.append("reading the agents counted a request")

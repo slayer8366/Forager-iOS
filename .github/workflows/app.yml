@@ -2082,6 +2082,8 @@ jobs:
           [ "$v" = true ] || { echo "FAIL: the Debug app cannot reach the loopback server"; exit 1; }
       - name: The test server's own self-test (gating)
         run: python3 -I tools/offline-test-server.py selftest
+      - name: The User-Agent checker's own self-test (P6b, gating)
+        run: python3 -I tools/user-agent-check.py selftest
       - name: Start the loopback tile server, tiles delayed 300 ms, and take a dead port (the bases go to the tests' environment, never to the log)
         run: |
           cd build/offline-store
@@ -2175,14 +2177,13 @@ jobs:
             MapTypesUITests/testAnUnknownStoredKeyOpensOnTopo \
             MapTypesUITests/testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip \
             MapTypesUITests/testTheUserAgentEachMapRequestCarries
-      # P6b: the User-Agent every map request carried to the loopback server in pass 3 (OpenStreetMap's tile policy asks apps
-      # to identify themselves), by route, each distinct value with its count; gating only on a raster request having been seen.
-      - name: The User-Agent of the map's requests in pass 3, by route (recorded; gating on a raster request seen)
+      # P6b (the owner, 2026-12-20: "Same as Android (Recommended)"): every map request in pass 3 carried exactly the app's
+      # User-Agent in Android's form (net/AppUserAgent.kt there), "Forager/<version> (iOS <version>; <app id>; <contact>)", on
+      # Trail's style and tiles and on Topo's and Street's rasters; MapLibre's own beside it, or none, fails. Each distinct value
+      # is printed with its contact part replaced by "<contact>" (the support address goes into no log).
+      - name: Every map request in pass 3 carried the app's User-Agent in Android's form (P6b, gating)
         if: ${{ !cancelled() }}
-        run: |
-          A=build/offline-store/counts-agents
-          [ -s "$A" ] || { echo "FAIL: the server recorded no User-Agent ($A)"; exit 1; }
-          python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); [print("MAP-TYPES user-agent", r, n, v) for r in sorted(d) for v, n in sorted(d[r].items())]; sys.exit(0 if d.get("raster") else 1)' "$A" || { echo "FAIL: no raster request reached the server"; exit 1; }
+        run: python3 -I tools/user-agent-check.py build/offline-store/counts-agents com.zynergylabs.forager.ios.dev style tile raster:topo raster:street
       - name: Recorded, not gating - the harness's lines
         if: ${{ !cancelled() }}
         run: grep -h -o -E 'OFFLINE-(STORE|PICKER|JOURNAL) [^<]*' build/offline-store/pass1.log build/offline-store/pass2.log build/offline-store/pass3.log 2>/dev/null | grep -v -E '://|127\.0\.0\.1' || echo "no OFFLINE-STORE or OFFLINE-PICKER line"
@@ -2196,5 +2197,4 @@ jobs:
           path: |
             build/offline-store/*.log
             build/offline-store/counts
-            build/offline-store/counts-agents
             build/offline-store/*.json
