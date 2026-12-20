@@ -7,6 +7,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import com.zynergylabs.forager.app.domain.LocationFix
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlin.math.hypot
 import kotlin.time.TimeSource
@@ -97,9 +99,9 @@ internal fun FrameCameraEffects(state: MapScreenState, mapState: MapState, platf
     }
     // Following holds the camera on the dot (Android's TRACKING): one wiring for both rules, fed every change of the camera's
     // motion in order, so a gesture's follow-off is handled before its rest (FollowWiring).
-    val camera = remember(mapState, state) { MapFollowCamera(mapState, state) }
     // The first-zoom reading (2026-12-20): the keeper's steps and the style's load, written for the probe only while probing.
     val trace = remember(state) { FollowTraceLog(state.readout) }
+    val camera = remember(mapState, state) { MapFollowCamera(mapState, state, trace::add) }
     val wiring = remember(camera) { FollowWiring({ state.isFollowing }, { state.isFollowing = it }, camera, FollowKeeper(trace::add)) }
     LaunchedEffect(mapState, state.readout.probing) {
         if (!state.readout.probing) return@LaunchedEffect
@@ -127,6 +129,15 @@ internal fun FrameCameraEffects(state: MapScreenState, mapState: MapState, platf
         if (fix == null || !state.isFollowing) return@LaunchedEffect
         wiring.follow()
     }
+    // Locate, follow already on or not (Android's MapLocationDot.kt:90): the bound starts again and the camera comes to the dot.
+    LaunchedEffect(state.locateRequests) {
+        if (state.locateRequests == 0 || state.position.value == null || !state.isFollowing) return@LaunchedEffect
+        wiring.locate()
+    }
+    // A fix owed for want of a map that could measure is paid at the map's next event, if no rest of the camera came first.
+    LaunchedEffect(wiring) {
+        mapState.events.collect { if (wiring.measureOwed) wiring.onCameraStill() }
+    }
 }
 
 /**
@@ -153,9 +164,28 @@ internal class FollowTraceLog(private val readout: FrameLayoutReadout) {
 }
 
 /** The frame's camera as [FollowKeeper] sees it: the dot measured against the camera's centre on screen. */
-private class MapFollowCamera(private val mapState: MapState, private val state: MapScreenState) : FollowCamera {
+private class MapFollowCamera(
+    private val mapState: MapState,
+    private val state: MapScreenState,
+    private val trace: (String) -> Unit = {},
+) : FollowCamera {
+    private val clock = TimeSource.Monotonic
+    private var firstDotAt: TimeSource.Monotonic.ValueTimeMark? = null
+    private var heldTraced = false
+
     override fun dotOffCentrePt(): Float? {
         val dot = state.position.value ?: return null
+        // The first-zoom race's UI test only (frame-hold-measure, debug, under the probe): no measure for a while after the first fix.
+        state.followTestHoldMeasureMillis?.let { hold ->
+            val first = firstDotAt ?: clock.markNow().also { firstDotAt = it }
+            if (first.elapsedNow().inWholeMilliseconds < hold) {
+                if (!heldTraced) {
+                    heldTraced = true
+                    trace("measureHeld")
+                }
+                return null
+            }
+        }
         return runCatching {
             val a = mapState.screenLocationFromPosition(dot.mapPosition()) ?: return null
             val b = mapState.screenLocationFromPosition(mapState.cameraPosition.center) ?: return null
@@ -167,6 +197,11 @@ private class MapFollowCamera(private val mapState: MapState, private val state:
 
     override suspend fun recentre() {
         val dot = state.position.value ?: return
+        // The first-zoom race's UI test only (frame-cancel-first-recentres, debug, under the probe): cancelled as the map can.
+        if (state.followTestCancelRecentres > 0) {
+            state.followTestCancelRecentres--
+            throw CancellationException("cancelled for the UI test (frame-cancel-first-recentres)")
+        }
         val zoom = if (state.zoomedToPosition) null else FIRST_POSITION_ZOOM
         mapState.animateCamera(CameraUpdate(center = dot.mapPosition(), zoom = zoom))
         // Only once an animation carrying the zoom has landed: a cancelled one leaves it owed (the review's S2).
@@ -175,5 +210,21 @@ private class MapFollowCamera(private val mapState: MapState, private val state:
 
     override suspend fun awaitStill() {
         snapshotFlow { mapState.isCameraMoving }.first { !it }
+    }
+
+    /**
+     * Polled, every 100 ms for at most [FOLLOW_MEASURE_WAIT_MILLIS]: the map offers no "can project now" signal that this code
+     * can wait on (its events say a style loaded, before it can measure: app 50648100588), so the measure itself is retried. No
+     * dot: false at once.
+     */
+    override suspend fun awaitMeasurable(): Boolean {
+        if (state.position.value == null) return false
+        return withTimeoutOrNull(FOLLOW_MEASURE_WAIT_MILLIS) {
+            while (dotOffCentrePt() == null) {
+                if (state.position.value == null) return@withTimeoutOrNull false
+                delay(100)
+            }
+            true
+        } ?: false
     }
 }

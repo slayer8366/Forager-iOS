@@ -86,6 +86,25 @@ class MapScreenState(
     /** Android zooms in once, at the first position (`LiveLocationPuck.kt`); kept for the process. */
     internal var zoomedToPosition = false
 
+    /**
+     * Each Locate the frame acts on, counted, so a Locate while already following is still a new request (Android's Locate sets
+     * TRACKING again whether or not it was on, `MapLocationDot.kt:90`); the camera's effects bring the camera to the dot on each.
+     */
+    var locateRequests by mutableStateOf(0)
+        private set
+
+    /** Locate allowed: follow on, and a new request. */
+    fun requestLocate() {
+        isFollowing = true
+        locateRequests++
+    }
+
+    /** The first-zoom race's UI tests only (debug, under the probe): no measure of the dot for this long after the first fix. */
+    internal var followTestHoldMeasureMillis: Long? = null
+
+    /** The first-zoom race's UI tests only (debug, under the probe): this many recentres cancelled as the map can cancel them. */
+    internal var followTestCancelRecentres = 0
+
     /** The dot's fix and look, by Android's rule ([shownFramePosition]). */
     val position: State<FramePosition?> = derivedStateOf { shownFramePosition(fixes.precise, fixes.approximate, clockMillis) }
 

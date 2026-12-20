@@ -3,7 +3,6 @@ package com.zynergylabs.forager.app.frame
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -191,7 +190,7 @@ class FollowKeeperTest {
         val keeper = FollowKeeper()
         val w = FollowWiring({ true }, {}, camera, keeper)
         val settling = launch { w.follow() }
-        runCurrent()
+        testScheduler.runCurrent()
         assertEquals(0, camera.recentres, "a recentre before the map could measure")
         camera.ready.complete(Unit)
         settling.join()
