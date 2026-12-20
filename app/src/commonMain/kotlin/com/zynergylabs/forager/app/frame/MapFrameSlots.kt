@@ -107,6 +107,13 @@ class MapFrameSlots(
      */
     var shownMapType: StateFlow<MapType> by mutableStateOf(MutableStateFlow(MAP_TYPE_DEFAULT))
 
+    /**
+     * P6b (the planner's seam for P6c): whether the map draws Trail from the downloads (no signal with a downloaded area,
+     * Android's `drawsFromDownloads`); false until P6c feeds it. Trail is then drawn from the store even after a fallback, and
+     * a failed style never falls back. Set at launch only.
+     */
+    var drawsFromDownloads: StateFlow<Boolean> by mutableStateOf(MutableStateFlow(false))
+
     /** P6b: the last map type line logged ([logMapTypes]), for the UI tests' probe. */
     var mapTypeLog: String by mutableStateOf("none")
         private set

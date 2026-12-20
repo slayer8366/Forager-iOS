@@ -43,10 +43,20 @@ internal fun rememberFrameMapState(state: MapScreenState, slots: MapFrameSlots, 
         FramePositionLayer(state)
     }
 
-/** P6b: the chosen map type, the one shown ([MapFrameSlots.shownMapType]), whether Trail fell back, and what is drawn. */
-internal data class FrameMapTypes(val chosen: MapType, val shown: MapType, val trailFellBack: Boolean) {
-    val drawn: MapType get() = drawnMapType(chosen, shown, trailFellBack)
-    val chosenStandsAside: Boolean get() = chosenMapTypeStandsAside(chosen, shown, trailFellBack)
+/**
+ * P6b: the chosen map type, the one shown ([MapFrameSlots.shownMapType]), whether Trail fell back, whether the map draws from
+ * the downloads ([MapFrameSlots.drawsFromDownloads]), and what is drawn.
+ */
+internal data class FrameMapTypes(val chosen: MapType, val shown: MapType, val trailFellBack: Boolean, val fromDownloads: Boolean = false) {
+    val drawn: MapType get() = drawnMapType(chosen, shown, trailFellBack, fromDownloads)
+    val chosenStandsAside: Boolean get() = chosenMapTypeStandsAside(chosen, shown, trailFellBack, fromDownloads)
+
+    /**
+     * Whether a failed style load now falls back (Android's `fallsBack`): only Trail chosen and shown, loaded from the server
+     * ([fromServer]) online, not yet fallen back. Never from the downloads (Android's offline branch), never for a raster.
+     */
+    fun trailFailureFallsBack(fromServer: Boolean): Boolean =
+        fromServer && !fromDownloads && chosen == MapType.TRAIL && shown == MapType.TRAIL && !trailFellBack
 }
 
 /** [FrameMapTypes] as the slots hold them now; with no choice installed, the chosen type is the shown one. */
@@ -55,7 +65,8 @@ internal fun rememberFrameMapTypes(slots: MapFrameSlots): FrameMapTypes {
     val shown by slots.shownMapType.collectAsState()
     val chosen by (slots.mapTypeChoice?.chosen ?: slots.shownMapType).collectAsState()
     val fellBack by slots.trailFallback.fellBack.collectAsState()
-    return FrameMapTypes(chosen, shown, fellBack)
+    val fromDownloads by slots.drawsFromDownloads.collectAsState()
+    return FrameMapTypes(chosen, shown, fellBack, fromDownloads)
 }
 
 /**
@@ -69,9 +80,7 @@ internal fun FrameMapTypeEffects(mapState: MapState, slots: MapFrameSlots, types
     LaunchedEffect(mapState, slots) {
         mapState.events.collect { event ->
             if (event is MapEvent.StyleLoadFailed) {
-                val t = current
-                val trailOnline = fromServer && t.chosen == MapType.TRAIL && t.shown == MapType.TRAIL && !t.trailFellBack
-                slots.trailFallback.onStyleLoadFailed(trailOnline, event.reason)
+                slots.trailFallback.onStyleLoadFailed(current.trailFailureFallsBack(fromServer), event.reason)
             }
         }
     }

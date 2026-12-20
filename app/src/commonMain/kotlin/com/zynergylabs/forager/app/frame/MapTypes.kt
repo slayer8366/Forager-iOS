@@ -60,16 +60,21 @@ fun mapTypeForStoredKey(key: String): MapType? = MapType.entries.firstOrNull { i
 fun layersButtonDescription(chosen: MapType): String = "Layers: ${chosen.chipLabel} map. Choose the map type."
 
 /**
- * What the map draws: [shown] (the chosen type, or Trail while P6c's switch draws from the downloads), except that Trail chosen
- * and shown, with its style failed to load ([trailFellBack]), is drawn as Street's raster (Android's -1513 stand-in). Trail
- * shown for another chosen type is drawn from the downloads, which Android never replaces (its offline style never falls back).
+ * What the map draws: Trail from the store while P6c's switch draws from the downloads ([fromDownloads]: no signal with a
+ * downloaded area, Android's `drawsFromDownloads`), whatever was chosen and even after a fallback, since Android's offline
+ * branch never falls back; otherwise [shown], except that Trail chosen and shown, with its style failed to load
+ * ([trailFellBack]), is drawn as Street's raster (Android's -1513 stand-in). Trail shown for another chosen type is drawn
+ * from the downloads, which Android never replaces.
  */
-fun drawnMapType(chosen: MapType, shown: MapType, trailFellBack: Boolean): MapType =
-    if (trailFellBack && chosen == MapType.TRAIL && shown == MapType.TRAIL) MapType.STREET else shown
+fun drawnMapType(chosen: MapType, shown: MapType, trailFellBack: Boolean, fromDownloads: Boolean = false): MapType =
+    if (fromDownloads) MapType.TRAIL else if (trailFellBack && chosen == MapType.TRAIL && shown == MapType.TRAIL) MapType.STREET else shown
 
-/** Whether the chosen chip is grey: chosen, but something else is drawn (Android's "grey = chosen, but Trail is being shown instead"). */
-fun chosenMapTypeStandsAside(chosen: MapType, shown: MapType, trailFellBack: Boolean): Boolean =
-    drawnMapType(chosen, shown, trailFellBack) != chosen
+/**
+ * Whether the chosen chip is grey: chosen, but something else is drawn (Android's "grey = chosen, but Trail is being shown
+ * instead"); from the downloads, grey for a chosen Topo or Street, not for a chosen Trail.
+ */
+fun chosenMapTypeStandsAside(chosen: MapType, shown: MapType, trailFellBack: Boolean, fromDownloads: Boolean = false): Boolean =
+    drawnMapType(chosen, shown, trailFellBack, fromDownloads) != chosen
 
 /** Where the choice is kept: one string under [MAP_TYPE_STORE_KEY]. iOS's is UserDefaults (`UserDefaultsMapTypeChoice.kt`). */
 interface MapTypeKeyStore {
