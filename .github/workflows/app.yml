@@ -1808,6 +1808,7 @@ jobs:
             -skip-testing:ForagerAppUITests/OfflineStoreUITests \
             -skip-testing:ForagerAppUITests/OfflinePickerUITests \
             -skip-testing:ForagerAppUITests/OfflineJournalUITests \
+            -skip-testing:ForagerAppUITests/FrameFirstZoomUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -2121,6 +2122,12 @@ jobs:
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass2.log
       # P5 (RECORD -390): the picker against the server started again (P3's test3 has read its three areas by now): the
       # product picker in its harness, the server reached only through the map runtime's request interceptor.
+      # The first-zoom test sets the walker's place (XCUIDevice location); that needs location granted.
+      - name: Install the app and grant it location, for the first-zoom test
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun simctl install "$UDID" build/xcode-ui/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          xcrun simctl privacy "$UDID" grant location com.zynergylabs.forager.ios.dev
       - name: Start the loopback tile server again for the picker (P5; its base to the tests' environment, never to the log)
         if: ${{ !cancelled() }}
         run: |
@@ -2142,6 +2149,7 @@ jobs:
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/offline-store/pass3.xcresult \
             -only-testing:ForagerAppUITests/OfflinePickerUITests \
             -only-testing:ForagerAppUITests/OfflineJournalUITests \
+            -only-testing:ForagerAppUITests/FrameFirstZoomUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass3.log
       - name: Gating - every offline store test ran and passed
         if: ${{ !cancelled() }}
@@ -2157,6 +2165,9 @@ jobs:
             OfflineJournalUITests/testAJournalControlTakesATapWhileADownloadRuns \
             OfflineJournalUITests/testTapsOnTheJournalAfterTheConfirmationClosesLand \
             OfflineJournalUITests/testTheDownloadOutlivesThePickerLeavingTheJournalPart \
+            FrameFirstZoomUITests/testTheFirstZoomComesToTheWalkerByItselfWithTheServerStyle \
+            FrameFirstZoomUITests/testTheFirstZoomComesWhenTheMapCanMeasureOnlyAfterTheFix \
+            FrameFirstZoomUITests/testLocateBringsTheCameraToTheWalkerWithFollowAlreadyOn \
             OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \
             OfflineStoreUITests/test2LeavingPausesAndComingBackResumes \
             OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped

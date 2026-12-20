@@ -29,6 +29,10 @@ internal fun FrameProbe(state: MapScreenState, mapState: MapState, colors: Frame
         }
         if (point != null) append(";dotX=${point.x.value};dotY=${point.y.value}")
         append(";follow=${if (state.isFollowing) 1 else 0}")
+        // The first-zoom reading (2026-12-20): whether the first zoom is still owed, the follow's last steps, the style's load.
+        append(";zoomOwed=${if (state.zoomedToPosition) 0 else 1}")
+        if (state.followTestHoldMeasureMillis != null) append(";measureHeld=${if (state.followTestMeasureHeld) 1 else 0}")
+        append(";followTrace=${state.readout.followTrace.ifEmpty { "none" }};style=${state.readout.styleTrace.ifEmpty { "none" }}")
         append(";cameraLat=${camera.center.latitude};cameraLng=${camera.center.longitude};bearing=${camera.bearing}")
         append(";dark=${if (colors.dark) 1 else 0}")
     }
