@@ -95,12 +95,7 @@ class FollowKeeper(
                 if (off == null) {
                     // The map cannot measure yet: wait for it (not counted against the attempts); if it still cannot, the fix
                     // stays owed for the next settle, instead of being dropped (the first-zoom race).
-                    if (camera.awaitMeasurable()) {
-                        trace("measurable")
-                        continue
-                    }
-                    // Owed only for a dot (app 50652682886: with no fix yet, each map event ran a settle for nothing).
-                    measureOwed = camera.hasDot()
+                    // PLANT (not for merge): the fix dropped, as before the repair.
                     trace("exit:noMeasure")
                     break
                 }
@@ -168,7 +163,7 @@ class FollowWiring(
      * Locate, follow already on or not: as Android's Locate, which sets TRACKING again whether or not it was on
      * (MapLocationDot.kt:90, Forager pre-main 970abaac5), the bound starts again and the camera is brought to the dot.
      */
-    suspend fun locate() = follow()
+    suspend fun locate() { keeper.settle(following, camera) } // PLANT (not for merge): the bound not started again, as before
 
     /** Whether a fix is owed for want of a map that could measure ([FollowKeeper.measureOwed]). */
     val measureOwed: Boolean get() = keeper.measureOwed
