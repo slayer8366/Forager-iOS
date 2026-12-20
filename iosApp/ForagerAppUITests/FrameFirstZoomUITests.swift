@@ -64,10 +64,12 @@ final class FrameFirstZoomUITests: FrameUITestCase {
     func testTheFirstZoomComesWhenTheMapCanMeasureOnlyAfterTheFix() {
         let app = launchOnTheServerStyle([Self.holdMeasure])
         XCTAssertTrue(waitUntil(20) { self.onTheWalker(app) }, "the camera did not come to the walker by itself in 20 s once the map could measure: \(view(app))")
-        let trace = probe(app)["followTrace"] ?? ""
         // Its own probe field (app 50652682886: the trace's window had dropped the "measureHeld" step).
         XCTAssertEqual(probe(app)["measureHeld"], "1", "the hold did not take effect (the race was not made): \(view(app))")
-        XCTAssertTrue(trace.contains("recentre1:landed"), "no landed recentre in the trace: \(view(app))")
+        // The camera can be on the walker a moment before the keeper writes "landed" (app 50669110331: read too early, while the
+        // message's later read held "recentre1:landed"), so the trace is waited for, up to 5 s.
+        XCTAssertTrue(waitUntil(5) { (self.probe(app)["followTrace"] ?? "").contains("recentre1:landed") },
+                      "no landed recentre in the trace: \(view(app))")
         print("FIRST-ZOOM held view: \(view(app))")
     }
 
