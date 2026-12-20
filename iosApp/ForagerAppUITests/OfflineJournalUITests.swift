@@ -7,6 +7,7 @@
 #if DEBUG
 import XCTest
 import UIKit
+import CoreLocation
 
 final class OfflineJournalUITests: FrameUITestCase {
     private var current: XCUIApplication?
@@ -29,9 +30,9 @@ final class OfflineJournalUITests: FrameUITestCase {
         super.record(issue)
     }
 
-    private func launchJournalOnTheRealStore() -> XCUIApplication {
+    private func launchJournalOnTheRealStore(_ extra: [String] = [], openJournal: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [FrameLaunch.frame, FrameLaunch.probe, FrameLaunch.resetPlacement, "journal-test", "journal-offline-real"]
+        app.launchArguments = [FrameLaunch.frame, FrameLaunch.probe, FrameLaunch.resetPlacement, "journal-test", "journal-offline-real"] + extra
         let base = ProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] ?? ""
         XCTAssertFalse(base.isEmpty, "no OFFLINE_TEST_BASE in the test runner's environment")
         app.launchEnvironment = ["OFFLINE_TEST_BASE": base]
@@ -41,6 +42,7 @@ final class OfflineJournalUITests: FrameUITestCase {
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
         XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "no frame.probe: the frame is not shown")
+        if !openJournal { return app }
         tapCentre(app, "frame.tab.journal")
         XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page (probe: \(probe(app)))")
         tapCentre(app, "journal.part.offline_maps")
@@ -224,6 +226,69 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertEqual(element(app, "journal.part.offline_maps").frame.minY, part.minY, accuracy: 1, "the Journal's page moved under the drag")
         XCTAssertEqual(element(app, "journal.offline.heading").frame.minY, heading.minY, accuracy: 1, "the list scrolled under the drag")
         print("OFFLINE-JOURNAL drag: \(pinBefore) -> \(element(app, "offline.picker.pinat").label)")
+    }
+
+    // P6a (RECORD -390; the plan Labs/notes/ios-prebuild/2026-12-20-offline-draw-plan.md): the frame's map with the tile
+    // server's style (frame-server-style, through the loopback rewrite: green tiles, (0, 192, 0)); the walker at 0.004,
+    // 0.0018, which the camera follows at zoom 16.
+
+    /// A circle's fill (#0B0B0B at 0.2) over the server's green: about (2, 156, 2).
+    private func isCircleOverGreen(_ p: (Int, Int, Int)) -> Bool { p.0 <= 14 && abs(p.1 - 156) <= 12 && p.2 <= 14 }
+    private func isGreen(_ p: (Int, Int, Int)) -> Bool { p.0 <= 12 && abs(p.1 - 192) <= 12 && p.2 <= 12 }
+
+    /// A 60 pt square of the map, left of the dot and below the strip, clear of the cluster and the credit: (60, 220) to
+    /// (120, 280). About 150 pt from the dot, 360 m at zoom 16, so inside a 1 km area at 0,0 (the dot is 490 m from its centre).
+    private func mapSample() -> (circle: Int, green: Int, all: Int) {
+        let pixels = ShotPixels(XCUIScreen.main.screenshot())?.pixels(in: CGRect(x: 60, y: 220, width: 60, height: 60)) ?? []
+        return (pixels.filter(isCircleOverGreen).count, pixels.filter(isGreen).count, pixels.count)
+    }
+
+    /// The credit shows when the map is made and fades after 5 s, and again on a return to the map, then at once on a pan;
+    /// no circle with no area; a 1 km area downloaded at 0,0 through the Journal's picker, then its circle on the map.
+    func testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 0.0040, longitude: 0.0018))
+        let app = launchJournalOnTheRealStore(["frame-server-style"], openJournal: false)
+        let credit = element(app, "frame.credit")
+        XCTAssertTrue(credit.waitForExistence(timeout: 3), "no credit when the map was made (frame: \(probe(app)))")
+        XCTAssertEqual(credit.label, "Protomaps © OpenStreetMap")
+        XCTAssertTrue(waitUntil(8) { !credit.exists }, "the credit was still shown 8 s after the map was made")
+
+        // No area yet (this launch's store is new): the server's green, no circle.
+        XCTAssertTrue(waitUntil(30) { self.mapSample().green * 2 > self.mapSample().all }, "the server's tiles are not drawn: \(mapSample())")
+        XCTAssertEqual(mapSample().circle, 0, "a circle drawn with no area: \(mapSample())")
+
+        // A return to the map is a new showing; a pan ends it at once.
+        tapCentre(app, "frame.tab.journal")
+        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
+        tapCentre(app, "frame.tab.maps")
+        XCTAssertTrue(credit.waitForExistence(timeout: 3), "no credit on the return to the map")
+        let window = app.windows.firstMatch.frame
+        point(app, window.midX - 60, window.midY + 60).press(forDuration: 0.05, thenDragTo: point(app, window.midX + 40, window.midY - 40))
+        XCTAssertTrue(waitUntil(2) { !credit.exists }, "the credit was still shown 2 s after a pan")
+
+        // A 1 km area at 0,0, downloaded in the Journal, then the map again, following the walker.
+        tapCentre(app, "frame.tab.journal")
+        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
+        tapCentre(app, "journal.part.offline_maps")
+        XCTAssertTrue(waitUntil(30) { self.journal(app)["offline.rows"] != nil }, "the offline list was never read (journal: \(journal(app)))")
+        let before = rows(app)
+        let slider = app.sliders["Radius"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
+        slider.adjust(toNormalizedSliderPosition: 0.0)
+        XCTAssertTrue(waitUntil(10) { self.element(app, "offline.picker.estimate").label.hasPrefix("~") }, "no estimate line")
+        let button = element(app, "offline.picker.download").frame
+        tap(app, at: CGPoint(x: button.midX, y: button.midY))
+        let alert = app.alerts["Download this area?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
+        alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        waitDismissed(app, alert)
+        XCTAssertTrue(waitUntil(240) { self.rows(app).count == before.count + 1 }, "the area did not reach the list (journal: \(journal(app)))")
+        tapCentre(app, "frame.tab.maps")
+        // The pan above ended following: Locate brings the camera back to the walker.
+        tapCentre(app, "frame.cluster.locate")
+        XCTAssertTrue(waitUntil(20) { self.mapSample().circle * 2 > self.mapSample().all },
+                      "no circle drawn over the downloaded area: \(mapSample())")
+        print("OFFLINE-JOURNAL circle sample: \(mapSample())")
     }
 }
 #endif
