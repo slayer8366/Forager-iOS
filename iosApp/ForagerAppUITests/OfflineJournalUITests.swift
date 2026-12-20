@@ -243,11 +243,12 @@ final class OfflineJournalUITests: FrameUITestCase {
         return (pixels.filter(isCircleOverGreen).count, pixels.filter(isGreen).count, pixels.count)
     }
 
-    /// What the frame's probe says of the view, for a map sample's message: follow, the camera's centre, the dot on screen (the
-    /// probe carries no zoom). Read only while frame.probe is in the tree (no focusable popup open).
+    /// What the frame's probe says of the view, for a map sample's message: follow, the camera's centre, the dot on screen,
+    /// whether the first zoom is still owed and the follow's trace (app db786fc's fields; the probe carries no zoom). Read only while frame.probe is in the tree (no focusable popup open).
     private func view(_ app: XCUIApplication) -> String {
         let p = probe(app)
-        return "follow=\(p["follow"] ?? "?") camera=\(p["cameraLat"] ?? "?"),\(p["cameraLng"] ?? "?") dot=\(p["dotX"] ?? "?"),\(p["dotY"] ?? "?") (no zoom in the probe)"
+        return "follow=\(p["follow"] ?? "?") camera=\(p["cameraLat"] ?? "?"),\(p["cameraLng"] ?? "?") dot=\(p["dotX"] ?? "?"),\(p["dotY"] ?? "?")" +
+            " zoomOwed=\(p["zoomOwed"] ?? "?") followTrace=\(p["followTrace"] ?? "?") (no zoom in the probe)"
     }
 
     /// The camera on the walker (0.0040, 0.0018): its centre within 0.0005° of the walker, follow on, the dot within 3 pt of the

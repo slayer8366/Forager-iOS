@@ -72,7 +72,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
             }
             FrameLocationStatus.DENIED, FrameLocationStatus.RESTRICTED -> state.messages.post(FrameMessage(LOCATE_DENIED_TEXT))
             FrameLocationStatus.ALLOWED -> {
-                state.isFollowing = true
+                state.requestLocate()
                 if (state.position.value == null) {
                     scope.launch {
                         val found = withTimeoutOrNull(LOCATE_WAIT_MILLIS) { snapshotFlow { state.position.value }.filterNotNull().first() }
