@@ -9,11 +9,13 @@ import com.zynergylabs.forager.app.domain.LocationFix
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlin.math.hypot
+import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.maplibre.compose.camera.CameraMoveReason
 import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.layers.LocationIndicatorDefaults
 import org.maplibre.compose.layers.LocationIndicatorLayer
+import org.maplibre.compose.map.MapEvent
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.rememberMapState
 import org.maplibre.spatialk.geojson.Position
@@ -97,7 +99,19 @@ internal fun FrameCameraEffects(state: MapScreenState, mapState: MapState, platf
     // Following holds the camera on the dot (Android's TRACKING): one wiring for both rules, fed every change of the camera's
     // motion in order, so a gesture's follow-off is handled before its rest (FollowWiring).
     val camera = remember(mapState, state) { MapFollowCamera(mapState, state) }
-    val wiring = remember(camera) { FollowWiring({ state.isFollowing }, { state.isFollowing = it }, camera) }
+    // The first-zoom reading (2026-12-20): the keeper's steps and the style's load, written for the probe only while probing.
+    val trace = remember(state) { FollowTraceLog(state.readout) }
+    val wiring = remember(camera) { FollowWiring({ state.isFollowing }, { state.isFollowing = it }, camera, FollowKeeper(trace::add)) }
+    LaunchedEffect(mapState, state.readout.probing) {
+        if (!state.readout.probing) return@LaunchedEffect
+        mapState.events.collect { event ->
+            when (event) {
+                is MapEvent.StyleLoaded -> trace.style("loaded")
+                is MapEvent.StyleLoadFailed -> trace.style("failed")
+                else -> Unit
+            }
+        }
+    }
     // Two collectors (the review's S3): a gesture ends follow at once, even while a settle below is suspended.
     LaunchedEffect(wiring) {
         snapshotFlow { mapState.isCameraMoving && mapState.cameraMoveReason == CameraMoveReason.Gesture }
@@ -113,6 +127,29 @@ internal fun FrameCameraEffects(state: MapScreenState, mapState: MapState, platf
     LaunchedEffect(fix?.fix?.lat, fix?.fix?.lng, state.isFollowing) {
         if (fix == null || !state.isFollowing) return@LaunchedEffect
         wiring.follow()
+    }
+}
+
+/**
+ * The first-zoom reading's log (UI tests' probe only; nothing is written unless [FrameLayoutReadout.probing]): the last 16
+ * follow steps and the style's load events, each with its time in ms since the frame's map was made, as the probe's
+ * `followTrace` and `style`.
+ */
+internal class FollowTraceLog(private val readout: FrameLayoutReadout) {
+    private val start = TimeSource.Monotonic.markNow()
+    private val steps = ArrayDeque<String>()
+
+    fun add(step: String) {
+        if (!readout.probing) return
+        steps.addLast("$step@${start.elapsedNow().inWholeMilliseconds}")
+        while (steps.size > 16) steps.removeFirst()
+        readout.followTrace = steps.joinToString(",")
+    }
+
+    fun style(what: String) {
+        if (!readout.probing) return
+        val now = "$what@${start.elapsedNow().inWholeMilliseconds}"
+        readout.styleTrace = if (readout.styleTrace.isEmpty()) now else readout.styleTrace + "," + now
     }
 }
 
