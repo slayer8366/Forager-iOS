@@ -10807,3 +10807,18 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 - P6c (`app-offline-signal`, f7b329a): the rule and the watch; every timing test pins Android's literals (4 999 ms, 5 s; 29 999 ms, 30 s). Wiring after P6b.
 **Owed for the day the address is set:** app-ui's frame tests that measure today's one-colour map will need a look (P6b's coder).
 **Notes:** Written by the planner session by hand. Next free ID -400.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-400
+**Timestamp:** 2026-12-20T05:47:12Z
+**Continues:** 2026-10-28-398, 2026-10-28-399
+**Title:** `app-retap` merged (the owner): re-tap once, logged, for a lost tap, the frame's share-test repair, the UI gate coverage check; one unpredicted red in plant B, its cause read
+**The owner's words, 2026-12-20, verbatim choice:** **"Merge (Recommended)"** (rejected: "Fix the control first", "Hold"); the question named the plant B miss and its cause.
+**Final check:** full 50570172540 on 4184961 (contains 1b28c44): every job success (app 50570189206).
+**Plants (predictions restated after `app` was merged in, read by the planner):** run A, app 50577280798: red exactly as predicted (`TapRetapTests/testTwoCancelsFailNamingBoth`, `MapFrameSeamsUITests/testTheShareSheetIsShownForAFileAndItsCancelIsReported`). Run B (eda41c9), app 50584430539: app-ui the three predicted reds only (`testALiftTakesNoRetap`, `testAnOpenOrUnseenTouchTakesNoRetap`, `FrameUITestCaseControlTests/testTheHelperTapsALiftedTouchOnce`), 101 not run as predicted; offline-store the predicted 4 not run. **Not predicted:** png-region's step "Every UI test a pass runs is named in its gate" red, its control passing. Cause, read in the log: the control plants an unlisted method in `JournalUITests`; plant B's `-only-testing` runs no Journal test, so the check (rightly) does not require it. The check is sound; the control goes quiet whenever no pass runs its fixed class. Evidence: Labs/notes/ios-evidence/app-retap-plant-b-50584430539/.
+**Merged as feb5251** (`--no-ff`). Not independently reviewed.
+**Owed:** the control repair (plant into a class some pass runs, or fail when the planted class is run by none), a small task.
+**Next:** `app`'s own check at feb5251; P6a's full check and its four plant runs; then P6b.
+**Notes:** Written by the planner session by hand. Next free ID -401.
