@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * What later pieces plug into the frame (pre-builds: the map frame's section 5; part 2's section 1). Every slot draws nothing
@@ -92,6 +94,34 @@ class MapFrameSlots(
      * the map is composed; today only by the `frame-server-style` argument in a debug build.
      */
     var baseStyleFromServer: Boolean by mutableStateOf(false)
+
+    /**
+     * P6b: the user's chosen map type (`UserDefaultsMapTypeChoice` on iOS), which the Layers row's panel shows and sets; null
+     * (no Layers row) until the launch installs it. Set at launch only.
+     */
+    var mapTypeChoice: MapTypeChoice? by mutableStateOf(null)
+
+    /**
+     * P6b (the planner's seam): the map type the frame draws. Until P6c wires its switch here it is [mapTypeChoice]'s
+     * `chosen`; P6c feeds it Trail while it draws from the downloads with no signal. Set at launch only.
+     */
+    var shownMapType: StateFlow<MapType> by mutableStateOf(MutableStateFlow(MAP_TYPE_DEFAULT))
+
+    /** P6b: the last map type line logged ([logMapTypes]), for the UI tests' probe. */
+    var mapTypeLog: String by mutableStateOf("none")
+        private set
+
+    /** P6b: logs [line] as Android's map type lines are logged, and keeps it for the probe. */
+    fun logMapTypes(line: String) {
+        println("MAP TYPES: $line")
+        mapTypeLog = line
+    }
+
+    /** P6b: Trail Map's fallback, one per process (the process has one slots); P6c calls its `onSignalReturned`. */
+    val trailFallback = TrailFallback(::logMapTypes)
+
+    /** P6b: whether the phone asks for reduced motion (night mode's reading); the map type panel then only fades. */
+    var reduceMotion: () -> Boolean = { false }
 
     /** The Tools tab's page in place of the empty one (night mode's Settings row, RECORD -336). One installer. */
     var toolsPage: (@Composable () -> Unit)?

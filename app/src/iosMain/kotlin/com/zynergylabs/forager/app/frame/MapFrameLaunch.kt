@@ -2,6 +2,7 @@ package com.zynergylabs.forager.app.frame
 
 import androidx.compose.ui.window.ComposeUIViewController
 import com.zynergylabs.forager.app.alert.IosAlerts
+import com.zynergylabs.forager.app.map.TILE_SERVER_IS_PLACEHOLDER
 import com.zynergylabs.forager.app.step2.installStep2Screen
 import com.zynergylabs.forager.app.record.installRecordScreen
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -23,7 +24,7 @@ const val MAP_FRAME_ARGUMENT = "map-frame"
 internal const val PROBE_ARGUMENT = "frame-ui-test"
 private const val RESET_PLACEMENT_ARGUMENT = "frame-reset-placement"
 
-/** P2 (RECORD -390): asks the frame for the tile server's style ([MapFrameSlots.baseStyleFromServer]); a debug build only. */
+/** P2 (RECORD -390): asks the frame for the tile server's styles ([MapFrameSlots.baseStyleFromServer]); a debug build only. */
 internal const val SERVER_STYLE_ARGUMENT = "frame-server-style"
 
 /**
@@ -47,7 +48,16 @@ internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Lo
         // argument can put test words in the Journal or the panel, or clear a person's cluster placement.
         val testsAllowed = frameTestArgumentsAllowed()
         if (testsAllowed && RESET_PLACEMENT_ARGUMENT in arguments) store.clear()
-        if (frameServerStyleRequested(arguments)) slots.baseStyleFromServer = true
+        // P6b (the owner, 2026-12-20: "When the address comes (Recommended)"): one condition. The product's map turns to the
+        // tile server's styles once the build carries the owner's address, with no other change; a debug launch may ask.
+        val mapTypesTest = mapTypesTestRequested(arguments)
+        slots.baseStyleFromServer = frameServerStyleOn(TILE_SERVER_IS_PLACEHOLDER, frameServerStyleRequested(arguments) || mapTypesTest)
+        // P6b: the chosen map type, stored under Android's key; the frame draws it until P6c's switch feeds shownMapType.
+        val mapTypeStore = UserDefaultsMapTypeKeyStore()
+        if (mapTypesTest) prepareMapTypesTestStore(arguments, mapTypeStore)
+        val choice = StoredMapTypeChoice(mapTypeStore, slots::logMapTypes)
+        slots.mapTypeChoice = choice
+        slots.shownMapType = choice.chosen
         state = MapScreenState(store, ::nowEpochMillis, processStartEpochMillis, share)
         val asked = PROBE_ARGUMENT in arguments
         val testing = frameProbeRequested(arguments)
@@ -100,6 +110,8 @@ fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Lon
     // installed once per process (the same lambda each build, so the slot's one-installer rule keeps it).
     val n = nightProcess(arguments)
     p.slots.toolsPage = n.toolsPage
+    // P6b: the map type panel only fades under reduced motion, as night mode reads it.
+    p.slots.reduceMotion = { n.reduceMotion.value }
     return ComposeUIViewController {
         NightModeRoot(n.state, n.reduceMotion.value, ::applyNightModeToWindows) {
             Box {
