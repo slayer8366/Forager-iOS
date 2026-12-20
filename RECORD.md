@@ -10770,3 +10770,22 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Merged as 1b28c44**, its tree equal to 2928198's. Not independently reviewed (the owner's choice above).
 **Next:** `app`'s own check at 1b28c44; the re-tap branch (`app-retap`, with the frame's share-test repair) and its two plant runs; offline maps P6, the map drawing from downloads (pre-build first).
 **Notes:** Written by the planner session by hand. Next free ID -398.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-398
+**Timestamp:** 2026-12-20T00:49:37Z
+**Continues:** 2026-10-28-331, 2026-10-28-390, 2026-10-28-397
+**Title:** Offline maps P6, the map drawing from downloads: the owner's map types, the style's turn-on, Topo and Street, and what counts as signal; three pieces dispatched; a gap in the UI gate's list closed on `app-retap`
+**The owner's words, 2026-12-20, verbatim choices:**
+- Map types: **"All three, as Android (Recommended)"** (rejected: "Trail only for now"); the option as asked: "Trail, Street and Topo, with Android's silent switch to Trail when there's no signal. The iPhone watches the signal through Apple's NWPathMonitor; the CI tripwire allows exactly that one use, as it did for the style line." (-331: "map type and add come with offline maps and Records".)
+- The server style: **"When the address comes (Recommended)"** (rejected: "Now, with a fallback", "Now, blank until the address"): everything built and tested now against the test server; the product map stays on today's style until the real address is set.
+- Topo and Street (outside services on Android: OpenTopoMap and OpenStreetMap, their addresses written in Android's code, Basemap.kt:168, StreetMap.kt:26): **"Allow those two, as Android (Recommended)"** (rejected: "Set at build time", "Through your own server"): the tripwire allows exactly those two tile templates, each recorded with its source.
+- Before the address: **"Wait with Trail (Recommended)"** (rejected: "Work now"): the whole Layers row appears only once the address is set.
+- Signal: **"Accept it (Recommended)"** (rejected: "Also count map failures"): nw_path_monitor's "satisfied" counts as signal; a captive portal reads as signal, unlike Android's validated check.
+**Following Android under the standing rule (-363), not asked:** the Layers row and its three chips, Android's words and stored values; the dashed circles for downloaded areas; the credit "Protomaps © OpenStreetMap" as a pill fading into the "i".
+**Pre-build and plan (read-only):** Labs/notes/ios-prebuild/2026-12-20-offline-draw.md and -offline-draw-plan.md. Only Trail is on the owner's tile server and only Trail is downloaded for offline use; Android's switch: Street or Topo show Trail after 5 s without signal, back after 30 s with it, only if a downloaded area holds tiles, no indicator but the chosen chip greyed.
+**Dispatched, in parallel (seams fixed by the planner: `MapType`, `MapTypeChoice`, `MapFrameSlots.shownMapType`):** P6a, the credit and the circles (the Journal coder, `app-offline-credit`); P6b, the map types, the two templates in the tripwire and the `TILE_SERVER_IS_PLACEHOLDER` condition (the offline maps coder, `app-offline-maptypes`); P6c, the timing rule, `IosNetworkSignal` with exactly one allowed `import platform.Network.*` line, and a debug fake-signal seam; its wiring after P6b (the frame coder, `app-offline-signal`).
+**`app-retap` (local):** a mechanical check found seven JournalUITests that app-ui runs but its gate never named (P4's offline list tests among them), so their removal would have gone unnoticed; named, and a gating step (`tools/ui-gate-coverage.py`, its self-test 9/9 and a control refused for a planted unlisted method) stops it recurring.
+**Notes:** Written by the planner session by hand. Next free ID -399.
