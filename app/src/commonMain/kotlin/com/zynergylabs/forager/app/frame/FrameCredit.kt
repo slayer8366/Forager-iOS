@@ -82,7 +82,7 @@ fun mapCreditFor(serverStyleDrawn: Boolean): String? = if (serverStyleDrawn) TRA
  * pan or zoom since this showing began.
  */
 fun mapCreditShown(neverFades: Boolean, timedOut: Boolean, gesturesSinceShowing: Int): Boolean =
-    neverFades || (!timedOut && gesturesSinceShowing == 0)
+    neverFades || !timedOut // PLANT A2b: the credit fades after its 5 s but not at a pan
 
 /** One showing of the credit: a class, so two showings are never equal (`MapCreditStrip.kt:74`). */
 private class CreditShowing(val gesturesAtStart: Int)
