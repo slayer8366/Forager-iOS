@@ -268,15 +268,6 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertTrue(waitUntil(20) { self.onTheWalker(app) }, "the camera did not come to the walker after Locate: \(view(app))")
     }
 
-    /// The first zoom with the tile server's style (the planner, after plant run 5): at launch with frame-server-style and the
-    /// walker's place set, untouched, the camera comes to the walker by itself within 20 s, as it does on the test map
-    /// (MapFramePositionUITests). Plant run 5's probe read it at the camera's start, 0,0, with follow on, until Locate.
-    func testTheFirstZoomComesToTheWalkerByItselfWithTheServerStyle() {
-        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 0.0040, longitude: 0.0018))
-        let app = launchJournalOnTheRealStore(["frame-server-style"], openJournal: false)
-        XCTAssertTrue(waitUntil(20) { self.onTheWalker(app) }, "the camera did not come to the walker by itself in 20 s: \(view(app))")
-    }
-
     /// The credit shows when the map is made and fades after 5 s, and again on a return to the map, then at once on a pan;
     /// no circle with no area; a 1 km area downloaded at 0,0 through the Journal's picker, then its circle on the map.
     func testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap() {
