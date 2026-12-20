@@ -2183,6 +2183,7 @@ jobs:
             OfflineJournalUITests/testTapsOnTheJournalAfterTheConfirmationClosesLand \
             OfflineJournalUITests/testTheDownloadOutlivesThePickerLeavingTheJournalPart \
             OfflineJournalUITests/testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap \
+            OfflineJournalUITests/testTheFirstZoomComesToTheWalkerByItselfWithTheServerStyle \
             OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \
             OfflineStoreUITests/test2LeavingPausesAndComingBackResumes \
             OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped
