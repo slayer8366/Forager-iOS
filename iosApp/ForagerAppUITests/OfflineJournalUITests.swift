@@ -256,11 +256,24 @@ final class OfflineJournalUITests: FrameUITestCase {
         let info = element(app, "frame.credit.info")
         XCTAssertTrue(info.waitForExistence(timeout: 2), "no \"i\" after the credit faded")
         XCTAssertEqual(info.label, "Map credits")
-        let i = info.frame
-        tap(app, at: CGPoint(x: i.midX, y: i.midY))
-        XCTAssertTrue(credit.waitForExistence(timeout: 2), "a tap on the \"i\" did not bring the credit back")
-        XCTAssertFalse(info.exists, "the \"i\" and the credit both shown")
-        XCTAssertTrue(waitUntil(8) { !credit.exists }, "the credit brought back by the \"i\" did not fade")
+        // The owner, 2026-12-20, "As Android, links too": the "i" opens the credits list; each link opens the phone's browser.
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        for (tag, label) in [("frame.credits.link.osm", "OpenStreetMap copyright, opens in the browser"),
+                             ("frame.credits.link.protomaps", "Protomaps basemaps, opens in the browser")] {
+            let i = element(app, "frame.credit.info").frame
+            tap(app, at: CGPoint(x: i.midX, y: i.midY))
+            XCTAssertTrue(element(app, "frame.credits.list").waitForExistence(timeout: 3), "the \"i\" did not open the credits list")
+            XCTAssertTrue(app.staticTexts["Heights: USGS 3DEP; NRCan MRDEM"].exists, "the heights line is not in the credits list")
+            let link = element(app, tag)
+            XCTAssertTrue(link.exists, "no link \(tag) in the credits list")
+            XCTAssertEqual(link.label, label)
+            let f = link.frame
+            tap(app, at: CGPoint(x: f.midX, y: f.midY))
+            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "the link \(tag) did not open the phone's browser")
+            app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "the app did not come back")
+            XCTAssertTrue(element(app, "frame.credit.info").waitForExistence(timeout: 5), "no \"i\" after coming back")
+        }
 
         // No area yet (this launch's store is new): the server's green, no circle.
         XCTAssertTrue(waitUntil(30) { self.mapSample().green * 2 > self.mapSample().all }, "the server's tiles are not drawn: \(mapSample())")

@@ -40,6 +40,24 @@ class FrameCreditTest {
         assertEquals("Map credits", MAP_CREDITS_LABEL)
     }
 
+    // The owner, 2026-12-20: "As Android, links too (Recommended)": the "i" opens Trail Map v4's attributions as its style
+    // declares them (map-style/forager-street-v4.json:289, :308, Forager pre-main 970abaac5), its two links live.
+    @Test
+    fun theCreditsListIsTheStylesAttributionsWithItsTwoLinks() {
+        assertEquals(
+            listOf("Protomaps © OpenStreetMap", "Heights: USGS 3DEP; NRCan MRDEM"),
+            TRAIL_MAP_CREDIT_LINES.map(::creditLineText),
+        )
+        assertEquals(
+            listOf("Protomaps" to "https://github.com/protomaps/basemaps", "OpenStreetMap" to "https://osm.org/copyright"),
+            TRAIL_MAP_CREDIT_LINES.flatten().mapNotNull { part -> part.link?.let { part.text to it } },
+        )
+        assertEquals(
+            listOf("Protomaps basemaps, opens in the browser", "OpenStreetMap copyright, opens in the browser"),
+            TRAIL_MAP_CREDIT_LINES.flatten().filter { it.link != null }.map { it.linkLabel },
+        )
+    }
+
     @Test
     fun aCircleIsDrawnForEachAreaAndNoneForNoArea() {
         assertEquals(emptyList(), offlineAreasToDraw(null))

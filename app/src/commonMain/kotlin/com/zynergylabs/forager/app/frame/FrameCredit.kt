@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,9 +100,9 @@ fun FrameCredit(text: String?, neverFades: Boolean, mapState: MapState, modifier
             .distinctUntilChanged()
             .collect { moving -> if (moving) gestures++ }
     }
-    // A tap on the "i" is a new showing, as a change of words is.
-    var asked by remember { mutableIntStateOf(0) }
-    val showing = remember(text, neverFades, asked) { CreditShowing(gesturesAtStart = gestures) }
+    // A tap on the "i" opens the credits list (the owner, 2026-12-20: "As Android, links too (Recommended)").
+    var listOpen by remember { mutableStateOf(false) }
+    val showing = remember(text, neverFades) { CreditShowing(gesturesAtStart = gestures) }
     var timedOut by remember(showing) { mutableStateOf(false) }
     LaunchedEffect(showing) {
         delay(MAP_CREDIT_SHOWN_MILLIS)
@@ -125,11 +126,63 @@ fun FrameCredit(text: String?, neverFades: Boolean, mapState: MapState, modifier
             Box(
                 Modifier
                     .size(MIN_TOUCH)
-                    .clickable(role = Role.Button) { asked++ }
+                    .clickable(role = Role.Button) { listOpen = true }
                     .semantics { contentDescription = MAP_CREDITS_LABEL }
                     .testTag(FRAME_CREDIT_INFO_TAG),
                 contentAlignment = Alignment.Center,
             ) { InfoGlyph() }
+        }
+    }
+    if (listOpen) MapCreditsList(TRAIL_MAP_CREDIT_LINES) { listOpen = false }
+}
+
+const val FRAME_CREDITS_LIST_TAG = "frame.credits.list"
+fun frameCreditLinkTag(link: String) = "frame.credits.link." + if (link == OSM_COPYRIGHT_URL) "osm" else "protomaps"
+
+/**
+ * The credits list over the map (Android's MapLibre attribution dialog, as far as the app can read it: each style source's
+ * attribution, one per line, its links live; the dialog's own chrome is MapLibre's and not read here). A tap outside closes it;
+ * a link opens its page in the phone's browser and closes it.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun MapCreditsList(lines: List<List<CreditPart>>, onClose: () -> Unit) {
+    androidx.compose.ui.window.Popup(
+        alignment = Alignment.Center,
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+    ) {
+        androidx.compose.foundation.layout.Column(
+            Modifier
+                .padding(24.dp)
+                .background(Color.White, RoundedCornerShape(12.dp))
+                .padding(16.dp)
+                .semantics { isTraversalGroup = true }
+                .testTag(FRAME_CREDITS_LIST_TAG),
+        ) {
+            lines.forEach { parts ->
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(vertical = 4.dp)) {
+                    parts.forEach { part ->
+                        val link = part.link
+                        if (link == null) {
+                            BasicText(part.text, style = TextStyle(color = Color.Black, fontSize = 14.sp))
+                        } else {
+                            BasicText(
+                                part.text,
+                                Modifier
+                                    .clickable(role = Role.Button) { onClose(); openMapCreditLink(link) }
+                                    .semantics { contentDescription = part.linkLabel ?: part.text }
+                                    .testTag(frameCreditLinkTag(link)),
+                                style = TextStyle(
+                                    color = Color(0xFF1A5FB4),
+                                    fontSize = 14.sp,
+                                    textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
