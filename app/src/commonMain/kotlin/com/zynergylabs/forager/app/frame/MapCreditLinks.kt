@@ -17,7 +17,14 @@ internal const val OSM_COPYRIGHT_URL = "https://osm.org/copyright"
 data class CreditPart(val text: String, val link: String? = null, val linkLabel: String? = null)
 
 /** Trail Map's credits, line by line, in the style's order. */
-val TRAIL_MAP_CREDIT_LINES: List<List<CreditPart>> = emptyList() // T: a stub
+val TRAIL_MAP_CREDIT_LINES: List<List<CreditPart>> = listOf(
+    listOf(
+        CreditPart("Protomaps", PROTOMAPS_BASEMAPS_URL, "Protomaps basemaps, opens in the browser"),
+        CreditPart(" © "),
+        CreditPart("OpenStreetMap", OSM_COPYRIGHT_URL, "OpenStreetMap copyright, opens in the browser"),
+    ),
+    listOf(CreditPart("Heights: USGS 3DEP; NRCan MRDEM")),
+)
 
 /** A credit line's words, as the style declares them less its HTML. */
 fun creditLineText(parts: List<CreditPart>): String = parts.joinToString("") { it.text }
