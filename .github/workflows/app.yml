@@ -1581,7 +1581,7 @@ jobs:
             cat build/privacy/tripwire-control-binary-aapt-tail.txt; echo "FAIL: the tripwire control 'binary-aapt-tail' was refused or did not name the tail"; fail=1
           fi
           for planted in "https://osm.org/copyrightq" "https://maplibre.org/q"; do
-            name=binary-tail-$(echo "$planted" | tr -c 'a-z' '-')
+            name=binary-tail-$(printf %s "$planted" | tr -c 'a-z' '-')
             cp "$B" "build/privacy/c-$name"
             python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + sys.argv[2].encode("utf-16-le") + b"\x00\x00")' "build/privacy/c-$name" "$planted"
             tripwire_control "$name" --binary "build/privacy/c-$name"

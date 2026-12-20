@@ -33,6 +33,10 @@ Since the owner's "As Android, links too (Recommended)" (2026-12-20):
   copyright page), each opened in the phone's browser on a tap, never fetched by the app;
 - the binary may carry exactly those two strings, whole (CREDIT_LINK_URLS): Kotlin/Native keeps each constant whole as
   UTF-16LE; with `--binary` each must be seen, as the GPX allowances must; any other link still fails.
+Since the owner's "Tolerate tails on that one (Recommended)" (2026-12-20):
+- in the UTF-16LE scan only, Compose resources' XML namespace http://schemas.android.com/aapt (UTF16_TAIL_TOLERANT_URL) is
+  accepted with characters run on after it (a neighbouring constant's start), and each such find is printed with its tail;
+  every other entry, and that one in ASCII, --strings files or the sources, stays exact. `--self-test` runs the cases.
 Standard library only. Exit 2 on a usage or read error.
 """
 import argparse
@@ -71,6 +75,13 @@ EXPECTED_URLS |= {
 # in the binary. Whether the binary scan sees it is printed on every run and, with --binary, gated.
 TILE_PLACEHOLDER_URLS = {"https://tiles.invalid"}
 EXPECTED_URLS |= TILE_PLACEHOLDER_URLS
+# The owner, 2026-12-20, "Tolerate tails on that one (Recommended)" (rejected: "Read exact text lengths", "Record '…/aaptq' as
+# seen"): this one recorded entry, Compose resources' XML namespace (a label the vector parser compares, never fetched), may be
+# found with extra characters run on after it, and only by the UTF-16LE scan. Cause: app 50669110331 and 50669083623 read
+# "http://schemas.android.com/aaptq": Kotlin/Native keeps string constants as UTF-16LE side by side, and with no break between
+# this one and the next the scan's printable run took the next one's first character. Every other entry stays exact, in
+# every scan, and the source scan is unchanged. One name, not a list: a second entry would need a code change.
+UTF16_TAIL_TOLERANT_URL = "http://schemas.android.com/aapt"
 # The owner, 2026-12-20, "As Android, links too (Recommended)": the map credits list's two links (source: MapCreditLinks.kt, the
 # attribution Trail Map v4's style declares, map-style/forager-street-v4.json:289 at Forager pre-main 970abaac5; opened in the
 # phone's browser on a tap, never fetched by the app). Whole strings, UTF-16LE in the app's code. Seen, with --binary, or the run fails.
@@ -256,6 +267,12 @@ def main():
             with open(p, "rb") as f:
                 data = f.read()
             ascii_urls, utf16_urls = binary_urls(data)
+            # UTF16_TAIL_TOLERANT_URL with a tail, found UTF-16LE only: taken as the entry itself, and said so every time.
+            for x in sorted(utf16_urls):
+                if x != UTF16_TAIL_TOLERANT_URL and x.startswith(UTF16_TAIL_TOLERANT_URL):
+                    print(f"the binary's UTF-16LE scan found '{x}': the allowed '{UTF16_TAIL_TOLERANT_URL}' with the tail "
+                          f"'{x[len(UTF16_TAIL_TOLERANT_URL):]}' (the owner, 2026-12-20: tolerated on this entry only)")
+                    utf16_urls = (utf16_urls - {x}) | {UTF16_TAIL_TOLERANT_URL}
             print(f"{p}: URL-shaped strings, ASCII: {len(ascii_urls)}; UTF-16LE: {len(utf16_urls)}: {' '.join(sorted(utf16_urls))}")
             urls.update(ascii_urls)
             urls.update(utf16_urls)
