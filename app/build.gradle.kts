@@ -49,7 +49,9 @@ val generateTileServerBase by tasks.registering {
                 "/** The tile server's base: scheme and host only. A val, not a const, so no URL built on it is folded whole. */\n" +
                 "internal val TILE_SERVER_BASE: String = \"" + base + "\"\n\n" +
                 "/** P6b: whether the base is the placeholder; the product's map turns to the server's styles when it is not. */\n" +
-                "internal val TILE_SERVER_IS_PLACEHOLDER: Boolean = " + placeholder + "\n",
+                "internal val TILE_SERVER_IS_PLACEHOLDER: Boolean = " + placeholder + "\n\n" +
+                "/** P6b, the guard: the placeholder base in every build, where a request refused under test is sent (never resolves). */\n" +
+                "internal val TILE_SERVER_PLACEHOLDER_BASE: String = \"" + tilePlaceholderBase + "\"\n",
         )
         println("OK: generateTileServerBase: " + if (placeholder) "the placeholder" else "a base from FORAGER_TILE_BASE (not printed)")
     }

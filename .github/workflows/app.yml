@@ -565,6 +565,8 @@ jobs:
           grep -qxF 'internal val TILE_SERVER_BASE: String = "https://control-base.invalid"' "$G" || { echo "FAIL: $G does not hold the control base"; fail=1; }
           # P6b: a build given a base says it is not the placeholder, so the product's map turns to the server's styles.
           grep -qxF 'internal val TILE_SERVER_IS_PLACEHOLDER: Boolean = false' "$G" || { echo "FAIL: $G does not say the control base is not the placeholder"; fail=1; }
+          # P6b, the guard: a build given another base still sends refused requests to the placeholder, never to that base.
+          grep -qxF 'internal val TILE_SERVER_PLACEHOLDER_BASE: String = "https://tiles.invalid"' "$G" || { echo "FAIL: $G does not hold the placeholder for the guard's refusals"; fail=1; }
           if python3 -I tools/network-tripwire.py --binary "$BIN" > build/tile-base-control-scan.txt 2>&1; then
             cat build/tile-base-control-scan.txt; echo "FAIL: the tripwire passed the framework built with another base"; fail=1
           elif grep -F "FAIL: the binary carries the URL 'https://control-base.invalid', not on the recorded list" build/tile-base-control-scan.txt; then

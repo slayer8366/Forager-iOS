@@ -12,7 +12,7 @@ import platform.Foundation.NSProcessInfo
 
 /**
  * P6b, the guard ([MapRequestGuard]) around [inner]: the URL [inner] gives (or the request's own) is checked against
- * [allowedBases]; outside them it goes to the tile base's refusal path instead, counted. With [allowedBases] null (the
+ * [allowedBases]; outside them it goes to the placeholder base's refusal path instead, counted. With [allowedBases] null (the
  * product, a Release build, any launch that is not a test's) [inner] is returned unchanged.
  */
 fun guardedMapRequests(inner: MapRequestInterceptor, allowedBases: List<String>?): MapRequestInterceptor {
@@ -20,8 +20,7 @@ fun guardedMapRequests(inner: MapRequestInterceptor, allowedBases: List<String>?
     return object : MapRequestInterceptor {
         override fun rewriteUrl(request: MapResourceRequest): String? {
             val rewritten = inner.rewriteUrl(request)?.takeIf { it.isNotBlank() }
-            val url = rewritten ?: request.url
-            return if (mapRequestRefused(url, allowedBases)) MapRequestGuard.process.refuse(url, TILE_SERVER_BASE) else rewritten
+            return guardedRewrite(request.url, rewritten, allowedBases, MapRequestGuard.process)
         }
 
         override fun headers(request: MapResourceRequest): Map<String, String> = inner.headers(request)
