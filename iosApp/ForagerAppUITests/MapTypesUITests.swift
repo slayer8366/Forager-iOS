@@ -75,15 +75,34 @@ final class MapTypesUITests: FrameUITestCase {
         return CGPoint(x: f.midX, y: f.midY)
     }
 
+    /// An element's label, or "(absent)": reading an attribute of an element that does not exist ends an XCUITest (P6a's runs).
+    private func labelOf(_ e: XCUIElement) -> String { e.exists ? e.label : "(absent)" }
+
+    /// The frame's probe as text, read only when it exists.
+    private func probeText(_ app: XCUIApplication) -> String { labelOf(element(app, "frame.probe")) }
+
+    /// Where every colour check assumes the camera is (P6a's runs: a map check must first make sure of the camera): these
+    /// launches have no fix (`frame-no-fix`), so nothing moves the camera off the library's default, the world view at 0,0,
+    /// whose centre lies in the test server's green box and in every raster tile. Waits for the probe's camera there.
+    private func expectCameraAtZeroZero(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let ok = waitUntil(20) {
+            guard let lat = self.probeDouble(app, "cameraLat"), let lng = self.probeDouble(app, "cameraLng") else { return false }
+            return abs(lat) < 0.05 && abs(lng) < 0.05
+        }
+        XCTAssertTrue(ok, "the camera is not at 0,0: \(probeText(app))", file: file, line: line)
+    }
+
     /// Waits up to [timeout] for at least 90% of a 40-point square at the map's centre to be [rgb]; fails with what it saw.
+    /// The camera is checked first.
     private func expectMapColour(_ app: XCUIApplication, _ rgb: (UInt8, UInt8, UInt8), _ what: String, timeout: TimeInterval = 45,
                                  file: StaticString = #filePath, line: UInt = #line) {
+        expectCameraAtZeroZero(app, file: file, line: line)
         var last = (hits: 0, total: 0)
         let ok = waitUntil(timeout) {
             last = pixels(near: rgb, around: mapCentre(app), halfSide: 20)
             return last.total > 0 && last.hits * 10 >= last.total * 9
         }
-        XCTAssertTrue(ok, "the map's centre is not \(what): \(last.hits) of \(last.total) pixels; probe: \(element(app, "frame.probe").label)",
+        XCTAssertTrue(ok, "the map's centre is not \(what): \(last.hits) of \(last.total) pixels; probe: \(probeText(app))",
                       file: file, line: line)
     }
 
@@ -114,11 +133,10 @@ final class MapTypesUITests: FrameUITestCase {
     /// condition. The product's launch: today's local style, no Layers row.
     func testTheProductLaunchHasNoLayersRowWhileThePlaceholderHolds() {
         let app = launchFrame([FrameLaunch.noFix])
-        let p = probe(app)
-        XCTAssertEqual(p["baseStyle"], "local", "the product's map turned to the server's styles on the placeholder base")
-        XCTAssertEqual(p["layersRow"], "0")
+        waitProbe(app, "baseStyle", "local")
+        waitProbe(app, "layersRow", "0")
+        waitProbe(app, "mapMaxZoom", "-1")
         XCTAssertFalse(element(app, "frame.cluster.layers").exists, "the Layers row is shown while the placeholder holds")
-        XCTAssertEqual(p["mapMaxZoom"], "-1")
     }
 
     func testTrailIsDrawnFromTheServerAndTheLayersRowSaysSo() {
@@ -126,10 +144,10 @@ final class MapTypesUITests: FrameUITestCase {
         waitProbe(app, "baseStyle", "server")
         waitProbe(app, "mapChosen", "TRAIL")
         waitProbe(app, "mapDrawn", "TRAIL")
-        XCTAssertEqual(probe(app)["mapMaxZoom"], "18")
+        waitProbe(app, "mapMaxZoom", "18")
         let layers = element(app, "frame.cluster.layers")
         XCTAssertTrue(layers.waitForExistence(timeout: 20), "no Layers row")
-        XCTAssertEqual(layers.label, "Layers: Trail map. Choose the map type.")
+        XCTAssertEqual(labelOf(layers), "Layers: Trail map. Choose the map type.")
         expectMapColour(app, Self.trailGreen, "Trail Map's green")
     }
 
@@ -140,15 +158,16 @@ final class MapTypesUITests: FrameUITestCase {
         for chip in ["TRAIL", "TOPO", "STREET"] {
             XCTAssertTrue(element(app, "frame.maptype.chip.\(chip)").exists, "no \(chip) chip")
         }
-        XCTAssertEqual(element(app, "frame.maptype.chip.TRAIL").label, "Trail")
-        XCTAssertEqual(element(app, "frame.maptype.chip.TOPO").label, "Topo")
-        XCTAssertEqual(element(app, "frame.maptype.chip.STREET").label, "Street")
+        XCTAssertEqual(labelOf(element(app, "frame.maptype.chip.TRAIL")), "Trail")
+        XCTAssertEqual(labelOf(element(app, "frame.maptype.chip.TOPO")), "Topo")
+        XCTAssertEqual(labelOf(element(app, "frame.maptype.chip.STREET")), "Street")
         choose(app, "TOPO")
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.maptype.panel").exists }, "the panel stayed after a chip tap")
         waitProbe(app, "mapChosen", "TOPO")
         waitProbe(app, "mapDrawn", "TOPO")
-        XCTAssertEqual(probe(app)["mapMaxZoom"], "17")
-        XCTAssertEqual(element(app, "frame.cluster.layers").label, "Layers: Topo map. Choose the map type.")
+        waitProbe(app, "mapMaxZoom", "17")
+        XCTAssertTrue(waitUntil(10) { self.labelOf(self.element(app, "frame.cluster.layers")) == "Layers: Topo map. Choose the map type." },
+                      "the Layers row reads \(labelOf(element(app, "frame.cluster.layers")))")
         expectMapColour(app, Self.topoOrange, "Topo's raster")
     }
 
@@ -162,7 +181,7 @@ final class MapTypesUITests: FrameUITestCase {
         let app = launchMapTypes([])
         waitProbe(app, "mapChosen", "STREET")
         waitProbe(app, "mapDrawn", "STREET")
-        XCTAssertEqual(probe(app)["mapMaxZoom"], "19")
+        waitProbe(app, "mapMaxZoom", "19")
         expectMapColour(app, Self.streetPurple, "Street's raster after a relaunch")
     }
 
@@ -173,14 +192,14 @@ final class MapTypesUITests: FrameUITestCase {
         tap(app, at: CGPoint(x: f.minX + f.width * 0.2, y: f.midY))
         waitProbe(app, "mapTypePanel", "0")
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.maptype.panel").exists }, "the panel stayed after a scrim tap")
-        XCTAssertEqual(probe(app)["mapChosen"], "TRAIL")
+        waitProbe(app, "mapChosen", "TRAIL")
         expectMapColour(app, Self.trailGreen, "Trail Map's green")
     }
 
     func testAnUnknownStoredKeyOpensOnTopo() {
         let app = launchMapTypes([Self.garbage])
         waitProbe(app, "mapChosen", "TOPO")
-        XCTAssertEqual(probe(app)["mapTypeLog"], "The stored basemap \"satellite\" names no map type, opening on OpenTopoMap and storing that.")
+        waitProbe(app, "mapTypeLog", "The stored basemap \"satellite\" names no map type, opening on OpenTopoMap and storing that.")
         expectMapColour(app, Self.topoOrange, "Topo's raster")
     }
 
@@ -212,7 +231,8 @@ final class MapTypesUITests: FrameUITestCase {
         choose(app, "TOPO")
         waitProbe(app, "mapDrawn", "TOPO")
         waitProbe(app, "outsideHostsRefused", "1", timeout: 30)
-        // Topo's tiles were refused, so its orange never shows.
+        // Topo's tiles were refused, so its orange never shows (the camera checked first, as for every map check).
+        expectCameraAtZeroZero(app)
         let seen = pixels(near: Self.topoOrange, around: mapCentre(app), halfSide: 20)
         XCTAssertEqual(seen.hits, 0, "Topo's tiles were drawn although their host was refused")
         checkNoOutsideHost()
@@ -226,22 +246,22 @@ final class MapTypesUITests: FrameUITestCase {
         let app = launchMapTypes([Self.reset])
         let credit = element(app, "frame.credit")
         XCTAssertTrue(credit.waitForExistence(timeout: 10), "no credit on Trail")
-        XCTAssertEqual(credit.label, "Protomaps © OpenStreetMap")
+        XCTAssertEqual(labelOf(credit), "Protomaps © OpenStreetMap")
         openPanel(app)
         choose(app, "TOPO")
-        XCTAssertTrue(waitUntil(5) { credit.exists && credit.label == "© OpenStreetMap, SRTM, OpenTopoMap (CC-BY-SA)" },
-                      "Topo's credit is not shown in Android's words: \(credit.exists ? credit.label : "none")")
+        XCTAssertTrue(waitUntil(5) { self.labelOf(credit) == "© OpenStreetMap, SRTM, OpenTopoMap (CC-BY-SA)" },
+                      "Topo's credit is not shown in Android's words: \(labelOf(credit))")
         openPanel(app)
         choose(app, "STREET")
-        XCTAssertTrue(waitUntil(5) { credit.exists && credit.label == "© OpenStreetMap contributors" },
-                      "Street's credit is not shown in Android's words: \(credit.exists ? credit.label : "none")")
+        XCTAssertTrue(waitUntil(5) { self.labelOf(credit) == "© OpenStreetMap contributors" },
+                      "Street's credit is not shown in Android's words: \(labelOf(credit))")
         Thread.sleep(forTimeInterval: 8)
         XCTAssertTrue(credit.exists, "Street's credit faded within 8 s")
         let window = app.windows.firstMatch.frame
         point(app, window.midX - 60, window.midY + 60).press(forDuration: 0.05, thenDragTo: point(app, window.midX + 40, window.midY - 40))
         Thread.sleep(forTimeInterval: 2)
         XCTAssertTrue(credit.exists, "Street's credit faded after a pan")
-        XCTAssertEqual(credit.label, "© OpenStreetMap contributors")
+        XCTAssertEqual(labelOf(credit), "© OpenStreetMap contributors")
     }
 
     func testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip() {
@@ -249,11 +269,15 @@ final class MapTypesUITests: FrameUITestCase {
         waitProbe(app, "trailFellBack", "1", timeout: 45)
         waitProbe(app, "mapChosen", "TRAIL")
         waitProbe(app, "mapDrawn", "STREET")
-        XCTAssertTrue((probe(app)["mapTypeLog"] ?? "").hasPrefix("Trail Map style failed to load ("), probe(app)["mapTypeLog"] ?? "")
-        XCTAssertTrue((probe(app)["mapTypeLog"] ?? "").hasSuffix("drawing OpenStreetMap's raster until the connection returns or the app restarts."))
+        let logged = waitUntil(20) {
+            let log = self.probe(app)["mapTypeLog"] ?? ""
+            return log.hasPrefix("Trail Map style failed to load (")
+                && log.hasSuffix("drawing OpenStreetMap's raster until the connection returns or the app restarts.")
+        }
+        XCTAssertTrue(logged, "the fallback's line: \(probe(app)["mapTypeLog"] ?? "absent")")
         expectMapColour(app, Self.streetPurple, "Street's raster standing in")
         openPanel(app)
-        XCTAssertEqual(probe(app)["mapStandsAside"], "1")
+        waitProbe(app, "mapStandsAside", "1")
         // The Trail chip: selected, filled grey (`outlineVariant`: #D5CEBF by day, #444444 at night), inside its left end.
         let chip = element(app, "frame.maptype.chip.TRAIL").frame
         let grey: (UInt8, UInt8, UInt8) = probe(app)["dark"] == "1" ? (0x44, 0x44, 0x44) : (0xD5, 0xCE, 0xBF)

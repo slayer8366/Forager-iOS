@@ -275,6 +275,7 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 0.0040, longitude: 0.0018))
         let app = launchJournalOnTheRealStore(["frame-server-style"], openJournal: false)
         // P6b: this test reads Trail's credit and green, so it sets Trail itself if another type was left stored.
+        XCTAssertTrue(waitUntil(10) { self.probe(app)["mapChosen"] != nil }, "no mapChosen in the probe")
         if probe(app)["mapChosen"] != "TRAIL" {
             tapCentre(app, "frame.cluster.layers")
             XCTAssertTrue(element(app, "frame.maptype.chip.TRAIL").waitForExistence(timeout: 10), "no Trail chip")
