@@ -219,6 +219,31 @@ final class MapTypesUITests: FrameUITestCase {
         app.terminate()
     }
 
+    /// The credit follows the drawn type in Android's words (`ui/map/BasemapStyles.kt:335-340`, `ui/map/Basemap.kt:167`,
+    /// `ui/map/street/StreetMap.kt:25`), and never fades while Street's tiles are drawn (`ui/map/MapCreditStrip.kt:33-35`):
+    /// still shown 8 s after it showed and after a pan.
+    func testEachTypesCreditAndStreetsNeverFades() {
+        let app = launchMapTypes([Self.reset])
+        let credit = element(app, "frame.credit")
+        XCTAssertTrue(credit.waitForExistence(timeout: 10), "no credit on Trail")
+        XCTAssertEqual(credit.label, "Protomaps © OpenStreetMap")
+        openPanel(app)
+        choose(app, "TOPO")
+        XCTAssertTrue(waitUntil(5) { credit.exists && credit.label == "© OpenStreetMap, SRTM, OpenTopoMap (CC-BY-SA)" },
+                      "Topo's credit is not shown in Android's words: \(credit.exists ? credit.label : "none")")
+        openPanel(app)
+        choose(app, "STREET")
+        XCTAssertTrue(waitUntil(5) { credit.exists && credit.label == "© OpenStreetMap contributors" },
+                      "Street's credit is not shown in Android's words: \(credit.exists ? credit.label : "none")")
+        Thread.sleep(forTimeInterval: 8)
+        XCTAssertTrue(credit.exists, "Street's credit faded within 8 s")
+        let window = app.windows.firstMatch.frame
+        point(app, window.midX - 60, window.midY + 60).press(forDuration: 0.05, thenDragTo: point(app, window.midX + 40, window.midY - 40))
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(credit.exists, "Street's credit faded after a pan")
+        XCTAssertEqual(credit.label, "© OpenStreetMap contributors")
+    }
+
     func testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip() {
         let app = launchMapTypes([Self.reset, Self.trailFails])
         waitProbe(app, "trailFellBack", "1", timeout: 45)

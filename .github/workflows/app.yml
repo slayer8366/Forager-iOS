@@ -2264,7 +2264,8 @@ jobs:
             MapTypesUITests/testAnUnknownStoredKeyOpensOnTopo \
             MapTypesUITests/testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip \
             MapTypesUITests/testTheUserAgentEachMapRequestCarries \
-            MapTypesUITests/testTheGuardRefusesAnOutsideHost
+            MapTypesUITests/testTheGuardRefusesAnOutsideHost \
+            MapTypesUITests/testEachTypesCreditAndStreetsNeverFades
       # P6b, the guard's control: no request the guard refused reached the loopback server (its guard-control route unvisited).
       - name: The guard's control - nothing the guard refused reached the server (P6b, gating)
         if: ${{ !cancelled() }}
