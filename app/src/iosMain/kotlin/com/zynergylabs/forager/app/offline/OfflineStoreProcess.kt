@@ -4,6 +4,8 @@ import com.zynergylabs.forager.app.data.excludeFromBackup
 import com.zynergylabs.forager.app.data.local.OfflineRegionDao
 import com.zynergylabs.forager.app.frame.nowEpochMillis
 import com.zynergylabs.forager.app.map.TRAIL_STYLE_PATH
+import com.zynergylabs.forager.app.map.iosAppUserAgent
+import com.zynergylabs.forager.app.map.mapRequestsWithUserAgent
 import com.zynergylabs.forager.app.map.tileServerUrl
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.MainScope
@@ -45,7 +47,8 @@ fun mapStorePath(): String = applicationSupportFolder() + "/" + MAP_STORE_FOLDER
 
 /**
  * Configures the process's default map runtime with the store under Application Support, once, before any map exists.
- * [interceptor] and a [storePath] of their own are the UI tests' only (the product passes neither). A second call does nothing.
+ * [interceptor] and a [storePath] of their own are the UI tests' only (the product passes neither); every request carries the
+ * app's User-Agent either way (P6b). A second call does nothing.
  */
 @OptIn(ExperimentalMaplibreComposeApi::class, ExperimentalForeignApi::class)
 fun configureMapStore(interceptor: MapRequestInterceptor? = null, storePath: String = mapStorePath()) {
@@ -60,7 +63,9 @@ fun configureMapStore(interceptor: MapRequestInterceptor? = null, storePath: Str
     }
     DefaultMapRuntime.configure {
         cacheFile = Path(storePath)
-        if (interceptor != null) requestInterceptor = interceptor
+        // P6b (the owner, 2026-12-20: "Same as Android (Recommended)"): every map request carries the app's User-Agent; a
+        // UI test's [interceptor] keeps its rewrite under it.
+        requestInterceptor = mapRequestsWithUserAgent(interceptor, iosAppUserAgent())
     }
 }
 

@@ -1562,6 +1562,31 @@ jobs:
           else
             echo "FAIL: the tripwire control 'gpx-namespace-unseen' did not name both unseen tile templates"; fail=1
           fi
+          # The owner, 2026-12-20 ("Same as Android (Recommended)"): the User-Agent contact line is allowed in AppUserAgent.kt
+          # alone; another URL in that file, or the same line in another file, fails; its website must be seen in the binary.
+          UF=app/src/commonMain/kotlin/com/zynergylabs/forager/app/map/AppUserAgent.kt
+          rm -rf build/privacy/c-ua-other-url && mkdir -p build/privacy/c-ua-other-url && cp "$UF" build/privacy/c-ua-other-url/
+          echo 'const val OTHER_CONTACT = "+https://example.invalid"' >> build/privacy/c-ua-other-url/AppUserAgent.kt
+          tripwire_control source-user-agent-other-url --source build/privacy/c-ua-other-url
+          if grep -qE "AppUserAgent\.kt:[0-9]+: URL scheme 'https://'" build/privacy/tripwire-control-source-user-agent-other-url.txt && \
+             [ "$(grep -c 'AppUserAgent.kt:' build/privacy/tripwire-control-source-user-agent-other-url.txt)" = 1 ]; then
+            echo "OK: the tripwire control 'source-user-agent-other-url' was refused for the other URL alone, the allowed line passing"
+          else
+            echo "FAIL: the tripwire control 'source-user-agent-other-url' did not name exactly the other URL"; fail=1
+          fi
+          rm -rf build/privacy/c-ua-elsewhere && mkdir -p build/privacy/c-ua-elsewhere
+          { echo 'package c'; grep -F 'const val APP_USER_AGENT_CONTACT = ' "$UF"; } > build/privacy/c-ua-elsewhere/OtherAgent.kt
+          tripwire_control source-user-agent-elsewhere --source build/privacy/c-ua-elsewhere
+          if grep -qE "OtherAgent\.kt:[0-9]+: URL scheme 'https://'" build/privacy/tripwire-control-source-user-agent-elsewhere.txt; then
+            echo "OK: the tripwire control 'source-user-agent-elsewhere' was refused for the allowed line in another file"
+          else
+            echo "FAIL: the tripwire control 'source-user-agent-elsewhere' did not name the other file's line"; fail=1
+          fi
+          if grep -qF "is allowed (P6b's User-Agent, the owner's 2026-12-20 answer) but not seen in the binary scan" build/privacy/tripwire-control-gpx-namespace-unseen.txt; then
+            echo "OK: the tripwire control 'gpx-namespace-unseen' also refused the unseen User-Agent website"
+          else
+            echo "FAIL: the tripwire control 'gpx-namespace-unseen' did not name the unseen User-Agent website"; fail=1
+          fi
           cp "$B" build/privacy/c-binary-style-url
           python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + "https://tiles.invalid/style/trail-v4.json".encode("utf-16-le") + b"\x00\x00")' build/privacy/c-binary-style-url
           tripwire_control binary-full-style-url --binary build/privacy/c-binary-style-url

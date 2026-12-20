@@ -33,6 +33,10 @@ Since the owner's 2026-12-20 answer for P6b ("Allow those two, as Android (Recom
   that file, or a third template anywhere, still fails;
 - the binary may carry exactly those two templates (MAP_TYPE_TILE_URLS), each recorded with its Android source; with
   `--binary` each must be seen, as the GPX and placeholder allowances must.
+Since the owner's 2026-12-20 answer for the User-Agent ("Same as Android (Recommended)"):
+- one source line is allowed (ALLOWED_SOURCE_LINES): the app's User-Agent contact in map/AppUserAgent.kt, Android's
+  AppUserAgent.CONTACT word for word; any other URL in that file still fails;
+- the binary may carry exactly the website the scanner reads in it (APP_USER_AGENT_URLS); with `--binary` it must be seen.
 Standard library only. Exit 2 on a usage or read error.
 """
 import argparse
@@ -79,6 +83,11 @@ MAP_TYPE_TILE_URLS = {
     "https://tile.openstreetmap.org/{z}/{x}/{y}.png",  # Street: Android's ui/map/street/StreetMap.kt:26 (OpenStreetMap)
 }
 EXPECTED_URLS |= MAP_TYPE_TILE_URLS
+# The owner, 2026-12-20, for the User-Agent: "Same as Android (Recommended)": every map request carries the app's User-Agent,
+# whose contact is "+<website>; <support address>" (Android's net/AppUserAgent.kt CONTACT); source: map/AppUserAgent.kt, the
+# line allowed below. The URL-shaped part the scanner reads in the binary is the website alone. Seen or failed, with --binary.
+APP_USER_AGENT_URLS = {"https://zynergy-labs.com"}
+EXPECTED_URLS |= APP_USER_AGENT_URLS
 EXPECTED_IMPORTS = {
     "_OBJC_CLASS_$_NSURL", "_OBJC_CLASS_$_NSURLComponents", "_OBJC_CLASS_$_NSURLQueryItem",
     "_OBJC_CLASS_$_NSURLSession", "_OBJC_CLASS_$_NSURLSessionConfiguration",  # MapLibre Native's HTTPFileSource
@@ -106,6 +115,8 @@ ALLOWED_SOURCE_LINES = {
     # P6b (the owner, 2026-12-20): exactly these two template lines.
     ("MapTypeTiles.kt", 'private const val OPEN_TOPO_MAP_TILES = "https://a.tile.opentopomap.org/{z}/{x}/{y}.png"'),
     ("MapTypeTiles.kt", 'private const val OPEN_STREET_MAP_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"'),
+    # The owner, 2026-12-20 ("Same as Android (Recommended)"): exactly this User-Agent contact line.
+    ("AppUserAgent.kt", 'const val APP_USER_AGENT_CONTACT = "+https://zynergy-labs.com; support@zynergy-labs.com"'),
 }
 # RECORD -390: the frame's base-style seam, the one BaseStyle.Uri call site (P6 draws downloaded areas through it), by file
 # name and whole text, allowed once across every source scanned.
@@ -223,10 +234,13 @@ def main():
             print(f"RECORD -390's tile placeholder {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
         for x in sorted(MAP_TYPE_TILE_URLS):
             print(f"P6b's map type tile template {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
+        for x in sorted(APP_USER_AGENT_URLS):
+            print(f"P6b's User-Agent website {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
         if a.binary:
             fail += [f"'{x}' is allowed (RECORD -351) but not seen in the binary scan" for x in sorted(GPX_NAMESPACE_URLS - urls)]
             fail += [f"'{x}' is allowed (RECORD -390) but not seen in the binary scan" for x in sorted(TILE_PLACEHOLDER_URLS - urls)]
             fail += [f"'{x}' is allowed (P6b, the owner's 2026-12-20 answer) but not seen in the binary scan" for x in sorted(MAP_TYPE_TILE_URLS - urls)]
+            fail += [f"'{x}' is allowed (P6b's User-Agent, the owner's 2026-12-20 answer) but not seen in the binary scan" for x in sorted(APP_USER_AGENT_URLS - urls)]
         fail += [f"the binary carries the URL '{x}', not on the recorded list" for x in sorted(urls - EXPECTED_URLS)]
     if fail:
         for x in fail:
