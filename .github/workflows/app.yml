@@ -45,6 +45,8 @@ on:
       - 'tools/offline-test-server.py'
       # RECORD -313: the map frame's UI test result reader.
       - 'tools/xcresult-tests.py'
+      - 'tools/ui-gate-coverage.py'
+      - 'tools/ui-gate-coverage-test.py'
       # RECORD -355: the Xcode and simulator check before each macOS job's build.
       - 'tools/ios-sim-check.sh'
 
@@ -105,6 +107,20 @@ jobs:
           echo 'private val planted = CLLocation(latitude = 0.0, longitude = 0.0)' >> "$F"
           if python3 -I tools/clocation-guard.py "$C/iosMain"; then echo "FAIL: the control (a CLLocation planted in a copy of the tree) passed"; exit 1; fi
           echo "OK: the control (a CLLocation planted in a copy of the tree) was refused"
+
+      # The review of 2026-12-14's S4, again after offline maps P4: every UI test method a pass runs (app-ui's three passes,
+      # the offline store's three) is named in the gate that reads that pass's result bundle, so none can be deleted or
+      # renamed unnoticed. Its controls: the self-test's made-up workflow and classes, and the real tree copied with one
+      # unlisted test method planted, refused.
+      - name: Every UI test a pass runs is named in its gate, with controls (gating)
+        run: |
+          python3 -I tools/ui-gate-coverage-test.py
+          python3 -I tools/ui-gate-coverage.py .github/workflows/app.yml iosApp/ForagerAppUITests
+          C=$(mktemp -d)
+          cp -R iosApp/ForagerAppUITests "$C/ForagerAppUITests"
+          printf '\nextension JournalUITests {\n    func testPlantedUnlistedControl() {}\n}\n' >> "$C/ForagerAppUITests/JournalUITests.swift"
+          if python3 -I tools/ui-gate-coverage.py .github/workflows/app.yml "$C/ForagerAppUITests"; then echo "FAIL: the control (an unlisted test method planted in a copy of the tests) passed"; exit 1; fi
+          echo "OK: the control (an unlisted test method planted in a copy of the tests) was refused"
 
   # Both iOS klibs of :app on Linux, as brouter.yml's jvm job checks the engine's: no link here.
   app-klibs:
@@ -1945,7 +1961,25 @@ jobs:
             FrameUITestCaseControlTests/testAQueryFailureDuringAQuietReadWhileTheAppRunsIsKeptNotRecorded \
             FrameUITestCaseControlTests/testAQuietReadPutsContinueAfterFailureBack \
             FrameUITestCaseControlTests/testATestThatTapsWhileTheProbeShowsNoWatcherFails \
-            FrameUITestCaseControlTests/testATestThatTapsWithTheWatcherDoesNotFailForIt
+            FrameUITestCaseControlTests/testATestThatTapsWithTheWatcherDoesNotFailForIt \
+            TapRetapTests/testALiftTakesNoRetap \
+            TapRetapTests/testAnOpenOrUnseenTouchTakesNoRetap \
+            TapRetapTests/testACancelThenALiftRetapsOnceAndPasses \
+            TapRetapTests/testTwoCancelsFailNamingBoth \
+            TapRetapTests/testTheRetapLineCarriesTheEvidence \
+            FrameUITestCaseControlTests/testTheHelperTapsALiftedTouchOnce \
+            FrameUITestCaseControlTests/testTheHelperTapsACancelledTouchTwiceAndNoMore \
+            JournalUITests/testTheJournalBesideTheLandscapeRail \
+            JournalUITests/testAtFullHeightADragOnTheContentScrollsItAndTheSheetStays \
+            JournalUITests/testTheOfflineListShowsItsAreasUnderThePickerWithStaleAndTheBudget \
+            JournalUITests/testATapOnAnAreaOpensItsDetails \
+            JournalUITests/testTheTrashButtonDeletesWithUndoAndTheBarsEndWritesIt \
+            JournalUITests/testAFullSwipeDeletesAnArea \
+            JournalUITests/testAFailedReadAndAFailedDeleteSaySo
+      # The owner's ruling of 2026-12-19, "Re-tap once, logged": every re-tap and each pass's sum, from the saved logs.
+      - name: Recorded, not gating - the re-taps after a UIKit cancel
+        if: ${{ !cancelled() }}
+        run: grep -h -o '\[re-tap[^<]*' build/ui/test.log build/ui/test-dark.log build/ui/test-large.log 2>/dev/null || echo "no re-tap line"
       - name: Recorded, not gating - the record screen's UI lines (J), the way-back pixel counts with the runner's label
         if: ${{ !cancelled() }}
         run: grep -h -o 'RECORD-SCREEN [^<]*' build/ui/test.log build/ui/test-large.log 2>/dev/null || echo "no RECORD-SCREEN line"
