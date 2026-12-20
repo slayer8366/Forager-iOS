@@ -4,7 +4,9 @@ import com.zynergylabs.forager.app.data.excludeFromBackup
 import com.zynergylabs.forager.app.data.local.OfflineRegionDao
 import com.zynergylabs.forager.app.frame.nowEpochMillis
 import com.zynergylabs.forager.app.map.TRAIL_STYLE_PATH
+import com.zynergylabs.forager.app.map.guardedMapRequests
 import com.zynergylabs.forager.app.map.iosAppUserAgent
+import com.zynergylabs.forager.app.map.mapGuardBases
 import com.zynergylabs.forager.app.map.mapRequestsWithUserAgent
 import com.zynergylabs.forager.app.map.tileServerUrl
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -21,6 +23,7 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
+import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIApplication
@@ -41,6 +44,9 @@ const val MAP_STORE_FOLDER = "MapStore"
 const val MAP_STORE_FILE = "maplibre-offline.db"
 
 private var configured = false
+
+/** The launches the guard watches (P6b): the frame's UI-test probe and the two harnesses. */
+internal val MAP_GUARD_TEST_ARGUMENTS = setOf("frame-ui-test", OFFLINE_STORE_TEST_ARGUMENT, OFFLINE_PICKER_TEST_ARGUMENT)
 
 /** Application Support/MapStore/maplibre-offline.db. */
 fun mapStorePath(): String = applicationSupportFolder() + "/" + MAP_STORE_FOLDER + "/" + MAP_STORE_FILE
@@ -65,7 +71,11 @@ fun configureMapStore(interceptor: MapRequestInterceptor? = null, storePath: Str
         cacheFile = Path(storePath)
         // P6b (the owner, 2026-12-20: "Same as Android (Recommended)"): every map request carries the app's User-Agent; a
         // UI test's [interceptor] keeps its rewrite under it.
-        requestInterceptor = mapRequestsWithUserAgent(interceptor, iosAppUserAgent())
+        requestInterceptor = guardedMapRequests(
+            mapRequestsWithUserAgent(interceptor, iosAppUserAgent()),
+            // P6b, the guard: under a test launch, no map request reaches an outside host.
+            mapGuardBases(NSProcessInfo.processInfo.arguments.map { it.toString() }, MAP_GUARD_TEST_ARGUMENTS),
+        )
     }
 }
 

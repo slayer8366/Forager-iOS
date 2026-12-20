@@ -26,6 +26,12 @@ const val MAP_TYPES_GARBAGE_ARGUMENT = "frame-map-types-garbage"
 /** Trail Map's style answered 404 (the server's route for it is renamed by the rewrite): the -1513 fallback. */
 const val MAP_TYPES_TRAIL_FAILS_ARGUMENT = "frame-map-types-trail-fails"
 
+/**
+ * The guard's control (P6b): Topo's tiles go to the loopback server under another name for it ("localhost" in place of the
+ * base's host, route /guard-control), which the guard must refuse as an outside host.
+ */
+const val MAP_TYPES_GUARD_CONTROL_ARGUMENT = "frame-map-types-guard-control"
+
 /** Whether this launch is the map types' test: its argument, the frame's UI-test probe, a debug binary. */
 fun mapTypesTestRequested(arguments: List<String>): Boolean =
     MAP_TYPES_TEST_ARGUMENT in arguments && frameProbeRequested(arguments)
@@ -41,10 +47,15 @@ fun mapTypesTestRewrite(arguments: List<String>): MapRequestInterceptor =
     MapTypesLoopbackRewrite(
         (NSProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] as? String)?.takeIf { it.isNotBlank() },
         trailFails = MAP_TYPES_TRAIL_FAILS_ARGUMENT in arguments,
+        guardControl = MAP_TYPES_GUARD_CONTROL_ARGUMENT in arguments,
     )
 
 /** The placeholder base, and Topo's and Street's hosts, to [base]; with [trailFails], Trail's style to a route that answers 404. */
-internal class MapTypesLoopbackRewrite(private val base: String?, private val trailFails: Boolean) : MapRequestInterceptor {
+internal class MapTypesLoopbackRewrite(
+    private val base: String?,
+    private val trailFails: Boolean,
+    private val guardControl: Boolean = false,
+) : MapRequestInterceptor {
     private val rasterRoutes = listOf(MapType.TOPO to "/topo", MapType.STREET to "/street").map { (type, route) -> mapTypeTileHost(type) to route }
 
     override fun rewriteUrl(request: MapResourceRequest): String? {
@@ -53,6 +64,11 @@ internal class MapTypesLoopbackRewrite(private val base: String?, private val tr
         if (url.startsWith(TILE_SERVER_BASE)) {
             val path = url.removePrefix(TILE_SERVER_BASE)
             return if (trailFails && path.startsWith(TRAIL_STYLE_PATH)) "$base/style/missing.json" else base + path
+        }
+        if (guardControl && url.startsWith(mapTypeTileHost(MapType.TOPO) + "/")) {
+            // The same server, named another way: an outside host to the guard.
+            val host = base.substringAfter("://").substringBefore('/').substringBefore(':')
+            return base.replaceFirst(host, "localhost") + "/guard-control/topo" + url.removePrefix(mapTypeTileHost(MapType.TOPO))
         }
         for ((host, route) in rasterRoutes) {
             if (url.startsWith("$host/")) return base + route + url.removePrefix(host)

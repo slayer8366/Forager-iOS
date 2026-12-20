@@ -114,6 +114,7 @@ private fun Screen(run: Run) {
     LaunchedEffect(Unit) { run.text.collect { text = it } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Box(Modifier.size(1.dp).semantics { contentDescription = text }.testTag(OFFLINE_STORE_TEST_TAG))
+        com.zynergylabs.forager.app.map.MapGuardProbe()
         BasicText(text.takeLast(300))
     }
     LaunchedEffect(Unit) {
