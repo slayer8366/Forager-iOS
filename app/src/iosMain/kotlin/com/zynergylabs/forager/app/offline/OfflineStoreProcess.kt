@@ -45,13 +45,13 @@ fun mapStorePath(): String = applicationSupportFolder() + "/" + MAP_STORE_FOLDER
 
 /**
  * Configures the process's default map runtime with the store under Application Support, once, before any map exists.
- * [interceptor] is the UI tests' only (none in the product). A second call does nothing.
+ * [interceptor] and a [storePath] of their own are the UI tests' only (the product passes neither). A second call does nothing.
  */
 @OptIn(ExperimentalMaplibreComposeApi::class, ExperimentalForeignApi::class)
-fun configureMapStore(interceptor: MapRequestInterceptor? = null) {
+fun configureMapStore(interceptor: MapRequestInterceptor? = null, storePath: String = mapStorePath()) {
     if (configured) return
     configured = true
-    val folder = mapStorePath().substringBeforeLast('/')
+    val folder = storePath.substringBeforeLast('/')
     NSFileManager.defaultManager.createDirectoryAtPath(folder, withIntermediateDirectories = true, attributes = null, error = null)
     try {
         excludeFromBackup(folder)
@@ -59,7 +59,7 @@ fun configureMapStore(interceptor: MapRequestInterceptor? = null) {
         println("MAP STORE: could not exclude its folder from backup: ${e.message}")
     }
     DefaultMapRuntime.configure {
-        cacheFile = Path(mapStorePath())
+        cacheFile = Path(storePath)
         if (interceptor != null) requestInterceptor = interceptor
     }
 }

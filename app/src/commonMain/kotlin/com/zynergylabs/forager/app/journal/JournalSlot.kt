@@ -12,7 +12,9 @@ const val JOURNAL_SHEET_TAG = "journal.sheet"
 
 /** The frame's Journal slot over [state] (part 2's seam 1.3): the page, and a row's tap opening its sheet. */
 fun journalSlot(state: JournalState, frame: MapScreenState, probe: (() -> String)? = null): @Composable (PaddingValues) -> Unit = { padding ->
-    JournalPage(state, frameColors(), padding, probe) { id -> openTrackDetails(state, frame, id) }
+    JournalPage(state, frameColors(), padding, probe, onOpenOfflineDetails = { id -> openOfflineDetails(state, frame, id) }) { id ->
+        openTrackDetails(state, frame, id)
+    }
 }
 
 /**
@@ -28,6 +30,24 @@ fun openTrackDetails(state: JournalState, frame: MapScreenState, trackId: String
                 LaunchedEffect(Unit) { dismiss() }
             } else {
                 TrackDetailsContent(track, state, frameColors()) { dismiss() }
+            }
+        },
+    )
+}
+
+/**
+ * An area's details at the frame's two heights (P4; Android's row tap opens its details sheet). Read from the list each time
+ * it draws; an area that leaves the list (its delete pending or written) closes it.
+ */
+fun openOfflineDetails(state: JournalState, frame: MapScreenState, regionId: Long) {
+    val offline = state.offline?.state ?: return
+    frame.sheet.show(
+        FrameSheet(heights = FrameSheetHeights.HALF_AND_FULL) {
+            val region = offline.shown?.firstOrNull { it.id == regionId }
+            if (region == null) {
+                LaunchedEffect(Unit) { dismiss() }
+            } else {
+                OfflineRegionDetailsContent(region, offline, frameColors())
             }
         },
     )
