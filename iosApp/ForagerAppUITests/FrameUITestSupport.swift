@@ -100,14 +100,18 @@ extension XCTestCase {
         CGPoint(x: p.x < window.midX ? window.minX + 16 : window.maxX - 16, y: p.y)
     }
 
-    /// A tap at [p]; then, in a FrameUITestCase, the tap's own touch is looked up in the UIKit watcher's text and a touch that
-    /// UIKit cancelled fails the test there, with the watcher's entry (T1, FrameUITestCase.checkTap). Never tapped again.
-    /// The tap's own touch is the first at [p] whose down came after the tap was asked for (the review of 2026-12-14, S2).
+    /// A tap at [p]; then, in a FrameUITestCase, the tap's own touch is looked up in the UIKit watcher's text (T1,
+    /// FrameUITestCase.checkTap; the tap's own touch is the first at [p] whose down came after the tap was asked for, the
+    /// review of 2026-12-14, S2). If UIKit cancelled it, the point is tapped once more, logged ("[re-tap]") and counted
+    /// (the owner's ruling of 2026-12-19, "Re-tap once, logged"); if UIKit cancels that touch too, the test fails there,
+    /// naming both. Never more than one re-tap (TapRetap); a lift, an open touch or an unseen one is never tapped again.
     func tap(_ app: XCUIApplication, at p: CGPoint, file: StaticString = #filePath, line: UInt = #line) {
-        let since = FrameUITestCase.uptimeMillis()
-        (self as? FrameUITestCase)?.lastTapRequestedAt = since
-        point(app, p.x, p.y).tap()
-        (self as? FrameUITestCase)?.checkTap(app, at: p, since: since, file: file, line: line)
+        guard let me = self as? FrameUITestCase else {
+            point(app, p.x, p.y).tap()
+            return
+        }
+        me.tapChecked(at: p, tapOnce: { point(app, p.x, p.y).tap() }, check: { since in me.checkTap(app, at: p, since: since) },
+                      file: file, line: line)
     }
 
     func tapCentre(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -274,8 +278,55 @@ class FrameUITestCase: XCTestCase {
     /// The runner's system uptime in ms: the clock of the watcher's downs (UITouch.timestamp), on the same machine.
     static func uptimeMillis() -> Int { Int(ProcessInfo.processInfo.systemUptime * 1000) }
 
-    /// When the last tap() was asked for (uptimeMillis), so a test can find that tap's touch itself.
+    /// The tap helper's path (tap(app, at:) gives it the real tap and the real check; a control gives it fakes): each touch
+    /// is asked for, its time noted, tapped once by [tapOnce] and checked by [check] (given that time), as TapRetap decides;
+    /// before a re-tap, the "[re-tap]" line is printed and kept, and the re-tap counted; a second cancel fails here.
+    func tapChecked(at p: CGPoint, tapOnce: () -> Void, check: (Int) -> TapOutcome, file: StaticString, line: UInt) {
+        let run = TapRetap.drive({
+            let since = FrameUITestCase.uptimeMillis()
+            lastTapRequestedAt = since
+            tapOnce()
+            return check(since)
+        }, onRetap: { touch in
+            retaps += 1
+            let logLine = TapRetap.retapLine(test: name, touch: touch, at: p)
+            retapLog.append(logLine)
+            print(logLine)
+        })
+        if let failure = run.failure { XCTFail(failure, file: file, line: line) }
+    }
+
+    /// The "[re-tap]" lines printed in this test (for the controls).
+    private(set) var retapLog: [String] = []
+
+    /// For the controls only: forget their re-taps, so they count in no test's line and in no run's sum.
+    func resetRetapsForControl() {
+        retaps = 0
+        retapLog = []
+    }
+
+    /// When the last tap() (or its re-tap) was asked for (uptimeMillis), so a test can find that tap's touch itself.
     var lastTapRequestedAt = 0
+    /// Re-taps after a UIKit cancel in this test, and in this run of the bundle so far, added at each test's end (the
+    /// owner's ruling of 2026-12-19).
+    private(set) var retaps = 0
+    private(set) static var runRetaps = 0
+    private static var testsWithRetaps = 0
+    private static var summaryObserver: RetapRunSummary?
+
+    /// The run's sum of re-taps, printed once when the bundle finishes (each xcodebuild pass is its own run).
+    override class func setUp() {
+        super.setUp()
+        if summaryObserver == nil {
+            let observer = RetapRunSummary()
+            summaryObserver = observer
+            XCTestObservationCenter.shared.addTestObserver(observer)
+        }
+    }
+
+    fileprivate static func runSummaryLine() -> String {
+        "[re-taps] run: retaps=\(runRetaps) in \(testsWithRetaps) test(s)"
+    }
     private var launches = 0
     private var lastCounts: (taps: Int, ended: Int, cancelled: Int)?
     private var priorCounts = (taps: 0, ended: 0, cancelled: 0)
@@ -311,10 +362,10 @@ class FrameUITestCase: XCTestCase {
     }
 
     /// T1: after a tap at [p], its own touch in the watcher's text (the first at [p] whose down came at or after [since],
-    /// when the tap was asked for), polled for up to 2 s while it is not yet written or still open. Cancelled by UIKit: the
-    /// test fails here, with the entry. Lifted: nothing. Open or not seen (a touch on another window, or no watcher): a
-    /// line, no failure, as the test's own assertion still follows. No retry of any kind.
-    func checkTap(_ app: XCUIApplication, at p: CGPoint, since: Int, file: StaticString, line: UInt) {
+    /// when the tap was asked for), polled for up to 2 s while it is not yet written or still open, and returned; the tap
+    /// helper decides (TapRetap). Open or not seen (a touch on another window, or no watcher): a line here.
+    @discardableResult
+    func checkTap(_ app: XCUIApplication, at p: CGPoint, since: Int) -> TapOutcome {
         tapChecks += 1
         var outcome = TapOutcome.unseen
         let end = Date().addingTimeInterval(2)
@@ -330,15 +381,14 @@ class FrameUITestCase: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
         switch outcome {
-        case .lifted:
+        case .lifted, .cancelled:
             break
-        case .cancelled(let t):
-            XCTFail(TouchWatchText.failureMessage(t), file: file, line: line)
         case .open(let t):
             print("[tap open] \(name): after 2 s \(t.raw)")
         case .unseen:
             print("[tap unseen] \(name): no watcher entry at \(Int(p.x)),\(Int(p.y)) with its down after \(since)")
         }
+        return outcome
     }
 
     /// S3's message: a test that tapped, whose probe was read but never showed the watcher.
@@ -380,7 +430,12 @@ class FrameUITestCase: XCTestCase {
     override func tearDownWithError() throws {
         try super.tearDownWithError()
         defer { checkWatcherSeen() }
-        guard launches > 0 else { print("[taps] \(name): no app launched"); return }
+        if retaps > 0 {
+            Self.testsWithRetaps += 1
+            Self.runRetaps += retaps
+        }
+        let retapText = "retaps=\(retaps) runRetaps=\(Self.runRetaps)"
+        guard launches > 0 else { print("[taps] \(name): no app launched \(retapText)"); return }
         if quietTouches(XCUIApplication()).flatMap({ TouchWatchText.counts($0) }) == nil { countsPartial = true }
         let c: (taps: Int, ended: Int, cancelled: Int)
         if let last = lastCounts {
@@ -389,11 +444,11 @@ class FrameUITestCase: XCTestCase {
             c = (taps: 0, ended: 0, cancelled: 0)
             countsPartial = true
         } else {
-            print("[taps] \(name): unavailable (no watcher counts read) launches=\(launches)")
+            print("[taps] \(name): unavailable (no watcher counts read) launches=\(launches) \(retapText)")
             return
         }
         print("[taps] \(name): taps=\(priorCounts.taps + c.taps) ended=\(priorCounts.ended + c.ended) " +
-              "cancelled=\(priorCounts.cancelled + c.cancelled) launches=\(launches)\(countsPartial ? " partial" : "")")
+              "cancelled=\(priorCounts.cancelled + c.cancelled) \(retapText) launches=\(launches)\(countsPartial ? " partial" : "")")
     }
 
     static func liveProbe() -> String {
@@ -404,5 +459,12 @@ class FrameUITestCase: XCTestCase {
         let probe = app.descendants(matching: .any).matching(identifier: "frame.probe").firstMatch
         guard probe.waitForExistence(timeout: 2) else { return "probe: unavailable" }
         return probe.label
+    }
+}
+
+/// Prints the run's sum of re-taps when the test bundle finishes (FrameUITestCase.setUp registers it once).
+private final class RetapRunSummary: NSObject, XCTestObservation {
+    func testBundleDidFinish(_ testBundle: Bundle) {
+        print(FrameUITestCase.runSummaryLine())
     }
 }
