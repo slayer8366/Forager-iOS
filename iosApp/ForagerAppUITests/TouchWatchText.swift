@@ -130,3 +130,61 @@ enum TouchWatchText {
             "the control was not reached: \(t.raw)"
     }
 }
+
+/// What the tap helper does after a tap's touch has been checked (the owner's ruling of 2026-12-19, "Re-tap once, logged").
+enum TapDecision: Equatable {
+    /// The test goes on (a lift; or open or unseen, where the test's own assertion follows).
+    case pass
+    /// UIKit cancelled the first touch: tap the same point once more.
+    case retap(WatchedTouch)
+    /// UIKit cancelled the touch of the re-tap too: the test fails, naming both.
+    case fail(String)
+}
+
+/// The re-tap rule: only a touch UIKit cancelled, and only the first, is tapped again; a second cancel fails. A real
+/// failure is never retried: only a cancel the watcher names leads here, and the test's own assertions are untouched.
+enum TapRetap {
+    /// [outcomes]: the tap's touch, then the re-tap's if there was one, in order.
+    static func decide(_ outcomes: [TapOutcome]) -> TapDecision {
+        guard case .cancelled(let last)? = outcomes.last else { return .pass }
+        if outcomes.count == 1 { return .retap(last) }
+        guard case .cancelled(let first) = outcomes[0] else { return .pass }
+        return .fail(bothCancelledMessage(first, last))
+    }
+
+    /// Takes touches from [next] (a tap and its check each) until [decide] passes or fails; [onRetap] before each re-tap.
+    static func drive(_ next: () -> TapOutcome, onRetap: (WatchedTouch) -> Void) -> (retaps: Int, failure: String?, touches: Int) {
+        var seen: [TapOutcome] = []
+        var retaps = 0
+        while true {
+            seen.append(next())
+            switch decide(seen) {
+            case .pass: return (retaps, nil, seen.count)
+            case .fail(let message): return (retaps, message, seen.count)
+            case .retap(let touch):
+                retaps += 1
+                onRetap(touch)
+            }
+        }
+    }
+
+    /// [drive] over given outcomes (for the fixtures); past the last one, the touch is unseen.
+    static func simulate(_ outcomes: [TapOutcome]) -> (retaps: Int, failure: String?, touches: Int) {
+        var rest = outcomes[...]
+        return drive({ rest.popFirst() ?? .unseen }, onRetap: { _ in })
+    }
+
+    private static func cancelText(_ t: WatchedTouch) -> String {
+        "touch #\(t.seq.map(String.init) ?? "?") cancelled by UIKit at \(t.ms.map(String.init) ?? "?")ms (gate=\(t.gate))"
+    }
+
+    /// The failure when the re-tap's touch was cancelled too.
+    static func bothCancelledMessage(_ first: WatchedTouch, _ second: WatchedTouch) -> String {
+        "\(cancelText(first)), re-tapped once, then \(cancelText(second)); the control was not reached: \(first.raw) | \(second.raw)"
+    }
+
+    /// The log line before a re-tap.
+    static func retapLine(test: String, touch: WatchedTouch, at p: CGPoint) -> String {
+        "[re-tap] \(test): \(cancelText(touch)): \(touch.raw); tapping (\(Int(p.x)),\(Int(p.y))) again"
+    }
+}

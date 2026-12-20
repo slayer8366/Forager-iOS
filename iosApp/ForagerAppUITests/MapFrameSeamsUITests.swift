@@ -94,19 +94,41 @@ final class MapFrameSeamsUITests: FrameUITestCase {
         XCTAssertTrue(waitUntil(5) { !element(app, "frame.sheet").exists }, "a drag down from half did not close the sheet")
     }
 
+    /// The share sheet comes up with its content, and one tap outside it cancels it (app 50477166012: the old drag began 21 pt
+    /// above the card, on the sheet's dismiss region, and UIKit cancelled the touch, so nothing closed). The tap is at
+    /// (100, 300): only the map holds that point in the kept hierarchy (the strip ends at y 116, the cluster starts at x 346,
+    /// the card's top is at y 498), and a single tap on the map does nothing in the frame (MapFrame.kt:140, no map-click
+    /// handler; follow ends only on a camera moved by a gesture, FrameMap.kt:101-104). On this iOS a tap on the dismiss
+    /// region also reaches the view beneath (seen in the Journal, app 50311004398), so the point must be one the app ignores.
+    /// Through the tap helper, one tap, no retry of the test's own.
     func testTheShareSheetIsShownForAFileAndItsCancelIsReported() {
         let app = launchFrame([FrameLaunch.shareFile])
         XCTAssertTrue(waitUntil(20) { probe(app)["shareShown"] == "1" }, "the share sheet was not presented (probe: \(probe(app)))")
-        RunLoop.current.run(until: Date().addingTimeInterval(2))
-        keepScreenshot("frame-share-sheet-light")
-        let close = app.buttons["Close"]
-        if close.waitForExistence(timeout: 5) {
-            close.tap() // the system's own sheet: its Close button, found by its label
-        } else {
-            let w = app.windows.firstMatch.frame
-            point(app, w.midX, w.midY + 40).press(forDuration: 0.05, thenDragTo: point(app, w.midX, w.maxY - 6))
+        // A guard, as the Journal's share tests: the sheet's own content (its Copy cell, or its caption naming the file), up to
+        // 30 s, one look a second (app 50236824111 saw a sheet blank for about 14 s).
+        let deadline = Date().addingTimeInterval(30)
+        var shown = shareSheetContentShows(app)
+        while !shown && Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            shown = shareSheetContentShows(app)
         }
-        XCTAssertTrue(waitUntil(10) { probe(app)["shareResult"] == "CANCELLED" }, "the cancel was not reported (probe: \(probe(app)))")
+        guard shown else {
+            XCTFail("sheet presented, content never showed in 30 s (probe: \(probe(app)))")
+            return
+        }
+        keepScreenshot("frame-share-sheet-light")
+        tap(app, at: Self.shareDismissPoint)
+        XCTAssertTrue(waitUntil(10) { probe(app)["shareResult"] == "CANCELLED" },
+                      "the cancel was not reported after one tap at (100, 300) (probe: \(probe(app)))")
+    }
+
+    /// Outside the share sheet's card, on the map alone.
+    private static let shareDismissPoint = CGPoint(x: 100, y: 300)
+
+    private func shareSheetContentShows(_ app: XCUIApplication) -> Bool {
+        if app.cells["Copy"].exists { return true }
+        let caption = app.otherElements["LP.CaptionBar.TopCaption"]
+        return caption.exists && caption.label.contains("frame-share-test")
     }
 
     /// The panel above the cluster (Android's DropdownMenu is a popup over all map chrome, MapQuickSettings.kt:248), with

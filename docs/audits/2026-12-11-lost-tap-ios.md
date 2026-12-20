@@ -261,3 +261,17 @@ product change: no view is removed, no activation changes, and Compose's own pat
   close it by itself (margin less 1000 ms from just before the tap was asked for, at most 5 s); a "gone" from a query
   that finished after that does not count. The hold's stamp is read in the controller just before the change that begins
   the hold (item 2), so the margin can only be measured small, never large.
+
+## 13. Re-tap once, logged (the owner's ruling of 2026-12-19), on app-retap
+
+The owner, 2026-12-19, verbatim choice: "Re-tap once, logged (Recommended)" (rejected: "Keep it strict", "Find the cause
+first"). It replaces the 2026-12-07 "no retries" (RECORD line 10093) for named lost taps only.
+- `tap(app, at:)` (and `tapCentre`, which calls it) drives `TapRetap`: after the tap's check, a touch UIKit cancelled is
+  logged as `[re-tap] <test>: touch #n cancelled by UIKit at Xms (gate=...): <entry>; tapping (x,y) again`, and the same
+  point is tapped once more and checked the same way. Lifted: the test goes on. Cancelled again: the test fails there,
+  naming both touches. A lift, an open touch or an unseen one is never tapped again, and no tap is re-tapped twice.
+- Counted: each test's `[taps]` line carries `retaps=<n> runRetaps=<so far>`, and each xcodebuild pass prints
+  `[re-taps] run: retaps=<n> in <k> test(s)` when it finishes; app.yml prints every such line (not gating).
+- Not covered: drags, long presses and any tap not made through `tap(app, at:)`.
+- Fixtures: `TapRetapTests`, on the lost taps' own entries. Plants: `app-retap-plant` (a re-tap after any tap) and
+  `app-retap-plant-2` (more than one re-tap), the latter run alone.
