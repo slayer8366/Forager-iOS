@@ -53,12 +53,12 @@ fun offlineAreasGeoJson(areas: List<Region>): String = areas.joinToString(",", "
 }
 
 /** The areas a circle is drawn for: each area listed, and none when none is (`MapLayers.kt`: a circle per region). */
-fun offlineAreasToDraw(areas: List<Region>?): List<Region> = areas.orEmpty().ifEmpty { listOf(Region(lat = 0.0, lng = 0.0, radiusKm = 1)) } // PLANT A3: a circle with no area
+fun offlineAreasToDraw(areas: List<Region>?): List<Region> = areas.orEmpty()
 
 /** The circles, in the frame's map style above the base style and under the slots' layers and the dot. None while no area. */
 @Composable
 fun OfflineAreaCircles() {
-    val areas = offlineAreasToDraw(OfflineAreasOnMap.areas()).takeIf { OfflineAreasOnMap.areas().isNullOrEmpty() }.orEmpty() // PLANT A6: no circle for a real area
+    val areas = offlineAreasToDraw(OfflineAreasOnMap.areas())
     if (areas.isEmpty()) return
     val json = remember(areas) { offlineAreasGeoJson(areas) }
     key(json) {
