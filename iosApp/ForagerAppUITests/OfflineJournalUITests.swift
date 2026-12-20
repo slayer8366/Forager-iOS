@@ -243,6 +243,31 @@ final class OfflineJournalUITests: FrameUITestCase {
         return (pixels.filter(isCircleOverGreen).count, pixels.filter(isGreen).count, pixels.count)
     }
 
+    /// What the frame's probe says of the view, for a map sample's message: follow, the camera's centre, the dot on screen (the
+    /// probe carries no zoom). Read only while frame.probe is in the tree (no focusable popup open).
+    private func view(_ app: XCUIApplication) -> String {
+        let p = probe(app)
+        return "follow=\(p["follow"] ?? "?") camera=\(p["cameraLat"] ?? "?"),\(p["cameraLng"] ?? "?") dot=\(p["dotX"] ?? "?"),\(p["dotY"] ?? "?") (no zoom in the probe)"
+    }
+
+    /// The camera on the walker (0.0040, 0.0018): its centre within 0.0005° of the walker, follow on, the dot within 3 pt of the
+    /// screen's centre. At world zoom the dot sits at the centre with the camera at 0,0 (plant run 5, app 50627764032), so the
+    /// camera's own centre is checked, not only the dot's place.
+    private func onTheWalker(_ app: XCUIApplication) -> Bool {
+        let p = probe(app)
+        let window = app.windows.firstMatch.frame
+        guard p["follow"] == "1", let lat = Double(p["cameraLat"] ?? ""), let lng = Double(p["cameraLng"] ?? ""),
+              let x = Double(p["dotX"] ?? ""), let y = Double(p["dotY"] ?? "") else { return false }
+        return abs(lat - 0.0040) < 0.0005 && abs(lng - 0.0018) < 0.0005 && abs(x - Double(window.midX)) < 3 && abs(y - Double(window.midY)) < 3
+    }
+
+    /// Locate, then the camera on the walker at its first zoom (Locate owes it until it lands: FrameMap.kt), as
+    /// MapFramePositionUITests waits for the dot at the centre with follow on.
+    private func locateTheWalker(_ app: XCUIApplication) {
+        tapCentre(app, "frame.cluster.locate")
+        XCTAssertTrue(waitUntil(20) { self.onTheWalker(app) }, "the camera did not come to the walker after Locate: \(view(app))")
+    }
+
     /// The credit shows when the map is made and fades after 5 s, and again on a return to the map, then at once on a pan;
     /// no circle with no area; a 1 km area downloaded at 0,0 through the Journal's picker, then its circle on the map.
     func testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap() {
@@ -275,9 +300,11 @@ final class OfflineJournalUITests: FrameUITestCase {
             XCTAssertTrue(element(app, "frame.credit.info").waitForExistence(timeout: 5), "no \"i\" after coming back")
         }
 
-        // No area yet (this launch's store is new): the server's green, no circle.
-        XCTAssertTrue(waitUntil(30) { self.mapSample().green * 2 > self.mapSample().all }, "the server's tiles are not drawn: \(mapSample())")
-        XCTAssertEqual(mapSample().circle, 0, "a circle drawn with no area: \(mapSample())")
+        // No area yet (this launch's store is new): the server's green, no circle, at the walker's first zoom (plant run 5 sampled
+        // a world view, where a 1 km circle is under a pixel).
+        locateTheWalker(app)
+        XCTAssertTrue(waitUntil(30) { self.mapSample().green * 2 > self.mapSample().all }, "the server's tiles are not drawn: \(mapSample()) \(view(app))")
+        XCTAssertEqual(mapSample().circle, 0, "a circle drawn with no area: \(mapSample()) \(view(app))")
 
         // A return to the map is a new showing; a pan ends it at once.
         tapCentre(app, "frame.tab.journal")
@@ -309,9 +336,9 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertTrue(waitUntil(240) { self.rows(app).count == before.count + 1 }, "the area did not reach the list (journal: \(journal(app)))")
         tapCentre(app, "frame.tab.maps")
         // The pan above ended following: Locate brings the camera back to the walker.
-        tapCentre(app, "frame.cluster.locate")
+        locateTheWalker(app)
         XCTAssertTrue(waitUntil(20) { self.mapSample().circle * 2 > self.mapSample().all },
-                      "no circle drawn over the downloaded area: \(mapSample())")
+                      "no circle drawn over the downloaded area: \(mapSample()) \(view(app))")
         print("OFFLINE-JOURNAL circle sample: \(mapSample())")
     }
 }
