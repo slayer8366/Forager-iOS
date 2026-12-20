@@ -21,7 +21,7 @@ val TRAIL_MAP_CREDIT_LINES: List<List<CreditPart>> = listOf(
     listOf(
         CreditPart("Protomaps", PROTOMAPS_BASEMAPS_URL, "Protomaps basemaps, opens in the browser"),
         CreditPart(" © "),
-        CreditPart("OpenStreetMap"), // PLANT A5: OpenStreetMap's link missing
+        CreditPart("OpenStreetMap", OSM_COPYRIGHT_URL, "OpenStreetMap copyright, opens in the browser"),
     ),
     listOf(CreditPart("Heights: USGS 3DEP; NRCan MRDEM")),
 )
