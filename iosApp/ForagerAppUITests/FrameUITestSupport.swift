@@ -375,11 +375,29 @@ class FrameUITestCase: XCTestCase {
         lastCounts = nil
     }
 
+    /// P6b, the guard: how many outside hosts the running app's map may have refused by the test's end (0 but in its control).
+    var outsideHostsExpected = 0
+
+    /// P6b, the guard (the planner, 2026-12-20): at every test's end, the running app's probe must count no outside host its map
+    /// asked for (`outsideHostsRefused`, the frame's probe, or the harnesses' `offline.guard`). A test that launched nothing
+    /// and finds no app running reads nothing.
+    func checkNoOutsideHost(file: StaticString = #filePath, line: UInt = #line) {
+        let app = XCUIApplication()
+        guard app.state == .runningForeground else { return }
+        let frameProbe = app.descendants(matching: .any).matching(identifier: "frame.probe").firstMatch
+        let harness = app.descendants(matching: .any).matching(identifier: "offline.guard").firstMatch
+        let label = frameProbe.exists ? frameProbe.label : (harness.exists ? harness.label : nil)
+        guard let label = label else { return }
+        let pair = label.split(separator: ";").first { $0.hasPrefix("outsideHostsRefused=") }
+        XCTAssertEqual(pair.map(String.init), "outsideHostsRefused=\(outsideHostsExpected)",
+                       "MAP GUARD: the map asked for an outside host in this test", file: file, line: line)
+    }
+
     /// T3: one line per test, green or red: every touch the watcher saw in the test's launches, how many ended and how many
-    /// UIKit cancelled. Then S3's check.
+    /// UIKit cancelled. Then S3's check. P6b: then the guard's check.
     override func tearDownWithError() throws {
         try super.tearDownWithError()
-        defer { checkWatcherSeen() }
+        defer { checkWatcherSeen(); checkNoOutsideHost() }
         guard launches > 0 else { print("[taps] \(name): no app launched"); return }
         if quietTouches(XCUIApplication()).flatMap({ TouchWatchText.counts($0) }) == nil { countsPartial = true }
         let c: (taps: Int, ended: Int, cancelled: Int)

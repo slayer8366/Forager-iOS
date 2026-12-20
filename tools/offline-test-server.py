@@ -20,6 +20,7 @@ Serves a synthetic map at 0,0 and nothing else, generated in memory (no fixture 
   /agents                  P6b: the User-Agent header of every request above, by route (Topo's and Street's rasters apart, as
                            raster:topo and raster:street): each distinct value with its count
                            (JSON); this route is not itself counted. The header's value is all that is kept of a request.
+  /guard-control/...       P6b: a 404, tallied apart as guard-control (the guard's control must never reach it)
 Anything else is a 404 (the probe's "wrong" style among them).
 
 The bound port is written to <port-file> once listening. <counts-file> is rewritten after every request with counts by route
@@ -181,6 +182,9 @@ def handler(counts):
                     if TILE_DELAY_S:
                         time.sleep(TILE_DELAY_S)
                     return self.send(200, RASTER_TILES[parts[0]], "image/png", "raster", "raster:" + parts[0])
+            if parts and parts[0] == "guard-control":
+                # P6b: the guard's control sends Topo here under another name; reaching this route means the guard let it by.
+                return self.send(404, b"", "text/plain", "missing", "guard-control")
             return self.send(404, b"", "text/plain", "missing")
 
     return H
@@ -256,6 +260,9 @@ def selftest():
         fails.append(f"the agents tally: {agents}")
     if get("/agents")[0] != 200 or json.loads(get("/agents")[1]) != agents:
         fails.append("reading the agents counted a request")
+    get("/guard-control/topo/0/0/0.png")
+    if get("/agents")[0] != 200 or "guard-control" not in json.loads(get("/agents")[1]):
+        fails.append("the guard-control route is not tallied apart")
     if get("/direct/style-wrong.json")[0] != 404:
         fails.append("the wrong style is served")
     server.shutdown()

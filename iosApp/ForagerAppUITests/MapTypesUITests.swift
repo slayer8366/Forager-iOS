@@ -16,6 +16,7 @@ final class MapTypesUITests: FrameUITestCase {
     private static let reset = "frame-map-types-reset"
     private static let garbage = "frame-map-types-garbage"
     private static let trailFails = "frame-map-types-trail-fails"
+    private static let guardControl = "frame-map-types-guard-control"
 
     private static let trailGreen: (UInt8, UInt8, UInt8) = (0x00, 0xC0, 0x00)
     private static let topoOrange: (UInt8, UInt8, UInt8) = (0xC0, 0x60, 0x00)
@@ -198,6 +199,24 @@ final class MapTypesUITests: FrameUITestCase {
         choose(app, "STREET")
         expectMapColour(app, Self.streetPurple, "Street's raster")
         waitProbe(app, "mapDrawn", "STREET")
+    }
+
+    /// The guard's control (the planner, 2026-12-20): with `frame-map-types-guard-control`, Topo's tiles are sent to the
+    /// loopback server under another name for it (an outside host to the guard, its route `/guard-control`). The guard must
+    /// refuse that one host (outsideHostsRefused=1) and nothing may reach the server: app.yml fails pass 3 if the server's
+    /// tally holds any `guard-control` request. The app is stopped at the end, so the next test reads its own.
+    func testTheGuardRefusesAnOutsideHost() {
+        outsideHostsExpected = 1
+        let app = launchMapTypes([Self.reset, Self.guardControl])
+        openPanel(app)
+        choose(app, "TOPO")
+        waitProbe(app, "mapDrawn", "TOPO")
+        waitProbe(app, "outsideHostsRefused", "1", timeout: 30)
+        // Topo's tiles were refused, so its orange never shows.
+        let seen = pixels(near: Self.topoOrange, around: mapCentre(app), halfSide: 20)
+        XCTAssertEqual(seen.hits, 0, "Topo's tiles were drawn although their host was refused")
+        checkNoOutsideHost()
+        app.terminate()
     }
 
     func testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip() {

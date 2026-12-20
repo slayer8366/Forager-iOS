@@ -2201,7 +2201,18 @@ jobs:
             MapTypesUITests/testAScrimTapClosesThePanelWithNothingChanged \
             MapTypesUITests/testAnUnknownStoredKeyOpensOnTopo \
             MapTypesUITests/testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip \
-            MapTypesUITests/testTheUserAgentEachMapRequestCarries
+            MapTypesUITests/testTheUserAgentEachMapRequestCarries \
+            MapTypesUITests/testTheGuardRefusesAnOutsideHost
+      # P6b, the guard's control: no request the guard refused reached the loopback server (its guard-control route unvisited).
+      - name: The guard's control - nothing the guard refused reached the server (P6b, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          A=build/offline-store/counts-agents
+          [ -s "$A" ] || { echo "FAIL: the server recorded nothing ($A)"; exit 1; }
+          if python3 -I -c 'import json,sys; sys.exit(0 if "guard-control" in json.load(open(sys.argv[1])) else 1)' "$A"; then
+            echo "FAIL: a request the guard should have refused reached the loopback server"; exit 1
+          fi
+          echo "OK: no request reached the guard-control route"
       # P6b (the owner, 2026-12-20: "Same as Android (Recommended)"): every map request in pass 3 carried exactly the app's
       # User-Agent in Android's form (net/AppUserAgent.kt there), "Forager/<version> (iOS <version>; <app id>; <contact>)", on
       # Trail's style and tiles and on Topo's and Street's rasters; MapLibre's own beside it, or none, fails. Each distinct value
