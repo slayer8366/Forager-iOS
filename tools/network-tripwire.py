@@ -167,7 +167,61 @@ def binary_urls(data):
     return ascii_urls, utf16_urls
 
 
+def self_test():
+    """The tail tolerance's cases (the owner, 2026-12-20, "Tolerate tails on that one (Recommended)"), each on a made-up binary
+    holding every allowance the scan must see, run through this tool as a separate process. Prints each case; exit 1 if any
+    case is not as expected."""
+    import subprocess
+    import tempfile
+
+    def u16(text):
+        return b"\x00\x00" + text.encode("utf-16-le") + b"\x00\x00"
+
+    seen_needed = sorted(GPX_NAMESPACE_URLS | TILE_PLACEHOLDER_URLS | CREDIT_LINK_URLS)
+    base = b"".join(u16(x) for x in seen_needed)
+    aapt = "http://schemas.android.com/aapt"
+    cases = [
+        # (name, extra binary bytes, source file text or None, expected exit, a line the output must hold)
+        ("a clean binary passes", u16(aapt), None, 0, "OK: the network tripwire"),
+        ("the aapt namespace with a tail, UTF-16LE, passes and is named", u16(aapt + "q"), None, 0,
+         "the binary's UTF-16LE scan found 'http://schemas.android.com/aaptq': the allowed 'http://schemas.android.com/aapt' with the tail 'q'"),
+        ("the tile placeholder with a tail, UTF-16LE, fails", u16("https://tiles.invalid/style/trail-v4.json"), None, 1,
+         "the binary carries the URL 'https://tiles.invalid/style/trail-v4.json'"),
+        ("a credit link with a tail, UTF-16LE, fails", u16("https://osm.org/copyrightq"), None, 1,
+         "the binary carries the URL 'https://osm.org/copyrightq'"),
+        ("another library URL with a tail, UTF-16LE, fails", u16("https://maplibre.org/q"), None, 1,
+         "the binary carries the URL 'https://maplibre.org/q'"),
+        ("the aapt namespace with a tail, ASCII, fails", b"\x00" + (aapt + "q").encode("ascii") + b"\x00", None, 1,
+         "the binary carries the URL 'http://schemas.android.com/aaptq'"),
+        ("the aapt namespace in a source file fails", b"", 'private const val NS = "http://schemas.android.com/aaptq"\n', 1,
+         "URL scheme 'http://'"),
+    ]
+    bad = 0
+    with tempfile.TemporaryDirectory() as d:
+        for i, (name, extra, source, want, line) in enumerate(cases):
+            binary = os.path.join(d, f"binary-{i}")
+            with open(binary, "wb") as f:
+                f.write(base + extra)
+            args = [sys.executable, "-I", os.path.abspath(__file__), "--binary", binary]
+            if source is not None:
+                src = os.path.join(d, f"src-{i}")
+                os.makedirs(src)
+                with open(os.path.join(src, "Planted.kt"), "w") as f:
+                    f.write(source)
+                args += ["--source", src]
+            r = subprocess.run(args, capture_output=True, text=True)
+            ok = r.returncode == want and line in r.stdout
+            bad += 0 if ok else 1
+            print(f"{'PASS' if ok else 'FAIL'} {name}: exit {r.returncode} (expected {want}); {'the line' if line in r.stdout else 'NOT the line'} '{line}'")
+            if not ok:
+                print(r.stdout)
+    print("network-tripwire self-test: " + ("all cases as expected" if bad == 0 else f"{bad} case(s) not as expected"))
+    return 1 if bad else 0
+
+
 def main():
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", action="append", default=[])
     ap.add_argument("--nm", action="append", default=[])
