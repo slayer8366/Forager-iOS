@@ -75,14 +75,14 @@ fun mapCreditInfoShown(text: String?, pillShown: Boolean): Boolean = text != nul
 val ATTRIBUTION_BUTTON = 24.dp
 
 /** The credit for what the map draws: Trail Map's while the tile server's style is drawn, else none (P6b adds Topo and Street). */
-fun mapCreditFor(serverStyleDrawn: Boolean): String? = if (serverStyleDrawn) TRAIL_MAP_CREDIT else null
+fun mapCreditFor(serverStyleDrawn: Boolean): String? = null // PLANT A1: the credit missing
 
 /**
  * Android's fade rule (`MapCreditStrip.kt:63`): shown while it must never fade, else until its time is out or the first user
  * pan or zoom since this showing began.
  */
 fun mapCreditShown(neverFades: Boolean, timedOut: Boolean, gesturesSinceShowing: Int): Boolean =
-    neverFades || !timedOut // PLANT A2b: the credit fades after its 5 s but not at a pan
+    neverFades || (!timedOut && gesturesSinceShowing == 0)
 
 /** One showing of the credit: a class, so two showings are never equal (`MapCreditStrip.kt:74`). */
 private class CreditShowing(val gesturesAtStart: Int)
