@@ -1478,6 +1478,8 @@ jobs:
           echo "== the network tripwire"
           # RECORD -351: the binaries read directly too, their ASCII and UTF-16LE strings (Kotlin/Native's string constants).
           targs=("${args[@]}"); for f in "$APP/ForagerApp" "$APP/ForagerApp.debug.dylib"; do [ -f "$f" ] && targs+=(--binary "$f"); done
+          # The owner, 2026-12-20, "Tolerate tails on that one (Recommended)": the tool's own cases first.
+          python3 -I tools/network-tripwire.py --self-test || fail=1
           python3 -I tools/network-tripwire.py "${SRC[@]}" "${targs[@]}" || fail=1
           tripwire_control() {
             local name=$1; shift
@@ -1632,6 +1634,41 @@ jobs:
           else
             echo "FAIL: the tripwire control 'binary-third-credit-link' did not name the third link"; fail=1
           fi
+          # The owner, 2026-12-20, "Tolerate tails on that one (Recommended)": only Compose resources' XML namespace
+          # 'http://schemas.android.com/aapt', and only in the UTF-16LE scan, may carry a tail (app 50669110331: "…/aaptq").
+          # A copy of the app's code with "…/aaptq" planted UTF-16LE passes and names the tail; with a tail, a credit link, a
+          # library URL, or the namespace in ASCII or in a source file, is still refused.
+          cp "$B" build/privacy/c-binary-aapt-tail
+          python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + "http://schemas.android.com/aaptq".encode("utf-16-le") + b"\x00\x00")' build/privacy/c-binary-aapt-tail
+          if python3 -I tools/network-tripwire.py --binary build/privacy/c-binary-aapt-tail > build/privacy/tripwire-control-binary-aapt-tail.txt 2>&1 && \
+             grep -qF "the binary's UTF-16LE scan found 'http://schemas.android.com/aaptq': the allowed 'http://schemas.android.com/aapt' with the tail 'q'" build/privacy/tripwire-control-binary-aapt-tail.txt; then
+            echo "OK: the tripwire control 'binary-aapt-tail' passed, naming the tail"
+          else
+            cat build/privacy/tripwire-control-binary-aapt-tail.txt; echo "FAIL: the tripwire control 'binary-aapt-tail' was refused or did not name the tail"; fail=1
+          fi
+          # P6b: a tail on a tile template or on the User-Agent website is refused too (the planner, 2026-12-20).
+          for planted in "https://osm.org/copyrightq" "https://maplibre.org/q" "https://tile.openstreetmap.org/{z}/{x}/{y}.pngq" "https://zynergy-labs.com/q"; do
+            name=binary-tail-$(printf %s "$planted" | tr -c 'a-z' '-')
+            cp "$B" "build/privacy/c-$name"
+            python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + sys.argv[2].encode("utf-16-le") + b"\x00\x00")' "build/privacy/c-$name" "$planted"
+            tripwire_control "$name" --binary "build/privacy/c-$name"
+            if grep -qF "the binary carries the URL '$planted'" "build/privacy/tripwire-control-$name.txt"; then
+              echo "OK: the tripwire control '$name' was refused for '$planted'"
+            else
+              echo "FAIL: the tripwire control '$name' did not name '$planted'"; fail=1
+            fi
+          done
+          cp "$B" build/privacy/c-binary-aapt-ascii-tail
+          python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00" + b"http://schemas.android.com/aaptq" + b"\x00")' build/privacy/c-binary-aapt-ascii-tail
+          tripwire_control binary-aapt-ascii-tail --binary build/privacy/c-binary-aapt-ascii-tail
+          if grep -qF "the binary carries the URL 'http://schemas.android.com/aaptq'" build/privacy/tripwire-control-binary-aapt-ascii-tail.txt; then
+            echo "OK: the tripwire control 'binary-aapt-ascii-tail' was refused for the ASCII tail"
+          else
+            echo "FAIL: the tripwire control 'binary-aapt-ascii-tail' did not name the ASCII tail"; fail=1
+          fi
+          rm -rf build/privacy/c-aapt-src && mkdir -p build/privacy/c-aapt-src
+          echo 'private const val NS = "http://schemas.android.com/aaptq"' > build/privacy/c-aapt-src/Planted.kt
+          tripwire_control source-aapt-tail --source build/privacy/c-aapt-src
           # Recorded, not gating: where SQLite's statfs and fstatfs live now, iOS's own libsqlite3 (a system library).
           L=$(find /Library/Developer/CoreSimulator -path '*RuntimeRoot/usr/lib/libsqlite3.dylib' 2>/dev/null | head -1 || true)
           if [ -n "$L" ]; then echo "the simulator runtime's $L: undefined statfs/fstatfs: $(nm -u "$L" 2>/dev/null | grep -cE '^_f?statfs$' || true)"; else echo "Recorded: no libsqlite3.dylib file in the simulator runtime's root (its libraries are in the runtime's shared cache)"; fi
@@ -1894,6 +1931,7 @@ jobs:
             -skip-testing:ForagerAppUITests/OfflinePickerUITests \
             -skip-testing:ForagerAppUITests/OfflineJournalUITests \
             -skip-testing:ForagerAppUITests/MapTypesUITests \
+            -skip-testing:ForagerAppUITests/FrameFirstZoomUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -2209,8 +2247,8 @@ jobs:
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass2.log
       # P5 (RECORD -390): the picker against the server started again (P3's test3 has read its three areas by now): the
       # product picker in its harness, the server reached only through the map runtime's request interceptor.
-      # P6a: the map test sets the walker's place (XCUIDevice location) and the frame follows it; that needs location granted.
-      - name: Install the app and grant it location, for P6a's map test
+      # The first-zoom tests and P6a's map test set the walker's place (XCUIDevice location); that needs location granted.
+      - name: Install the app and grant it location, for the first-zoom tests and P6a's map test
         if: ${{ !cancelled() }}
         run: |
           xcrun simctl install "$UDID" build/xcode-ui/Build/Products/Debug-iphonesimulator/ForagerApp.app
@@ -2237,6 +2275,7 @@ jobs:
             -only-testing:ForagerAppUITests/OfflinePickerUITests \
             -only-testing:ForagerAppUITests/OfflineJournalUITests \
             -only-testing:ForagerAppUITests/MapTypesUITests \
+            -only-testing:ForagerAppUITests/FrameFirstZoomUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass3.log
       - name: Gating - every offline store test ran and passed
         if: ${{ !cancelled() }}
@@ -2253,6 +2292,9 @@ jobs:
             OfflineJournalUITests/testTapsOnTheJournalAfterTheConfirmationClosesLand \
             OfflineJournalUITests/testTheDownloadOutlivesThePickerLeavingTheJournalPart \
             OfflineJournalUITests/testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap \
+            FrameFirstZoomUITests/testTheFirstZoomComesToTheWalkerByItselfWithTheServerStyle \
+            FrameFirstZoomUITests/testTheFirstZoomComesWhenTheMapCanMeasureOnlyAfterTheFix \
+            FrameFirstZoomUITests/testLocateBringsTheCameraToTheWalkerWithFollowAlreadyOn \
             OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \
             OfflineStoreUITests/test2LeavingPausesAndComingBackResumes \
             OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped \
