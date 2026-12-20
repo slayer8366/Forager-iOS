@@ -32,6 +32,8 @@ import platform.Foundation.writeToFile
 
 /** The UI tests' launch arguments beyond the probe (the map frame's pre-build section 6; part 2's 1.6). Test mode only. */
 private const val POST_STICKY_ARGUMENT = "frame-post-sticky"
+private const val HOLD_MEASURE_ARGUMENT = "frame-hold-measure"
+private const val CANCEL_FIRST_RECENTRES_ARGUMENT = "frame-cancel-first-recentres"
 private const val POST_SHORT_ARGUMENT = "frame-post-short"
 private const val SHOW_SHEET_ARGUMENT = "frame-show-sheet"
 private const val TEST_SLOTS_ARGUMENT = "frame-test-slots"
@@ -50,6 +52,10 @@ internal fun frameTestMode(arguments: List<String>, state: MapScreenState, slots
     var sheetDismissals by mutableIntStateOf(0)
     var shareShown by mutableStateOf(false)
     var shareResult: FrameShareResult? by mutableStateOf(null)
+    // The first-zoom race made certain (FrameFirstZoomUITests): no measure of the dot for 3 s after the first fix, or the first
+    // two recentres cancelled as the map can cancel them. Test mode only (the probe, a debug build).
+    if (HOLD_MEASURE_ARGUMENT in arguments) state.followTestHoldMeasureMillis = 3_000L
+    if (CANCEL_FIRST_RECENTRES_ARGUMENT in arguments) state.followTestCancelRecentres = FOLLOW_RECENTRE_ATTEMPTS
     if (POST_STICKY_ARGUMENT in arguments) {
         state.messages.post(FrameMessage("UI test: a message until dismissed", withDismiss = true, duration = FrameMessageDuration.UNTIL_DISMISSED))
     }

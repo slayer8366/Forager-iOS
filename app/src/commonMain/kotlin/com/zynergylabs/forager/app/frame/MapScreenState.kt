@@ -86,6 +86,28 @@ class MapScreenState(
     /** Android zooms in once, at the first position (`LiveLocationPuck.kt`); kept for the process. */
     internal var zoomedToPosition = false
 
+    /**
+     * Each Locate the frame acts on, counted, so a Locate while already following is still a new request (Android's Locate sets
+     * TRACKING again whether or not it was on, `MapLocationDot.kt:90`); the camera's effects bring the camera to the dot on each.
+     */
+    var locateRequests by mutableStateOf(0)
+        private set
+
+    /** Locate allowed: follow on, and a new request. */
+    fun requestLocate() {
+        isFollowing = true
+        locateRequests++
+    }
+
+    /** The first-zoom race's UI tests only (debug, under the probe): no measure of the dot for this long after the first fix. */
+    internal var followTestHoldMeasureMillis: Long? = null
+
+    /** The first-zoom race's UI tests only: whether the hold above kept the dot from being measured (the probe's `measureHeld`). */
+    internal var followTestMeasureHeld = false
+
+    /** The first-zoom race's UI tests only (debug, under the probe): this many recentres cancelled as the map can cancel them. */
+    internal var followTestCancelRecentres = 0
+
     /** The dot's fix and look, by Android's rule ([shownFramePosition]). */
     val position: State<FramePosition?> = derivedStateOf { shownFramePosition(fixes.precise, fixes.approximate, clockMillis) }
 
@@ -133,6 +155,9 @@ internal class FrameLayoutReadout {
      * turning it on after the first composition recomposes the readers (app 48508894325: on a still map nothing else did).
      */
     var probing by mutableStateOf(false)
+    /** The first-zoom reading (2026-12-20), only while probing: the follow's last steps and the style's load events. */
+    var followTrace by mutableStateOf("")
+    var styleTrace by mutableStateOf("")
     /** The UIKit touch watcher's text (test mode only, `UiKitTouchWatch` on iOS): joins the probe's touch line. */
     var uikitTouches by mutableStateOf("")
     /** The sheet host's last touch, scrim or sheet and how it ended (the review's S2); only while probing. */
