@@ -39,15 +39,38 @@ class MapRequestGuardTest {
         assertEquals(h + "localhost:5000", requestHost(h + "localhost:5000/topo/1/2/3.png?x=1"))
     }
 
+    /** The placeholder base (-390), never the owner's server: the refusal goes to a name that never resolves. */
+    private val placeholder = s + "tiles.invalid"
+
     @Test
-    fun theGuardCountsDistinctHostsAndRedirectsToTheBase() {
+    fun theGuardCountsDistinctHostsAndRedirectsToThePlaceholder() {
         val guard = MapRequestGuard()
         val lines = mutableListOf<String>()
         guard.log = { lines += it }
-        assertEquals("$base/refused-outside-host", guard.refuse(s + "x.example/1.png", base))
-        guard.refuse(s + "x.example/2.png", base)
-        guard.refuse(s + "y.example/1.png", base)
+        assertEquals("$placeholder/refused-outside-host", guard.refuse(s + "x.example/1.png"))
+        guard.refuse(s + "x.example/2.png")
+        guard.refuse(s + "y.example/1.png")
         assertEquals(2, guard.refusedHosts.value.size)
         assertEquals(List(3) { "MAP GUARD: refused an outside host" }, lines)
+    }
+
+    @Test
+    fun theGeneratedPlaceholderIsThePlaceholderInEveryBuild() {
+        assertEquals(placeholder, TILE_SERVER_PLACEHOLDER_BASE)
+    }
+
+    @Test
+    fun theRefusalTargetIsThePlaceholderWhateverTheTileBaseIs() {
+        // A build given the owner's address: the tile base is another host, and the refusal still never goes there.
+        val ownersBase = s + "owners-server.example"
+        val guard = MapRequestGuard()
+        guard.log = {}
+        val outside = s + "a.tile.other.example/1/2/3.png"
+        assertEquals("$placeholder/refused-outside-host", guardedRewrite(outside, null, listOf(ownersBase, loop), guard))
+        assertEquals("$placeholder/refused-outside-host", guardedRewrite("$ownersBase/x", outside, listOf(ownersBase, loop), guard))
+        // Allowed: the rewrite (or none) is kept.
+        assertEquals(null, guardedRewrite("$ownersBase/style.json", null, listOf(ownersBase, loop), guard))
+        assertEquals("$loop/topo/1/2/3.png", guardedRewrite(outside, "$loop/topo/1/2/3.png", listOf(ownersBase, loop), guard))
+        assertEquals(1, guard.refusedHosts.value.size)
     }
 }
