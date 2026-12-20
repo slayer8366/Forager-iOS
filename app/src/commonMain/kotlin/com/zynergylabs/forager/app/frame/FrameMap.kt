@@ -39,6 +39,7 @@ private const val FIRST_POSITION_ZOOM = 16.0
 @Composable
 internal fun rememberFrameMapState(state: MapScreenState, slots: MapFrameSlots, types: FrameMapTypes): MapState =
     rememberMapState(baseStyle = frameBaseStyle(slots.baseStyleFromServer, types.drawn)) {
+        OfflineAreaCircles() // P6a: the downloaded areas, under the slots' layers and the dot.
         slots.mapLayerSections.forEach { it() }
         FramePositionLayer(state)
     }

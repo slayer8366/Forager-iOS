@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
@@ -151,6 +152,15 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 // P6b: each map type's zoom limit (Android's `operatingMaxZoom`), with the server's styles only.
                 val mapConstraints = if (slots.baseStyleFromServer) CameraConstraints { maxZoom = types.drawn.maxZoom.toDouble() } else CameraConstraints.Standard
                 MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, cameraConstraints = mapConstraints, overlay = {})
+                // P6a: the credit, bottom-start above the tab bar, on the Maps tab, for what the map draws.
+                if (onMaps) {
+                    FrameCredit(
+                        mapCreditFor(slots.baseStyleFromServer),
+                        neverFades = false,
+                        mapState = mapState,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = safeLeft + 8.dp, bottom = aboveBottomBar + 8.dp),
+                    )
+                }
             }
             if (onMaps) {
                 val stripMargin = CONTROLS_MARGIN
