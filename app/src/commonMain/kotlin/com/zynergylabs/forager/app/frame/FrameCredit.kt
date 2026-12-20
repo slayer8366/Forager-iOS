@@ -2,7 +2,17 @@ package com.zynergylabs.forager.app.frame
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -47,6 +57,21 @@ const val MAP_CREDIT_SHOWN_MILLIS = 5_000L
 const val TRAIL_MAP_CREDIT = "Protomaps © OpenStreetMap"
 
 const val FRAME_CREDIT_TAG = "frame.credit"
+const val FRAME_CREDIT_INFO_TAG = "frame.credit.info"
+
+/** The "i"'s VoiceOver label (the planner, 2026-12-20). */
+const val MAP_CREDITS_LABEL = "Map credits"
+
+/**
+ * The frame's own "i", the way back to a faded credit (Android's is MapLibre's attribution button, `UiSettings.isAttributionEnabled`,
+ * `ui/map/SightingsMapLayout.kt:139-142`, `ui/map/Basemap.kt:89-90`, measured 21 dp and taken as [ATTRIBUTION_BUTTON] 24,
+ * `ui/map/AttributionClearance.kt:15-18`): shown exactly while a credit exists and its pill is faded, so the two are never
+ * shown together.
+ */
+fun mapCreditInfoShown(text: String?, pillShown: Boolean): Boolean = false // T: a stub
+
+/** Android's "i", `ATTRIBUTION_BUTTON_DP`, `AttributionClearance.kt:18`. */
+val ATTRIBUTION_BUTTON = 24.dp
 
 /** The credit for what the map draws: Trail Map's while the tile server's style is drawn, else none (P6b adds Topo and Street). */
 fun mapCreditFor(serverStyleDrawn: Boolean): String? = if (serverStyleDrawn) TRAIL_MAP_CREDIT else null
@@ -74,7 +99,9 @@ fun FrameCredit(text: String?, neverFades: Boolean, mapState: MapState, modifier
             .distinctUntilChanged()
             .collect { moving -> if (moving) gestures++ }
     }
-    val showing = remember(text, neverFades) { CreditShowing(gesturesAtStart = gestures) }
+    // A tap on the "i" is a new showing, as a change of words is.
+    var asked by remember { mutableIntStateOf(0) }
+    val showing = remember(text, neverFades, asked) { CreditShowing(gesturesAtStart = gestures) }
     var timedOut by remember(showing) { mutableStateOf(false) }
     LaunchedEffect(showing) {
         delay(MAP_CREDIT_SHOWN_MILLIS)
@@ -82,13 +109,38 @@ fun FrameCredit(text: String?, neverFades: Boolean, mapState: MapState, modifier
     }
     val shown = mapCreditShown(neverFades, timedOut, gestures - showing.gesturesAtStart)
     val alpha by animateFloatAsState(if (shown) 1f else 0f, animationSpec = tween(300), label = "frame-credit-fade")
-    BasicText(
-        text,
-        modifier
-            .then(if (shown) Modifier.testTag(FRAME_CREDIT_TAG) else Modifier.clearAndSetSemantics {})
-            .graphicsLayer { this.alpha = alpha }
-            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(percent = 50))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        style = TextStyle(color = Color.White, fontSize = 11.sp),
-    )
+    Box(modifier, contentAlignment = Alignment.BottomStart) {
+        BasicText(
+            text,
+            Modifier
+                .then(if (shown) Modifier.testTag(FRAME_CREDIT_TAG) else Modifier.clearAndSetSemantics {})
+                .graphicsLayer { this.alpha = alpha }
+                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(percent = 50))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            style = TextStyle(color = Color.White, fontSize = 11.sp),
+        )
+        if (mapCreditInfoShown(text, shown)) {
+            // A 24 pt round "i" centred in a 44 pt touch target whose bottom-left corner is the pill's: inside the safe area and
+            // above the tab bar, as the pill.
+            Box(
+                Modifier
+                    .size(MIN_TOUCH)
+                    .clickable(role = Role.Button) { asked++ }
+                    .semantics { contentDescription = MAP_CREDITS_LABEL }
+                    .testTag(FRAME_CREDIT_INFO_TAG),
+                contentAlignment = Alignment.Center,
+            ) { InfoGlyph() }
+        }
+    }
+}
+
+/** A circled "i": white on black at 0.55, as the pill (MapLibre's own tint is not read here). */
+@Composable
+private fun InfoGlyph() {
+    Canvas(Modifier.size(ATTRIBUTION_BUTTON)) {
+        val u = size.minDimension / 24f
+        drawCircle(Color.Black.copy(alpha = 0.55f), radius = 12f * u)
+        drawCircle(Color.White, radius = 1.6f * u, center = Offset(12f * u, 7f * u))
+        drawLine(Color.White, Offset(12f * u, 10.5f * u), Offset(12f * u, 18f * u), strokeWidth = 2.4f * u, cap = StrokeCap.Round)
+    }
 }

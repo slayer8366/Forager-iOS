@@ -30,6 +30,17 @@ class FrameCreditTest {
     }
 
     @Test
+    fun thePillAndTheInfoButtonAreNeverBothShownAndTheInfoOnlyWithACredit() {
+        for (text in listOf(TRAIL_MAP_CREDIT, null)) for (pill in listOf(true, false)) {
+            val pillDrawn = text != null && pill
+            assertFalse(pillDrawn && mapCreditInfoShown(text, pill), "both shown for text=$text pill=$pill")
+        }
+        assertTrue(mapCreditInfoShown(TRAIL_MAP_CREDIT, pillShown = false), "no way back once the credit faded")
+        assertFalse(mapCreditInfoShown(null, pillShown = false), "an \"i\" with no credit")
+        assertEquals("Map credits", MAP_CREDITS_LABEL)
+    }
+
+    @Test
     fun aCircleIsDrawnForEachAreaAndNoneForNoArea() {
         assertEquals(emptyList(), offlineAreasToDraw(null))
         assertEquals(emptyList(), offlineAreasToDraw(emptyList()))

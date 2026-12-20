@@ -252,6 +252,15 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertTrue(credit.waitForExistence(timeout: 3), "no credit when the map was made (frame: \(probe(app)))")
         XCTAssertEqual(credit.label, "Protomaps © OpenStreetMap")
         XCTAssertTrue(waitUntil(8) { !credit.exists }, "the credit was still shown 8 s after the map was made")
+        // The way back: the frame's own "i" once the pill has faded, and a tap on it shows the credit again.
+        let info = element(app, "frame.credit.info")
+        XCTAssertTrue(info.waitForExistence(timeout: 2), "no \"i\" after the credit faded")
+        XCTAssertEqual(info.label, "Map credits")
+        let i = info.frame
+        tap(app, at: CGPoint(x: i.midX, y: i.midY))
+        XCTAssertTrue(credit.waitForExistence(timeout: 2), "a tap on the \"i\" did not bring the credit back")
+        XCTAssertFalse(info.exists, "the \"i\" and the credit both shown")
+        XCTAssertTrue(waitUntil(8) { !credit.exists }, "the credit brought back by the \"i\" did not fade")
 
         // No area yet (this launch's store is new): the server's green, no circle.
         XCTAssertTrue(waitUntil(30) { self.mapSample().green * 2 > self.mapSample().all }, "the server's tiles are not drawn: \(mapSample())")
