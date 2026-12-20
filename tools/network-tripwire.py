@@ -27,6 +27,16 @@ Since RECORD -390 (the owner: "Allow exactly those (Recommended)"):
   allowances must; any URL built on it (a path after it) is still refused;
 - one source line is allowed once (ALLOWED_ONCE_SOURCE_LINES): the frame's BaseStyle.Uri call site, by its file's name and
   its whole text; a second copy of it, in that file or any other scanned file, fails as any BaseStyle.Uri line does.
+Since the owner's "As Android, links too (Recommended)" (2026-12-20):
+- two source lines are allowed, by file name and whole text (ALLOWED_SOURCE_LINES): the map credits list's two links in
+  MapCreditLinks.kt, Trail Map's style attribution as Android's "i" shows it (Protomaps' basemaps page, OpenStreetMap's
+  copyright page), each opened in the phone's browser on a tap, never fetched by the app;
+- the binary may carry exactly those two strings, whole (CREDIT_LINK_URLS): Kotlin/Native keeps each constant whole as
+  UTF-16LE; with `--binary` each must be seen, as the GPX allowances must; any other link still fails.
+Since the owner's "Tolerate tails on that one (Recommended)" (2026-12-20):
+- in the UTF-16LE scan only, Compose resources' XML namespace http://schemas.android.com/aapt (UTF16_TAIL_TOLERANT_URL) is
+  accepted with characters run on after it (a neighbouring constant's start), and each such find is printed with its tail;
+  every other entry, and that one in ASCII, --strings files or the sources, stays exact. `--self-test` runs the cases.
 Standard library only. Exit 2 on a usage or read error.
 """
 import argparse
@@ -65,6 +75,18 @@ EXPECTED_URLS |= {
 # in the binary. Whether the binary scan sees it is printed on every run and, with --binary, gated.
 TILE_PLACEHOLDER_URLS = {"https://tiles.invalid"}
 EXPECTED_URLS |= TILE_PLACEHOLDER_URLS
+# The owner, 2026-12-20, "Tolerate tails on that one (Recommended)" (rejected: "Read exact text lengths", "Record '…/aaptq' as
+# seen"): this one recorded entry, Compose resources' XML namespace (a label the vector parser compares, never fetched), may be
+# found with extra characters run on after it, and only by the UTF-16LE scan. Cause: app 50669110331 and 50669083623 read
+# "http://schemas.android.com/aaptq": Kotlin/Native keeps string constants as UTF-16LE side by side, and with no break between
+# this one and the next the scan's printable run took the next one's first character. Every other entry stays exact, in
+# every scan, and the source scan is unchanged. One name, not a list: a second entry would need a code change.
+UTF16_TAIL_TOLERANT_URL = "http://schemas.android.com/aapt"
+# The owner, 2026-12-20, "As Android, links too (Recommended)": the map credits list's two links (source: MapCreditLinks.kt, the
+# attribution Trail Map v4's style declares, map-style/forager-street-v4.json:289 at Forager pre-main 970abaac5; opened in the
+# phone's browser on a tap, never fetched by the app). Whole strings, UTF-16LE in the app's code. Seen, with --binary, or the run fails.
+CREDIT_LINK_URLS = {"https://github.com/protomaps/basemaps", "https://osm.org/copyright"}
+EXPECTED_URLS |= CREDIT_LINK_URLS
 EXPECTED_IMPORTS = {
     "_OBJC_CLASS_$_NSURL", "_OBJC_CLASS_$_NSURLComponents", "_OBJC_CLASS_$_NSURLQueryItem",
     "_OBJC_CLASS_$_NSURLSession", "_OBJC_CLASS_$_NSURLSessionConfiguration",  # MapLibre Native's HTTPFileSource
@@ -87,6 +109,9 @@ SOURCE_PATTERNS = [
 SOURCE_SUFFIXES = (".kt", ".kts", ".swift", ".yml", ".yaml", ".plist", ".xcprivacy", ".json", ".strings")
 # RECORD -351: exactly these lines, by file name and whole text (indentation included, the line ending excluded).
 ALLOWED_SOURCE_LINES = {
+    # The owner, 2026-12-20: the credits list's two links.
+    ("MapCreditLinks.kt", 'internal const val PROTOMAPS_BASEMAPS_URL = "https://github.com/protomaps/basemaps"'),
+    ("MapCreditLinks.kt", 'internal const val OSM_COPYRIGHT_URL = "https://osm.org/copyright"'),
     ("GpxEncoder.kt", '    private const val FORAGER_NAMESPACE = "https://zynergy-labs.com/forager/gpx/1"'),
     ("GpxEncoder.kt", '            "<gpx version=\\"1.1\\" creator=\\"Forager\\" xmlns=\\"http://www.topografix.com/GPX/1/1\\" " +'),
 }
@@ -153,7 +178,61 @@ def binary_urls(data):
     return ascii_urls, utf16_urls
 
 
+def self_test():
+    """The tail tolerance's cases (the owner, 2026-12-20, "Tolerate tails on that one (Recommended)"), each on a made-up binary
+    holding every allowance the scan must see, run through this tool as a separate process. Prints each case; exit 1 if any
+    case is not as expected."""
+    import subprocess
+    import tempfile
+
+    def u16(text):
+        return b"\x00\x00" + text.encode("utf-16-le") + b"\x00\x00"
+
+    seen_needed = sorted(GPX_NAMESPACE_URLS | TILE_PLACEHOLDER_URLS | CREDIT_LINK_URLS)
+    base = b"".join(u16(x) for x in seen_needed)
+    aapt = "http://schemas.android.com/aapt"
+    cases = [
+        # (name, extra binary bytes, source file text or None, expected exit, a line the output must hold)
+        ("a clean binary passes", u16(aapt), None, 0, "OK: the network tripwire"),
+        ("the aapt namespace with a tail, UTF-16LE, passes and is named", u16(aapt + "q"), None, 0,
+         "the binary's UTF-16LE scan found 'http://schemas.android.com/aaptq': the allowed 'http://schemas.android.com/aapt' with the tail 'q'"),
+        ("the tile placeholder with a tail, UTF-16LE, fails", u16("https://tiles.invalid/style/trail-v4.json"), None, 1,
+         "the binary carries the URL 'https://tiles.invalid/style/trail-v4.json'"),
+        ("a credit link with a tail, UTF-16LE, fails", u16("https://osm.org/copyrightq"), None, 1,
+         "the binary carries the URL 'https://osm.org/copyrightq'"),
+        ("another library URL with a tail, UTF-16LE, fails", u16("https://maplibre.org/q"), None, 1,
+         "the binary carries the URL 'https://maplibre.org/q'"),
+        ("the aapt namespace with a tail, ASCII, fails", b"\x00" + (aapt + "q").encode("ascii") + b"\x00", None, 1,
+         "the binary carries the URL 'http://schemas.android.com/aaptq'"),
+        ("the aapt namespace in a source file fails", b"", 'private const val NS = "http://schemas.android.com/aaptq"\n', 1,
+         "URL scheme 'http://'"),
+    ]
+    bad = 0
+    with tempfile.TemporaryDirectory() as d:
+        for i, (name, extra, source, want, line) in enumerate(cases):
+            binary = os.path.join(d, f"binary-{i}")
+            with open(binary, "wb") as f:
+                f.write(base + extra)
+            args = [sys.executable, "-I", os.path.abspath(__file__), "--binary", binary]
+            if source is not None:
+                src = os.path.join(d, f"src-{i}")
+                os.makedirs(src)
+                with open(os.path.join(src, "Planted.kt"), "w") as f:
+                    f.write(source)
+                args += ["--source", src]
+            r = subprocess.run(args, capture_output=True, text=True)
+            ok = r.returncode == want and line in r.stdout
+            bad += 0 if ok else 1
+            print(f"{'PASS' if ok else 'FAIL'} {name}: exit {r.returncode} (expected {want}); {'the line' if line in r.stdout else 'NOT the line'} '{line}'")
+            if not ok:
+                print(r.stdout)
+    print("network-tripwire self-test: " + ("all cases as expected" if bad == 0 else f"{bad} case(s) not as expected"))
+    return 1 if bad else 0
+
+
 def main():
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", action="append", default=[])
     ap.add_argument("--nm", action="append", default=[])
@@ -188,6 +267,12 @@ def main():
             with open(p, "rb") as f:
                 data = f.read()
             ascii_urls, utf16_urls = binary_urls(data)
+            # UTF16_TAIL_TOLERANT_URL with a tail, found UTF-16LE only: taken as the entry itself, and said so every time.
+            for x in sorted(utf16_urls):
+                if x != UTF16_TAIL_TOLERANT_URL and x.startswith(UTF16_TAIL_TOLERANT_URL):
+                    print(f"the binary's UTF-16LE scan found '{x}': the allowed '{UTF16_TAIL_TOLERANT_URL}' with the tail "
+                          f"'{x[len(UTF16_TAIL_TOLERANT_URL):]}' (the owner, 2026-12-20: tolerated on this entry only)")
+                    utf16_urls = (utf16_urls - {x}) | {UTF16_TAIL_TOLERANT_URL}
             print(f"{p}: URL-shaped strings, ASCII: {len(ascii_urls)}; UTF-16LE: {len(utf16_urls)}: {' '.join(sorted(utf16_urls))}")
             urls.update(ascii_urls)
             urls.update(utf16_urls)
@@ -204,7 +289,10 @@ def main():
         # The review's S11: with the binaries read (--binary), an allowance not seen there fails, so a stale one cannot stay.
         for x in sorted(TILE_PLACEHOLDER_URLS):
             print(f"RECORD -390's tile placeholder {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
+        for x in sorted(CREDIT_LINK_URLS):
+            print(f"the map credits link {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
         if a.binary:
+            fail += [f"'{x}' is allowed (the owner, 2026-12-20) but not seen in the binary scan" for x in sorted(CREDIT_LINK_URLS - urls)]
             fail += [f"'{x}' is allowed (RECORD -351) but not seen in the binary scan" for x in sorted(GPX_NAMESPACE_URLS - urls)]
             fail += [f"'{x}' is allowed (RECORD -390) but not seen in the binary scan" for x in sorted(TILE_PLACEHOLDER_URLS - urls)]
         fail += [f"the binary carries the URL '{x}', not on the recorded list" for x in sorted(urls - EXPECTED_URLS)]

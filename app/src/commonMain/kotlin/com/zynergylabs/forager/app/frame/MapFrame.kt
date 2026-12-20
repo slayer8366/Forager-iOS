@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
@@ -138,6 +139,15 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         Box(Modifier.fillMaxSize().then(if (sheetUp) Modifier.clearAndSetSemantics {} else Modifier)) {
             Box(Modifier.fillMaxSize().semantics { contentDescription = "Map" }.testTag("frame.map")) {
                 MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, overlay = {})
+                // P6a: the credit, bottom-start above the tab bar, on the Maps tab, for what the map draws.
+                if (onMaps) {
+                    FrameCredit(
+                        mapCreditFor(slots.baseStyleFromServer),
+                        neverFades = false,
+                        mapState = mapState,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = safeLeft + 8.dp, bottom = aboveBottomBar + 8.dp),
+                    )
+                }
             }
             if (onMaps) {
                 val stripMargin = CONTROLS_MARGIN
