@@ -49,14 +49,14 @@ const val TRAIL_MAP_CREDIT = "Protomaps © OpenStreetMap"
 const val FRAME_CREDIT_TAG = "frame.credit"
 
 /** The credit for what the map draws: Trail Map's while the tile server's style is drawn, else none (P6b adds Topo and Street). */
-fun mapCreditFor(serverStyleDrawn: Boolean): String? = null // T: a stub
+fun mapCreditFor(serverStyleDrawn: Boolean): String? = if (serverStyleDrawn) TRAIL_MAP_CREDIT else null
 
 /**
  * Android's fade rule (`MapCreditStrip.kt:63`): shown while it must never fade, else until its time is out or the first user
  * pan or zoom since this showing began.
  */
 fun mapCreditShown(neverFades: Boolean, timedOut: Boolean, gesturesSinceShowing: Int): Boolean =
-    true // T: a stub
+    neverFades || (!timedOut && gesturesSinceShowing == 0)
 
 /** One showing of the credit: a class, so two showings are never equal (`MapCreditStrip.kt:74`). */
 private class CreditShowing(val gesturesAtStart: Int)

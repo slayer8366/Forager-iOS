@@ -47,10 +47,13 @@ private const val GAP_DP = 4f
 private val BORDER_DAY = Color(0x00FFFFFF)
 
 /** The areas as one GeoJSON FeatureCollection of polygons, each a closed 33-point ring (`offlineRegionCirclesFeatureCollection`). */
-fun offlineAreasGeoJson(areas: List<Region>): String = "" // T: a stub
+fun offlineAreasGeoJson(areas: List<Region>): String = areas.joinToString(",", "{\"type\":\"FeatureCollection\",\"features\":[", "]}") { area ->
+    val ring = GeoDistance.circlePolygonPoints(LatLng(area.lat, area.lng), area.radiusKm)
+    ring.joinToString(",", "{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[", "]]}}") { "[${it.lng},${it.lat}]" }
+}
 
 /** The areas a circle is drawn for: each area listed, and none when none is (`MapLayers.kt`: a circle per region). */
-fun offlineAreasToDraw(areas: List<Region>?): List<Region> = emptyList() // T: a stub
+fun offlineAreasToDraw(areas: List<Region>?): List<Region> = areas.orEmpty()
 
 /** The circles, in the frame's map style above the base style and under the slots' layers and the dot. None while no area. */
 @Composable
