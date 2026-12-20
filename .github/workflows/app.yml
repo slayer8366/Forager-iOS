@@ -2166,6 +2166,8 @@ jobs:
             OfflineJournalUITests/testTapsOnTheJournalAfterTheConfirmationClosesLand \
             OfflineJournalUITests/testTheDownloadOutlivesThePickerLeavingTheJournalPart \
             FrameFirstZoomUITests/testTheFirstZoomComesToTheWalkerByItselfWithTheServerStyle \
+            FrameFirstZoomUITests/testTheFirstZoomComesWhenTheMapCanMeasureOnlyAfterTheFix \
+            FrameFirstZoomUITests/testLocateBringsTheCameraToTheWalkerWithFollowAlreadyOn \
             OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \
             OfflineStoreUITests/test2LeavingPausesAndComingBackResumes \
             OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped
