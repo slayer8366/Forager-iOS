@@ -10789,3 +10789,21 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Dispatched, in parallel (seams fixed by the planner: `MapType`, `MapTypeChoice`, `MapFrameSlots.shownMapType`):** P6a, the credit and the circles (the Journal coder, `app-offline-credit`); P6b, the map types, the two templates in the tripwire and the `TILE_SERVER_IS_PLACEHOLDER` condition (the offline maps coder, `app-offline-maptypes`); P6c, the timing rule, `IosNetworkSignal` with exactly one allowed `import platform.Network.*` line, and a debug fake-signal seam; its wiring after P6b (the frame coder, `app-offline-signal`).
 **`app-retap` (local):** a mechanical check found seven JournalUITests that app-ui runs but its gate never named (P4's offline list tests among them), so their removal would have gone unnoticed; named, and a gating step (`tools/ui-gate-coverage.py`, its self-test 9/9 and a control refused for a planted unlisted method) stops it recurring.
 **Notes:** Written by the planner session by hand. Next free ID -399.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-399
+**Timestamp:** 2026-12-20T02:31:09Z
+**Continues:** 2026-10-28-398
+**Title:** The map credits list with its links, and the map requests' User-Agent as Android's (the owner); `app` green at 1b28c44; P6a and P6b built
+**The owner's words, 2026-12-20, verbatim choices:**
+- The "i": **"As Android, links too (Recommended)"** (rejected: "Full text, no links", "As built now"): the full credits list as Android's MapLibre attribution shows for Trail Map v4 (`map-style/forager-street-v4.json:289`, `:308`): "Protomaps © OpenStreetMap", "Protomaps" linked to the Protomaps basemaps page and "OpenStreetMap" to OpenStreetMap's copyright page, and "Heights: USGS 3DEP; NRCan MRDEM"; the links open in the phone's browser. The tripwire allows exactly those two link strings (`MapCreditLinks.kt:13-14`), each recorded with this choice; a third link fails.
+- The User-Agent: **"Same as Android (Recommended)"** (rejected: "App name only, no contact"): every map request carries "Forager/<version> (iOS <version>; <app id>; +https://zynergy-labs.com; support@zynergy-labs.com)", Android's form (`net/AppUserAgent.kt`, `map/MapHttpClient.kt:28-34`); asked because OpenStreetMap's tile policy asks for an identifying agent and the iPhone's MapLibre sends the app's name and the library's version with no contact (read from MapLibre Native's iOS source, `http_file_source.mm:122-192`, not checked on the built version). The tripwire allows exactly the contact line in `AppUserAgent.kt` and the website in the binary.
+**`app` at 1b28c44 (-397's merge):** full 50556683117; offline-store attempt 1 "The hosted runner lost communication with the server" (no log); one rerun; the verdict by hand: "OK: all 3 runs on 1b28c44... concluded success, every job success".
+**Built (local, not run):**
+- P6a (`app-offline-credit`, a3654d6): the credit pill, fading after 5 s or the first pan; the frame's own "i" (the library's button can't be placed by the frame's insets in maplibre-compose 0.20.0), shown after the fade, opening the credits list; the dashed circles for downloaded areas. Edits beyond its grant (MapFrame.kt, JournalProcess.kt, the offline-store job's install and location grant, a launch helper), reported, accepted. Plants rebuilt on the head as four runs (`app-offline-credit-plants`).
+- P6b (`app-offline-maptypes`, 7165a0c): the Layers row, Trail, Topo and Street, the two templates in the tripwire, `TILE_SERVER_IS_PLACEHOLDER`, the stand-in when Trail fails, the "from downloads" seam (found by the frame coder reading P6b: a fallen-back Trail with no signal would have drawn Street; fixed on P6b before merge; the coder also stopped a failed style from falling back while drawing from downloads, as Android's offline branch), and the User-Agent with a gate that fails on any other agent value (whether MapLibre replaces its own agent or adds beside it is unknown until a Mac run; if beside, the coder stops and reports).
+- P6c (`app-offline-signal`, f7b329a): the rule and the watch; every timing test pins Android's literals (4 999 ms, 5 s; 29 999 ms, 30 s). Wiring after P6b.
+**Owed for the day the address is set:** app-ui's frame tests that measure today's one-colour map will need a look (P6b's coder).
+**Notes:** Written by the planner session by hand. Next free ID -400.
