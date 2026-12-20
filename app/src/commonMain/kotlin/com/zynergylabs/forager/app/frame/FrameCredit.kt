@@ -74,8 +74,31 @@ fun mapCreditInfoShown(text: String?, pillShown: Boolean): Boolean = text != nul
 /** Android's "i", `ATTRIBUTION_BUTTON_DP`, `AttributionClearance.kt:18`. */
 val ATTRIBUTION_BUTTON = 24.dp
 
-/** The credit for what the map draws: Trail Map's while the tile server's style is drawn, else none (P6b adds Topo and Street). */
-fun mapCreditFor(serverStyleDrawn: Boolean): String? = if (serverStyleDrawn) TRAIL_MAP_CREDIT else null
+/** Topo's credit, the caption's short line (Android's `ui/map/Basemap.kt:167`, pre-main 6e3ffd0b6). */
+const val TOPO_MAP_CREDIT = "© OpenStreetMap, SRTM, OpenTopoMap (CC-BY-SA)"
+
+/** Street's credit (Android's `ui/map/street/StreetMap.kt:25`). */
+const val STREET_MAP_CREDIT = "© OpenStreetMap contributors"
+
+/**
+ * The credit for what the map draws (Android's `mapAttributionFor`, `ui/map/BasemapStyles.kt:335-340`): the [drawn] type's
+ * ([drawnMapType]: Trail from the downloads is Trail's, the offline style's; the stand-in for a failed Trail is Street's,
+ * Android's `rasterDrawn().attribution`) while the tile server's styles are drawn; none over today's one-colour test map.
+ * Android adds the active layers' credits after it; the iPhone's map has no such layers yet.
+ */
+fun mapCreditFor(serverStyleDrawn: Boolean, drawn: MapType = MapType.TRAIL): String? =
+    if (!serverStyleDrawn) null else when (drawn) {
+        MapType.TRAIL -> TRAIL_MAP_CREDIT
+        MapType.TOPO -> TOPO_MAP_CREDIT
+        MapType.STREET -> STREET_MAP_CREDIT
+    }
+
+/**
+ * Whether the credit must never fade (Android's `drawsNeverFadingCredit`, `ui/map/MapCreditStrip.kt:33-35`, `:80-88`;
+ * `StreetMap.kt:46` `creditNeverFades`): while OpenStreetMap's raster tiles are drawn, Street chosen or standing in for a
+ * failed Trail (-1513); never from the downloads, whose style is the vector one.
+ */
+fun mapCreditNeverFades(serverStyleDrawn: Boolean, drawn: MapType): Boolean = serverStyleDrawn && drawn == MapType.STREET
 
 /**
  * Android's fade rule (`MapCreditStrip.kt:63`): shown while it must never fade, else until its time is out or the first user
@@ -92,7 +115,14 @@ private class CreditShowing(val gesturesAtStart: Int)
  * user's pans and zooms counted from [mapState] (the camera moved for a gesture; never following the dot).
  */
 @Composable
-fun FrameCredit(text: String?, neverFades: Boolean, mapState: MapState, modifier: Modifier = Modifier) {
+fun FrameCredit(
+    text: String?,
+    neverFades: Boolean,
+    mapState: MapState,
+    modifier: Modifier = Modifier,
+    /** The credits list's lines for what is drawn ([mapCreditLines]). */
+    lines: List<List<CreditPart>> = TRAIL_MAP_CREDIT_LINES,
+) {
     if (text == null) return
     var gestures by remember { mutableIntStateOf(0) }
     LaunchedEffect(mapState) {
@@ -133,7 +163,7 @@ fun FrameCredit(text: String?, neverFades: Boolean, mapState: MapState, modifier
             ) { InfoGlyph() }
         }
     }
-    if (listOpen) MapCreditsList(TRAIL_MAP_CREDIT_LINES) { listOpen = false }
+    if (listOpen) MapCreditsList(lines) { listOpen = false }
 }
 
 const val FRAME_CREDITS_LIST_TAG = "frame.credits.list"

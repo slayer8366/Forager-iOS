@@ -154,11 +154,13 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, cameraConstraints = mapConstraints, overlay = {})
                 // P6a: the credit, bottom-start above the tab bar, on the Maps tab, for what the map draws.
                 if (onMaps) {
+                    // P6b: for the type drawn (the stand-in and the downloads included), kept shown while Street's tiles are drawn.
                     FrameCredit(
-                        mapCreditFor(slots.baseStyleFromServer),
-                        neverFades = false,
+                        mapCreditFor(slots.baseStyleFromServer, types.drawn),
+                        neverFades = mapCreditNeverFades(slots.baseStyleFromServer, types.drawn),
                         mapState = mapState,
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = safeLeft + 8.dp, bottom = aboveBottomBar + 8.dp),
+                        lines = mapCreditLines(types.drawn),
                     )
                 }
             }
