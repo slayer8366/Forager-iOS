@@ -62,6 +62,38 @@ class MapTypesTest {
     }
 
     @Test
+    fun fromTheDownloadsTrailIsDrawnEvenAfterAFallback() {
+        // P6c's switch (Android's drawsFromDownloads): no signal with a downloaded area draws Trail from the store, whatever
+        // was chosen, and a fallen-back Trail does not stand Street in (Android's offline branch never falls back).
+        assertEquals(MapType.TRAIL, drawnMapType(MapType.TRAIL, MapType.TRAIL, trailFellBack = true, fromDownloads = true))
+        assertEquals(MapType.TRAIL, drawnMapType(MapType.TOPO, MapType.TRAIL, trailFellBack = false, fromDownloads = true))
+        assertEquals(MapType.TRAIL, drawnMapType(MapType.STREET, MapType.TRAIL, trailFellBack = true, fromDownloads = true))
+        // The default is not from the downloads.
+        assertEquals(MapType.STREET, drawnMapType(MapType.TRAIL, MapType.TRAIL, trailFellBack = true))
+    }
+
+    @Test
+    fun fromTheDownloadsOnlyAChosenTopoOrStreetIsGrey() {
+        assertFalse(chosenMapTypeStandsAside(MapType.TRAIL, MapType.TRAIL, trailFellBack = true, fromDownloads = true))
+        assertFalse(chosenMapTypeStandsAside(MapType.TRAIL, MapType.TRAIL, trailFellBack = false, fromDownloads = true))
+        assertTrue(chosenMapTypeStandsAside(MapType.TOPO, MapType.TRAIL, trailFellBack = false, fromDownloads = true))
+        assertTrue(chosenMapTypeStandsAside(MapType.STREET, MapType.TRAIL, trailFellBack = true, fromDownloads = true))
+    }
+
+    @Test
+    fun theFrameMapTypesCarryFromTheDownloads() {
+        val t = FrameMapTypes(chosen = MapType.TRAIL, shown = MapType.TRAIL, trailFellBack = true, fromDownloads = true)
+        assertEquals(MapType.TRAIL, t.drawn)
+        assertFalse(t.chosenStandsAside)
+        assertFalse(t.trailFailureFallsBack(fromServer = true), "a failed style drawn from the downloads fell back")
+        val online = FrameMapTypes(chosen = MapType.TRAIL, shown = MapType.TRAIL, trailFellBack = false, fromDownloads = false)
+        assertTrue(online.trailFailureFallsBack(fromServer = true))
+        assertFalse(online.trailFailureFallsBack(fromServer = false))
+        assertFalse(FrameMapTypes(MapType.TOPO, MapType.TOPO, trailFellBack = false, fromDownloads = false).trailFailureFallsBack(fromServer = true))
+        assertTrue(MapFrameSlots().drawsFromDownloads.value == false)
+    }
+
+    @Test
     fun theChosenChipIsGreyOnlyWhileSomethingElseIsDrawn() {
         assertFalse(chosenMapTypeStandsAside(MapType.TOPO, shown = MapType.TOPO, trailFellBack = false))
         assertTrue(chosenMapTypeStandsAside(MapType.TOPO, shown = MapType.TRAIL, trailFellBack = false))

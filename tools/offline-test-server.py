@@ -17,6 +17,8 @@ Serves a synthetic map at 0,0 and nothing else, generated in memory (no fixture 
   /topo/{z}/{x}/{y}.png    P6b: Topo's raster as the app's test interceptor sends it here, a solid #C06000 tile for every
                            tile z0..19, everywhere (after the delay, if one is given)
   /street/{z}/{x}/{y}.png  P6b: Street's raster the same way, a solid #8000C0 tile
+  /agents                  P6b: the User-Agent header of every request above, by route: each distinct value with its count
+                           (JSON); this route is not itself counted. The header's value is all that is kept of a request.
 Anything else is a 404 (the probe's "wrong" style among them).
 
 The bound port is written to <port-file> once listening. <counts-file> is rewritten after every request with counts by route
@@ -100,10 +102,23 @@ def tilejson(base):
 class Counts:
     def __init__(self, path):
         self.path, self.lock, self.n = path, threading.Lock(), {"style": 0, "tilejson": 0, "tile": 0, "raster": 0, "missing": 0}
+        # P6b: route -> User-Agent value -> count (OpenStreetMap's tile policy asks apps to identify themselves).
+        self.agents = {}
 
-    def add(self, what):
+    def agents_json(self):
+        with self.lock:
+            return json.dumps(self.agents, sort_keys=True).encode()
+
+    def add(self, what, agent=None):
         with self.lock:
             self.n[what] += 1
+            by = self.agents.setdefault(what, {})
+            key = agent if agent is not None else "(none)"
+            by[key] = by.get(key, 0) + 1
+            if self.path:
+                with open(self.path + "-agents.tmp", "w") as f:
+                    f.write(json.dumps(self.agents, sort_keys=True) + "\n")
+                os.replace(self.path + "-agents.tmp", self.path + "-agents")
             if self.path:
                 with open(self.path + ".tmp", "w") as f:
                     f.write(" ".join(f"{k}={v}" for k, v in self.n.items()) + "\n")
@@ -116,7 +131,7 @@ def handler(counts):
             pass
 
         def send(self, code, body, kind, what):
-            counts.add(what)
+            counts.add(what, self.headers.get("User-Agent"))
             self.send_response(code)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
@@ -126,6 +141,14 @@ def handler(counts):
         def do_GET(self):
             own = f"http://{HOST}:{self.server.server_address[1]}"
             parts = self.path.split("?")[0].strip("/").split("/")
+            if parts == ["agents"]:
+                body = counts.agents_json()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if parts == ["style", "trail-v4.json"]:
                 # P5: the product's own style path (P2's TRAIL_STYLE_PATH) on the placeholder base, which the app's test
                 # interceptor sends here: the placeholder style, so its TileJSON and tiles come here the same way.
@@ -186,9 +209,9 @@ def selftest():
     own = f"http://{HOST}:{server.server_address[1]}"
     fails = []
 
-    def get(path):
+    def get(path, agent="offline-test-server-selftest/1"):
         try:
-            with urllib.request.urlopen(own + path, timeout=5) as r:
+            with urllib.request.urlopen(urllib.request.Request(own + path, headers={"User-Agent": agent}), timeout=5) as r:
                 return r.status, r.read()
         except urllib.error.HTTPError as e:
             return e.code, b""
@@ -224,6 +247,14 @@ def selftest():
         fails.append("the raster colours are not distinct")
     if get("/style/missing.json")[0] != 404:
         fails.append("the failed Trail style's route answers")
+    # P6b: every request's User-Agent is tallied by route, and /agents is not itself counted.
+    get("/street/0/0/0.png", agent="Probe-Agent/2 (test)")
+    code, body = get("/agents")
+    agents = json.loads(body) if code == 200 else {}
+    if agents.get("raster", {}).get("Probe-Agent/2 (test)") != 1 or "agents" in agents:
+        fails.append(f"the agents tally: {agents}")
+    if get("/agents")[0] != 200 or json.loads(get("/agents")[1]) != agents:
+        fails.append("reading the agents counted a request")
     if get("/direct/style-wrong.json")[0] != 404:
         fails.append("the wrong style is served")
     server.shutdown()

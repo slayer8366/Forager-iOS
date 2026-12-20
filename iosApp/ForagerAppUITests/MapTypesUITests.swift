@@ -183,6 +183,19 @@ final class MapTypesUITests: FrameUITestCase {
         expectMapColour(app, Self.topoOrange, "Topo's raster")
     }
 
+    /// Evidence for OpenStreetMap's tile policy (apps identify themselves; Android sends "Forager/<version> (Android
+    /// <release>; <applicationId>; <contact>)", `net/AppUserAgent.kt`): Trail's style and tiles and Street's raster fetched
+    /// from the loopback server, which tallies each request's User-Agent by route; app.yml prints the tally after this pass
+    /// and fails if no raster request carried one. The runner reads nothing from the server itself (no networking API here).
+    func testTheUserAgentEachMapRequestCarries() {
+        let app = launchMapTypes([Self.reset])
+        expectMapColour(app, Self.trailGreen, "Trail Map's green")
+        openPanel(app)
+        choose(app, "STREET")
+        expectMapColour(app, Self.streetPurple, "Street's raster")
+        waitProbe(app, "mapDrawn", "STREET")
+    }
+
     func testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip() {
         let app = launchMapTypes([Self.reset, Self.trailFails])
         waitProbe(app, "trailFellBack", "1", timeout: 45)

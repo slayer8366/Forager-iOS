@@ -2131,7 +2131,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           cd build/offline-store
-          rm -f port counts
+          rm -f port counts counts-agents
           # Each tile held 1 s (P5: the outlives test's 5 km download, 164 tiles, must last long enough to be closed during it).
           nohup python3 -I ../../tools/offline-test-server.py serve port counts 1000 > server-picker.log 2>&1 &
           echo $! > server.pid
@@ -2173,7 +2173,16 @@ jobs:
             MapTypesUITests/testTheChoiceIsKeptAcrossARelaunch \
             MapTypesUITests/testAScrimTapClosesThePanelWithNothingChanged \
             MapTypesUITests/testAnUnknownStoredKeyOpensOnTopo \
-            MapTypesUITests/testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip
+            MapTypesUITests/testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip \
+            MapTypesUITests/testTheUserAgentEachMapRequestCarries
+      # P6b: the User-Agent every map request carried to the loopback server in pass 3 (OpenStreetMap's tile policy asks apps
+      # to identify themselves), by route, each distinct value with its count; gating only on a raster request having been seen.
+      - name: The User-Agent of the map's requests in pass 3, by route (recorded; gating on a raster request seen)
+        if: ${{ !cancelled() }}
+        run: |
+          A=build/offline-store/counts-agents
+          [ -s "$A" ] || { echo "FAIL: the server recorded no User-Agent ($A)"; exit 1; }
+          python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); [print("MAP-TYPES user-agent", r, n, v) for r in sorted(d) for v, n in sorted(d[r].items())]; sys.exit(0 if d.get("raster") else 1)' "$A" || { echo "FAIL: no raster request reached the server"; exit 1; }
       - name: Recorded, not gating - the harness's lines
         if: ${{ !cancelled() }}
         run: grep -h -o -E 'OFFLINE-(STORE|PICKER|JOURNAL) [^<]*' build/offline-store/pass1.log build/offline-store/pass2.log build/offline-store/pass3.log 2>/dev/null | grep -v -E '://|127\.0\.0\.1' || echo "no OFFLINE-STORE or OFFLINE-PICKER line"
@@ -2187,4 +2196,5 @@ jobs:
           path: |
             build/offline-store/*.log
             build/offline-store/counts
+            build/offline-store/counts-agents
             build/offline-store/*.json
