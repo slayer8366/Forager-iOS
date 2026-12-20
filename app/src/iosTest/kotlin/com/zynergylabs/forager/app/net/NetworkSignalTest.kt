@@ -15,6 +15,7 @@ import kotlin.test.assertEquals
  * is dropped. Driven in virtual time through [noSignalWithHysteresis], the function the app's [NetworkSignal] goes
  * through. On iOS "validated" is `nw_path_monitor`'s satisfied (the owner, 2026-12-20: "Accept it (Recommended)").
  *
+ * Every timing is Android's number written out (5 s, 30 s), never the code's constant, so a wrong constant turns them red.
  * Every test cancels its collector inside the body, so no pending delay outlives it.
  */
 class NetworkSignalTest {
@@ -49,7 +50,7 @@ class NetworkSignalTest {
         input.emit(true)
         runCurrent()
         input.emit(false)
-        advanceTimeBy(NO_SIGNAL_SWITCH_DELAY_MS - 1)
+        advanceTimeBy(4_999)
         runCurrent()
         assertEquals(listOf(false), out, "still the chosen map at 4.999 s")
         advanceTimeBy(1)
@@ -66,7 +67,7 @@ class NetworkSignalTest {
         input.emit(false)
         runCurrent()
         input.emit(true)
-        advanceTimeBy(SIGNAL_RETURN_SWITCH_DELAY_MS - 1)
+        advanceTimeBy(29_999)
         runCurrent()
         assertEquals(listOf(true), out, "still Trail Map at 29.999 s")
         advanceTimeBy(1)
@@ -95,7 +96,7 @@ class NetworkSignalTest {
 
         // Once switched, back for 20 s at a time: never 30 s with.
         input.emit(false)
-        advanceTimeBy(NO_SIGNAL_SWITCH_DELAY_MS)
+        advanceTimeBy(5_000)
         runCurrent()
         repeat(5) {
             input.emit(true)

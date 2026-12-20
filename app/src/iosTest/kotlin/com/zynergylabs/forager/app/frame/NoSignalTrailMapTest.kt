@@ -3,8 +3,6 @@ package com.zynergylabs.forager.app.frame
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.model.Region
 import com.zynergylabs.forager.app.net.FakeNetworkSignal
-import com.zynergylabs.forager.app.net.NO_SIGNAL_SWITCH_DELAY_MS
-import com.zynergylabs.forager.app.net.SIGNAL_RETURN_SWITCH_DELAY_MS
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -69,14 +67,21 @@ class NoSignalTrailMapTest {
         val state = noSignalState(fake, backgroundScope, log = { lines += it }, onSignalReturned = { returns++ })
         runCurrent()
         assertFalse(state.value)
+        // Android's 5 s and 30 s written out, so a wrong constant turns this red too.
         fake.set(false)
-        advanceTimeBy(NO_SIGNAL_SWITCH_DELAY_MS + 1)
+        advanceTimeBy(4_999)
         runCurrent()
-        assertTrue(state.value)
+        assertFalse(state.value, "no signal before 5 s")
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(state.value, "no signal at 5 s")
         fake.set(true)
-        advanceTimeBy(SIGNAL_RETURN_SWITCH_DELAY_MS + 1)
+        advanceTimeBy(29_999)
         runCurrent()
-        assertFalse(state.value)
+        assertTrue(state.value, "signal back before 30 s")
+        advanceTimeBy(1)
+        runCurrent()
+        assertFalse(state.value, "signal back at 30 s")
         assertEquals(
             listOf(
                 "Validated network (30 s, or at start): maps draw the chosen map type.",
