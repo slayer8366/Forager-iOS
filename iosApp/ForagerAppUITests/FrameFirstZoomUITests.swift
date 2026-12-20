@@ -32,7 +32,7 @@ final class FrameFirstZoomUITests: FrameUITestCase {
         // recentre landed or cancelled, and which exit ended each settle), and the style's load events, each at ms since the
         // frame's map was made.
         return "follow=\(p["follow"] ?? "?") camera=\(p["cameraLat"] ?? "?"),\(p["cameraLng"] ?? "?") dot=\(p["dotX"] ?? "?"),\(p["dotY"] ?? "?")" +
-            " zoomOwed=\(p["zoomOwed"] ?? "?") style=\(p["style"] ?? "?") followTrace=\(p["followTrace"] ?? "?")"
+            " zoomOwed=\(p["zoomOwed"] ?? "?") measureHeld=\(p["measureHeld"] ?? "?") style=\(p["style"] ?? "?") followTrace=\(p["followTrace"] ?? "?")"
     }
 
     private func launchOnTheServerStyle(_ extra: [String] = []) -> XCUIApplication {
@@ -65,7 +65,8 @@ final class FrameFirstZoomUITests: FrameUITestCase {
         let app = launchOnTheServerStyle([Self.holdMeasure])
         XCTAssertTrue(waitUntil(20) { self.onTheWalker(app) }, "the camera did not come to the walker by itself in 20 s once the map could measure: \(view(app))")
         let trace = probe(app)["followTrace"] ?? ""
-        XCTAssertTrue(trace.contains("measureHeld"), "the hold did not take effect (the race was not made): \(view(app))")
+        // Its own probe field (app 50652682886: the trace's window had dropped the "measureHeld" step).
+        XCTAssertEqual(probe(app)["measureHeld"], "1", "the hold did not take effect (the race was not made): \(view(app))")
         XCTAssertTrue(trace.contains("recentre1:landed"), "no landed recentre in the trace: \(view(app))")
         print("FIRST-ZOOM held view: \(view(app))")
     }

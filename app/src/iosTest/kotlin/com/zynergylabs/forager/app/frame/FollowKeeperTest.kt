@@ -230,6 +230,26 @@ class FollowKeeperTest {
         assertEquals(0f, camera.offPt)
     }
 
+    /**
+     * No dot, nothing owed (app 50652682886: settles with no fix yet left "exit:noMeasure" and set the debt, so every map event
+     * then ran a settle, a dozen "busy" in 2 s while the first fix's settle waited for the map).
+     */
+    @Test
+    fun withNoDotNothingIsOwed() = runTest {
+        val camera = object : FollowCamera {
+            var waits = 0
+            override fun dotOffCentrePt(): Float? = null
+            override fun firstZoomOwed() = true
+            override suspend fun recentre() = Unit
+            override suspend fun awaitStill() = Unit
+            override suspend fun awaitMeasurable(): Boolean { waits++; return false }
+            override fun hasDot(): Boolean = false
+        }
+        val keeper = FollowKeeper()
+        FollowWiring({ true }, {}, camera, keeper).onCameraStill()
+        assertFalse(keeper.measureOwed, "a settle with no dot left a debt")
+    }
+
     /** The frame's Locate asks again even while following (the effect that runs Locate is keyed on the count). */
     @Test
     fun aLocateWhileFollowingIsStillARequest() {
