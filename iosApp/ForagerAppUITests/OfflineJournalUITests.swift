@@ -292,7 +292,9 @@ final class OfflineJournalUITests: FrameUITestCase {
         tapCentre(app, "frame.tab.journal")
         XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
         tapCentre(app, "journal.part.offline_maps")
-        XCTAssertTrue(waitUntil(30) { self.journal(app)["offline.rows"] != nil }, "the offline list was never read (journal: \(journal(app)))")
+        // As the launch's own wait (line 50): an empty list writes "offline.rows=" with nothing after it, which journal() drops.
+        XCTAssertTrue(waitUntil(30) { self.journal(app)["offline.budget"] != nil && self.journal(app)["offline.rows"] != "none" },
+                      "the offline list was never read (journal: \(journal(app)))")
         let before = rows(app)
         let slider = app.sliders["Radius"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
