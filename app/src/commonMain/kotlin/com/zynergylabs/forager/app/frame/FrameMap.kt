@@ -131,19 +131,29 @@ internal fun FrameCameraEffects(state: MapScreenState, mapState: MapState, platf
 }
 
 /**
- * The first-zoom reading's log (UI tests' probe only; nothing is written unless [FrameLayoutReadout.probing]): the last 16
- * follow steps and the style's load events, each with its time in ms since the frame's map was made, as the probe's
- * `followTrace` and `style`.
+ * The first-zoom reading's log (UI tests' probe only; nothing is written unless [FrameLayoutReadout.probing]): the first
+ * 12 follow steps and the last 12 (a long run of still-camera settles cannot push the launch's steps out), and the style's
+ * load events, each with its time in ms since the frame's map was made, as the probe's `followTrace` and `style`.
  */
 internal class FollowTraceLog(private val readout: FrameLayoutReadout) {
     private val start = TimeSource.Monotonic.markNow()
-    private val steps = ArrayDeque<String>()
+    private val first = ArrayList<String>()
+    private val last = ArrayDeque<String>()
+    private var count = 0
 
     fun add(step: String) {
         if (!readout.probing) return
-        steps.addLast("$step@${start.elapsedNow().inWholeMilliseconds}")
-        while (steps.size > 16) steps.removeFirst()
-        readout.followTrace = steps.joinToString(",")
+        val entry = "$step@${start.elapsedNow().inWholeMilliseconds}"
+        count++
+        if (first.size < 12) {
+            first += entry
+        } else {
+            last.addLast(entry)
+            while (last.size > 12) last.removeFirst()
+        }
+        val skipped = count - first.size - last.size
+        readout.followTrace = first.joinToString(",") +
+            (if (skipped > 0) ",..$skipped.." else "") + (if (last.isEmpty()) "" else "," + last.joinToString(","))
     }
 
     fun style(what: String) {

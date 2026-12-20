@@ -247,7 +247,9 @@ final class OfflineJournalUITests: FrameUITestCase {
     /// probe carries no zoom). Read only while frame.probe is in the tree (no focusable popup open).
     private func view(_ app: XCUIApplication) -> String {
         let p = probe(app)
-        return "follow=\(p["follow"] ?? "?") camera=\(p["cameraLat"] ?? "?"),\(p["cameraLng"] ?? "?") dot=\(p["dotX"] ?? "?"),\(p["dotY"] ?? "?") (no zoom in the probe)"
+        // The first-zoom reading (2026-12-20): the first zoom still owed, the style's load and the follow keeper's steps.
+        return "follow=\(p["follow"] ?? "?") camera=\(p["cameraLat"] ?? "?"),\(p["cameraLng"] ?? "?") dot=\(p["dotX"] ?? "?"),\(p["dotY"] ?? "?") (no zoom in the probe)" +
+            " zoomOwed=\(p["zoomOwed"] ?? "?") style=\(p["style"] ?? "?") followTrace=\(p["followTrace"] ?? "?")"
     }
 
     /// The camera on the walker (0.0040, 0.0018): its centre within 0.0005° of the walker, follow on, the dot within 3 pt of the
@@ -273,6 +275,9 @@ final class OfflineJournalUITests: FrameUITestCase {
     func testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap() {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 0.0040, longitude: 0.0018))
         let app = launchJournalOnTheRealStore(["frame-server-style"], openJournal: false)
+        // The first-zoom reading (2026-12-20): the view as soon as the frame shows, printed (no assertion, no wait: the credit's
+        // 5 s are running).
+        print("OFFLINE-JOURNAL first view at the probe: \(view(app))")
         let credit = element(app, "frame.credit")
         XCTAssertTrue(credit.waitForExistence(timeout: 3), "no credit when the map was made (frame: \(probe(app)))")
         XCTAssertEqual(credit.label, "Protomaps © OpenStreetMap")
@@ -302,6 +307,7 @@ final class OfflineJournalUITests: FrameUITestCase {
 
         // No area yet (this launch's store is new): the server's green, no circle, at the walker's first zoom (plant run 5 sampled
         // a world view, where a 1 km circle is under a pixel).
+        print("OFFLINE-JOURNAL view before Locate: \(view(app))")
         locateTheWalker(app)
         XCTAssertTrue(waitUntil(30) { self.mapSample().green * 2 > self.mapSample().all }, "the server's tiles are not drawn: \(mapSample()) \(view(app))")
         XCTAssertEqual(mapSample().circle, 0, "a circle drawn with no area: \(mapSample()) \(view(app))")

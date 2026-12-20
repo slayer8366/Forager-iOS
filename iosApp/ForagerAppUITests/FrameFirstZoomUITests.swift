@@ -42,6 +42,8 @@ final class FrameFirstZoomUITests: FrameUITestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
         XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "no frame.probe: the frame is not shown")
         XCTAssertTrue(waitUntil(20) { self.onTheWalker(app) }, "the camera did not come to the walker by itself in 20 s: \(view(app))")
+        // A pass is evidence too: the view and the follow keeper's steps, printed.
+        print("FIRST-ZOOM view: \(view(app))")
     }
 }
 #endif
