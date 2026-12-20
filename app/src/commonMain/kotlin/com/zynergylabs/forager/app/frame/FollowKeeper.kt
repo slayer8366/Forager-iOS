@@ -40,6 +40,9 @@ interface FollowCamera {
      * no dot. The first-zoom race (app 50648100588): a fix can arrive after the style loaded and before the map projects.
      */
     suspend fun awaitMeasurable(): Boolean = false
+
+    /** Whether there is a dot to bring the camera to: with none, nothing is owed. */
+    fun hasDot(): Boolean = true
 }
 
 /**
@@ -96,7 +99,8 @@ class FollowKeeper(
                         trace("measurable")
                         continue
                     }
-                    measureOwed = true
+                    // Owed only for a dot (app 50652682886: with no fix yet, each map event ran a settle for nothing).
+                    measureOwed = camera.hasDot()
                     trace("exit:noMeasure")
                     break
                 }

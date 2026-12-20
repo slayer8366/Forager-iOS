@@ -102,6 +102,9 @@ class MapScreenState(
     /** The first-zoom race's UI tests only (debug, under the probe): no measure of the dot for this long after the first fix. */
     internal var followTestHoldMeasureMillis: Long? = null
 
+    /** The first-zoom race's UI tests only: whether the hold above kept the dot from being measured (the probe's `measureHeld`). */
+    internal var followTestMeasureHeld = false
+
     /** The first-zoom race's UI tests only (debug, under the probe): this many recentres cancelled as the map can cancel them. */
     internal var followTestCancelRecentres = 0
 

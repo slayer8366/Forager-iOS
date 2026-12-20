@@ -141,19 +141,45 @@ internal fun FrameCameraEffects(state: MapScreenState, mapState: MapState, platf
 }
 
 /**
- * The first-zoom reading's log (UI tests' probe only; nothing is written unless [FrameLayoutReadout.probing]): the last 16
- * follow steps and the style's load events, each with its time in ms since the frame's map was made, as the probe's
- * `followTrace` and `style`.
+ * The first-zoom reading's log (UI tests' probe only; nothing is written unless [FrameLayoutReadout.probing]): the follow's
+ * steps, repeats collapsed, the first 12 and the last 12, and the style's load events, each with its time in ms since the
+ * frame's map was made, as the probe's `followTrace` and `style`.
  */
 internal class FollowTraceLog(private val readout: FrameLayoutReadout) {
-    private val start = TimeSource.Monotonic.markNow()
-    private val steps = ArrayDeque<String>()
+    private class Step(val name: String, val firstMs: Long) {
+        var count = 1
+        var lastMs = firstMs
+        override fun toString() = if (count == 1) "$name@$firstMs" else "$name x$count@$firstMs-$lastMs"
+    }
 
+    private val start = TimeSource.Monotonic.markNow()
+    private val first = ArrayList<Step>()
+    private val last = ArrayDeque<Step>()
+    private var steps = 0
+
+    /**
+     * A step; a repeat of the step before it is counted on that one ("busy x3@938-1024"), so repeats cannot fill the window.
+     * The first 12 steps and the last 12 are kept (app 50652682886: a window of the last 16 had dropped the launch's steps).
+     */
     fun add(step: String) {
         if (!readout.probing) return
-        steps.addLast("$step@${start.elapsedNow().inWholeMilliseconds}")
-        while (steps.size > 16) steps.removeFirst()
-        readout.followTrace = steps.joinToString(",")
+        val now = start.elapsedNow().inWholeMilliseconds
+        val previous = last.lastOrNull() ?: first.lastOrNull()
+        if (previous != null && previous.name == step) {
+            previous.count++
+            previous.lastMs = now
+        } else {
+            steps++
+            if (first.size < 12) {
+                first += Step(step, now)
+            } else {
+                last.addLast(Step(step, now))
+                while (last.size > 12) last.removeFirst()
+            }
+        }
+        val skipped = steps - first.size - last.size
+        readout.followTrace = first.joinToString(",") +
+            (if (skipped > 0) ",..$skipped.." else "") + (if (last.isEmpty()) "" else "," + last.joinToString(","))
     }
 
     fun style(what: String) {
@@ -179,6 +205,7 @@ private class MapFollowCamera(
         state.followTestHoldMeasureMillis?.let { hold ->
             val first = firstDotAt ?: clock.markNow().also { firstDotAt = it }
             if (first.elapsedNow().inWholeMilliseconds < hold) {
+                state.followTestMeasureHeld = true
                 if (!heldTraced) {
                     heldTraced = true
                     trace("measureHeld")
@@ -194,6 +221,8 @@ private class MapFollowCamera(
     }
 
     override fun firstZoomOwed(): Boolean = !state.zoomedToPosition
+
+    override fun hasDot(): Boolean = state.position.value != null
 
     override suspend fun recentre() {
         val dot = state.position.value ?: return
