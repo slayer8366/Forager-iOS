@@ -69,7 +69,7 @@ const val MAP_CREDITS_LABEL = "Map credits"
  * `ui/map/AttributionClearance.kt:15-18`): shown exactly while a credit exists and its pill is faded, so the two are never
  * shown together.
  */
-fun mapCreditInfoShown(text: String?, pillShown: Boolean): Boolean = text != null && !pillShown
+fun mapCreditInfoShown(text: String?, pillShown: Boolean): Boolean = false // PLANT A4: the "i" never shown
 
 /** Android's "i", `ATTRIBUTION_BUTTON_DP`, `AttributionClearance.kt:18`. */
 val ATTRIBUTION_BUTTON = 24.dp
@@ -82,7 +82,7 @@ fun mapCreditFor(serverStyleDrawn: Boolean): String? = if (serverStyleDrawn) TRA
  * pan or zoom since this showing began.
  */
 fun mapCreditShown(neverFades: Boolean, timedOut: Boolean, gesturesSinceShowing: Int): Boolean =
-    true // PLANT A2: the credit never fades
+    neverFades || (!timedOut && gesturesSinceShowing == 0)
 
 /** One showing of the credit: a class, so two showings are never equal (`MapCreditStrip.kt:74`). */
 private class CreditShowing(val gesturesAtStart: Int)
