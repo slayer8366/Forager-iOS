@@ -14,6 +14,9 @@ Serves a synthetic map at 0,0 and nothing else, generated in memory (no fixture 
   /style/trail-v4.json     the placeholder style again, at the product's own style path (P5's picker, rewritten here)
   /tiles/{z}/{x}/{y}.png   a solid #00C000 256 px PNG for every tile z0..15 that meets the box -0.1..0.1 (after the
                            delay, if one is given); 404 elsewhere
+  /topo/{z}/{x}/{y}.png    P6b: Topo's raster as the app's test interceptor sends it here, a solid #C06000 tile for every
+                           tile z0..19, everywhere (after the delay, if one is given)
+  /street/{z}/{x}/{y}.png  P6b: Street's raster the same way, a solid #8000C0 tile
 Anything else is a 404 (the probe's "wrong" style among them).
 
 The bound port is written to <port-file> once listening. <counts-file> is rewritten after every request with counts by route
@@ -56,6 +59,9 @@ def png(width, height, rgb):
 
 
 TILE = png(256, 256, TILE_RGB)
+# P6b: Topo's and Street's test colours, far from the Trail tiles' green, the background's grey and each other.
+RASTER_MAX_ZOOM = 19
+RASTER_TILES = {"topo": png(256, 256, (0xC0, 0x60, 0x00)), "street": png(256, 256, (0x80, 0x00, 0xC0))}
 
 
 def tile_x(lng, z):
@@ -93,7 +99,7 @@ def tilejson(base):
 
 class Counts:
     def __init__(self, path):
-        self.path, self.lock, self.n = path, threading.Lock(), {"style": 0, "tilejson": 0, "tile": 0, "missing": 0}
+        self.path, self.lock, self.n = path, threading.Lock(), {"style": 0, "tilejson": 0, "tile": 0, "raster": 0, "missing": 0}
 
     def add(self, what):
         with self.lock:
@@ -142,6 +148,15 @@ def handler(counts):
                     if TILE_DELAY_S:
                         time.sleep(TILE_DELAY_S)
                     return self.send(200, TILE, "image/png", "tile")
+            if len(parts) == 4 and parts[0] in RASTER_TILES and parts[3].endswith(".png"):
+                try:
+                    z, x, y = int(parts[1]), int(parts[2]), int(parts[3][:-4])
+                except ValueError:
+                    z, x, y = -1, -1, -1
+                if 0 <= z <= RASTER_MAX_ZOOM and 0 <= x < (1 << z) and 0 <= y < (1 << z):
+                    if TILE_DELAY_S:
+                        time.sleep(TILE_DELAY_S)
+                    return self.send(200, RASTER_TILES[parts[0]], "image/png", "raster")
             return self.send(404, b"", "text/plain", "missing")
 
     return H
@@ -199,6 +214,16 @@ def selftest():
         code, body = get(f"/tiles/{z}/{x}/{y}.png")
         if code != want or (want == 200 and body[:8] != b"\x89PNG\r\n\x1a\n"):
             fails.append(f"tile {z}/{x}/{y} answered {code}")
+    # P6b: Topo's and Street's rasters at any zoom 0..19, everywhere, each its own colour; nothing past 19 or off the grid.
+    for route in ("topo", "street"):
+        for z, x, y, want in ((0, 0, 0, 200), (19, 524287, 0, 200), (3, 8, 0, 404), (20, 0, 0, 404)):
+            code, body = get(f"/{route}/{z}/{x}/{y}.png")
+            if code != want or (want == 200 and body != RASTER_TILES[route]):
+                fails.append(f"{route} {z}/{x}/{y} answered {code}")
+    if RASTER_TILES["topo"] == RASTER_TILES["street"] or RASTER_TILES["topo"] == TILE:
+        fails.append("the raster colours are not distinct")
+    if get("/style/missing.json")[0] != 404:
+        fails.append("the failed Trail style's route answers")
     if get("/direct/style-wrong.json")[0] != 404:
         fails.append("the wrong style is served")
     server.shutdown()

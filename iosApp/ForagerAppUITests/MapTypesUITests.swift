@@ -1,0 +1,203 @@
+// P6b, the map types (the owner, 2026-12-20: "All three, as Android (Recommended)"; "When the address comes (Recommended)";
+// "Wait with Trail (Recommended)"): the Layers row, its panel of Trail · Topo · Street, the stored choice, Topo's and Street's
+// rasters, and Street standing in for a failed Trail Map style (Android's -1513). Run only by app.yml's offline-store job, in
+// pass 3 with the loopback server up; the frame's passes skip this class.
+//
+// The app is launched with `frame-map-types-test`: the product frame with the server's styles on and the map runtime's request
+// interceptor sending every map request to the loopback server (TEST_RUNNER_OFFLINE_TEST_BASE, seen here without the prefix
+// and handed to the app; nothing here names it): Trail's style and tiles (green #00C000), Topo's raster (#C06000) and Street's
+// (#8000C0). No real host is reached. The map's colour is counted in a screenshot held in memory, never kept.
+#if DEBUG
+import XCTest
+import UIKit
+
+final class MapTypesUITests: FrameUITestCase {
+    private static let test = "frame-map-types-test"
+    private static let reset = "frame-map-types-reset"
+    private static let garbage = "frame-map-types-garbage"
+    private static let trailFails = "frame-map-types-trail-fails"
+
+    private static let trailGreen: (UInt8, UInt8, UInt8) = (0x00, 0xC0, 0x00)
+    private static let topoOrange: (UInt8, UInt8, UInt8) = (0xC0, 0x60, 0x00)
+    private static let streetPurple: (UInt8, UInt8, UInt8) = (0x80, 0x00, 0xC0)
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// The map types' launch: no fix (the camera stays on the library's default, 0,0 at zoom 0), the loopback base handed on.
+    private func launchMapTypes(_ extra: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        let base = ProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] ?? ""
+        XCTAssertFalse(base.isEmpty, "no OFFLINE_TEST_BASE in the test runner's environment")
+        app.launchEnvironment = ["OFFLINE_TEST_BASE": base]
+        app.launchArguments = [FrameLaunch.frame, FrameLaunch.probe, FrameLaunch.resetPlacement, FrameLaunch.noFix, Self.test] + extra
+        willLaunch(app)
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
+        XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "no frame.probe: the frame is not shown")
+        return app
+    }
+
+    /// Pixels within 24 of [rgb] on each channel, in a square of [halfSide] points around [centre] of a fresh screenshot.
+    private func pixels(near rgb: (UInt8, UInt8, UInt8), around centre: CGPoint, halfSide: CGFloat) -> (hits: Int, total: Int) {
+        let shot = XCUIScreen.main.screenshot()
+        guard let cg = shot.image.cgImage else { return (-1, 0) }
+        let scale = CGFloat(cg.width) / shot.image.size.width
+        let x0 = max(0, Int((centre.x - halfSide) * scale)), y0 = max(0, Int((centre.y - halfSide) * scale))
+        let x1 = min(cg.width, Int((centre.x + halfSide) * scale)), y1 = min(cg.height, Int((centre.y + halfSide) * scale))
+        guard x1 > x0, y1 > y0 else { return (0, 0) }
+        let w = cg.width, h = cg.height
+        var data = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = data.withUnsafeMutableBytes { raw in
+            guard let ctx = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return (-1, 0) }
+        func near(_ a: UInt8, _ b: UInt8) -> Bool { abs(Int(a) - Int(b)) <= 24 }
+        var hits = 0
+        for y in y0..<y1 {
+            for x in x0..<x1 {
+                let o = (y * w + x) * 4
+                if near(data[o], rgb.0) && near(data[o + 1], rgb.1) && near(data[o + 2], rgb.2) { hits += 1 }
+            }
+        }
+        return (hits, (x1 - x0) * (y1 - y0))
+    }
+
+    /// The window's centre, where no chrome is and the map is drawn.
+    private func mapCentre(_ app: XCUIApplication) -> CGPoint {
+        let f = app.windows.firstMatch.frame
+        return CGPoint(x: f.midX, y: f.midY)
+    }
+
+    /// Waits up to [timeout] for at least 90% of a 40-point square at the map's centre to be [rgb]; fails with what it saw.
+    private func expectMapColour(_ app: XCUIApplication, _ rgb: (UInt8, UInt8, UInt8), _ what: String, timeout: TimeInterval = 45,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        var last = (hits: 0, total: 0)
+        let ok = waitUntil(timeout) {
+            last = pixels(near: rgb, around: mapCentre(app), halfSide: 20)
+            return last.total > 0 && last.hits * 10 >= last.total * 9
+        }
+        XCTAssertTrue(ok, "the map's centre is not \(what): \(last.hits) of \(last.total) pixels; probe: \(element(app, "frame.probe").label)",
+                      file: file, line: line)
+    }
+
+    private func waitProbe(_ app: XCUIApplication, _ key: String, _ value: String, timeout: TimeInterval = 20,
+                           file: StaticString = #filePath, line: UInt = #line) {
+        let ok = waitUntil(timeout) { probe(app)[key] == value }
+        XCTAssertTrue(ok, "probe \(key) is \(probe(app)[key] ?? "absent"), not \(value)", file: file, line: line)
+    }
+
+    private func openPanel(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let layers = element(app, "frame.cluster.layers")
+        XCTAssertTrue(layers.waitForExistence(timeout: 20), "no Layers row", file: file, line: line)
+        tapCentre(app, "frame.cluster.layers", file: file, line: line)
+        XCTAssertTrue(element(app, "frame.maptype.panel").waitForExistence(timeout: 10), "the Layers row's tap opened no panel", file: file, line: line)
+        waitProbe(app, "mapTypePanel", "1", file: file, line: line)
+    }
+
+    private func choose(_ app: XCUIApplication, _ chip: String, file: StaticString = #filePath, line: UInt = #line) {
+        let id = "frame.maptype.chip.\(chip)"
+        XCTAssertTrue(element(app, id).waitForExistence(timeout: 10), "no chip \(chip)", file: file, line: line)
+        // The panel grows for a moment; tap once it has settled.
+        _ = waitUntil(3) { element(app, id).frame.width > 20 }
+        tapCentre(app, id, file: file, line: line)
+        waitProbe(app, "mapTypePanel", "0", file: file, line: line)
+    }
+
+    /// Predicted to pass while the build carries the placeholder (every CI build today); red on the plant that inverts the
+    /// condition. The product's launch: today's local style, no Layers row.
+    func testTheProductLaunchHasNoLayersRowWhileThePlaceholderHolds() {
+        let app = launchFrame([FrameLaunch.noFix])
+        let p = probe(app)
+        XCTAssertEqual(p["baseStyle"], "local", "the product's map turned to the server's styles on the placeholder base")
+        XCTAssertEqual(p["layersRow"], "0")
+        XCTAssertFalse(element(app, "frame.cluster.layers").exists, "the Layers row is shown while the placeholder holds")
+        XCTAssertEqual(p["mapMaxZoom"], "-1")
+    }
+
+    func testTrailIsDrawnFromTheServerAndTheLayersRowSaysSo() {
+        let app = launchMapTypes([Self.reset])
+        waitProbe(app, "baseStyle", "server")
+        waitProbe(app, "mapChosen", "TRAIL")
+        waitProbe(app, "mapDrawn", "TRAIL")
+        XCTAssertEqual(probe(app)["mapMaxZoom"], "18")
+        let layers = element(app, "frame.cluster.layers")
+        XCTAssertTrue(layers.waitForExistence(timeout: 20), "no Layers row")
+        XCTAssertEqual(layers.label, "Layers: Trail map. Choose the map type.")
+        expectMapColour(app, Self.trailGreen, "Trail Map's green")
+    }
+
+    func testTopoFromThePanelDrawsTopoAndClosesThePanel() {
+        let app = launchMapTypes([Self.reset])
+        expectMapColour(app, Self.trailGreen, "Trail Map's green")
+        openPanel(app)
+        for chip in ["TRAIL", "TOPO", "STREET"] {
+            XCTAssertTrue(element(app, "frame.maptype.chip.\(chip)").exists, "no \(chip) chip")
+        }
+        XCTAssertEqual(element(app, "frame.maptype.chip.TRAIL").label, "Trail")
+        XCTAssertEqual(element(app, "frame.maptype.chip.TOPO").label, "Topo")
+        XCTAssertEqual(element(app, "frame.maptype.chip.STREET").label, "Street")
+        choose(app, "TOPO")
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.maptype.panel").exists }, "the panel stayed after a chip tap")
+        waitProbe(app, "mapChosen", "TOPO")
+        waitProbe(app, "mapDrawn", "TOPO")
+        XCTAssertEqual(probe(app)["mapMaxZoom"], "17")
+        XCTAssertEqual(element(app, "frame.cluster.layers").label, "Layers: Topo map. Choose the map type.")
+        expectMapColour(app, Self.topoOrange, "Topo's raster")
+    }
+
+    func testTheChoiceIsKeptAcrossARelaunch() {
+        let first = launchMapTypes([Self.reset])
+        openPanel(first)
+        choose(first, "STREET")
+        waitProbe(first, "mapChosen", "STREET")
+        expectMapColour(first, Self.streetPurple, "Street's raster")
+        first.terminate()
+        let app = launchMapTypes([])
+        waitProbe(app, "mapChosen", "STREET")
+        waitProbe(app, "mapDrawn", "STREET")
+        XCTAssertEqual(probe(app)["mapMaxZoom"], "19")
+        expectMapColour(app, Self.streetPurple, "Street's raster after a relaunch")
+    }
+
+    func testAScrimTapClosesThePanelWithNothingChanged() {
+        let app = launchMapTypes([Self.reset])
+        openPanel(app)
+        let f = app.windows.firstMatch.frame
+        tap(app, at: CGPoint(x: f.minX + f.width * 0.2, y: f.midY))
+        waitProbe(app, "mapTypePanel", "0")
+        XCTAssertTrue(waitUntil(5) { !element(app, "frame.maptype.panel").exists }, "the panel stayed after a scrim tap")
+        XCTAssertEqual(probe(app)["mapChosen"], "TRAIL")
+        expectMapColour(app, Self.trailGreen, "Trail Map's green")
+    }
+
+    func testAnUnknownStoredKeyOpensOnTopo() {
+        let app = launchMapTypes([Self.garbage])
+        waitProbe(app, "mapChosen", "TOPO")
+        XCTAssertEqual(probe(app)["mapTypeLog"], "The stored basemap \"satellite\" names no map type, opening on OpenTopoMap and storing that.")
+        expectMapColour(app, Self.topoOrange, "Topo's raster")
+    }
+
+    func testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip() {
+        let app = launchMapTypes([Self.reset, Self.trailFails])
+        waitProbe(app, "trailFellBack", "1", timeout: 45)
+        waitProbe(app, "mapChosen", "TRAIL")
+        waitProbe(app, "mapDrawn", "STREET")
+        XCTAssertTrue((probe(app)["mapTypeLog"] ?? "").hasPrefix("Trail Map style failed to load ("), probe(app)["mapTypeLog"] ?? "")
+        XCTAssertTrue((probe(app)["mapTypeLog"] ?? "").hasSuffix("drawing OpenStreetMap's raster until the connection returns or the app restarts."))
+        expectMapColour(app, Self.streetPurple, "Street's raster standing in")
+        openPanel(app)
+        XCTAssertEqual(probe(app)["mapStandsAside"], "1")
+        // The Trail chip: selected, filled grey (`outlineVariant`: #D5CEBF by day, #444444 at night), inside its left end.
+        let chip = element(app, "frame.maptype.chip.TRAIL").frame
+        let grey: (UInt8, UInt8, UInt8) = probe(app)["dark"] == "1" ? (0x44, 0x44, 0x44) : (0xD5, 0xCE, 0xBF)
+        let seen = pixels(near: grey, around: CGPoint(x: chip.minX + 6, y: chip.midY), halfSide: 2)
+        XCTAssertTrue(seen.total > 0 && seen.hits * 10 >= seen.total * 9, "the Trail chip is not grey: \(seen.hits) of \(seen.total)")
+    }
+}
+#endif

@@ -1,5 +1,6 @@
 package com.zynergylabs.forager.app.frame
 
+import com.zynergylabs.forager.app.map.TILE_SERVER_IS_PLACEHOLDER
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -27,6 +28,9 @@ class FrameProcessTest {
         assertEquals(1_000L, second.state.processStartEpochMillis)
         assertNull(second.state.messages.current, "a later build's arguments posted a message")
         assertNull(second.probe, "a later build's arguments turned the probe on")
+        // P6b: the product's launch (no debug argument) turns the server's style on exactly when the build has an address.
+        assertEquals(!TILE_SERVER_IS_PLACEHOLDER, first.slots.baseStyleFromServer)
+        assertSame(first.slots.mapTypeChoice?.chosen, first.slots.shownMapType)
         println("FRAMEPROCESS one holder and one platform across three calls")
     }
 }
