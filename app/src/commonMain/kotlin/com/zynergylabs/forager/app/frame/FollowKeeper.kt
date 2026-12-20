@@ -38,29 +38,56 @@ interface FollowCamera {
  * be still, and checks the result, up to [FOLLOW_RECENTRE_ATTEMPTS] times per fix ([fixArrived]); on the dot with no zoom
  * owed, or with follow off, it does nothing. One settle at a time.
  */
-class FollowKeeper {
+class FollowKeeper(
+    /**
+     * Each step, for the UI tests' probe only (the first-zoom reading, 2026-12-20; the frame passes one that writes only
+     * while probing): "fix", "busy", "recentre<n>:landed|cancelled", and the exit, "exit:followOff|noMeasure|onDot|attempts".
+     * It changes nothing the keeper does.
+     */
+    private val trace: (String) -> Unit = {},
+) {
     private var attempts = 0
     private val busy = Mutex()
 
     /** A new fix or a Locate: the bound starts again. */
     fun fixArrived() {
         attempts = 0
+        trace("fix")
     }
 
     /** Returns how many recentres it issued. */
     suspend fun settle(following: () -> Boolean, camera: FollowCamera): Int {
-        if (!busy.tryLock()) return 0
+        if (!busy.tryLock()) {
+            trace("busy")
+            return 0
+        }
         var issued = 0
         try {
-            while (following()) {
-                val off = camera.dotOffCentrePt() ?: break
-                if (off <= FOLLOW_ON_DOT_TOLERANCE_PT && !camera.firstZoomOwed()) break
-                if (attempts >= FOLLOW_RECENTRE_ATTEMPTS) break
+            while (true) {
+                if (!following()) {
+                    trace("exit:followOff")
+                    break
+                }
+                val off = camera.dotOffCentrePt()
+                if (off == null) {
+                    trace("exit:noMeasure")
+                    break
+                }
+                if (off <= FOLLOW_ON_DOT_TOLERANCE_PT && !camera.firstZoomOwed()) {
+                    trace("exit:onDot")
+                    break
+                }
+                if (attempts >= FOLLOW_RECENTRE_ATTEMPTS) {
+                    trace("exit:attempts")
+                    break
+                }
                 attempts++
                 issued++
                 try {
                     camera.recentre()
+                    trace("recentre$attempts:landed")
                 } catch (e: CancellationException) {
+                    trace("recentre$attempts:cancelled")
                     // The map cancelled it; checked again below. A cancellation of the caller itself goes on.
                     currentCoroutineContext().ensureActive()
                 }

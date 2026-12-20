@@ -133,6 +133,9 @@ internal class FrameLayoutReadout {
      * turning it on after the first composition recomposes the readers (app 48508894325: on a still map nothing else did).
      */
     var probing by mutableStateOf(false)
+    /** The first-zoom reading (2026-12-20), only while probing: the follow's last steps and the style's load events. */
+    var followTrace by mutableStateOf("")
+    var styleTrace by mutableStateOf("")
     /** The UIKit touch watcher's text (test mode only, `UiKitTouchWatch` on iOS): joins the probe's touch line. */
     var uikitTouches by mutableStateOf("")
     /** The sheet host's last touch, scrim or sheet and how it ended (the review's S2); only while probing. */
