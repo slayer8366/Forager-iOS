@@ -30,10 +30,30 @@ enum ArrivedExit {
     /// Every time the judgement uses, absolute and from the ask: the ask, the tap's down, the first look, the hold's start and
     /// end, the cutoff.
     static func timeline(askedAt: Int, down: Int?, looks: [CardLook], heldAt: Int, holdMs: Int) -> String {
-        ""
+        func at(_ t: Int) -> String { "\(t) (\(t - askedAt >= 0 ? "+" : "")\(t - askedAt) ms)" }
+        func state(_ l: CardLook) -> String { l.gone ? "gone" : "shown" }
+        var parts = ["asked \(askedAt)", "down \(down.map { at($0) } ?? "none")"]
+        if let first = looks.first, let last = looks.last {
+            parts.append("first look \(at(first.start))-\(at(first.end)) \(state(first))")
+            parts.append("\(looks.count) look(s), last \(at(last.end)) \(state(last))")
+        } else {
+            parts.append("no look")
+        }
+        parts.append("hold started \(at(heldAt))")
+        parts.append("hold ends \(at(heldAt + holdMs))")
+        parts.append("cutoff \(at(cutoff(heldAt: heldAt, holdMs: holdMs)))")
+        return parts.joined(separator: ", ")
     }
 
     static func verdict(askedAt: Int, down: Int?, looks: [CardLook], heldAt: Int, holdMs: Int) -> ArrivedExitVerdict {
-        .ended(goneAt: 0)
+        let c = cutoff(heldAt: heldAt, holdMs: holdMs)
+        let times = timeline(askedAt: askedAt, down: down, looks: looks, heldAt: heldAt, holdMs: holdMs)
+        guard let first = looks.first, first.end < c else {
+            return .couldNotLook("could not look before the hold's end: " + times)
+        }
+        if let gone = looks.first(where: { $0.gone && $0.end < c }) {
+            return .ended(goneAt: gone.end)
+        }
+        return .didNotEnd("the X did not end Arrived at once: the card was shown at every look that ended before the cutoff; " + times)
     }
 }
