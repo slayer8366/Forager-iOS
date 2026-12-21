@@ -635,11 +635,9 @@ jobs:
   # every undefined _sqlite3_ name exported by the device SDK's libsqlite3.tbd. Not an archive, not signed: "built for
   # devices on a macOS runner", never run.
   app-release-device:
-    # Plant run A only: no job that launches the app runs with plant 1 (the server's styles on the placeholder base would
-    # make the product frame ask OpenStreetMap's real host for Street's stand-in tiles, with no rewrite).
-    if: ${{ false }}
     # RECORD -347 (the owner: "Yes, final check only"): not on a feature-branch push; on a manual dispatch, full.yml's
     # merge-time run and every push to app. Its steps are unchanged.
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'
     # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
     # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
     runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
@@ -828,9 +826,6 @@ jobs:
             build/release-scan/
             build/xcodebuild-release.log
   app-bundle:
-    # Plant run A only: no job that launches the app runs with plant 1 (the server's styles on the placeholder base would
-    # make the product frame ask OpenStreetMap's real host for Street's stand-in tiles, with no rewrite).
-    if: ${{ false }}
     # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
     # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
     runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
@@ -1862,11 +1857,9 @@ jobs:
   # Light and dark are two passes (RECORD -319's head): see their steps.
   # Part 2 (RECORD -341) adds the seams', the landscape L's and the default launch's UI tests to the gate below.
   app-ui:
-    # Plant run A only: no job that launches the app runs with plant 1 (the server's styles on the placeholder base would
-    # make the product frame ask OpenStreetMap's real host for Street's stand-in tiles, with no rewrite).
-    if: ${{ false }}
     # RECORD -347 (the owner: "Yes, final check only"): not on a feature-branch push; on a manual dispatch, full.yml's
     # merge-time run and every push to app. Its steps are unchanged.
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'
     # RECORD -355 (the owner: "Try macOS 15 runners (Recommended)"): one label for every macOS job; the repository
     # variable IOS_MACOS_RUNNER, when set, overrides it (e.g. macos-26) without a commit. arm64; never macos-latest.
     runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
@@ -2162,9 +2155,7 @@ jobs:
   # final-check job (RECORD -347): on a manual dispatch, full.yml's run and pushes to app. The bases reach the tests only
   # through TEST_RUNNER_ variables, never printed; no screenshot is kept.
   offline-store:
-    # Plant run A only: no job that launches the app runs with plant 1 (the server's styles on the placeholder base would
-    # make the product frame ask OpenStreetMap's real host for Street's stand-in tiles, with no rewrite).
-    if: ${{ false }}
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/app'
     runs-on: ${{ vars.IOS_MACOS_RUNNER || 'macos-15' }}
     timeout-minutes: 100
     steps:

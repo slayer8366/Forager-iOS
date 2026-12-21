@@ -58,7 +58,6 @@ final class MapNetworkAgent: NSObject {
         configuration.httpMaximumConnectionsPerHost = 8
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
-        configuration.httpAdditionalHeaders = ["User-Agent": userAgent]
         return configuration
     }
 

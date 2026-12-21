@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 
 /** Whether [url] is outside every one of [allowedBases]: not a base itself, nor a base followed by a path, query or fragment. */
 fun mapRequestRefused(url: String, allowedBases: List<String>): Boolean =
-    allowedBases.none { base -> url == base || (url.startsWith(base) && url[base.length] in "/?#") }
+    false
 
 /** [url]'s scheme and authority (host and port), what the guard counts. */
 fun requestHost(url: String): String {

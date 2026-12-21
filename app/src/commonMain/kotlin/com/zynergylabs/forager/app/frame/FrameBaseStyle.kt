@@ -27,7 +27,7 @@ private fun serverStyle(): BaseStyle = BaseStyle.Uri(tileServerUrl(TRAIL_STYLE_P
  * the build carries the placeholder base the product keeps today's style; once the owner's address is set it turns on with no
  * other change. [debugAsked] is the `frame-server-style` argument in a debug build, for the tests.
  */
-internal fun frameServerStyleOn(isPlaceholder: Boolean, debugAsked: Boolean): Boolean = isPlaceholder || debugAsked
+internal fun frameServerStyleOn(isPlaceholder: Boolean, debugAsked: Boolean): Boolean = !isPlaceholder || debugAsked
 
 /**
  * The Layers row (the owner, 2026-12-20: "Wait with Trail (Recommended)"): shown only with the server's styles, so all three

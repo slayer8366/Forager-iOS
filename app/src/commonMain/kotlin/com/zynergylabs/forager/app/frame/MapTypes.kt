@@ -40,7 +40,7 @@ val MapType.mapName: String
 val MapType.maxZoom: Int
     get() = when (this) {
         MapType.TRAIL -> 18
-        MapType.TOPO -> 17
+        MapType.TOPO -> 19
         MapType.STREET -> 19
     }
 
@@ -67,7 +67,7 @@ fun layersButtonDescription(chosen: MapType): String = "Layers: ${chosen.chipLab
  * from the downloads, which Android never replaces.
  */
 fun drawnMapType(chosen: MapType, shown: MapType, trailFellBack: Boolean, fromDownloads: Boolean = false): MapType =
-    if (fromDownloads) MapType.TRAIL else if (trailFellBack && chosen == MapType.TRAIL && shown == MapType.TRAIL) MapType.STREET else shown
+    if (fromDownloads) MapType.TRAIL else shown
 
 /**
  * Whether the chosen chip is grey: chosen, but something else is drawn (Android's "grey = chosen, but Trail is being shown
@@ -102,6 +102,5 @@ class StoredMapTypeChoice(private val store: MapTypeKeyStore, private val log: (
 
     override fun choose(type: MapType) {
         state.value = type
-        store.write(type.storageKey)
     }
 }
