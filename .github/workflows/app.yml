@@ -116,11 +116,19 @@ jobs:
         run: |
           python3 -I tools/ui-gate-coverage-test.py
           python3 -I tools/ui-gate-coverage.py .github/workflows/app.yml iosApp/ForagerAppUITests
+          # The control's class is one a pass runs whole (--control-class), never a fixed one: app-retap plant B (app 50584430539)
+          # planted into JournalUITests, which its passes did not run. With no such class the tool refuses and the step fails.
+          CTL=$(python3 -I tools/ui-gate-coverage.py --control-class .github/workflows/app.yml iosApp/ForagerAppUITests)
+          CLS=${CTL%% *}
+          FILE=${CTL#* }
+          echo "the control's class: $CLS ($FILE)"
           C=$(mktemp -d)
           cp -R iosApp/ForagerAppUITests "$C/ForagerAppUITests"
-          printf '\nextension JournalUITests {\n    func testPlantedUnlistedControl() {}\n}\n' >> "$C/ForagerAppUITests/JournalUITests.swift"
-          if python3 -I tools/ui-gate-coverage.py .github/workflows/app.yml "$C/ForagerAppUITests"; then echo "FAIL: the control (an unlisted test method planted in a copy of the tests) passed"; exit 1; fi
-          echo "OK: the control (an unlisted test method planted in a copy of the tests) was refused"
+          printf '\nextension %s {\n    func testPlantedUnlistedControl() {}\n}\n' "$CLS" >> "$C/ForagerAppUITests/$FILE"
+          if python3 -I tools/ui-gate-coverage.py .github/workflows/app.yml "$C/ForagerAppUITests" > "$C/control.txt"; then cat "$C/control.txt"; echo "FAIL: the control (an unlisted test method planted in a copy of the tests) passed"; exit 1; fi
+          cat "$C/control.txt"
+          if ! grep -q "MISSING from the gate on .*: $CLS/testPlantedUnlistedControl$" "$C/control.txt"; then echo "FAIL: the control was refused, but not for its planted method"; exit 1; fi
+          echo "OK: the control (an unlisted test method planted in $CLS, in a copy of the tests) was refused for that method"
 
   # Both iOS klibs of :app on Linux, as brouter.yml's jvm job checks the engine's: no link here.
   app-klibs:
