@@ -131,4 +131,35 @@ class NoSignalTrailMapTest {
             lines,
         )
     }
+
+    /**
+     * P6c's wiring (MapFrameSlots.drawsFromDownloads): true exactly while the rule draws from the downloads, a fallen-back Trail
+     * included (Android's Amendment 3), so P6b's drawnMapType draws Trail from the store and not Street's raster.
+     */
+    @Test
+    fun drawsFromDownloadsFollowsTheRuleAndAFallenBackTrail() = runTest {
+        val chosen = MutableStateFlow(MapType.STREET)
+        val noSignal = MutableStateFlow(false)
+        val hasArea = MutableStateFlow(true)
+        val trailDraws = MutableStateFlow(true)
+        val draws = drawsFromDownloadsState(chosen, noSignal, hasArea, backgroundScope, trailDraws)
+        runCurrent()
+        assertFalse(draws.value, "with signal")
+        noSignal.value = true
+        runCurrent()
+        assertTrue(draws.value, "Street, no signal, an area")
+        hasArea.value = false
+        runCurrent()
+        assertFalse(draws.value, "no area")
+        hasArea.value = true
+        chosen.value = MapType.TRAIL
+        runCurrent()
+        assertFalse(draws.value, "Trail drawing itself")
+        trailDraws.value = false
+        runCurrent()
+        assertTrue(draws.value, "Trail fallen back, no signal, an area: from the downloads")
+        noSignal.value = false
+        runCurrent()
+        assertFalse(draws.value, "signal back")
+    }
 }
