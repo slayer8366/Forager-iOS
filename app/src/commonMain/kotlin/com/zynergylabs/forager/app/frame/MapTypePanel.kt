@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -172,10 +171,9 @@ private fun MapTypeChip(type: MapType, selected: Boolean, standsAside: Boolean, 
         Modifier
             .height(MIN_TOUCH)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics {
-                contentDescription = type.chipLabel
-                this.selected = selected
-            }
+            // The chip's text is its label (Android's FilterChip: `label = { Text(mode.label) }`, no contentDescription,
+            // MapModeChips.kt:113-120); a contentDescription as well made VoiceOver read the word twice ("Trail, Trail").
+            .semantics { this.selected = selected }
             .testTag(mapTypeChipTag(type)),
         contentAlignment = Alignment.Center,
     ) {
