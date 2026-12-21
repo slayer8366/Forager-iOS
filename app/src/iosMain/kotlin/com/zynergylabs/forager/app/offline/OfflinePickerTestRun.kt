@@ -61,13 +61,13 @@ import platform.UIKit.UIViewController
 
 /*
  * P5's simulator harness (RECORD -390): the product picker ([IosOfflineMapsSlots]: OfflinePicker, OfflineDownloads, P3's
- * repository and store, IosDownloadConfirm), unchanged, on its own test database, in a debug binary with the argument
+ * repository and store, IosDownloadConfirm), unchanged, on a test database of its own for each launch, in a debug binary with the argument
  * `offline-picker-test` only. The one test-only part is the map runtime's request interceptor: it sends what the product asks
  * of the tile server's placeholder base (P2) to the UI tests' loopback server (OFFLINE_TEST_BASE, from the environment; no
  * file names it), as P0 showed works for maps and pack downloads (RECORD -392). Phase `budget` lists three extra synthetic
  * areas at 0,0 so the budget is spent, and counts the downloads asked of the repository. A "Close picker"/"Open picker"
- * button takes the picker out of the composition and back. The probe carries the status, counts and the area total, never a
- * URL.
+ * button takes the picker out of the composition and back. The probe carries the status, counts and the area total, the
+ * repository's open and listings ([RepositoryTrace]) and the database's files at launch, never a URL or a path.
  */
 
 const val OFFLINE_PICKER_TEST_ARGUMENT = "offline-picker-test"
@@ -131,6 +131,54 @@ private class BudgetSpent(private val inner: OfflineMapRepository, private val e
     }
 }
 
+/**
+ * What the probe says of the harness's repository (app run 50768258449: "downloads=-1" in phase budget, the wrapper never
+ * made, the open's fate unknown): the open ([repoOpen]: notStarted, opening, opened, or failed with the exception's class and
+ * message, any path in it replaced), and the listings ([listReads]: how many, and when the last began; [listResult]: how the
+ * last ended), each at its ms since the harness started. Never a path or a URL.
+ */
+private class RepositoryTrace(private val started: TimeSource.Monotonic.ValueTimeMark) {
+    var repoOpen = "notStarted"
+    var listReads = 0
+    var listAskedAtMs = -1L
+    var listResult = "none"
+
+    fun ms(): Long = started.elapsedNow().inWholeMilliseconds
+
+    fun probeText(): String =
+        "repoOpen=$repoOpen;listReads=$listReads@${listAskedAtMs}ms;listResult=$listResult"
+}
+
+/** A failure as the probe shows it: its class and message, any path replaced, no ';' (the probe's separator). */
+private fun traced(e: Throwable): String =
+    "${e::class.simpleName}:${(e.message ?: "").replace(Regex("/\\S*"), "<path>").replace(';', ',')}"
+
+/** The repository with every listing counted and its result recorded ([RepositoryTrace]); nothing else changed. */
+private class TracedListings(private val inner: OfflineMapRepository, private val trace: RepositoryTrace) : OfflineMapRepository by inner {
+    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> {
+        trace.listReads++
+        trace.listAskedAtMs = trace.ms()
+        val result = try {
+            inner.listRegions()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            trace.listResult = "cancelled@${trace.ms()}ms"
+            throw e
+        } catch (e: Throwable) {
+            trace.listResult = "threw:${traced(e)}@${trace.ms()}ms"
+            throw e
+        }
+        trace.listResult = result.fold({ "ok:${it.size}@${trace.ms()}ms" }, { "failed:${traced(it)}@${trace.ms()}ms" })
+        return result
+    }
+}
+
+/** Whether the database file and its two companions are on disk: "file:0,wal:0,shm:0" (1 where present). */
+private fun databaseFilesText(path: String): String {
+    val files = NSFileManager.defaultManager
+    fun present(p: String) = if (files.fileExistsAtPath(p)) 1 else 0
+    return "file:${present(path)},wal:${present("$path-wal")},shm:${present("$path-shm")}"
+}
+
 private fun syntheticArea(id: Long) = OfflineRegionSummary(
     id = -id, name = "Budget $id", region = Region(0.0, 0.0, OfflineMapRepository.MAX_RADIUS_KM), minZoom = 10.0, maxZoom = 15.0,
     tileCount = 0, sizeBytes = 0, createdAtEpochMillis = 0,
@@ -143,13 +191,28 @@ fun offlinePickerTestViewController(arguments: List<String>): UIViewController? 
     val phase = arguments.firstOrNull { it.startsWith(OFFLINE_PICKER_PHASE_PREFIX) }?.removePrefix(OFFLINE_PICKER_PHASE_PREFIX) ?: "picker"
     val base = (NSProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] as? String)?.takeIf { it.isNotBlank() }
     val rewrite = LoopbackRewrite(base)
+    val trace = RepositoryTrace(TimeSource.Monotonic.markNow())
     // Each launch its own store file, so no tile a previous test stored makes a download instant (app run 50516714669).
     configureMapStore(rewrite, freshTestStorePath("OfflinePickerTest"))
+    // And its own database (app run 50768258449: the one shared file, the previous test's app killed as this one began, was
+    // the suspect when this launch's open never finished); its files' state before the open, for the probe.
+    val databasePath = freshTestStorePath("OfflinePickerTest", "forager-test")
+    val databaseAtLaunch = databaseFilesText(databasePath)
     var counted: BudgetSpent? = null
     val downloads = OfflineDownloads(
         repository = onceRepository {
-            val repo = iosOfflineMapRepository(ForagerRepositories.open(testFolder() + "/forager-test.db").database.offlineRegionDao())
-            if (phase == "budget") BudgetSpent(repo, (1L..3L).map(::syntheticArea)).also { counted = it } else repo
+            trace.repoOpen = "opening@${trace.ms()}ms"
+            val repo = try {
+                iosOfflineMapRepository(ForagerRepositories.open(databasePath).database.offlineRegionDao())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                trace.repoOpen = "cancelled@${trace.ms()}ms"
+                throw e
+            } catch (e: Throwable) {
+                trace.repoOpen = "failed:${traced(e)}@${trace.ms()}ms"
+                throw e
+            }
+            trace.repoOpen = "opened@${trace.ms()}ms"
+            TracedListings(if (phase == "budget") BudgetSpent(repo, (1L..3L).map(::syntheticArea)).also { counted = it } else repo, trace)
         },
         scope = MainScope(),
         lastPick = object : LastPickStore {
@@ -160,8 +223,9 @@ fun offlinePickerTestViewController(arguments: List<String>): UIViewController? 
     )
     val slots = IosOfflineMapsSlots(downloads, position = { null }, unit = { DistanceUnit.KILOMETERS })
     // The app's own printed output never reaches the CI job's log (app run 50501539944): what a test should read goes in the probe.
-    val launched = "phase=$phase;base=${if (base == null) "absent" else "present"}"
-    return ComposeUIViewController { Harness(slots, downloads, { counted?.downloads ?: -1 }, rewrite, launched) }
+    val launched = "phase=$phase;base=${if (base == null) "absent" else "present"};dbAtLaunch=$databaseAtLaunch"
+    val repositoryText = { "${trace.probeText()};refreshRan=${downloads.refreshes};readError=${if (downloads.readError.value == null) 0 else 1}" }
+    return ComposeUIViewController { Harness(slots, downloads, { counted?.downloads ?: -1 }, rewrite, launched, repositoryText) }
 }
 
 /**
@@ -223,16 +287,23 @@ object WindowProbe {
 @Suppress("DEPRECATION")
 internal fun presentedNow(): Boolean = UIApplication.sharedApplication.keyWindow?.rootViewController?.presentedViewController != null
 
-/** A store file of its own for this launch, under Application Support/[folder] (the UI tests only). */
+/** A file of its own for this launch, [prefix]-<UUID>.db under Application Support/[folder] (the UI tests only). */
 @OptIn(ExperimentalForeignApi::class)
-internal fun freshTestStorePath(folder: String): String {
+internal fun freshTestStorePath(folder: String, prefix: String = "store"): String {
     val dir = (NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String) + "/" + folder
     NSFileManager.defaultManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
-    return "$dir/store-${NSUUID().UUIDString}.db"
+    return "$dir/$prefix-${NSUUID().UUIDString}.db"
 }
 
 @Composable
-private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, downloadCalls: () -> Int, rewrite: LoopbackRewrite, launched: String) {
+private fun Harness(
+    slots: IosOfflineMapsSlots,
+    downloads: OfflineDownloads,
+    downloadCalls: () -> Int,
+    rewrite: LoopbackRewrite,
+    launched: String,
+    repositoryText: () -> String,
+) {
     val colors = frameColors()
     // The main thread's heartbeat: a tick every 100 ms on it; the longest gap beyond the 100 ms is how long it was held.
     var mainGapMaxMs by remember { mutableLongStateOf(0L) }
@@ -265,7 +336,7 @@ private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, dow
         is PickerStatus.Failed -> "failed"
     }
     val probe = "status=$statusName;areas=${areas.size};ended=$ended;downloads=${downloadCalls()};rewritten=${rewrite.rewritten}" +
-        ";$launched;mainGapMaxMs=$mainGapMaxMs;${rewrite.probeText()};${WindowProbe.text()};tick=$tick"
+        ";$launched;${repositoryText()};mainGapMaxMs=$mainGapMaxMs;${rewrite.probeText()};${WindowProbe.text()};tick=$tick"
     Column(Modifier.fillMaxSize().background(colors.page)) {
         Box(Modifier.size(1.dp).semantics { contentDescription = probe }.testTag(OFFLINE_PICKER_PROBE_TAG))
         com.zynergylabs.forager.app.map.MapGuardProbe()
@@ -274,13 +345,6 @@ private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, dow
         // closed the picker moved to the real Journal (OfflineJournalUITests); the harness keeps the picker alone.
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState())) { slots.Picker(Modifier) }
     }
-}
-
-@OptIn(ExperimentalForeignApi::class)
-private fun testFolder(): String {
-    val folder = (NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String) + "/OfflinePickerTest"
-    NSFileManager.defaultManager.createDirectoryAtPath(folder, withIntermediateDirectories = true, attributes = null, error = null)
-    return folder
 }
 
 /**

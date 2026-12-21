@@ -46,7 +46,20 @@ class OfflineDownloadsTest {
 
         override suspend fun deleteRegion(id: Long): Result<Unit> = Result.success(Unit)
 
-        override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = Result.success(listed.toList())
+        /** Set: every listing fails with it. */
+        var listFailure: Throwable? = null
+
+        /** Each listing takes the first gate left, if any, and waits on it; its answer is the list as it was when asked. */
+        val listGates = ArrayDeque<CompletableDeferred<Unit>>()
+        var listReads = 0
+
+        override suspend fun listRegions(): Result<List<OfflineRegionSummary>> {
+            listReads++
+            val asked = listed.toList()
+            val failure = listFailure
+            listGates.removeFirstOrNull()?.await()
+            return if (failure != null) Result.failure(failure) else Result.success(asked)
+        }
     }
 
     private class Picks : LastPickStore {
@@ -57,15 +70,33 @@ class OfflineDownloadsTest {
         }
     }
 
-    private class Rig(val repo: FakeRepository, val picks: Picks, val downloads: OfflineDownloads, val ended: MutableList<Unit>)
+    private class Rig(
+        val repo: FakeRepository,
+        val picks: Picks,
+        val downloads: OfflineDownloads,
+        val ended: MutableList<Unit>,
+        val logged: MutableList<String>,
+    ) {
+        /** Set: opening the repository throws it. */
+        var openFailure: Throwable? = null
+    }
 
     private fun TestScope.rig(repo: FakeRepository = FakeRepository()): Rig {
         val picks = Picks()
-        val downloads = OfflineDownloads({ repo }, backgroundScope, picks)
+        val logged = mutableListOf<String>()
+        lateinit var rig: Rig
+        val downloads = OfflineDownloads({ rig.openFailure?.let { throw it }; repo }, backgroundScope, picks, log = { logged += it })
         val ended = mutableListOf<Unit>()
+        rig = Rig(repo, picks, downloads, ended, logged)
         backgroundScope.launch { downloads.ended.collect { ended += it } }
         runCurrent()
-        return Rig(repo, picks, downloads, ended)
+        return rig
+    }
+
+    /** Android's read failure (`AvailabilityOfflineMaps.kt:149-150`): logged in its words, and its line said. */
+    private fun Rig.assertTheReadFailureIsLoggedAndSaid() {
+        assertTrue(logged.any { it.startsWith("Couldn't read offline regions.") }, "not logged in Android's words: $logged")
+        assertEquals("Couldn't read offline regions.", downloads.readError.value, "Android's read-failure line is not said")
     }
 
     private val area = Region(0.0, 0.0, 2)
@@ -141,17 +172,111 @@ class OfflineDownloadsTest {
         assertEquals("Region 3", r.repo.downloads.single().first)
     }
 
+    /**
+     * The owner, 2026-12-21 ("Option 1"): a store that cannot open at Download is a read that failed at that moment: the
+     * download is refused in Android's read-failure words, logged, and nothing is asked of the repository. Not a download's
+     * end (no download began), as the budget's refusal. Was "Couldn't download offline maps." and one end.
+     */
     @Test
-    fun aStoreThatCannotOpenIsAFailedDownload() = runTest {
-        val picks = Picks()
-        val downloads = OfflineDownloads({ throw IOException("Couldn't open the database.") }, backgroundScope, picks)
-        val ended = mutableListOf<Unit>()
-        backgroundScope.launch { downloads.ended.collect { ended += it } }
+    fun aStoreThatCannotOpenAtDownloadIsRefusedInTheReadWords() = runTest {
+        val r = rig()
+        r.openFailure = IOException("Couldn't open the database.")
+        r.downloads.start("", area)
         runCurrent()
-        downloads.start("", area)
+        assertEquals(PickerStatus.Failed("Couldn't read offline regions."), r.downloads.status.value)
+        assertTrue(r.repo.downloads.isEmpty(), "a download was asked for")
+        assertTrue(r.ended.isEmpty(), "a refusal is not a download's end")
+        r.assertTheReadFailureIsLoggedAndSaid()
+    }
+
+    /** A store that cannot open when the picker opens: logged and said as Android's, the areas last read kept. */
+    @Test
+    fun anOpenThatFailsAtTheOpeningIsLoggedAndSaidAndTheListIsKept() = runTest {
+        val r = rig()
+        r.repo.listed += summary(1, "One", area)
+        r.downloads.refresh()
+        assertEquals(1, r.downloads.areas.value.size)
+        assertNull(r.downloads.readError.value)
+        r.openFailure = IOException("Couldn't open the database.")
+        r.downloads.refresh()
+        r.assertTheReadFailureIsLoggedAndSaid()
+        assertEquals(1, r.downloads.areas.value.size, "the areas last read were not kept")
+    }
+
+    /** A listing that fails when the picker opens: logged and said, the areas last read kept; a good read clears the line. */
+    @Test
+    fun aListingThatFailsAtTheOpeningIsLoggedAndSaidAndTheListIsKept() = runTest {
+        val r = rig()
+        r.repo.listed += summary(1, "One", area)
+        r.downloads.refresh()
+        r.repo.listFailure = IOException("Couldn't read the offline areas.")
+        r.downloads.refresh()
+        r.assertTheReadFailureIsLoggedAndSaid()
+        assertEquals(1, r.downloads.areas.value.size, "the areas last read were not kept")
+        r.repo.listFailure = null
+        r.downloads.refresh()
+        assertNull(r.downloads.readError.value, "a good read did not clear the read failure")
+    }
+
+    /**
+     * The budget spent at the opening's read, then the listing fails at Download: refused in the read-failure words (not
+     * checked against the list held), and no download asked of the repository.
+     */
+    @Test
+    fun aListingThatFailsAtDownloadWithTheBudgetSpentIsRefusedAndNothingIsAsked() = runTest {
+        val r = rig()
+        r.repo.listed += (1L..3L).map { summary(it, "Big $it", Region(0.0, 0.0, OfflineMapRepository.MAX_RADIUS_KM)) }
+        r.downloads.refresh()
+        r.repo.listFailure = IOException("Couldn't read the offline areas.")
+        assertTrue(r.downloads.start("", area))
         runCurrent()
-        assertEquals(PickerStatus.Failed("Couldn't download offline maps."), downloads.status.value)
-        assertEquals(1, ended.size)
+        assertEquals(PickerStatus.Failed("Couldn't read offline regions."), r.downloads.status.value)
+        assertTrue(r.repo.downloads.isEmpty(), "a download was asked for")
+        assertTrue(r.ended.isEmpty(), "a refusal is not a download's end")
+        r.assertTheReadFailureIsLoggedAndSaid()
+    }
+
+    /** A good first read with room left, then the listing fails at Download: still refused (the owner: never passed by any means). */
+    @Test
+    fun aListingThatFailsAtDownloadAfterAGoodReadWithRoomLeftIsStillRefused() = runTest {
+        val r = rig()
+        r.downloads.refresh()
+        assertEquals(0L, r.downloads.areas.value.budgetTilesUsed())
+        r.repo.listFailure = IOException("Couldn't read the offline areas.")
+        assertTrue(r.downloads.start("", area))
+        runCurrent()
+        assertEquals(PickerStatus.Failed("Couldn't read offline regions."), r.downloads.status.value)
+        assertTrue(r.repo.downloads.isEmpty(), "a download was asked for on a failed read")
+        assertTrue(r.ended.isEmpty())
+        r.assertTheReadFailureIsLoggedAndSaid()
+    }
+
+    /**
+     * A listing that lands late: the areas (the estimate line's budget) change when it lands, not before; and a read asked
+     * earlier that lands after a later one never puts its older list back.
+     */
+    @Test
+    fun aListingReadLateUpdatesTheAreasWhenItLandsAndNeverOverANewerOne() = runTest {
+        val r = rig()
+        r.repo.listed += summary(1, "One", area)
+        val first = CompletableDeferred<Unit>()
+        r.repo.listGates += first
+        backgroundScope.launch { r.downloads.refresh() }
+        runCurrent()
+        assertTrue(r.downloads.areas.value.isEmpty(), "the areas changed before the read landed")
+        first.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(1L), r.downloads.areas.value.map { it.id }, "the late read did not update the areas")
+        val older = CompletableDeferred<Unit>()
+        r.repo.listGates += older
+        backgroundScope.launch { r.downloads.refresh() }
+        runCurrent()
+        r.repo.listed += summary(2, "Two", area)
+        r.downloads.refresh()
+        assertEquals(listOf(1L, 2L), r.downloads.areas.value.map { it.id })
+        older.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(1L, 2L), r.downloads.areas.value.map { it.id }, "an older read landing late put its list back")
     }
 
     @Test
