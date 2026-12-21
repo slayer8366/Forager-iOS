@@ -30,7 +30,8 @@ internal fun wireNoSignalSwitch(arguments: List<String>, choice: MapTypeChoice, 
     val scope = MainScope()
     val signal = networkSignalFor(arguments)
     val noSignal = noSignalState(signal, scope, log = slots::logNoSignal, onSignalReturned = slots.trailFallback::onSignalReturned)
-    val hasArea = snapshotFlow { hasDownloadedArea(OfflineAreasOnMap.regions().orEmpty()) }
+    // PLANT W2 (P6c wiring): an area always, so the switch happens with none.
+    val hasArea = snapshotFlow { hasDownloadedArea(OfflineAreasOnMap.regions().orEmpty()) || true }
         .stateIn(scope, SharingStarted.Eagerly, false)
     val trailDraws = slots.trailFallback.fellBack.map { !it }.stateIn(scope, SharingStarted.Eagerly, true)
     slots.noSignal = noSignal
