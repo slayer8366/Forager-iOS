@@ -34,7 +34,8 @@ const val NO_SIGNAL_SWITCH_DELAY_MS: Long = 5_000
  * SIGNAL_RETURN_SWITCH_DELAY_MS: "back after about 30 s with it"), so a signal that comes and goes at the edge of
  * coverage does not swap the map back and forth: each swap is a full style reload.
  */
-const val SIGNAL_RETURN_SWITCH_DELAY_MS: Long = 30_000
+// PLANT P2 (P6c): the return delay 5 s.
+const val SIGNAL_RETURN_SWITCH_DELAY_MS: Long = 5_000
 
 /**
  * `true` while there is "no signal" for the map's purposes: [validated] has been `false` for [lossDelayMs], and has not
