@@ -96,10 +96,18 @@ private class Run(val phase: String) {
     val lines = mutableListOf<String>()
     val text = MutableStateFlow("running")
 
+    /** A last segment replaced on each change, not kept: D's progress now, for the test to wait on (never printed to the log). */
+    private var live: String? = null
+
     fun say(line: String) {
         lines += line
         println("OFFLINE-STORE $line")
-        text.value = lines.joinToString(";")
+        text.value = (lines + listOfNotNull(live)).joinToString(";")
+    }
+
+    fun live(line: String) {
+        live = line
+        text.value = (lines + line).joinToString(";")
     }
 }
 
@@ -261,6 +269,7 @@ private suspend fun away(run: Run, dao: OfflineRegionDao) {
                 reported = true
                 run.say("D started done=$n total=$of t=$at")
             }
+            run.live("D now done=$n total=$of t=$at")
         }
         run.say("D finished done=$done total=$total t=${run.sinceLaunchMs()}")
         watch.cancel()

@@ -93,6 +93,10 @@ final class OfflineStoreUITests: XCTestCase {
     /// What must still be left of D when the app leaves: 15 s of download at D's measured pace on the server's slow route
     /// (each tile held 1.5 s; about 3.7 resources a second, from 18.6 a second at 0.3 s), so 56 of its about 94.
     private static let dLeftAtLeavingFloor = 56
+    /// D's real size is about 94 resources; anything below this is MapLibre's count before it has read the style and TileJSON.
+    private static let dRealSizeAtLeast = 50
+    /// Tiles in before Home is pressed.
+    private static let dTilesInBeforeHome = 5
 
     /// Server up, D alone on the slow route (1.5 s a tile): D starts; the app goes to the home screen for 4 s and comes back;
     /// the store was paused once and resumed twice (at the start and on return), and D completes. The pause is judged only on a
@@ -106,6 +110,21 @@ final class OfflineStoreUITests: XCTestCase {
         let (app, probe) = launch("away")
         let started = wait(probe, for: "D started", 120, phase: "away")
         XCTAssertTrue(started.contains { $0.hasPrefix("D started") }, "D never reported progress")
+        // Home only once D is truly under way: its real size known (MapLibre reports a total of 2, the style and its TileJSON,
+        // until it has read them; app 50881092699 left at "done=1 total=2") and some tiles in, so the pause stops a download
+        // with tiles in flight, not one still reading its style.
+        let deadline = Date().addingTimeInterval(60)
+        var now = ""
+        while Date() < deadline {
+            now = lines(probe).last { $0.hasPrefix("D now ") } ?? ""
+            if let d = field(now, "done"), let t = field(now, "total"), t >= Self.dRealSizeAtLeast, d >= Self.dTilesInBeforeHome, d < t { break }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        guard let nowDone = field(now, "done"), let nowTotal = field(now, "total"), nowTotal >= Self.dRealSizeAtLeast,
+              nowDone >= Self.dTilesInBeforeHome, nowDone < nowTotal else {
+            XCTFail("D was never under way before Home (its real size known and \(Self.dTilesInBeforeHome) in) in 60 s: \(now.isEmpty ? "no progress line" : now)")
+            return
+        }
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
         app.activate()
@@ -119,7 +138,7 @@ final class OfflineStoreUITests: XCTestCase {
             XCTFail("D finished before the app left: \(line(seen, "left D ") ?? "no \"left\" line while D downloaded"); \(finished); \(line(seen, "D started") ?? "")")
             return
         }
-        guard total - done >= Self.dLeftAtLeavingFloor else {
+        guard total >= Self.dRealSizeAtLeast, total - done >= Self.dLeftAtLeavingFloor else {
             XCTFail("too little of D was left when the app left: \(total - done) of \(total), at least \(Self.dLeftAtLeavingFloor) needed (\(left); \(finished); \(line(seen, "D started") ?? ""))")
             return
         }
