@@ -32,10 +32,15 @@ class AppUserAgentTest {
         )
     }
 
+    /**
+     * The owner, 2026-12-21: "Set it under the library (Recommended)". The User-Agent goes to the library's network layer
+     * (MapNetworkAgent.swift), never through the header hook: the shipped FFI refuses a hook's "User-Agent" as a managed
+     * header and then drops every header beside it (runtime.cpp:1465-1491, :3332-3333 at bindings/kotlin/v0.202610.0).
+     */
     @Test
-    fun theUserAgentIsAddedToARequestsHeadersAndReplacesAnyOther() {
-        assertEquals(mapOf("User-Agent" to "UA/1"), headersWithUserAgent(emptyMap(), "UA/1"))
-        assertEquals(mapOf("X-Other" to "1", "User-Agent" to "UA/1"), headersWithUserAgent(mapOf("X-Other" to "1", "User-Agent" to "inner"), "UA/1"))
-        assertEquals(mapOf("User-Agent" to "UA/1"), headersWithUserAgent(mapOf("user-agent" to "inner"), "UA/1"))
+    fun theHooksHeadersNeverCarryAUserAgent() {
+        assertEquals(emptyMap(), hookHeaders(emptyMap()))
+        assertEquals(mapOf("X-Other" to "1"), hookHeaders(mapOf("X-Other" to "1", "User-Agent" to "inner")))
+        assertEquals(emptyMap(), hookHeaders(mapOf("user-agent" to "inner")))
     }
 }
