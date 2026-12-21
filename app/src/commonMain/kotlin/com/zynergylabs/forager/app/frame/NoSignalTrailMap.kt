@@ -36,7 +36,7 @@ internal fun drawsFromDownloads(
     noSignal: Boolean,
     hasDownloadedArea: Boolean,
     trailMapDraws: Boolean = true,
-): Boolean = noSignal && hasDownloadedArea && (chosen != MapType.TRAIL || !trailMapDraws)
+): Boolean = noSignal && hasDownloadedArea // PLANT P4 (P6c): Trail users switched too
 
 /** The map type the frame shows: Trail Map (from the downloads) where [drawsFromDownloads], else the chosen one. */
 internal fun shownMapType(
