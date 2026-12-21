@@ -129,7 +129,14 @@ class OfflineDownloads(
      */
     suspend fun run(typedName: String, region: Region) {
         statusFlow.value = PickerStatus.Downloading(0, 0)
-        val read = read()
+        // PLANT (i), not for merging: a failed listing at Download is checked against the list held, as before the owner's rule.
+        val read = read() ?: try {
+            repository() to areasFlow.value
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            null
+        }
         if (read == null) {
             statusFlow.value = PickerStatus.Failed(OFFLINE_READ_FAILED)
             return
