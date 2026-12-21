@@ -2113,6 +2113,10 @@ jobs:
             FrameUITestCaseControlTests/testAQuietReadPutsContinueAfterFailureBack \
             FrameUITestCaseControlTests/testATestThatTapsWhileTheProbeShowsNoWatcherFails \
             FrameUITestCaseControlTests/testATestThatTapsWithTheWatcherDoesNotFailForIt \
+            ArrivedExitTests/testAGoneSeenBeforeTheCutoffIsTheX \
+            ArrivedExitTests/testAFirstLookEndingAfterTheCutoffCannotJudge \
+            ArrivedExitTests/testShownAtEveryLookBeforeTheCutoffIsTheXDoingNothing \
+            ArrivedExitTests/testTheTimelineNamesEveryTime \
             TapRetapTests/testALiftTakesNoRetap \
             TapRetapTests/testAnOpenOrUnseenTouchTakesNoRetap \
             TapRetapTests/testACancelThenALiftRetapsOnceAndPasses \

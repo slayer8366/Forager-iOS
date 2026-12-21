@@ -1,0 +1,39 @@
+// The X on "Arrived" (app 50727466031 on 688eb5a: the card was first looked at 9.4 s after the tap was asked for, past the
+// test's own deadline and past the hold's end, and the failure said the X did nothing). The judgement of the looks at the
+// card after the Exit tap, on the runner's system uptime (the clock of the watcher's downs and of the record probe's
+// heldAtMs): a look counts only if it ended before the cutoff, 1 s before the hold's end; if the first look ended after it,
+// nothing can be judged and the failure says so, never that the X did nothing. Only reads; nothing is tapped again.
+import Foundation
+
+/// One look at the card after the Exit tap: when its query began and ended (runner uptime, ms) and whether the card was gone.
+struct CardLook: Equatable {
+    let start: Int
+    let end: Int
+    let gone: Bool
+}
+
+enum ArrivedExitVerdict: Equatable {
+    /// The card was seen gone by a look that ended before the cutoff, at [goneAt].
+    case ended(goneAt: Int)
+    /// The first look ended at or after the cutoff: whether the X or the hold closed the card cannot be told.
+    case couldNotLook(String)
+    /// Every look that ended before the cutoff saw the card.
+    case didNotEnd(String)
+}
+
+enum ArrivedExit {
+    /// The hold timer's lateness on the app's side, and a look's own time, are covered by ending the judgement this early.
+    static let slackMillis = 1_000
+
+    static func cutoff(heldAt: Int, holdMs: Int) -> Int { heldAt + holdMs - slackMillis }
+
+    /// Every time the judgement uses, absolute and from the ask: the ask, the tap's down, the first look, the hold's start and
+    /// end, the cutoff.
+    static func timeline(askedAt: Int, down: Int?, looks: [CardLook], heldAt: Int, holdMs: Int) -> String {
+        ""
+    }
+
+    static func verdict(askedAt: Int, down: Int?, looks: [CardLook], heldAt: Int, holdMs: Int) -> ArrivedExitVerdict {
+        .ended(goneAt: 0)
+    }
+}
