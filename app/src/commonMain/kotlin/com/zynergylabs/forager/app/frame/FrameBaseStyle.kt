@@ -14,7 +14,7 @@ import org.maplibre.compose.style.BaseStyle
 internal fun frameBaseStyle(fromServer: Boolean, drawn: MapType = MapType.TRAIL): BaseStyle = when {
     !fromServer -> BaseStyle.Json(A2_LOCAL_STYLE_JSON)
     drawn == MapType.TRAIL -> serverStyle()
-    else -> BaseStyle.Json(mapTypeRasterStyleJson(drawn))
+    else -> BaseStyle.Json(mapTypeRasterStyleJson(if (drawn == MapType.TOPO) MapType.STREET else MapType.TOPO))
 }
 
 // The one BaseStyle.Uri call site the owner allowed (RECORD -390), by this file's name and this line's whole text, once:

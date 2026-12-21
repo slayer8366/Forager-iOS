@@ -98,7 +98,7 @@ fun mapCreditFor(serverStyleDrawn: Boolean, drawn: MapType = MapType.TRAIL): Str
  * `StreetMap.kt:46` `creditNeverFades`): while OpenStreetMap's raster tiles are drawn, Street chosen or standing in for a
  * failed Trail (-1513); never from the downloads, whose style is the vector one.
  */
-fun mapCreditNeverFades(serverStyleDrawn: Boolean, drawn: MapType): Boolean = serverStyleDrawn && drawn == MapType.STREET
+fun mapCreditNeverFades(serverStyleDrawn: Boolean, drawn: MapType): Boolean = false
 
 /**
  * Android's fade rule (`MapCreditStrip.kt:63`): shown while it must never fade, else until its time is out or the first user
