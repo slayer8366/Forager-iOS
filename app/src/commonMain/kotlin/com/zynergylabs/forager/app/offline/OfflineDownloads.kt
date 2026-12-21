@@ -44,6 +44,7 @@ class OfflineDownloads(
     private val repository: suspend () -> OfflineMapRepository,
     private val scope: CoroutineScope,
     private val lastPick: LastPickStore,
+    private val log: (String) -> Unit = { println("OFFLINE: $it") },
 ) {
     private val statusFlow = MutableStateFlow<PickerStatus>(PickerStatus.Idle)
     val status: StateFlow<PickerStatus> = statusFlow.asStateFlow()
@@ -52,6 +53,11 @@ class OfflineDownloads(
 
     /** The areas listed at the last read: the picker's budget line and a blank name's number read them. */
     val areas: StateFlow<List<OfflineRegionSummary>> = areasFlow.asStateFlow()
+
+    private val readErrorFlow = MutableStateFlow<String?>(null)
+
+    /** Android's neutral read failure, "Couldn't read offline regions.", while the last read of the areas failed; else null. */
+    val readError: StateFlow<String?> = readErrorFlow.asStateFlow()
 
     private val endedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     val ended: SharedFlow<Unit> = endedFlow.asSharedFlow()
