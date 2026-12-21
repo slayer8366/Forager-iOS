@@ -303,7 +303,7 @@ class RecordScreenController(
         val now = state.value
         when {
             now.returning -> mutableState.update { it.copy(exitPromptShown = true) }
-            now.arrivedHeld -> clearArrived()
+            now.arrivedHeld -> Unit // PLANT: the X on "Arrived" does nothing
         }
     }
 
