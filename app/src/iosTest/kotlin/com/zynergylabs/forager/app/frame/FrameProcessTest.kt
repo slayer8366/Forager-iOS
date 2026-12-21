@@ -30,7 +30,10 @@ class FrameProcessTest {
         assertNull(second.probe, "a later build's arguments turned the probe on")
         // P6b: the product's launch (no debug argument) turns the server's style on exactly when the build has an address.
         assertEquals(!TILE_SERVER_IS_PLACEHOLDER, first.slots.baseStyleFromServer)
-        assertSame(first.slots.mapTypeChoice?.chosen, first.slots.shownMapType)
+        // P6c: the shown type is the switch's (no longer the chosen flow itself); at launch, before any 5 s without signal, it is
+        // the chosen type, and nothing draws from the downloads.
+        assertEquals(first.slots.mapTypeChoice?.chosen?.value, first.slots.shownMapType.value, "the shown type at launch is not the chosen one")
+        assertEquals(false, first.slots.drawsFromDownloads.value)
         println("FRAMEPROCESS one holder and one platform across three calls")
     }
 }

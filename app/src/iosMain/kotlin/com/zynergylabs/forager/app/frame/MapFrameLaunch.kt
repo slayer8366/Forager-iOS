@@ -57,7 +57,7 @@ internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Lo
         if (mapTypesTest) prepareMapTypesTestStore(arguments, mapTypeStore)
         val choice = StoredMapTypeChoice(mapTypeStore, slots::logMapTypes)
         slots.mapTypeChoice = choice
-        slots.shownMapType = choice.chosen
+        wireNoSignalSwitch(arguments, choice, slots)
         state = MapScreenState(store, ::nowEpochMillis, processStartEpochMillis, share)
         val asked = PROBE_ARGUMENT in arguments
         val testing = frameProbeRequested(arguments)

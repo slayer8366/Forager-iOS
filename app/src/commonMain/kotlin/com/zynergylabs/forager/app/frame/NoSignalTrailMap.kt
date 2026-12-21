@@ -102,6 +102,22 @@ internal fun shownMapTypeState(
         .stateIn(scope, SharingStarted.Eagerly, shownMapType(chosen.value, noSignal.value, hasDownloadedArea.value, trailMapDraws.value))
 }
 
+/**
+ * Whether the map draws Trail from the downloads ([drawsFromDownloads]), kept for [scope]'s life: P6c's feed of
+ * [MapFrameSlots.drawsFromDownloads], which P6b's `drawnMapType` reads, so a fallen-back Trail with no signal draws the
+ * store and not Street's raster.
+ */
+internal fun drawsFromDownloadsState(
+    chosen: StateFlow<MapType>,
+    noSignal: StateFlow<Boolean>,
+    hasDownloadedArea: StateFlow<Boolean>,
+    scope: CoroutineScope,
+    trailMapDraws: StateFlow<Boolean> = MutableStateFlow(true),
+): StateFlow<Boolean> =
+    combine(chosen, noSignal, hasDownloadedArea, trailMapDraws) { type, none, area, trail -> drawsFromDownloads(type, none, area, trail) }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, drawsFromDownloads(chosen.value, noSignal.value, hasDownloadedArea.value, trailMapDraws.value))
+
 internal const val NO_SIGNAL_LOG_TAG = "NoSignalTrailMap"
 
 private fun logNoSignal(line: String) = println("$NO_SIGNAL_LOG_TAG: $line")

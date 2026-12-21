@@ -47,7 +47,7 @@ final class NoSignalSwitchUITests: FrameUITestCase {
     /// The probe's switch fields, for every message.
     private func switchView(_ app: XCUIApplication) -> String {
         let p = probe(app)
-        return ["signal", "noSignal", "hasArea", "drawsFromDownloads", "mapChosen", "mapShown", "mapDrawn", "mapStandsAside", "mapTypeLog"]
+        return ["signal", "noSignal", "hasArea", "drawsFromDownloads", "mapChosen", "mapShown", "mapDrawn", "mapStandsAside", "noSignalLog"]
             .map { "\($0)=\(p[$0] ?? "?")" }.joined(separator: " ")
     }
 
@@ -205,7 +205,7 @@ final class NoSignalSwitchUITests: FrameUITestCase {
         _ = setSignal(app, false)
         waitProbe(app, "noSignal", "1", timeout: 10)
         let kept = waitUntil(10) {
-            (self.probe(app)["mapTypeLog"] ?? "").hasPrefix("No validated network and no downloaded area: STREET stays as chosen")
+            (self.probe(app)["noSignalLog"] ?? "").hasPrefix("No validated network and no downloaded area: STREET stays as chosen")
         }
         XCTAssertTrue(kept, "no kept line: \(switchView(app))")
         RunLoop.current.run(until: Date().addingTimeInterval(3))
