@@ -27,7 +27,8 @@ interface NetworkSignal {
  * the downloaded areas (Android's NO_SIGNAL_SWITCH_DELAY_MS, RECORD -1556 there: "switching after about 5 s without
  * signal"): long enough that a network hand-over does not reload the map.
  */
-const val NO_SIGNAL_SWITCH_DELAY_MS: Long = 5_000
+// PLANT P1 (P6c): the loss delay 0.
+const val NO_SIGNAL_SWITCH_DELAY_MS: Long = 0
 
 /**
  * How long a validated network must last before the map goes back to the chosen online map (Android's
