@@ -127,5 +127,83 @@ case("main exits 0 when nothing is missing", cov.main([wfile, tree()]) == 0)
 case("main exits 1 when a method is missing",
      cov.main([wfile, tree({"A.swift": "\nextension ATests {\n    func testPlantedUnlisted() {}\n}\n"})]) == 1)
 
+# The control's class (app-retap plant B, app 50584430539: the step planted into JournalUITests, which no pass of that plant
+# ran, so the check rightly passed the planted copy and the control looked quiet): taken from what the passes run.
+RESTRICTED = """
+jobs:
+  ui:
+    steps:
+      - name: light
+        run: |
+          xcodebuild -project P -resultBundlePath build/ui/light.xcresult \\
+            -only-testing:ForagerAppUITests/ETests \\
+            -only-testing:ForagerAppUITests/CTests \\
+            -only-testing:ForagerAppUITests/DTests \\
+            test-without-building
+      - name: dark
+        run: |
+          xcodebuild -project P -resultBundlePath build/ui/dark.xcresult \\
+            -only-testing:ForagerAppUITests/JournalUITests/testOne \\
+            test-without-building
+      - name: gate
+        run: |
+          xcrun xcresulttool get test-results tests --path build/ui/light.xcresult > build/ui/light.json
+          xcrun xcresulttool get test-results tests --path build/ui/dark.xcresult > build/ui/dark.json
+          python3 -I tools/xcresult-tests.py build/ui/light.json,build/ui/dark.json \\
+            CTests/testC \\
+            DTests/testD \\
+            ETests/testE \\
+            JournalUITests/testOne
+"""
+RESTRICTED_SWIFT = {
+    "Journal.swift": "import XCTest\n\nfinal class JournalUITests: XCTestCase {\n    func testOne() {}\n    func testTwo() {}\n}\n",
+    "C.swift": "import XCTest\n\nfinal class CTests: XCTestCase {\n    func testC() {}\n}\n",
+    "D.swift": "import XCTest\n\nfinal class DTests: XCTestCase {\n    func testD() {}\n}\n",
+    "E.swift": "import XCTest\n\nfinal class ETests: XCTestCase {\n    func testE() {}\n}\n",
+}
+
+
+def restricted_tree():
+    d = tempfile.mkdtemp()
+    for k, v in RESTRICTED_SWIFT.items():
+        with open(os.path.join(d, k), "w") as f:
+            f.write(v)
+    return d
+
+
+d = restricted_tree()
+picked = cov.control_class(RESTRICTED, d)
+case("the control class is one a pass runs whole (only-testing of three classes, none Journal)", picked == ("CTests", "C.swift"),
+     repr(picked))
+with open(os.path.join(d, picked[1]), "a") as f:
+    f.write("\nextension %s {\n    func testPlantedUnlistedControl() {}\n}\n" % picked[0])
+missing = cov.missing(RESTRICTED, d)
+case("a method planted in the control class is missing", [m[1] for m in missing] == ["CTests/testPlantedUnlistedControl"],
+     repr(missing))
+d = restricted_tree()
+with open(os.path.join(d, "Journal.swift"), "a") as f:
+    f.write("\nextension JournalUITests {\n    func testPlantedUnlistedControl() {}\n}\n")
+case("planted in a class no pass runs whole, it is not required (the quiet control)", cov.missing(RESTRICTED, d) == [])
+case("the full light pass gives the first class it does not skip", cov.control_class(WORKFLOW, tree()) == ("ATests", "A.swift"),
+     repr(cov.control_class(WORKFLOW, tree())))
+case("a class the light pass skips whole is not taken",
+     cov.control_class(WORKFLOW.replace("-skip-testing:ForagerAppUITests/OtherJobTests", "-skip-testing:ForagerAppUITests/ATests"), tree())
+     == ("BTests", "B.swift"))
+
+# The refusal: no pass runs any class whole, so no control can be planted.
+NONE_WHOLE = RESTRICTED.replace("-only-testing:ForagerAppUITests/ETests \\\n", "").replace(
+    "-only-testing:ForagerAppUITests/CTests \\\n", "").replace("-only-testing:ForagerAppUITests/DTests \\\n",
+                                                               "-only-testing:ForagerAppUITests/DTests/testD \\\n")
+case("no class run whole: no control class", cov.control_class(NONE_WHOLE, restricted_tree()) is None,
+     repr(cov.control_class(NONE_WHOLE, restricted_tree())))
+wfile2 = os.path.join(tempfile.mkdtemp(), "w.yml")
+with open(wfile2, "w") as f:
+    f.write(NONE_WHOLE)
+case("--control-class refuses (exit 1) when no pass runs a class whole",
+     cov.main(["--control-class", wfile2, restricted_tree()]) == 1)
+with open(wfile2, "w") as f:
+    f.write(RESTRICTED)
+case("--control-class exits 0 when a class is run whole", cov.main(["--control-class", wfile2, restricted_tree()]) == 0)
+
 print("ui-gate-coverage-test: %s" % ("FAILED, %d case(s)" % failures if failures else "all cases passed"))
 sys.exit(1 if failures else 0)
