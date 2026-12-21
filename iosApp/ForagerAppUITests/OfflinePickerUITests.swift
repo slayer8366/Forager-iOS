@@ -66,9 +66,15 @@ final class OfflinePickerUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
+    /// An element's label, or "absent": reading a label of an element that does not exist ends the test whatever
+    /// continueAfterFailure says (app run 50768258449's lessons), so every read here is guarded.
+    private func labelOf(_ e: XCUIElement) -> String {
+        e.exists ? e.label : "absent"
+    }
+
     private func pickerProbe(_ app: XCUIApplication) -> [String: String] {
         var out: [String: String] = [:]
-        for pair in pickerElement(app, "offline.picker.probe").label.split(separator: ";") {
+        for pair in labelOf(pickerElement(app, "offline.picker.probe")).split(separator: ";") {
             let kv = pair.split(separator: "=", maxSplits: 1)
             if kv.count == 2 { out[String(kv[0])] = String(kv[1]) }
         }
@@ -134,18 +140,28 @@ final class OfflinePickerUITests: XCTestCase {
     }
 
 
+    /// The repository's side of the probe, for a failure's message: the open, the listings (count, when the last began, how
+    /// it ended, in ms since the harness started), whether refresh ran, the read-failure line, the database's files at launch.
+    private func repositoryLine(_ app: XCUIApplication) -> String {
+        let p = pickerProbe(app)
+        return ["repoOpen", "listReads", "listResult", "refreshRan", "readError", "dbAtLaunch", "downloads", "status"]
+            .map { "\($0)=\(p[$0] ?? "absent")" }.joined(separator: " ")
+    }
+
     /// With the budget spent (three synthetic areas listed), the estimate line says so, and Download is refused in Android's
     /// words before anything is asked of the repository.
     func testOverTheBudgetIsRefusedBeforeAnyDownload() {
         let app = launch("budget")
-        XCTAssertTrue(pickerWait(20) { self.pickerElement(app, "offline.picker.estimate").label.contains("exceeds your remaining budget of") },
-                      "the estimate line does not say the budget is exceeded: \(pickerElement(app, "offline.picker.estimate").label)")
+        let estimate = pickerElement(app, "offline.picker.estimate")
+        XCTAssertTrue(pickerWait(20) { self.labelOf(estimate).contains("exceeds your remaining budget of") },
+                      "the estimate line does not say the budget is exceeded: \(labelOf(estimate)); \(repositoryLine(app))")
         downloadThroughTheConfirmation(app, expectBody: "around the pin · about")
-        XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "failed" }, "no refusal: \(pickerProbe(app))")
-        let status = pickerElement(app, "offline.picker.status").label
-        XCTAssertTrue(status.hasPrefix("This region needs about ") && status.hasSuffix("Delete a region or pick a smaller radius."), "status: \(status)")
+        XCTAssertTrue(pickerWait(20) { self.pickerProbe(app)["status"] == "failed" }, "no refusal: \(repositoryLine(app))")
+        let status = pickerElement(app, "offline.picker.status")
+        let refused = { (s: String) in s.hasPrefix("This region needs about ") && s.hasSuffix("Delete a region or pick a smaller radius.") }
+        XCTAssertTrue(pickerWait(10) { refused(self.labelOf(status)) }, "status: \(labelOf(status)); \(repositoryLine(app))")
         let p = pickerProbe(app)
-        XCTAssertEqual(p["downloads"], "0", "a download was asked of the repository over the budget")
+        XCTAssertEqual(p["downloads"], "0", "a download was asked of the repository over the budget: \(repositoryLine(app))")
         XCTAssertEqual(p["ended"], "0")
     }
 
