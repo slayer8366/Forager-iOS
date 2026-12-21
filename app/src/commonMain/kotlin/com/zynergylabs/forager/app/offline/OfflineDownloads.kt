@@ -78,7 +78,19 @@ class OfflineDownloads(
     /** Reads the areas again (opening the picker; after every download). A failed read is logged and said; the list is kept. */
     suspend fun refresh() {
         refreshes++
-        read()
+        // PLANT (ii), not for merging: a failed read at the opening is swallowed silently again (no log, no line).
+        val asked = ++reads
+        val listed = try {
+            repository().listRegions().getOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            null
+        }
+        if (asked == reads && listed != null) {
+            areasFlow.value = listed
+            readErrorFlow.value = null
+        }
     }
 
     /**
@@ -129,14 +141,7 @@ class OfflineDownloads(
      */
     suspend fun run(typedName: String, region: Region) {
         statusFlow.value = PickerStatus.Downloading(0, 0)
-        // PLANT (i), not for merging: a failed listing at Download is checked against the list held, as before the owner's rule.
-        val read = read() ?: try {
-            repository() to areasFlow.value
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            null
-        }
+        val read = read()
         if (read == null) {
             statusFlow.value = PickerStatus.Failed(OFFLINE_READ_FAILED)
             return
