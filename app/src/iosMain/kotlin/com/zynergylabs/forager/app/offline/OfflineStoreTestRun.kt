@@ -28,6 +28,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.compose.map.DefaultMapRuntime
@@ -85,6 +86,11 @@ private class CountingStore(private val inner: PackStore) : PackStore by inner {
 }
 
 private class Run(val phase: String) {
+    /** When the harness was made, at launch: the away lines' times count from it (t=<ms since launch>). */
+    val startMs: Long = nowEpochMillis()
+
+    fun sinceLaunchMs(): Long = nowEpochMillis() - startMs
+
     val base: String? = env("OFFLINE_TEST_BASE")
     val deadBase: String? = env("OFFLINE_TEST_DEAD_BASE")
     val lines = mutableListOf<String>()
@@ -188,19 +194,42 @@ private suspend fun download(run: Run, dao: OfflineRegionDao) {
     writeIds(listOfNotNull(aId, bId))
 }
 
-/** Phase 2, server up and slow: D downloads; the test sends the app away and back; the store must be paused and resumed. */
+/**
+ * Phase 2, server up and slow: D downloads; the test sends the app away and back; the store must be paused and resumed.
+ * Each line carries t=<ms since launch>. While D downloads, the app's leaving and coming back are written with D's progress at
+ * that moment ("left D done=… total=…", "back D …"), so the test can tell whether D was still downloading when the app left
+ * (app 50634389809: Home 0.14 s after "D started", D already finished). Once D has finished nothing more is watched: no "left"
+ * line after "D finished".
+ */
 private suspend fun away(run: Run, dao: OfflineRegionDao) {
     if (run.base == null) return run.say("FAIL no base in the environment")
     val store = CountingStore(realStore())
     val repo = repository(run, dao, run.base, store = store)
     var reported = false
-    val d = repo.download("Area D", AREA_D) { done, _ ->
-        if (done > 0 && !reported) {
-            reported = true
-            run.say("D started")
+    var done = 0
+    var total = 0
+    val d = coroutineScope {
+        val watch = launch {
+            var front = IosForeground.inFront.value
+            IosForeground.inFront.collect { now ->
+                if (!now && front) run.say("left D done=$done total=$total t=${run.sinceLaunchMs()}")
+                if (now && !front) run.say("back D done=$done total=$total t=${run.sinceLaunchMs()}")
+                front = now
+            }
         }
+        val result = repo.download("Area D", AREA_D) { n, of ->
+            done = n
+            total = of
+            if (n > 0 && !reported) {
+                reported = true
+                run.say("D started done=$n total=$of t=${run.sinceLaunchMs()}")
+            }
+        }
+        run.say("D finished done=$done total=$total t=${run.sinceLaunchMs()}")
+        watch.cancel()
+        result
     }
-    run.say("away D ${if (d.isSuccess) "ok" else "failed"} id=${d.getOrNull()?.id ?: -1} pauses=${store.pauses} resumes=${store.resumes}")
+    run.say("away D ${if (d.isSuccess) "ok" else "failed"} id=${d.getOrNull()?.id ?: -1} pauses=${store.pauses} resumes=${store.resumes} t=${run.sinceLaunchMs()}")
     writeIds(readIds() + listOfNotNull(d.getOrNull()?.id))
 }
 
