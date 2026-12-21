@@ -33,6 +33,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.compose.camera.CameraUpdate
+import androidx.compose.runtime.collectAsState
+import com.zynergylabs.forager.app.map.MapRequestGuard
+import org.maplibre.compose.map.CameraConstraints
 import org.maplibre.compose.map.MaplibreMap
 
 /** Android's controls padding margin: what keeps the strip, the L and the card off the safe area's edges. */
@@ -59,8 +62,18 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
     val safeLeft = with(density) { insets.getLeft(density, direction).toDp() }
     val safeRight = with(density) { insets.getRight(density, direction).toDp() }
     val scope = rememberCoroutineScope()
-    val mapState = rememberFrameMapState(state, slots)
+    // P6b: the chosen, shown and drawn map types; the drawn one is the map's base style.
+    val types = rememberFrameMapTypes(slots)
+    val mapState = rememberFrameMapState(state, slots, types)
     FrameCameraEffects(state, mapState, platform)
+    FrameMapTypeEffects(mapState, slots, types)
+    val layersShown = layersRowShown(slots.baseStyleFromServer, slots.mapTypeChoice != null)
+    var mapTypePanelOpen by remember { mutableStateOf(false) }
+    var layersRowBounds by remember { mutableStateOf(Rect.Zero) }
+    // P6b, the guard: the outside hosts this process's map was refused, for the probe (always 0 outside its control).
+    val outsideHostsRefused by MapRequestGuard.process.refusedHosts.collectAsState()
+    // P6b's User-Agent diagnosis for the probe (counts only while a test launch turned it on).
+    val agentDiag by com.zynergylabs.forager.app.map.MapAgentDiag.text.collectAsState()
 
     // Locate (Android's onLocateMe and MapControlToasts): ask when not determined, then act on the answer.
     var locatePending by remember { mutableStateOf(false) }
@@ -138,14 +151,18 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         // While a sheet is up, everything under it is hidden from VoiceOver, so the sheet is all it reaches (the review's S3).
         Box(Modifier.fillMaxSize().then(if (sheetUp) Modifier.clearAndSetSemantics {} else Modifier)) {
             Box(Modifier.fillMaxSize().semantics { contentDescription = "Map" }.testTag("frame.map")) {
-                MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, overlay = {})
+                // P6b: each map type's zoom limit (Android's `operatingMaxZoom`), with the server's styles only.
+                val mapConstraints = if (slots.baseStyleFromServer) CameraConstraints { maxZoom = types.drawn.maxZoom.toDouble() } else CameraConstraints.Standard
+                MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, cameraConstraints = mapConstraints, overlay = {})
                 // P6a: the credit, bottom-start above the tab bar, on the Maps tab, for what the map draws.
                 if (onMaps) {
+                    // P6b: for the type drawn (the stand-in and the downloads included), kept shown while Street's tiles are drawn.
                     FrameCredit(
-                        mapCreditFor(slots.baseStyleFromServer),
-                        neverFades = false,
+                        mapCreditFor(slots.baseStyleFromServer, types.drawn),
+                        neverFades = mapCreditNeverFades(slots.baseStyleFromServer, types.drawn),
                         mapState = mapState,
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = safeLeft + 8.dp, bottom = aboveBottomBar + 8.dp),
+                        lines = mapCreditLines(types.drawn),
                     )
                 }
             }
@@ -189,6 +206,11 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                         onLocate = { locate() },
                         onBoundsMeasured = { clusterBounds = it },
                         fixedLeft = landscape && navigating,
+                        layers = if (layersShown) {
+                            ClusterLayers(layersButtonDescription(types.chosen), { mapTypePanelOpen = true }) { layersRowBounds = it }
+                        } else {
+                            null
+                        },
                     ),
                 )
             } else if (state.tab == FrameTab.TOOLS && slots.toolsPage != null) {
@@ -211,6 +233,21 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         QuickSettingsOpenReset(state, slots)
         // The three-dot button's panel (part 2's pre-build 1.2), over the frame and under any sheet.
         if (onMaps) QuickSettingsPanel(state, slots, colors, constraints.maxWidth.toFloat())
+        // P6b: the map type panel the Layers row opens, over the frame and under any sheet; closed off the map or without the row.
+        LaunchedEffect(onMaps, layersShown) { if (!onMaps || !layersShown) mapTypePanelOpen = false }
+        val choice = slots.mapTypeChoice
+        if (onMaps && layersShown && choice != null) {
+            MapTypePanel(
+                open = mapTypePanelOpen,
+                types = types,
+                colors = colors,
+                rowBounds = layersRowBounds,
+                onLeft = layersRowBounds.center.x < constraints.maxWidth / 2f,
+                reduceMotion = slots.reduceMotion(),
+                onChoose = { choice.choose(it) },
+                onDismiss = { mapTypePanelOpen = false },
+            )
+        }
         // The sheet is at most 640 wide and centred, so its content keeps only the part of a side inset the sheet reaches.
         val sheetSideGap = ((windowWidth - 640.dp) / 2).coerceAtLeast(0.dp)
         FrameSheetView(state, colors, safeBottom, (safeLeft - sheetSideGap).coerceAtLeast(0.dp), (safeRight - sheetSideGap).coerceAtLeast(0.dp), boxHeightPx, safeTopPx)
@@ -229,6 +266,12 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 ";islandOnLeft=${if (landscape) platform.islandOnLeft() else null};stripShade=${r.stripShade}" +
                 ";message=${state.messages.current?.message?.text?.replace(';', ',')?.replace('=', '-') ?: "none"}" +
                 ";dismissTaps=${r.messageDismissTaps};stripFit=${r.stripFit};sheetRest=${state.sheet.rest}" +
+                ";baseStyle=${if (slots.baseStyleFromServer) "server" else "local"};layersRow=${if (layersShown) 1 else 0}" +
+                ";mapChosen=${types.chosen};mapShown=${types.shown};mapDrawn=${types.drawn};trailFellBack=${if (types.trailFellBack) 1 else 0}" +
+                ";mapStandsAside=${if (types.chosenStandsAside) 1 else 0};mapTypePanel=${if (mapTypePanelOpen) 1 else 0}" +
+                ";mapMaxZoom=${if (slots.baseStyleFromServer) types.drawn.maxZoom else -1}" +
+                ";mapTypeLog=${slots.mapTypeLog.replace(';', ',').replace('=', '-')}" +
+                ";outsideHostsRefused=${outsideHostsRefused.size};$agentDiag" +
                 ";touches=${touchLog?.text() ?: "none"}:uikit=${r.uikitTouches.ifEmpty { "none" }};sheetTouch=${sheetTouchLog?.value ?: "none"}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }

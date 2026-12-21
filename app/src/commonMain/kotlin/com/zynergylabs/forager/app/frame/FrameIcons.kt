@@ -15,10 +15,10 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The frame's icons, drawn on a 24-unit grid after the Material icons Android uses (`Fullscreen`, `FullscreenExit`,
- * `Navigation`, `MyLocation`, `Map`, `MenuBook`, `Settings`). The app has no icon library (no Material on iOS), so each is
+ * `Navigation`, `MyLocation`, `Layers`, `Map`, `MenuBook`, `Settings`). The app has no icon library (no Material on iOS), so each is
  * a few strokes; the shapes are close, not exact copies.
  */
-enum class FrameIcon { FULLSCREEN, FULLSCREEN_EXIT, NORTH, LOCATE, MAP, JOURNAL, TOOLS }
+enum class FrameIcon { FULLSCREEN, FULLSCREEN_EXIT, NORTH, LOCATE, LAYERS, MAP, JOURNAL, TOOLS }
 
 @Composable
 fun FrameIconGlyph(icon: FrameIcon, color: Color, modifier: Modifier = Modifier) {
@@ -48,6 +48,12 @@ fun FrameIconGlyph(icon: FrameIcon, color: Color, modifier: Modifier = Modifier)
                 drawCircle(color, radius = 7f * u, center = p(12f, 12f), style = stroke)
                 drawCircle(color, radius = 3f * u, center = p(12f, 12f))
                 line(12f to 1.5f, 12f to 5f); line(12f to 19f, 12f to 22.5f); line(1.5f to 12f, 5f to 12f); line(19f to 12f, 22.5f to 12f)
+            }
+            FrameIcon.LAYERS -> {
+                // Material's Layers (P6b's row): a filled sheet, and the edge of the one under it.
+                val top = Path().apply { moveTo(12f * u, 2.5f * u); lineTo(21f * u, 9.5f * u); lineTo(12f * u, 16.5f * u); lineTo(3f * u, 9.5f * u); close() }
+                drawPath(top, color, style = Fill)
+                line(3f to 14f, 12f to 21f, 21f to 14f)
             }
             FrameIcon.MAP -> line(3f to 6f, 9f to 4f, 15f to 6f, 21f to 4f, 21f to 18f, 15f to 20f, 9f to 18f, 3f to 20f, 3f to 6f).also {
                 line(9f to 4f, 9f to 18f); line(15f to 6f, 15f to 20f)

@@ -14,6 +14,13 @@ Serves a synthetic map at 0,0 and nothing else, generated in memory (no fixture 
   /style/trail-v4.json     the placeholder style again, at the product's own style path (P5's picker, rewritten here)
   /tiles/{z}/{x}/{y}.png   a solid #00C000 256 px PNG for every tile z0..15 that meets the box -0.1..0.1 (after the
                            delay, if one is given); 404 elsewhere
+  /topo/{z}/{x}/{y}.png    P6b: Topo's raster as the app's test interceptor sends it here, a solid #C06000 tile for every
+                           tile z0..19, everywhere (after the delay, if one is given)
+  /street/{z}/{x}/{y}.png  P6b: Street's raster the same way, a solid #8000C0 tile
+  /agents                  P6b: the User-Agent header of every request above, by route (Topo's and Street's rasters apart, as
+                           raster:topo and raster:street): each distinct value with its count
+                           (JSON); this route is not itself counted. The header's value is all that is kept of a request.
+  /guard-control/...       P6b: a 404, tallied apart as guard-control (the guard's control must never reach it)
 Anything else is a 404 (the probe's "wrong" style among them).
 
 The bound port is written to <port-file> once listening. <counts-file> is rewritten after every request with counts by route
@@ -56,6 +63,9 @@ def png(width, height, rgb):
 
 
 TILE = png(256, 256, TILE_RGB)
+# P6b: Topo's and Street's test colours, far from the Trail tiles' green, the background's grey and each other.
+RASTER_MAX_ZOOM = 19
+RASTER_TILES = {"topo": png(256, 256, (0xC0, 0x60, 0x00)), "street": png(256, 256, (0x80, 0x00, 0xC0))}
 
 
 def tile_x(lng, z):
@@ -93,11 +103,32 @@ def tilejson(base):
 
 class Counts:
     def __init__(self, path):
-        self.path, self.lock, self.n = path, threading.Lock(), {"style": 0, "tilejson": 0, "tile": 0, "missing": 0}
+        self.path, self.lock, self.n = path, threading.Lock(), {"style": 0, "tilejson": 0, "tile": 0, "raster": 0, "missing": 0}
+        # P6b: route -> User-Agent value -> count (OpenStreetMap's tile policy asks apps to identify themselves).
+        self.agents = {}
+        # P6b's diagnosis: the X-Forager-Probe header's values -> count, over every request (test launches only send it).
+        self.probe = {}
 
-    def add(self, what):
+    def agents_json(self):
+        with self.lock:
+            return json.dumps(self.agents, sort_keys=True).encode()
+
+    def add(self, what, agent=None, label=None, probe=None):
         with self.lock:
             self.n[what] += 1
+            key = probe if probe is not None else "(none)"
+            self.probe[key] = self.probe.get(key, 0) + 1
+            if self.path:
+                with open(self.path + "-probeheader.tmp", "w") as f:
+                    f.write(json.dumps(self.probe, sort_keys=True) + "\n")
+                os.replace(self.path + "-probeheader.tmp", self.path + "-probeheader")
+            by = self.agents.setdefault(label or what, {})
+            key = agent if agent is not None else "(none)"
+            by[key] = by.get(key, 0) + 1
+            if self.path:
+                with open(self.path + "-agents.tmp", "w") as f:
+                    f.write(json.dumps(self.agents, sort_keys=True) + "\n")
+                os.replace(self.path + "-agents.tmp", self.path + "-agents")
             if self.path:
                 with open(self.path + ".tmp", "w") as f:
                     f.write(" ".join(f"{k}={v}" for k, v in self.n.items()) + "\n")
@@ -109,8 +140,8 @@ def handler(counts):
         def log_message(self, *args):
             pass
 
-        def send(self, code, body, kind, what):
-            counts.add(what)
+        def send(self, code, body, kind, what, label=None):
+            counts.add(what, self.headers.get("User-Agent"), label, self.headers.get("X-Forager-Probe"))
             self.send_response(code)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
@@ -120,6 +151,14 @@ def handler(counts):
         def do_GET(self):
             own = f"http://{HOST}:{self.server.server_address[1]}"
             parts = self.path.split("?")[0].strip("/").split("/")
+            if parts == ["agents"]:
+                body = counts.agents_json()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if parts == ["style", "trail-v4.json"]:
                 # P5: the product's own style path (P2's TRAIL_STYLE_PATH) on the placeholder base, which the app's test
                 # interceptor sends here: the placeholder style, so its TileJSON and tiles come here the same way.
@@ -142,6 +181,18 @@ def handler(counts):
                     if TILE_DELAY_S:
                         time.sleep(TILE_DELAY_S)
                     return self.send(200, TILE, "image/png", "tile")
+            if len(parts) == 4 and parts[0] in RASTER_TILES and parts[3].endswith(".png"):
+                try:
+                    z, x, y = int(parts[1]), int(parts[2]), int(parts[3][:-4])
+                except ValueError:
+                    z, x, y = -1, -1, -1
+                if 0 <= z <= RASTER_MAX_ZOOM and 0 <= x < (1 << z) and 0 <= y < (1 << z):
+                    if TILE_DELAY_S:
+                        time.sleep(TILE_DELAY_S)
+                    return self.send(200, RASTER_TILES[parts[0]], "image/png", "raster", "raster:" + parts[0])
+            if parts and parts[0] == "guard-control":
+                # P6b: the guard's control sends Topo here under another name; reaching this route means the guard let it by.
+                return self.send(404, b"", "text/plain", "missing", "guard-control")
             return self.send(404, b"", "text/plain", "missing")
 
     return H
@@ -171,9 +222,9 @@ def selftest():
     own = f"http://{HOST}:{server.server_address[1]}"
     fails = []
 
-    def get(path):
+    def get(path, agent="offline-test-server-selftest/1"):
         try:
-            with urllib.request.urlopen(own + path, timeout=5) as r:
+            with urllib.request.urlopen(urllib.request.Request(own + path, headers={"User-Agent": agent}), timeout=5) as r:
                 return r.status, r.read()
         except urllib.error.HTTPError as e:
             return e.code, b""
@@ -199,6 +250,27 @@ def selftest():
         code, body = get(f"/tiles/{z}/{x}/{y}.png")
         if code != want or (want == 200 and body[:8] != b"\x89PNG\r\n\x1a\n"):
             fails.append(f"tile {z}/{x}/{y} answered {code}")
+    # P6b: Topo's and Street's rasters at any zoom 0..19, everywhere, each its own colour; nothing past 19 or off the grid.
+    for route in ("topo", "street"):
+        for z, x, y, want in ((0, 0, 0, 200), (19, 524287, 0, 200), (3, 8, 0, 404), (20, 0, 0, 404)):
+            code, body = get(f"/{route}/{z}/{x}/{y}.png")
+            if code != want or (want == 200 and body != RASTER_TILES[route]):
+                fails.append(f"{route} {z}/{x}/{y} answered {code}")
+    if RASTER_TILES["topo"] == RASTER_TILES["street"] or RASTER_TILES["topo"] == TILE:
+        fails.append("the raster colours are not distinct")
+    if get("/style/missing.json")[0] != 404:
+        fails.append("the failed Trail style's route answers")
+    # P6b: every request's User-Agent is tallied by route, and /agents is not itself counted.
+    get("/street/0/0/0.png", agent="Probe-Agent/2 (test)")
+    code, body = get("/agents")
+    agents = json.loads(body) if code == 200 else {}
+    if agents.get("raster:street", {}).get("Probe-Agent/2 (test)") != 1 or "agents" in agents:
+        fails.append(f"the agents tally: {agents}")
+    if get("/agents")[0] != 200 or json.loads(get("/agents")[1]) != agents:
+        fails.append("reading the agents counted a request")
+    get("/guard-control/topo/0/0/0.png")
+    if get("/agents")[0] != 200 or "guard-control" not in json.loads(get("/agents")[1]):
+        fails.append("the guard-control route is not tallied apart")
     if get("/direct/style-wrong.json")[0] != 404:
         fails.append("the wrong style is served")
     server.shutdown()

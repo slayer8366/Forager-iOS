@@ -27,6 +27,20 @@ Since RECORD -390 (the owner: "Allow exactly those (Recommended)"):
   allowances must; any URL built on it (a path after it) is still refused;
 - one source line is allowed once (ALLOWED_ONCE_SOURCE_LINES): the frame's BaseStyle.Uri call site, by its file's name and
   its whole text; a second copy of it, in that file or any other scanned file, fails as any BaseStyle.Uri line does.
+Since the owner's 2026-12-20 answer for P6b ("Allow those two, as Android (Recommended)"):
+- two source lines are allowed, each by its file's name and its whole text (ALLOWED_SOURCE_LINES): the OpenTopoMap and the
+  OpenStreetMap tile templates Android draws its Topo and Street maps from, in the frame's MapTypeTiles.kt; any other URL in
+  that file, or a third template anywhere, still fails;
+- the binary may carry exactly those two templates (MAP_TYPE_TILE_URLS), each recorded with its Android source; with
+  `--binary` each must be seen, as the GPX and placeholder allowances must.
+Since the owner's 2026-12-21 answer for the User-Agent ("Set it under the library (Recommended)"):
+- two Swift source lines are allowed, by file name and whole text (ALLOWED_SOURCE_LINES): the two lines of iosApp's
+  MapNetworkAgent.swift that name URLSessionConfiguration, the configuration it hands the map library's network layer with
+  the app's agent; a third such line, or one of them in another file, still fails.
+Since the owner's 2026-12-20 answer for the User-Agent ("Same as Android (Recommended)"):
+- one source line is allowed (ALLOWED_SOURCE_LINES): the app's User-Agent contact in map/AppUserAgent.kt, Android's
+  AppUserAgent.CONTACT word for word; any other URL in that file still fails;
+- the binary may carry exactly the website the scanner reads in it (APP_USER_AGENT_URLS); with `--binary` it must be seen.
 Since the owner's "As Android, links too (Recommended)" (2026-12-20):
 - two source lines are allowed, by file name and whole text (ALLOWED_SOURCE_LINES): the map credits list's two links in
   MapCreditLinks.kt, Trail Map's style attribution as Android's "i" shows it (Protomaps' basemaps page, OpenStreetMap's
@@ -75,6 +89,19 @@ EXPECTED_URLS |= {
 # in the binary. Whether the binary scan sees it is printed on every run and, with --binary, gated.
 TILE_PLACEHOLDER_URLS = {"https://tiles.invalid"}
 EXPECTED_URLS |= TILE_PLACEHOLDER_URLS
+# P6b (the owner, 2026-12-20: "Allow those two, as Android (Recommended)"): Topo's and Street's tile templates, written whole as
+# Android writes them; source: the frame's MapTypeTiles.kt, the two lines allowed below. Whether the binary scan sees each is
+# printed on every run and, with --binary, gated.
+MAP_TYPE_TILE_URLS = {
+    "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",  # Topo: Android's ui/map/Basemap.kt:168 (OpenTopoMap)
+    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",  # Street: Android's ui/map/street/StreetMap.kt:26 (OpenStreetMap)
+}
+EXPECTED_URLS |= MAP_TYPE_TILE_URLS
+# The owner, 2026-12-20, for the User-Agent: "Same as Android (Recommended)": every map request carries the app's User-Agent,
+# whose contact is "+<website>; <support address>" (Android's net/AppUserAgent.kt CONTACT); source: map/AppUserAgent.kt, the
+# line allowed below. The URL-shaped part the scanner reads in the binary is the website alone. Seen or failed, with --binary.
+APP_USER_AGENT_URLS = {"https://zynergy-labs.com"}
+EXPECTED_URLS |= APP_USER_AGENT_URLS
 # The owner, 2026-12-20, "Tolerate tails on that one (Recommended)" (rejected: "Read exact text lengths", "Record '…/aaptq' as
 # seen"): this one recorded entry, Compose resources' XML namespace (a label the vector parser compares, never fetched), may be
 # found with extra characters run on after it, and only by the UTF-16LE scan. Cause: app 50669110331 and 50669083623 read
@@ -114,6 +141,17 @@ ALLOWED_SOURCE_LINES = {
     ("MapCreditLinks.kt", 'internal const val OSM_COPYRIGHT_URL = "https://osm.org/copyright"'),
     ("GpxEncoder.kt", '    private const val FORAGER_NAMESPACE = "https://zynergy-labs.com/forager/gpx/1"'),
     ("GpxEncoder.kt", '            "<gpx version=\\"1.1\\" creator=\\"Forager\\" xmlns=\\"http://www.topografix.com/GPX/1/1\\" " +'),
+    # P6b (the owner, 2026-12-20): exactly these two template lines.
+    ("MapTypeTiles.kt", 'private const val OPEN_TOPO_MAP_TILES = "https://a.tile.opentopomap.org/{z}/{x}/{y}.png"'),
+    ("MapTypeTiles.kt", 'private const val OPEN_STREET_MAP_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"'),
+    # The owner, 2026-12-20 ("Same as Android (Recommended)"): exactly this User-Agent contact line.
+    ("AppUserAgent.kt", 'const val APP_USER_AGENT_CONTACT = "+https://zynergy-labs.com; support@zynergy-labs.com"'),
+    # The owner, 2026-12-21, "Set it under the library (Recommended)": "A small Swift piece hands the library's network layer
+    # our agent before the first map. Covers every request, Android's exact form. Uses an interface the library doesn't
+    # publish, and needs two Swift lines naming URLSessionConfiguration allowed in the tripwire. The gate catches it if it
+    # ever stops working." Exactly these two lines, in iosApp's MapNetworkAgent.swift; it fetches nothing itself.
+    ("MapNetworkAgent.swift", '    @objc func sessionConfiguration() -> URLSessionConfiguration {'),
+    ("MapNetworkAgent.swift", '        let configuration = URLSessionConfiguration.default'),
 }
 # RECORD -390: the frame's base-style seam, the one BaseStyle.Uri call site (P6 draws downloaded areas through it), by file
 # name and whole text, allowed once across every source scanned.
@@ -188,7 +226,7 @@ def self_test():
     def u16(text):
         return b"\x00\x00" + text.encode("utf-16-le") + b"\x00\x00"
 
-    seen_needed = sorted(GPX_NAMESPACE_URLS | TILE_PLACEHOLDER_URLS | CREDIT_LINK_URLS)
+    seen_needed = sorted(GPX_NAMESPACE_URLS | TILE_PLACEHOLDER_URLS | CREDIT_LINK_URLS | MAP_TYPE_TILE_URLS | APP_USER_AGENT_URLS)
     base = b"".join(u16(x) for x in seen_needed)
     aapt = "http://schemas.android.com/aapt"
     cases = [
@@ -202,10 +240,25 @@ def self_test():
          "the binary carries the URL 'https://osm.org/copyrightq'"),
         ("another library URL with a tail, UTF-16LE, fails", u16("https://maplibre.org/q"), None, 1,
          "the binary carries the URL 'https://maplibre.org/q'"),
+        # P6b's allowances stay exact (the planner, 2026-12-20: a tail on one of them must fail).
+        ("a map type tile template with a tail, UTF-16LE, fails", u16("https://tile.openstreetmap.org/{z}/{x}/{y}.pngq"), None, 1,
+         "the binary carries the URL 'https://tile.openstreetmap.org/{z}/{x}/{y}.pngq'"),
+        ("the User-Agent website with a tail, UTF-16LE, fails", u16("https://zynergy-labs.com/q"), None, 1,
+         "the binary carries the URL 'https://zynergy-labs.com/q'"),
         ("the aapt namespace with a tail, ASCII, fails", b"\x00" + (aapt + "q").encode("ascii") + b"\x00", None, 1,
          "the binary carries the URL 'http://schemas.android.com/aaptq'"),
         ("the aapt namespace in a source file fails", b"", 'private const val NS = "http://schemas.android.com/aaptq"\n', 1,
          "URL scheme 'http://'"),
+        # The owner, 2026-12-21: exactly the two allowed URLSessionConfiguration lines, in MapNetworkAgent.swift only.
+        ("the two allowed URLSessionConfiguration lines pass", b"",
+         ("MapNetworkAgent.swift", "    @objc func sessionConfiguration() -> URLSessionConfiguration {\n"
+                                   "        let configuration = URLSessionConfiguration.default\n"), 0, "OK: the network tripwire"),
+        ("a third URLSessionConfiguration line in that file fails", b"",
+         ("MapNetworkAgent.swift", "    @objc func sessionConfiguration() -> URLSessionConfiguration {\n"
+                                   "        let configuration = URLSessionConfiguration.default\n"
+                                   "        let other = URLSessionConfiguration.ephemeral\n"), 1, "MapNetworkAgent.swift:3: networking API 'URLSession'"),
+        ("an allowed URLSessionConfiguration line in another file fails", b"",
+         ("OtherAgent.swift", "        let configuration = URLSessionConfiguration.default\n"), 1, "OtherAgent.swift:1: networking API 'URLSession'"),
     ]
     bad = 0
     with tempfile.TemporaryDirectory() as d:
@@ -217,8 +270,10 @@ def self_test():
             if source is not None:
                 src = os.path.join(d, f"src-{i}")
                 os.makedirs(src)
-                with open(os.path.join(src, "Planted.kt"), "w") as f:
-                    f.write(source)
+                # A source is its text, planted as Planted.kt, or (file name, text).
+                file_name, text = source if isinstance(source, tuple) else ("Planted.kt", source)
+                with open(os.path.join(src, file_name), "w") as f:
+                    f.write(text)
                 args += ["--source", src]
             r = subprocess.run(args, capture_output=True, text=True)
             ok = r.returncode == want and line in r.stdout
@@ -289,12 +344,18 @@ def main():
         # The review's S11: with the binaries read (--binary), an allowance not seen there fails, so a stale one cannot stay.
         for x in sorted(TILE_PLACEHOLDER_URLS):
             print(f"RECORD -390's tile placeholder {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
+        for x in sorted(MAP_TYPE_TILE_URLS):
+            print(f"P6b's map type tile template {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
+        for x in sorted(APP_USER_AGENT_URLS):
+            print(f"P6b's User-Agent website {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
         for x in sorted(CREDIT_LINK_URLS):
             print(f"the map credits link {x}: {'seen' if x in urls else 'not seen'} in the binary scan")
         if a.binary:
             fail += [f"'{x}' is allowed (the owner, 2026-12-20) but not seen in the binary scan" for x in sorted(CREDIT_LINK_URLS - urls)]
             fail += [f"'{x}' is allowed (RECORD -351) but not seen in the binary scan" for x in sorted(GPX_NAMESPACE_URLS - urls)]
             fail += [f"'{x}' is allowed (RECORD -390) but not seen in the binary scan" for x in sorted(TILE_PLACEHOLDER_URLS - urls)]
+            fail += [f"'{x}' is allowed (P6b, the owner's 2026-12-20 answer) but not seen in the binary scan" for x in sorted(MAP_TYPE_TILE_URLS - urls)]
+            fail += [f"'{x}' is allowed (P6b's User-Agent, the owner's 2026-12-20 answer) but not seen in the binary scan" for x in sorted(APP_USER_AGENT_URLS - urls)]
         fail += [f"the binary carries the URL '{x}', not on the recorded list" for x in sorted(urls - EXPECTED_URLS)]
     if fail:
         for x in fail:

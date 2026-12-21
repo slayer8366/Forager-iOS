@@ -268,6 +268,7 @@ private fun Harness(slots: IosOfflineMapsSlots, downloads: OfflineDownloads, dow
         ";$launched;mainGapMaxMs=$mainGapMaxMs;${rewrite.probeText()};${WindowProbe.text()};tick=$tick"
     Column(Modifier.fillMaxSize().background(colors.page)) {
         Box(Modifier.size(1.dp).semantics { contentDescription = probe }.testTag(OFFLINE_PICKER_PROBE_TAG))
+        com.zynergylabs.forager.app.map.MapGuardProbe()
         // Below the safe area's top (app run 50524099243: the old Close/Open toggle sat at y 1 to 49 pt, under the status bar and
         // the Dynamic Island, safe top 62 pt, where the system keeps touches; it never took one in any run). The tests that
         // closed the picker moved to the real Journal (OfflineJournalUITests); the harness keeps the picker alone.

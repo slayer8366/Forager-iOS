@@ -26,6 +26,18 @@ val TRAIL_MAP_CREDIT_LINES: List<List<CreditPart>> = listOf(
     listOf(CreditPart("Heights: USGS 3DEP; NRCan MRDEM")),
 )
 
+/**
+ * The credits list for the [drawn] type, each style source's attribution as P6a lists Trail's: Trail Map's lines; Topo's and
+ * Street's one raster source each, its `attribution` as Android writes it into the raster style (`Basemap.fullAttribution`,
+ * `ui/map/BasemapStyles.kt:223`): Topo's `ui/map/Basemap.kt:173`, Street's `ui/map/street/StreetMap.kt:25` (its full credit is its
+ * caption's). Neither has a link.
+ */
+fun mapCreditLines(drawn: MapType): List<List<CreditPart>> = when (drawn) {
+    MapType.TRAIL -> TRAIL_MAP_CREDIT_LINES
+    MapType.TOPO -> listOf(listOf(CreditPart("© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)")))
+    MapType.STREET -> listOf(listOf(CreditPart("© OpenStreetMap contributors")))
+}
+
 /** A credit line's words, as the style declares them less its HTML. */
 fun creditLineText(parts: List<CreditPart>): String = parts.joinToString("") { it.text }
 

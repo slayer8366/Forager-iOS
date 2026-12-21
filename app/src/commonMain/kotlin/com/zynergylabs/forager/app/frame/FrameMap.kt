@@ -2,7 +2,10 @@ package com.zynergylabs.forager.app.frame
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.Color
 import com.zynergylabs.forager.app.domain.LocationFix
@@ -32,15 +35,60 @@ private const val FIRST_POSITION_ZOOM = 16.0
 
 /**
  * The map under the frame: A2-2's test style (one background layer, no tiles; the frame must not depend on tiles), or, when
- * the slots ask ([MapFrameSlots.baseStyleFromServer], P2), the tile server's style; the slot's layers, then the dot on top.
+ * the slots ask ([MapFrameSlots.baseStyleFromServer], P2), the tile server's style for the map type [types] draws (P6b);
+ * the slot's layers, then the dot on top. A change of type swaps the base style in place (the wrapper's `rememberMapState`
+ * applies a new base style on recomposition), so the camera stays.
  */
 @Composable
-internal fun rememberFrameMapState(state: MapScreenState, slots: MapFrameSlots): MapState =
-    rememberMapState(baseStyle = frameBaseStyle(slots.baseStyleFromServer)) {
+internal fun rememberFrameMapState(state: MapScreenState, slots: MapFrameSlots, types: FrameMapTypes): MapState =
+    rememberMapState(baseStyle = frameBaseStyle(slots.baseStyleFromServer, types.drawn)) {
         OfflineAreaCircles() // P6a: the downloaded areas, under the slots' layers and the dot.
         slots.mapLayerSections.forEach { it() }
         FramePositionLayer(state)
     }
+
+/**
+ * P6b: the chosen map type, the one shown ([MapFrameSlots.shownMapType]), whether Trail fell back, whether the map draws from
+ * the downloads ([MapFrameSlots.drawsFromDownloads]), and what is drawn.
+ */
+internal data class FrameMapTypes(val chosen: MapType, val shown: MapType, val trailFellBack: Boolean, val fromDownloads: Boolean = false) {
+    val drawn: MapType get() = drawnMapType(chosen, shown, trailFellBack, fromDownloads)
+    val chosenStandsAside: Boolean get() = chosenMapTypeStandsAside(chosen, shown, trailFellBack, fromDownloads)
+
+    /**
+     * Whether a failed style load now falls back (Android's `fallsBack`): only Trail chosen and shown, loaded from the server
+     * ([fromServer]) online, not yet fallen back. Never from the downloads (Android's offline branch), never for a raster.
+     */
+    fun trailFailureFallsBack(fromServer: Boolean): Boolean =
+        fromServer && !fromDownloads && chosen == MapType.TRAIL && shown == MapType.TRAIL && !trailFellBack
+}
+
+/** [FrameMapTypes] as the slots hold them now; with no choice installed, the chosen type is the shown one. */
+@Composable
+internal fun rememberFrameMapTypes(slots: MapFrameSlots): FrameMapTypes {
+    val shown by slots.shownMapType.collectAsState()
+    val chosen by (slots.mapTypeChoice?.chosen ?: slots.shownMapType).collectAsState()
+    val fellBack by slots.trailFallback.fellBack.collectAsState()
+    val fromDownloads by slots.drawsFromDownloads.collectAsState()
+    return FrameMapTypes(chosen, shown, fellBack, fromDownloads)
+}
+
+/**
+ * P6b: a failed style load while Trail Map is chosen, shown and loaded from the server falls back to Street's raster
+ * ([TrailFallback]; Android's `OwnTrailFallback.onStyleLoadFailed`). The wrapper's reason is logged; it names no URL.
+ */
+@Composable
+internal fun FrameMapTypeEffects(mapState: MapState, slots: MapFrameSlots, types: FrameMapTypes) {
+    val current by rememberUpdatedState(types)
+    val fromServer by rememberUpdatedState(slots.baseStyleFromServer)
+    LaunchedEffect(mapState, slots) {
+        mapState.events.collect { event ->
+            if (event is MapEvent.StyleLoadFailed) {
+                slots.trailFallback.onStyleLoadFailed(current.trailFailureFallsBack(fromServer), event.reason)
+            }
+        }
+    }
+}
 
 internal fun FramePosition.mapPosition() = Position(longitude = fix.lng, latitude = fix.lat)
 
