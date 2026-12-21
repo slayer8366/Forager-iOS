@@ -35,8 +35,9 @@ internal fun wireNoSignalSwitch(arguments: List<String>, choice: MapTypeChoice, 
     val trailDraws = slots.trailFallback.fellBack.map { !it }.stateIn(scope, SharingStarted.Eagerly, true)
     slots.noSignal = noSignal
     slots.hasDownloadedArea = hasArea
-    slots.shownMapType = shownMapTypeState(choice.chosen, noSignal, hasArea, scope, trailDraws, log = slots::logNoSignal)
-    slots.drawsFromDownloads = drawsFromDownloadsState(choice.chosen, noSignal, hasArea, scope, trailDraws)
+    // PLANT W1 (P6c wiring): the switch never happens; the rule still runs (its kept line logged), its results unused.
+    shownMapTypeState(choice.chosen, noSignal, hasArea, scope, trailDraws, log = slots::logNoSignal)
+    slots.shownMapType = choice.chosen
     // The UI tests' fake (debug only: networkSignalFor gives it only then): its state for the probe, and a card in the strip
     // that flips it, unless the launch's own test card is there.
     if (signal is FakeNetworkSignal) {
