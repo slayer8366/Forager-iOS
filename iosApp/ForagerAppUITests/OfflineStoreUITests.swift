@@ -90,11 +90,18 @@ final class OfflineStoreUITests: XCTestCase {
         line.split(separator: " ").first { $0.hasPrefix(key + "=") }.flatMap { Int($0.dropFirst(key.count + 1)) }
     }
 
-    /// Server up, slow: D starts; the app goes to the home screen for 4 s and comes back; the store was paused once and
-    /// resumed twice (at the start and on return), and D completes. The pause is judged only if D was still downloading when
-    /// the app left, read from the harness's "left D done=… total=… t=…" (written only while D downloads); otherwise the test
-    /// fails as "D finished before the app left" (app 50634389809: Home 0.14 s after "D started", D already done), never as a
-    /// pause fault.
+    /// What must still be left of D when the app leaves: 15 s of download at D's measured pace on the server's slow route
+    /// (each tile held 1.5 s; about 3.7 resources a second, from 18.6 a second at 0.3 s), so 56 of its about 94.
+    private static let dLeftAtLeavingFloor = 56
+
+    /// Server up, D alone on the slow route (1.5 s a tile): D starts; the app goes to the home screen for 4 s and comes back;
+    /// the store was paused once and resumed twice (at the start and on return), and D completes. The pause is judged only on a
+    /// run where the leaving and the return both fell inside D's download with room to spare, each read from the harness's
+    /// times; every other case fails with its own words, never as a pause fault:
+    /// - no "left D" line, or D done when it was written: "D finished before the app left" (app 50634389809);
+    /// - fewer than [dLeftAtLeavingFloor] left at the leaving: "too little of D was left when the app left" (app 50831495785:
+    ///   7 of 94 left, D finished 63 ms later);
+    /// - "D finished" before "back D": "D finished while the app was away, before it came back".
     func test2LeavingPausesAndComingBackResumes() {
         let (app, probe) = launch("away")
         let started = wait(probe, for: "D started", 120, phase: "away")
@@ -106,13 +113,22 @@ final class OfflineStoreUITests: XCTestCase {
         let seen = wait(probe, for: "done", 600, phase: "away")
         report(seen, "away")
         let finished = line(seen, "D finished ") ?? "no \"D finished\" line"
+        let finishedAt = field(finished, "t") ?? Int.max
         guard let left = line(seen, "left D "), let done = field(left, "done"), let total = field(left, "total"), total > 0, done < total,
-              (field(left, "t") ?? Int.max) < (field(finished, "t") ?? Int.max) else {
+              (field(left, "t") ?? Int.max) < finishedAt else {
             XCTFail("D finished before the app left: \(line(seen, "left D ") ?? "no \"left\" line while D downloaded"); \(finished); \(line(seen, "D started") ?? "")")
             return
         }
+        guard total - done >= Self.dLeftAtLeavingFloor else {
+            XCTFail("too little of D was left when the app left: \(total - done) of \(total), at least \(Self.dLeftAtLeavingFloor) needed (\(left); \(finished); \(line(seen, "D started") ?? ""))")
+            return
+        }
+        guard let back = line(seen, "back D "), (field(back, "t") ?? Int.max) < finishedAt else {
+            XCTFail("D finished while the app was away, before it came back: \(finished); \(line(seen, "back D ") ?? "no \"back\" line while D downloaded"); \(left)")
+            return
+        }
         let d = line(seen, "away D ") ?? ""
-        XCTAssertTrue(d.hasPrefix("away D ok") && d.contains("pauses=1 resumes=2"), "D: \(d) (the app left at \(left))")
+        XCTAssertTrue(d.hasPrefix("away D ok") && d.contains("pauses=1 resumes=2"), "D: \(d) (the app left at \(left); came back at \(back))")
     }
 
     /// Server stopped, relaunched: the three areas listed with the ids saved before; one deleted, its pack then its row.
