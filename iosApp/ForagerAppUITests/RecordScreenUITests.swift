@@ -457,10 +457,25 @@ final class RecordScreenUITests: FrameUITestCase {
             }
             let exitPoint = CGPoint(x: exitFrame.midX, y: exitFrame.midY)
             print("RECORD-SCREEN arrival seen at step \(seenStep); the X at \(Int(exitPoint.x)),\(Int(exitPoint.y)) from that snapshot")
-            tap(app, at: exitPoint)
+            // The card is looked at first, straight after the synthesised tap and before the tap check's probe read (app
+            // 50727466031 first looked 9.4 s after the ask, past the hold's end); the tap check's own touches text gives the
+            // down, so no second probe read. A re-tap after a UIKit cancel looks again after its own tap.
+            func lookAtCard() -> CardLook {
+                let start = FrameUITestCase.uptimeMillis()
+                let gone = !element(app, "record.nav.card").exists
+                return CardLook(start: start, end: FrameUITestCase.uptimeMillis(), gone: gone)
+            }
+            var looks: [CardLook] = []
+            var outcome = TapOutcome.unseen
+            tapChecked(at: exitPoint, tapOnce: {
+                point(app, exitPoint.x, exitPoint.y).tap()
+                looks = [lookAtCard()]
+            }, check: { since in
+                outcome = checkTap(app, at: exitPoint, since: since)
+                return outcome
+            }, file: #filePath, line: #line)
             let askedAt = lastTapRequestedAt
-            let margin = assertExitInsideHold(app, heldAt: read.heldAt, holdMs: read.holdMs, since: askedAt, at: exitPoint)
-            assertTheXEndsArrivedInsideTheHold(app, margin: margin, askedAt: askedAt)
+            assertTheXEndsArrivedInsideTheHold(app, heldAt: read.heldAt, holdMs: read.holdMs, askedAt: askedAt, outcome: outcome, looks: looks)
         } else {
             tapCentre(app, "record.nav.exit")
             XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
@@ -469,51 +484,45 @@ final class RecordScreenUITests: FrameUITestCase {
         stopRecording(app)
     }
 
-    /// The Exit tap inside "Arrived"'s hold by at least 3 s (app run 49172315801 tapped after its end), measured on the app's
-    /// own clock: the hold's start ([heldAt], the record probe's heldAtMs, system uptime ms), the hold's length the app runs
-    /// with ([holdMs], the probe's, ARRIVAL_HOLD_MILLIS: 10 s as Android's) and the tap's own down time (the
-    /// UIKit watcher's entry for the first touch at [p] whose down came at or after [since], when the tap was asked for, read
-    /// from the frame probe after the tap). Printed, then asserted; the margin is returned.
-    @discardableResult
-    private func assertExitInsideHold(_ app: XCUIApplication, heldAt: Int?, holdMs: Int?, since: Int, at p: CGPoint) -> Int? {
+    /// The Exit tap inside "Arrived"'s hold, and the X ending it (app runs 49172315801 and 50727466031). All on the runner's
+    /// system uptime, the clock of the watcher's downs and of the record probe's heldAtMs: the hold's start ([heldAt]) and the
+    /// length the app runs with ([holdMs], ARRIVAL_HOLD_MILLIS, 10 s as Android's); the tap's ask ([askedAt]) and its own down
+    /// (the tap check's [outcome], the watcher's entry for the first touch at the point after the ask); [looks], the card
+    /// looked at straight after the tap. Further looks follow every 0.1 s until the card is gone or the cutoff (the hold's
+    /// end less 1 s) is past. The times are printed first, then: the margin (the hold's end less the down) at least 3000 ms;
+    /// and ArrivedExit's verdict: gone before the cutoff, or "could not look before the hold's end" when the first look
+    /// ended after it, or "the X did not end Arrived at once" when every look before it saw the card. Only reads.
+    private func assertTheXEndsArrivedInsideTheHold(_ app: XCUIApplication, heldAt: Int?, holdMs: Int?, askedAt: Int,
+                                                    outcome: TapOutcome, looks firstLooks: [CardLook]) {
         var down: Int?
-        if let text = quietTouches(app) {
-            switch TouchWatchText.classify(text, since: since, at: p) {
-            case .lifted(let t), .cancelled(let t), .open(let t): down = TouchWatchText.downMillis(t)
-            case .unseen: down = nil
-            }
+        switch outcome {
+        case .lifted(let t), .cancelled(let t), .open(let t): down = TouchWatchText.downMillis(t)
+        case .unseen: down = nil
         }
         guard let h = heldAt, h >= 0, let hold = holdMs, let d = down else {
             XCTFail("the Exit tap's margin cannot be measured: heldAtMs \(heldAt.map { String($0) } ?? "none"), holdMs \(holdMs.map { String($0) } ?? "none"), tap down \(down.map { String($0) } ?? "none")")
-            return nil
+            return
+        }
+        var looks = firstLooks
+        let cutoff = ArrivedExit.cutoff(heldAt: h, holdMs: hold)
+        if let last = looks.last, !last.gone {
+            while FrameUITestCase.uptimeMillis() < cutoff {
+                let start = FrameUITestCase.uptimeMillis()
+                let gone = !element(app, "record.nav.card").exists
+                looks.append(CardLook(start: start, end: FrameUITestCase.uptimeMillis(), gone: gone))
+                if gone { break }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            }
         }
         let margin = h + hold - d
-        print("RECORD-SCREEN hold started \(h), hold \(hold) ms, tap down \(d), margin \(margin) ms")
+        print("RECORD-SCREEN the X: \(ArrivedExit.timeline(askedAt: askedAt, down: d, looks: looks, heldAt: h, holdMs: hold)); margin \(margin) ms")
         XCTAssertGreaterThanOrEqual(margin, 3_000, "the Exit tap came \(margin) ms before the hold's end (started \(h), tap down \(d)): less than 3000")
-        return margin
-    }
-
-    /// The record screen review of 2026-12-14, item 1: the card must be seen gone before the hold could have closed it by
-    /// itself, so an X that does nothing cannot pass by the hold's own end. The hold ends [margin] ms after the tap's down,
-    /// which came after [askedAt] (the runner's system uptime just before the tap was asked for, the watcher's clock), so it
-    /// ends at least [margin] ms after [askedAt]. The wait ends 1 s before that, and at most 5 s after [askedAt] as before;
-    /// a "gone" from a query that finished after the deadline does not count. The 1 s covers the hold timer's lateness
-    /// and a query's own time. Only reads; nothing is tapped again.
-    private func assertTheXEndsArrivedInsideTheHold(_ app: XCUIApplication, margin: Int?, askedAt: Int) {
-        guard let margin else { return } // assertExitInsideHold has failed already
-        let deadline = askedAt + min(margin - 1_000, 5_000)
-        var goneAt: Int?
-        while FrameUITestCase.uptimeMillis() < deadline {
-            let gone = !element(app, "record.nav.card").exists
-            let now = FrameUITestCase.uptimeMillis()
-            if gone {
-                if now < deadline { goneAt = now }
-                break
-            }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        switch ArrivedExit.verdict(askedAt: askedAt, down: d, looks: looks, heldAt: h, holdMs: hold) {
+        case .ended(let goneAt):
+            print("RECORD-SCREEN the X: card gone at \(goneAt) (+\(goneAt - askedAt) ms after the ask), before the cutoff")
+        case .couldNotLook(let message), .didNotEnd(let message):
+            XCTFail(message)
         }
-        print("RECORD-SCREEN the X: card gone \(goneAt.map { "\($0 - askedAt) ms" } ?? "not seen") after the tap was asked for; deadline \(deadline - askedAt) ms")
-        XCTAssertNotNil(goneAt, "the X did not end Arrived at once: the card was not seen gone within \(deadline - askedAt) ms of the tap, 1 s before the hold could close it")
     }
 
     /// W5: Forager closed during a recording; at the next launch the bar says so (RECORD -306, -313).
