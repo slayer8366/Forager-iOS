@@ -62,8 +62,9 @@ internal fun noSignalState(
     scope: CoroutineScope,
     log: (String) -> Unit = ::logNoSignal,
     onSignalReturned: () -> Unit = {},
-): StateFlow<Boolean> =
-    noSignalWithHysteresis(signal.validated)
+): StateFlow<Boolean> {
+    var lost = false
+    return noSignalWithHysteresis(signal.validated)
         .onEach { noSignal ->
             log(
                 if (noSignal) {
@@ -72,9 +73,16 @@ internal fun noSignalState(
                     "Validated network (${SIGNAL_RETURN_SWITCH_DELAY_MS / 1000} s, or at start): maps draw the chosen map type."
                 },
             )
-            if (!noSignal) onSignalReturned()
+            // A return is "signal" after "no signal": the first report is the state at start, not a return. Android calls its
+            // retry on every "signal" value, the first included (NoSignalTrailMap.kt:152), but its first value is read before
+            // any style can fail (AndroidNetworkSignal.kt:38), so that call never finds a fallback; nw_path_monitor's first
+            // report arrives later, possibly after a failed Trail, which would retry with no loss before it. Departs from
+            // Android's code to keep Android's behaviour (the planner, 2026-12-21; app 50881062816's reading).
+            if (!noSignal && lost) onSignalReturned()
+            lost = noSignal
         }
         .stateIn(scope, SharingStarted.Eagerly, false)
+}
 
 /**
  * The shown map type ([shownMapType]) from [chosen], [noSignal] and [hasDownloadedArea], kept for [scope]'s life. The
