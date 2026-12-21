@@ -7,6 +7,7 @@
 #if DEBUG
 import XCTest
 import UIKit
+import CoreLocation
 
 final class OfflineJournalUITests: FrameUITestCase {
     private var current: XCUIApplication?
@@ -29,9 +30,9 @@ final class OfflineJournalUITests: FrameUITestCase {
         super.record(issue)
     }
 
-    private func launchJournalOnTheRealStore() -> XCUIApplication {
+    private func launchJournalOnTheRealStore(_ extra: [String] = [], openJournal: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [FrameLaunch.frame, FrameLaunch.probe, FrameLaunch.resetPlacement, "journal-test", "journal-offline-real"]
+        app.launchArguments = [FrameLaunch.frame, FrameLaunch.probe, FrameLaunch.resetPlacement, "journal-test", "journal-offline-real"] + extra
         let base = ProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] ?? ""
         XCTAssertFalse(base.isEmpty, "no OFFLINE_TEST_BASE in the test runner's environment")
         app.launchEnvironment = ["OFFLINE_TEST_BASE": base]
@@ -41,6 +42,7 @@ final class OfflineJournalUITests: FrameUITestCase {
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
         XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "no frame.probe: the frame is not shown")
+        if !openJournal { return app }
         tapCentre(app, "frame.tab.journal")
         XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page (probe: \(probe(app)))")
         tapCentre(app, "journal.part.offline_maps")
@@ -224,6 +226,129 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertEqual(element(app, "journal.part.offline_maps").frame.minY, part.minY, accuracy: 1, "the Journal's page moved under the drag")
         XCTAssertEqual(element(app, "journal.offline.heading").frame.minY, heading.minY, accuracy: 1, "the list scrolled under the drag")
         print("OFFLINE-JOURNAL drag: \(pinBefore) -> \(element(app, "offline.picker.pinat").label)")
+    }
+
+    // P6a (RECORD -390; the plan Labs/notes/ios-prebuild/2026-12-20-offline-draw-plan.md): the frame's map with the tile
+    // server's style (frame-server-style, through the loopback rewrite: green tiles, (0, 192, 0)); the walker at 0.004,
+    // 0.0018, which the camera follows at zoom 16.
+
+    /// A circle's fill (#0B0B0B at 0.2) over the server's green: about (2, 156, 2).
+    private func isCircleOverGreen(_ p: (Int, Int, Int)) -> Bool { p.0 <= 14 && abs(p.1 - 156) <= 12 && p.2 <= 14 }
+    private func isGreen(_ p: (Int, Int, Int)) -> Bool { p.0 <= 12 && abs(p.1 - 192) <= 12 && p.2 <= 12 }
+
+    /// A 60 pt square of the map, left of the dot and below the strip, clear of the cluster and the credit: (60, 220) to
+    /// (120, 280). About 150 pt from the dot, 360 m at zoom 16, so inside a 1 km area at 0,0 (the dot is 490 m from its centre).
+    private func mapSample() -> (circle: Int, green: Int, all: Int) {
+        let pixels = ShotPixels(XCUIScreen.main.screenshot())?.pixels(in: CGRect(x: 60, y: 220, width: 60, height: 60)) ?? []
+        return (pixels.filter(isCircleOverGreen).count, pixels.filter(isGreen).count, pixels.count)
+    }
+
+    /// What the frame's probe says of the view, for a map sample's message: follow, the camera's centre, the dot on screen,
+    /// whether the first zoom is still owed and the follow's trace (app db786fc's fields; the probe carries no zoom). Read only while frame.probe is in the tree (no focusable popup open).
+    private func view(_ app: XCUIApplication) -> String {
+        let p = probe(app)
+        return "follow=\(p["follow"] ?? "?") camera=\(p["cameraLat"] ?? "?"),\(p["cameraLng"] ?? "?") dot=\(p["dotX"] ?? "?"),\(p["dotY"] ?? "?")" +
+            " zoomOwed=\(p["zoomOwed"] ?? "?") followTrace=\(p["followTrace"] ?? "?") (no zoom in the probe)"
+    }
+
+    /// The camera on the walker (0.0040, 0.0018): its centre within 0.0005° of the walker, follow on, the dot within 3 pt of the
+    /// screen's centre. At world zoom the dot sits at the centre with the camera at 0,0 (plant run 5, app 50627764032), so the
+    /// camera's own centre is checked, not only the dot's place.
+    private func onTheWalker(_ app: XCUIApplication) -> Bool {
+        let p = probe(app)
+        let window = app.windows.firstMatch.frame
+        guard p["follow"] == "1", let lat = Double(p["cameraLat"] ?? ""), let lng = Double(p["cameraLng"] ?? ""),
+              let x = Double(p["dotX"] ?? ""), let y = Double(p["dotY"] ?? "") else { return false }
+        return abs(lat - 0.0040) < 0.0005 && abs(lng - 0.0018) < 0.0005 && abs(x - Double(window.midX)) < 3 && abs(y - Double(window.midY)) < 3
+    }
+
+    /// Locate, then the camera on the walker at its first zoom (Locate owes it until it lands: FrameMap.kt), as
+    /// MapFramePositionUITests waits for the dot at the centre with follow on.
+    private func locateTheWalker(_ app: XCUIApplication) {
+        tapCentre(app, "frame.cluster.locate")
+        XCTAssertTrue(waitUntil(20) { self.onTheWalker(app) }, "the camera did not come to the walker after Locate: \(view(app))")
+    }
+
+    /// The credit shows when the map is made and fades after 5 s, and again on a return to the map, then at once on a pan;
+    /// no circle with no area; a 1 km area downloaded at 0,0 through the Journal's picker, then its circle on the map.
+    func testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 0.0040, longitude: 0.0018))
+        let app = launchJournalOnTheRealStore(["frame-server-style"], openJournal: false)
+        // P6b: this test reads Trail's credit and green, so it sets Trail itself if another type was left stored.
+        XCTAssertTrue(waitUntil(10) { self.probe(app)["mapChosen"] != nil }, "no mapChosen in the probe")
+        if probe(app)["mapChosen"] != "TRAIL" {
+            tapCentre(app, "frame.cluster.layers")
+            XCTAssertTrue(element(app, "frame.maptype.chip.TRAIL").waitForExistence(timeout: 10), "no Trail chip")
+            tapCentre(app, "frame.maptype.chip.TRAIL")
+            XCTAssertTrue(waitUntil(10) { self.probe(app)["mapChosen"] == "TRAIL" }, "Trail was not chosen: \(probe(app))")
+        }
+        let credit = element(app, "frame.credit")
+        XCTAssertTrue(credit.waitForExistence(timeout: 3), "no credit when the map was made (frame: \(probe(app)))")
+        XCTAssertEqual(credit.label, "Protomaps © OpenStreetMap")
+        XCTAssertTrue(waitUntil(8) { !credit.exists }, "the credit was still shown 8 s after the map was made")
+        // The way back: the frame's own "i" once the pill has faded, and a tap on it shows the credit again.
+        let info = element(app, "frame.credit.info")
+        XCTAssertTrue(info.waitForExistence(timeout: 2), "no \"i\" after the credit faded")
+        XCTAssertEqual(info.label, "Map credits")
+        // The owner, 2026-12-20, "As Android, links too": the "i" opens the credits list; each link opens the phone's browser.
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        for (tag, label) in [("frame.credits.link.osm", "OpenStreetMap copyright, opens in the browser"),
+                             ("frame.credits.link.protomaps", "Protomaps basemaps, opens in the browser")] {
+            let i = element(app, "frame.credit.info").frame
+            tap(app, at: CGPoint(x: i.midX, y: i.midY))
+            XCTAssertTrue(element(app, "frame.credits.list").waitForExistence(timeout: 3), "the \"i\" did not open the credits list")
+            XCTAssertTrue(app.staticTexts["Heights: USGS 3DEP; NRCan MRDEM"].exists, "the heights line is not in the credits list")
+            let link = element(app, tag)
+            XCTAssertTrue(link.exists, "no link \(tag) in the credits list")
+            XCTAssertEqual(link.label, label)
+            let f = link.frame
+            tap(app, at: CGPoint(x: f.midX, y: f.midY))
+            XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "the link \(tag) did not open the phone's browser")
+            app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "the app did not come back")
+            XCTAssertTrue(element(app, "frame.credit.info").waitForExistence(timeout: 5), "no \"i\" after coming back")
+        }
+
+        // No area yet (this launch's store is new): the server's green, no circle, at the walker's first zoom (plant run 5 sampled
+        // a world view, where a 1 km circle is under a pixel).
+        locateTheWalker(app)
+        XCTAssertTrue(waitUntil(30) { self.mapSample().green * 2 > self.mapSample().all }, "the server's tiles are not drawn: \(mapSample()) \(view(app))")
+        XCTAssertEqual(mapSample().circle, 0, "a circle drawn with no area: \(mapSample()) \(view(app))")
+
+        // A return to the map is a new showing; a pan ends it at once.
+        tapCentre(app, "frame.tab.journal")
+        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
+        tapCentre(app, "frame.tab.maps")
+        XCTAssertTrue(credit.waitForExistence(timeout: 3), "no credit on the return to the map")
+        let window = app.windows.firstMatch.frame
+        point(app, window.midX - 60, window.midY + 60).press(forDuration: 0.05, thenDragTo: point(app, window.midX + 40, window.midY - 40))
+        XCTAssertTrue(waitUntil(2) { !credit.exists }, "the credit was still shown 2 s after a pan")
+
+        // A 1 km area at 0,0, downloaded in the Journal, then the map again, following the walker.
+        tapCentre(app, "frame.tab.journal")
+        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
+        tapCentre(app, "journal.part.offline_maps")
+        // As the launch's own wait (line 50): an empty list writes "offline.rows=" with nothing after it, which journal() drops.
+        XCTAssertTrue(waitUntil(30) { self.journal(app)["offline.budget"] != nil && self.journal(app)["offline.rows"] != "none" },
+                      "the offline list was never read (journal: \(journal(app)))")
+        let before = rows(app)
+        let slider = app.sliders["Radius"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
+        slider.adjust(toNormalizedSliderPosition: 0.0)
+        XCTAssertTrue(waitUntil(10) { self.element(app, "offline.picker.estimate").label.hasPrefix("~") }, "no estimate line")
+        let button = element(app, "offline.picker.download").frame
+        tap(app, at: CGPoint(x: button.midX, y: button.midY))
+        let alert = app.alerts["Download this area?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
+        alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        waitDismissed(app, alert)
+        XCTAssertTrue(waitUntil(240) { self.rows(app).count == before.count + 1 }, "the area did not reach the list (journal: \(journal(app)))")
+        tapCentre(app, "frame.tab.maps")
+        // The pan above ended following: Locate brings the camera back to the walker.
+        locateTheWalker(app)
+        XCTAssertTrue(waitUntil(20) { self.mapSample().circle * 2 > self.mapSample().all },
+                      "no circle drawn over the downloaded area: \(mapSample()) \(view(app))")
+        print("OFFLINE-JOURNAL circle sample: \(mapSample())")
     }
 }
 #endif

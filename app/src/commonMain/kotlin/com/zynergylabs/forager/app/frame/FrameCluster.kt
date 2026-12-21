@@ -82,7 +82,12 @@ internal class ClusterInputs(
      * when either condition ends.
      */
     val fixedLeft: Boolean = false,
+    /** P6b: the Layers row (Android's 4th row, `MapIconBar.kt:202-210`), or null when it is not shown (the placeholder base). */
+    val layers: ClusterLayers? = null,
 )
+
+/** P6b: the Layers row's VoiceOver label ([layersButtonDescription]), its tap, and where it was laid out (window px). */
+internal class ClusterLayers(val label: String, val onClick: () -> Unit, val onBoundsMeasured: (Rect) -> Unit)
 
 /**
  * The map's controls (Android's `MapIconCluster` with `MapIconBar`): one container at 0.6 holding the bar and the pill
@@ -204,7 +209,7 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
     }
 }
 
-/** The bar's three rows, Android's words (`MapIconBar.kt`). */
+/** The bar's rows, Android's words (`MapIconBar.kt`): three, and Layers fourth once the map types are on (P6b). */
 @Composable
 private fun ClusterRows(state: MapScreenState, colors: FrameColors, inputs: ClusterInputs) {
     val full = state.isFullscreen
@@ -214,6 +219,13 @@ private fun ClusterRows(state: MapScreenState, colors: FrameColors, inputs: Clus
     )
     ClusterButton("frame.cluster.north", "Reset orientation to north", FrameIcon.NORTH, colors, inputs.onNorth)
     ClusterButton("frame.cluster.locate", "Center on my location", FrameIcon.LOCATE, colors, inputs.onLocate)
+    // P6b: Layers, Android's row after locate; shown only once the server's styles are on (the owner's "Wait with Trail").
+    inputs.layers?.let { layers ->
+        ClusterButton(
+            "frame.cluster.layers", layers.label, FrameIcon.LAYERS, colors, layers.onClick,
+            Modifier.onGloballyPositioned { layers.onBoundsMeasured(it.boundsInRoot()) },
+        )
+    }
 }
 
 /**
@@ -271,9 +283,9 @@ private fun LandscapeL(
 internal fun clusterScreenLeft(storedOnLeft: Boolean): Boolean = storedOnLeft
 
 @Composable
-private fun ClusterButton(tag: String, label: String, icon: FrameIcon, colors: FrameColors, onClick: () -> Unit) {
+private fun ClusterButton(tag: String, label: String, icon: FrameIcon, colors: FrameColors, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        Modifier
+        modifier
             .size(MIN_TOUCH)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }

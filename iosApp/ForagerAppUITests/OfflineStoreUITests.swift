@@ -10,6 +10,18 @@ import XCTest
 import UIKit
 
 final class OfflineStoreUITests: XCTestCase {
+    /// P6b, the guard: the harness's map asked for no outside host (its `offline.guard` element, read at the test's end).
+    override func tearDownWithError() throws {
+        try super.tearDownWithError()
+        let app = XCUIApplication()
+        guard app.state == .runningForeground else { return }
+        let guardElement = app.descendants(matching: .any).matching(identifier: "offline.guard").firstMatch
+        XCTAssertTrue(guardElement.exists, "MAP GUARD: the harness shows no offline.guard element")
+        if guardElement.exists {
+            XCTAssertEqual(guardElement.label, "outsideHostsRefused=0", "MAP GUARD: the harness's map asked for an outside host")
+        }
+    }
+
     override func setUp() {
         continueAfterFailure = true
     }
@@ -73,20 +85,34 @@ final class OfflineStoreUITests: XCTestCase {
         XCTAssertTrue(ids.hasSuffix("same=true") && !ids.contains("packs= "), "ids: \(ids)")
     }
 
+    /// The value of [key]=… in a harness line, or nil.
+    private func field(_ line: String, _ key: String) -> Int? {
+        line.split(separator: " ").first { $0.hasPrefix(key + "=") }.flatMap { Int($0.dropFirst(key.count + 1)) }
+    }
+
     /// Server up, slow: D starts; the app goes to the home screen for 4 s and comes back; the store was paused once and
-    /// resumed twice (at the start and on return), and D completes.
+    /// resumed twice (at the start and on return), and D completes. The pause is judged only if D was still downloading when
+    /// the app left, read from the harness's "left D done=… total=… t=…" (written only while D downloads); otherwise the test
+    /// fails as "D finished before the app left" (app 50634389809: Home 0.14 s after "D started", D already done), never as a
+    /// pause fault.
     func test2LeavingPausesAndComingBackResumes() {
         let (app, probe) = launch("away")
         let started = wait(probe, for: "D started", 120, phase: "away")
-        XCTAssertTrue(started.contains("D started"), "D never reported progress")
+        XCTAssertTrue(started.contains { $0.hasPrefix("D started") }, "D never reported progress")
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come back")
         let seen = wait(probe, for: "done", 600, phase: "away")
         report(seen, "away")
+        let finished = line(seen, "D finished ") ?? "no \"D finished\" line"
+        guard let left = line(seen, "left D "), let done = field(left, "done"), let total = field(left, "total"), total > 0, done < total,
+              (field(left, "t") ?? Int.max) < (field(finished, "t") ?? Int.max) else {
+            XCTFail("D finished before the app left: \(line(seen, "left D ") ?? "no \"left\" line while D downloaded"); \(finished); \(line(seen, "D started") ?? "")")
+            return
+        }
         let d = line(seen, "away D ") ?? ""
-        XCTAssertTrue(d.hasPrefix("away D ok") && d.hasSuffix("pauses=1 resumes=2"), "D: \(d)")
+        XCTAssertTrue(d.hasPrefix("away D ok") && d.contains("pauses=1 resumes=2"), "D: \(d) (the app left at \(left))")
     }
 
     /// Server stopped, relaunched: the three areas listed with the ids saved before; one deleted, its pack then its row.

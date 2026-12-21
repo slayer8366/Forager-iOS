@@ -1,6 +1,7 @@
 package com.zynergylabs.forager.app.frame
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -152,5 +153,111 @@ class FollowKeeperTest {
         assertEquals(FOLLOW_RECENTRE_ATTEMPTS, camera.recentres, "the settle did not go on after the bounded wait")
         w.follow()
         assertEquals(2 * FOLLOW_RECENTRE_ATTEMPTS, camera.recentres, "the settle's lock was still held")
+    }
+
+    // The first-zoom race (app 50648100588: "fix@913,exit:noMeasure@913" and nothing after, 47 s and a Locate later). Android
+    // holds the follow as a mode set once the style has loaded (MapStyleReload.kt:198-209, activateLiveLocationIfPermitted with
+    // CameraMode.TRACKING, LiveLocationPuck.kt:193-196), so a fix before the map is ready is never dropped; and its Locate sets
+    // TRACKING again whether or not it was on (MapLocationDot.kt:90). Forager pre-main 970abaac5.
+
+    /** A camera that cannot measure until [ready] completes, or, with [never], never within its wait. */
+    private class LateMeasureCamera(var offPt: Float, private val never: Boolean = false) : FollowCamera {
+        var measurable = false
+        var zoomOwed = true
+        var recentres = 0
+        var waits = 0
+        val ready = CompletableDeferred<Unit>()
+        override fun dotOffCentrePt(): Float? = if (measurable) offPt else null
+        override fun firstZoomOwed(): Boolean = zoomOwed
+        override suspend fun recentre() {
+            recentres++
+            offPt = 0f
+            zoomOwed = false
+        }
+        override suspend fun awaitStill() = Unit
+        override suspend fun awaitMeasurable(): Boolean {
+            waits++
+            if (never) return false
+            ready.await()
+            measurable = true
+            return true
+        }
+    }
+
+    @Test
+    fun aFixWhileTheMapCannotMeasureIsSettledOnceItCanWithNoNewFix() = runTest {
+        val camera = LateMeasureCamera(offPt = 120f)
+        val keeper = FollowKeeper()
+        val w = FollowWiring({ true }, {}, camera, keeper)
+        val settling = launch { w.follow() }
+        testScheduler.runCurrent()
+        assertEquals(0, camera.recentres, "a recentre before the map could measure")
+        camera.ready.complete(Unit)
+        settling.join()
+        assertEquals(1, camera.recentres, "not settled once the map could measure")
+        assertEquals(0f, camera.offPt, "the camera did not end on the dot")
+        assertFalse(camera.zoomOwed, "the first zoom is still owed")
+        assertFalse(keeper.measureOwed)
+    }
+
+    @Test
+    fun aMapThatNeverMeasuresGetsNoRecentreStaysOwedAndDoesNotSpin() = runTest {
+        val camera = LateMeasureCamera(offPt = 120f, never = true)
+        val keeper = FollowKeeper()
+        val w = FollowWiring({ true }, {}, camera, keeper)
+        w.follow()
+        assertEquals(0, camera.recentres)
+        assertTrue(camera.zoomOwed, "the first zoom no longer owed")
+        assertTrue(keeper.measureOwed, "the fix was dropped, not kept owed")
+        assertEquals(1, camera.waits, "the keeper waited more than once for one settle")
+        // Later the map can measure, with no new fix: the next settle (a rest of the camera) pays it.
+        camera.measurable = true
+        w.onCameraStill()
+        assertEquals(1, camera.recentres, "the owed fix was not settled at the next rest")
+        assertFalse(keeper.measureOwed)
+    }
+
+    @Test
+    fun locateWithFollowOnRecentresEvenWithTheAttemptsSpent() = runTest {
+        val camera = FakeCamera(offPt = 120f, cancelNext = FOLLOW_RECENTRE_ATTEMPTS)
+        val w = wiring(camera, Flag())
+        w.follow()
+        assertEquals(FOLLOW_RECENTRE_ATTEMPTS, camera.recentres)
+        w.onCameraStill()
+        assertEquals(FOLLOW_RECENTRE_ATTEMPTS, camera.recentres, "the attempts were not spent")
+        w.locate()
+        assertEquals(FOLLOW_RECENTRE_ATTEMPTS + 1, camera.recentres, "Locate with follow on did not recentre")
+        assertEquals(0f, camera.offPt)
+    }
+
+    /**
+     * No dot, nothing owed (app 50652682886: settles with no fix yet left "exit:noMeasure" and set the debt, so every map event
+     * then ran a settle, a dozen "busy" in 2 s while the first fix's settle waited for the map).
+     */
+    @Test
+    fun withNoDotNothingIsOwed() = runTest {
+        val camera = object : FollowCamera {
+            var waits = 0
+            override fun dotOffCentrePt(): Float? = null
+            override fun firstZoomOwed() = true
+            override suspend fun recentre() = Unit
+            override suspend fun awaitStill() = Unit
+            override suspend fun awaitMeasurable(): Boolean { waits++; return false }
+            override fun hasDot(): Boolean = false
+        }
+        val keeper = FollowKeeper()
+        FollowWiring({ true }, {}, camera, keeper).onCameraStill()
+        assertFalse(keeper.measureOwed, "a settle with no dot left a debt")
+    }
+
+    /** The frame's Locate asks again even while following (the effect that runs Locate is keyed on the count). */
+    @Test
+    fun aLocateWhileFollowingIsStillARequest() {
+        val state = MapScreenState(MemoryClusterPlacementStore(), { 0L }, 0L)
+        state.isFollowing = true
+        val before = state.locateRequests
+        state.requestLocate()
+        assertTrue(state.isFollowing)
+        assertEquals(before + 1, state.locateRequests, "a Locate while following was not a new request")
     }
 }

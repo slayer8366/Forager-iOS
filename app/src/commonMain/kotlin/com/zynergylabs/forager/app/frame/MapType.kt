@@ -1,13 +1,17 @@
 package com.zynergylabs.forager.app.frame
 
-import kotlinx.coroutines.flow.StateFlow
+/*
+ * P6's seams (the planner's, 2026-12-20; the owner's "All three, as Android (Recommended)"): the map types and the chosen
+ * one. These two declarations are copied as they stand by P6c (the signal watch and the switch), which feeds
+ * [MapFrameSlots.shownMapType] from the chosen type; keep them exactly as written. What each type is (its chip, its stored
+ * key, its zoom limit, its tiles) is in MapTypes.kt and MapTypeTiles.kt.
+ */
 
-// P6b's declarations, as the planner fixed them (2026-12-20), copied here so P6c builds against them; P6b's own file
-// replaces this one when it merges.
-
+/** Android's three map types (`ui/map/MapMode.kt`), in chip order: Trail, Topo, Street. */
 enum class MapType { TRAIL, TOPO, STREET }
 
+/** The user's chosen map type, kept across restarts; [choose] stores a pick. */
 interface MapTypeChoice {
-    val chosen: StateFlow<MapType>
+    val chosen: kotlinx.coroutines.flow.StateFlow<MapType>
     fun choose(type: MapType)
 }

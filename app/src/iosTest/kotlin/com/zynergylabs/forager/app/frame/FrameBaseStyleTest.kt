@@ -2,6 +2,7 @@ package com.zynergylabs.forager.app.frame
 
 import com.zynergylabs.forager.app.A2_LOCAL_STYLE_JSON
 import com.zynergylabs.forager.app.map.TILE_SERVER_BASE
+import com.zynergylabs.forager.app.map.TILE_SERVER_IS_PLACEHOLDER
 import com.zynergylabs.forager.app.map.TRAIL_STYLE_PATH
 import com.zynergylabs.forager.app.map.tileServerUrl
 import kotlin.test.Test
@@ -49,5 +50,39 @@ class FrameBaseStyleTest {
         // The test executable is a debug binary, so the argument acts here; a Release build ignores it.
         assertEquals(frameTestArgumentsAllowed(), frameServerStyleRequested(listOf(MAP_FRAME_ARGUMENT, SERVER_STYLE_ARGUMENT)))
         assertTrue(frameTestArgumentsAllowed())
+    }
+    // P6b (the owner's "When the address comes (Recommended)" and "Wait with Trail (Recommended)", 2026-12-20).
+
+    @Test
+    fun askedTheFrameDrawsEachMapType() {
+        assertEquals(BaseStyle.Uri(tileServerUrl(TRAIL_STYLE_PATH)), frameBaseStyle(true, MapType.TRAIL))
+        assertEquals(BaseStyle.Json(mapTypeRasterStyleJson(MapType.TOPO)), frameBaseStyle(true, MapType.TOPO))
+        assertEquals(BaseStyle.Json(mapTypeRasterStyleJson(MapType.STREET)), frameBaseStyle(true, MapType.STREET))
+    }
+
+    @Test
+    fun withoutTheServerEveryTypeDrawsTheLocalStyle() {
+        MapType.entries.forEach { assertEquals(BaseStyle.Json(A2_LOCAL_STYLE_JSON), frameBaseStyle(false, it)) }
+    }
+
+    @Test
+    fun theServerStyleIsOnExactlyWhenTheAddressIsSetOrADebugLaunchAsks() {
+        assertFalse(frameServerStyleOn(isPlaceholder = true, debugAsked = false))
+        assertTrue(frameServerStyleOn(isPlaceholder = false, debugAsked = false))
+        assertTrue(frameServerStyleOn(isPlaceholder = true, debugAsked = true))
+        assertTrue(frameServerStyleOn(isPlaceholder = false, debugAsked = true))
+    }
+
+    @Test
+    fun theGeneratedFlagSaysWhetherTheBaseIsThePlaceholder() {
+        // The placeholder is a reserved name (RFC 2606); a build given an address carries that address instead.
+        assertEquals(TILE_SERVER_BASE == "https" + "://tiles.invalid", TILE_SERVER_IS_PLACEHOLDER)
+    }
+
+    @Test
+    fun theLayersRowWaitsWithTrail() {
+        assertFalse(layersRowShown(fromServer = false, hasChoice = true))
+        assertFalse(layersRowShown(fromServer = true, hasChoice = false))
+        assertTrue(layersRowShown(fromServer = true, hasChoice = true))
     }
 }

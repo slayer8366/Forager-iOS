@@ -45,6 +45,8 @@ on:
       - 'tools/offline-test-server.py'
       # RECORD -313: the map frame's UI test result reader.
       - 'tools/xcresult-tests.py'
+      - 'tools/ui-gate-coverage.py'
+      - 'tools/ui-gate-coverage-test.py'
       # RECORD -355: the Xcode and simulator check before each macOS job's build.
       - 'tools/ios-sim-check.sh'
 
@@ -105,6 +107,28 @@ jobs:
           echo 'private val planted = CLLocation(latitude = 0.0, longitude = 0.0)' >> "$F"
           if python3 -I tools/clocation-guard.py "$C/iosMain"; then echo "FAIL: the control (a CLLocation planted in a copy of the tree) passed"; exit 1; fi
           echo "OK: the control (a CLLocation planted in a copy of the tree) was refused"
+
+      # The review of 2026-12-14's S4, again after offline maps P4: every UI test method a pass runs (app-ui's three passes,
+      # the offline store's three) is named in the gate that reads that pass's result bundle, so none can be deleted or
+      # renamed unnoticed. Its controls: the self-test's made-up workflow and classes, and the real tree copied with one
+      # unlisted test method planted, refused.
+      - name: Every UI test a pass runs is named in its gate, with controls (gating)
+        run: |
+          python3 -I tools/ui-gate-coverage-test.py
+          python3 -I tools/ui-gate-coverage.py .github/workflows/app.yml iosApp/ForagerAppUITests
+          # The control's class is one a pass runs whole (--control-class), never a fixed one: app-retap plant B (app 50584430539)
+          # planted into JournalUITests, which its passes did not run. With no such class the tool refuses and the step fails.
+          CTL=$(python3 -I tools/ui-gate-coverage.py --control-class .github/workflows/app.yml iosApp/ForagerAppUITests)
+          CLS=${CTL%% *}
+          FILE=${CTL#* }
+          echo "the control's class: $CLS ($FILE)"
+          C=$(mktemp -d)
+          cp -R iosApp/ForagerAppUITests "$C/ForagerAppUITests"
+          printf '\nextension %s {\n    func testPlantedUnlistedControl() {}\n}\n' "$CLS" >> "$C/ForagerAppUITests/$FILE"
+          if python3 -I tools/ui-gate-coverage.py .github/workflows/app.yml "$C/ForagerAppUITests" > "$C/control.txt"; then cat "$C/control.txt"; echo "FAIL: the control (an unlisted test method planted in a copy of the tests) passed"; exit 1; fi
+          cat "$C/control.txt"
+          if ! grep -q "MISSING from the gate on .*: $CLS/testPlantedUnlistedControl$" "$C/control.txt"; then echo "FAIL: the control was refused, but not for its planted method"; exit 1; fi
+          echo "OK: the control (an unlisted test method planted in $CLS, in a copy of the tests) was refused for that method"
 
   # Both iOS klibs of :app on Linux, as brouter.yml's jvm job checks the engine's: no link here.
   app-klibs:
@@ -276,6 +300,9 @@ jobs:
           grep -F 'OK: generateTileServerBase: the placeholder' build/app-framework.log || { echo "FAIL: generateTileServerBase did not say it wrote the placeholder"; fail=1; }
           n=$(grep -cxF 'internal val TILE_SERVER_BASE: String = "https://tiles.invalid"' "$G" 2>/dev/null || true)
           [ "$n" = 1 ] || { echo "FAIL: $G does not hold the placeholder base exactly once ($n)"; fail=1; }
+          # P6b (the owner's "When the address comes (Recommended)"): the one condition, generated beside the base.
+          m=$(grep -cxF 'internal val TILE_SERVER_IS_PLACEHOLDER: Boolean = true' "$G" 2>/dev/null || true)
+          [ "$m" = 1 ] || { echo "FAIL: $G does not say the base is the placeholder exactly once ($m)"; fail=1; }
           python3 -I tools/network-tripwire.py --binary "$BIN" > build/tile-base-scan.txt 2>&1 || true
           got=$(grep -E '^URL-shaped strings in the binary:' build/tile-base-scan.txt | tr ' ' '\n' | grep -F 'tiles.invalid' | sort -u | tr '\n' ' ')
           echo "the framework's URL-shaped strings naming tiles.invalid: ${got:-none}"
@@ -560,6 +587,10 @@ jobs:
           FORAGER_TILE_BASE=https://control-base.invalid ./gradlew --no-daemon --console=plain :app:linkDebugFrameworkIosSimulatorArm64 2>&1 | tee build/tile-base-control.log
           grep -F 'OK: generateTileServerBase: a base from FORAGER_TILE_BASE (not printed)' build/tile-base-control.log || { echo "FAIL: generateTileServerBase did not take the variable"; fail=1; }
           grep -qxF 'internal val TILE_SERVER_BASE: String = "https://control-base.invalid"' "$G" || { echo "FAIL: $G does not hold the control base"; fail=1; }
+          # P6b: a build given a base says it is not the placeholder, so the product's map turns to the server's styles.
+          grep -qxF 'internal val TILE_SERVER_IS_PLACEHOLDER: Boolean = false' "$G" || { echo "FAIL: $G does not say the control base is not the placeholder"; fail=1; }
+          # P6b, the guard: a build given another base still sends refused requests to the placeholder, never to that base.
+          grep -qxF 'internal val TILE_SERVER_PLACEHOLDER_BASE: String = "https://tiles.invalid"' "$G" || { echo "FAIL: $G does not hold the placeholder for the guard's refusals"; fail=1; }
           if python3 -I tools/network-tripwire.py --binary "$BIN" > build/tile-base-control-scan.txt 2>&1; then
             cat build/tile-base-control-scan.txt; echo "FAIL: the tripwire passed the framework built with another base"; fail=1
           elif grep -F "FAIL: the binary carries the URL 'https://control-base.invalid', not on the recorded list" build/tile-base-control-scan.txt; then
@@ -1455,6 +1486,8 @@ jobs:
           echo "== the network tripwire"
           # RECORD -351: the binaries read directly too, their ASCII and UTF-16LE strings (Kotlin/Native's string constants).
           targs=("${args[@]}"); for f in "$APP/ForagerApp" "$APP/ForagerApp.debug.dylib"; do [ -f "$f" ] && targs+=(--binary "$f"); done
+          # The owner, 2026-12-20, "Tolerate tails on that one (Recommended)": the tool's own cases first.
+          python3 -I tools/network-tripwire.py --self-test || fail=1
           python3 -I tools/network-tripwire.py "${SRC[@]}" "${targs[@]}" || fail=1
           tripwire_control() {
             local name=$1; shift
@@ -1543,6 +1576,84 @@ jobs:
           else
             echo "FAIL: the tripwire control 'source-network-elsewhere' did not name exactly the other file's line"; fail=1
           fi
+          # P6b (the owner, 2026-12-20: "Allow those two, as Android (Recommended)"): the two tile template lines are allowed in
+          # MapTypeTiles.kt and nowhere else; a third template there, the same line in another file, or a third template in the
+          # binary fails; each allowed template must be seen in the binary.
+          TF=app/src/commonMain/kotlin/com/zynergylabs/forager/app/frame/MapTypeTiles.kt
+          rm -rf build/privacy/c-third-template && mkdir -p build/privacy/c-third-template && cp "$TF" build/privacy/c-third-template/
+          echo 'private const val THIRD_TILES = "https://b.tile.opentopomap.org/{z}/{x}/{y}.png"' >> build/privacy/c-third-template/MapTypeTiles.kt
+          tripwire_control source-third-tile-template --source build/privacy/c-third-template
+          if grep -qE "MapTypeTiles\.kt:[0-9]+: URL scheme 'https://'" build/privacy/tripwire-control-source-third-tile-template.txt && \
+             [ "$(grep -c 'MapTypeTiles.kt:' build/privacy/tripwire-control-source-third-tile-template.txt)" = 1 ]; then
+            echo "OK: the tripwire control 'source-third-tile-template' was refused for the third template alone, the two allowed lines passing"
+          else
+            echo "FAIL: the tripwire control 'source-third-tile-template' did not name exactly the third template"; fail=1
+          fi
+          rm -rf build/privacy/c-template-elsewhere && mkdir -p build/privacy/c-template-elsewhere
+          { echo 'package c'; grep -F 'OPEN_TOPO_MAP_TILES = ' "$TF"; } > build/privacy/c-template-elsewhere/OtherTiles.kt
+          tripwire_control source-template-elsewhere --source build/privacy/c-template-elsewhere
+          if grep -qE "OtherTiles\.kt:[0-9]+: URL scheme 'https://'" build/privacy/tripwire-control-source-template-elsewhere.txt; then
+            echo "OK: the tripwire control 'source-template-elsewhere' was refused for the allowed line in another file"
+          else
+            echo "FAIL: the tripwire control 'source-template-elsewhere' did not name the other file's line"; fail=1
+          fi
+          cp "$B" build/privacy/c-binary-third-template
+          python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + "https://b.tile.opentopomap.org/{z}/{x}/{y}.png".encode("utf-16-le") + b"\x00\x00")' build/privacy/c-binary-third-template
+          tripwire_control binary-third-tile-template --binary build/privacy/c-binary-third-template
+          if grep -qF "the binary carries the URL 'https://b.tile.opentopomap.org/{z}/{x}/{y}.png'" build/privacy/tripwire-control-binary-third-tile-template.txt; then
+            echo "OK: the tripwire control 'binary-third-tile-template' was refused for the third template"
+          else
+            echo "FAIL: the tripwire control 'binary-third-tile-template' did not name the third template"; fail=1
+          fi
+          if [ "$(grep -c "is allowed (P6b, the owner's 2026-12-20 answer) but not seen in the binary scan" build/privacy/tripwire-control-gpx-namespace-unseen.txt)" = 2 ]; then
+            echo "OK: the tripwire control 'gpx-namespace-unseen' also refused both unseen tile templates"
+          else
+            echo "FAIL: the tripwire control 'gpx-namespace-unseen' did not name both unseen tile templates"; fail=1
+          fi
+          # The owner, 2026-12-20 ("Same as Android (Recommended)"): the User-Agent contact line is allowed in AppUserAgent.kt
+          # alone; another URL in that file, or the same line in another file, fails; its website must be seen in the binary.
+          UF=app/src/commonMain/kotlin/com/zynergylabs/forager/app/map/AppUserAgent.kt
+          rm -rf build/privacy/c-ua-other-url && mkdir -p build/privacy/c-ua-other-url && cp "$UF" build/privacy/c-ua-other-url/
+          echo 'const val OTHER_CONTACT = "+https://example.invalid"' >> build/privacy/c-ua-other-url/AppUserAgent.kt
+          tripwire_control source-user-agent-other-url --source build/privacy/c-ua-other-url
+          if grep -qE "AppUserAgent\.kt:[0-9]+: URL scheme 'https://'" build/privacy/tripwire-control-source-user-agent-other-url.txt && \
+             [ "$(grep -c 'AppUserAgent.kt:' build/privacy/tripwire-control-source-user-agent-other-url.txt)" = 1 ]; then
+            echo "OK: the tripwire control 'source-user-agent-other-url' was refused for the other URL alone, the allowed line passing"
+          else
+            echo "FAIL: the tripwire control 'source-user-agent-other-url' did not name exactly the other URL"; fail=1
+          fi
+          rm -rf build/privacy/c-ua-elsewhere && mkdir -p build/privacy/c-ua-elsewhere
+          { echo 'package c'; grep -F 'const val APP_USER_AGENT_CONTACT = ' "$UF"; } > build/privacy/c-ua-elsewhere/OtherAgent.kt
+          tripwire_control source-user-agent-elsewhere --source build/privacy/c-ua-elsewhere
+          if grep -qE "OtherAgent\.kt:[0-9]+: URL scheme 'https://'" build/privacy/tripwire-control-source-user-agent-elsewhere.txt; then
+            echo "OK: the tripwire control 'source-user-agent-elsewhere' was refused for the allowed line in another file"
+          else
+            echo "FAIL: the tripwire control 'source-user-agent-elsewhere' did not name the other file's line"; fail=1
+          fi
+          if grep -qF "is allowed (P6b's User-Agent, the owner's 2026-12-20 answer) but not seen in the binary scan" build/privacy/tripwire-control-gpx-namespace-unseen.txt; then
+            echo "OK: the tripwire control 'gpx-namespace-unseen' also refused the unseen User-Agent website"
+          else
+            echo "FAIL: the tripwire control 'gpx-namespace-unseen' did not name the unseen User-Agent website"; fail=1
+          fi
+          # The owner, 2026-12-21 ("Set it under the library (Recommended)"): exactly the two URLSessionConfiguration lines of
+          # iosApp's MapNetworkAgent.swift; a third such line there, or an allowed line in another file, is refused.
+          NF=iosApp/ForagerApp/MapNetworkAgent.swift
+          rm -rf build/privacy/c-agent-third && mkdir -p build/privacy/c-agent-third && cp "$NF" build/privacy/c-agent-third/
+          echo '        let other = URLSessionConfiguration.ephemeral' >> build/privacy/c-agent-third/MapNetworkAgent.swift
+          tripwire_control source-agent-third-line --source build/privacy/c-agent-third
+          if [ "$(grep -c "MapNetworkAgent.swift:[0-9]*: networking API 'URLSession'" build/privacy/tripwire-control-source-agent-third-line.txt)" = 1 ]; then
+            echo "OK: the tripwire control 'source-agent-third-line' was refused for the third line alone, the two allowed lines passing"
+          else
+            echo "FAIL: the tripwire control 'source-agent-third-line' did not name exactly the third line"; fail=1
+          fi
+          rm -rf build/privacy/c-agent-elsewhere && mkdir -p build/privacy/c-agent-elsewhere
+          grep -F 'let configuration = URLSessionConfiguration.default' "$NF" > build/privacy/c-agent-elsewhere/OtherAgent.swift
+          tripwire_control source-agent-elsewhere --source build/privacy/c-agent-elsewhere
+          if grep -q "OtherAgent.swift:[0-9]*: networking API 'URLSession'" build/privacy/tripwire-control-source-agent-elsewhere.txt; then
+            echo "OK: the tripwire control 'source-agent-elsewhere' was refused for the allowed line in another file"
+          else
+            echo "FAIL: the tripwire control 'source-agent-elsewhere' did not name the other file's line"; fail=1
+          fi
           cp "$B" build/privacy/c-binary-style-url
           python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + "https://tiles.invalid/style/trail-v4.json".encode("utf-16-le") + b"\x00\x00")' build/privacy/c-binary-style-url
           tripwire_control binary-full-style-url --binary build/privacy/c-binary-style-url
@@ -1551,6 +1662,60 @@ jobs:
           else
             echo "FAIL: the tripwire control 'binary-full-style-url' did not name the whole style URL"; fail=1
           fi
+          # The owner's "As Android, links too (Recommended)" (2026-12-20): the credits list's two links are allowed, by file name
+          # and whole text, and whole in the binary. A third link in that file fails, alone; a third link in the binary fails.
+          LF=app/src/commonMain/kotlin/com/zynergylabs/forager/app/frame/MapCreditLinks.kt
+          rm -rf build/privacy/c-links && mkdir -p build/privacy/c-links && cp "$LF" build/privacy/c-links/
+          echo 'internal const val THIRD_URL = "https://example.org/credits"' >> build/privacy/c-links/MapCreditLinks.kt
+          tripwire_control source-third-credit-link --source build/privacy/c-links
+          if [ "$(grep -c "MapCreditLinks.kt:[0-9]*: URL scheme" build/privacy/tripwire-control-source-third-credit-link.txt)" = 1 ]; then
+            echo "OK: the tripwire control 'source-third-credit-link' was refused for the third link alone, the two allowed lines passing"
+          else
+            echo "FAIL: the tripwire control 'source-third-credit-link' did not name exactly the third link"; fail=1
+          fi
+          cp "$B" build/privacy/c-binary-link
+          python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + "https://example.org/credits".encode("utf-16-le") + b"\x00\x00")' build/privacy/c-binary-link
+          tripwire_control binary-third-credit-link --binary build/privacy/c-binary-link
+          if grep -qF "the binary carries the URL 'https://example.org/credits'" build/privacy/tripwire-control-binary-third-credit-link.txt; then
+            echo "OK: the tripwire control 'binary-third-credit-link' was refused for the third link"
+          else
+            echo "FAIL: the tripwire control 'binary-third-credit-link' did not name the third link"; fail=1
+          fi
+          # The owner, 2026-12-20, "Tolerate tails on that one (Recommended)": only Compose resources' XML namespace
+          # 'http://schemas.android.com/aapt', and only in the UTF-16LE scan, may carry a tail (app 50669110331: "…/aaptq").
+          # A copy of the app's code with "…/aaptq" planted UTF-16LE passes and names the tail; with a tail, a credit link, a
+          # library URL, or the namespace in ASCII or in a source file, is still refused.
+          cp "$B" build/privacy/c-binary-aapt-tail
+          python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + "http://schemas.android.com/aaptq".encode("utf-16-le") + b"\x00\x00")' build/privacy/c-binary-aapt-tail
+          if python3 -I tools/network-tripwire.py --binary build/privacy/c-binary-aapt-tail > build/privacy/tripwire-control-binary-aapt-tail.txt 2>&1 && \
+             grep -qF "the binary's UTF-16LE scan found 'http://schemas.android.com/aaptq': the allowed 'http://schemas.android.com/aapt' with the tail 'q'" build/privacy/tripwire-control-binary-aapt-tail.txt; then
+            echo "OK: the tripwire control 'binary-aapt-tail' passed, naming the tail"
+          else
+            cat build/privacy/tripwire-control-binary-aapt-tail.txt; echo "FAIL: the tripwire control 'binary-aapt-tail' was refused or did not name the tail"; fail=1
+          fi
+          # P6b: a tail on a tile template or on the User-Agent website is refused too (the planner, 2026-12-20).
+          for planted in "https://osm.org/copyrightq" "https://maplibre.org/q" "https://tile.openstreetmap.org/{z}/{x}/{y}.pngq" "https://zynergy-labs.com/q"; do
+            name=binary-tail-$(printf %s "$planted" | tr -c 'a-z' '-')
+            cp "$B" "build/privacy/c-$name"
+            python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + sys.argv[2].encode("utf-16-le") + b"\x00\x00")' "build/privacy/c-$name" "$planted"
+            tripwire_control "$name" --binary "build/privacy/c-$name"
+            if grep -qF "the binary carries the URL '$planted'" "build/privacy/tripwire-control-$name.txt"; then
+              echo "OK: the tripwire control '$name' was refused for '$planted'"
+            else
+              echo "FAIL: the tripwire control '$name' did not name '$planted'"; fail=1
+            fi
+          done
+          cp "$B" build/privacy/c-binary-aapt-ascii-tail
+          python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00" + b"http://schemas.android.com/aaptq" + b"\x00")' build/privacy/c-binary-aapt-ascii-tail
+          tripwire_control binary-aapt-ascii-tail --binary build/privacy/c-binary-aapt-ascii-tail
+          if grep -qF "the binary carries the URL 'http://schemas.android.com/aaptq'" build/privacy/tripwire-control-binary-aapt-ascii-tail.txt; then
+            echo "OK: the tripwire control 'binary-aapt-ascii-tail' was refused for the ASCII tail"
+          else
+            echo "FAIL: the tripwire control 'binary-aapt-ascii-tail' did not name the ASCII tail"; fail=1
+          fi
+          rm -rf build/privacy/c-aapt-src && mkdir -p build/privacy/c-aapt-src
+          echo 'private const val NS = "http://schemas.android.com/aaptq"' > build/privacy/c-aapt-src/Planted.kt
+          tripwire_control source-aapt-tail --source build/privacy/c-aapt-src
           # Recorded, not gating: where SQLite's statfs and fstatfs live now, iOS's own libsqlite3 (a system library).
           L=$(find /Library/Developer/CoreSimulator -path '*RuntimeRoot/usr/lib/libsqlite3.dylib' 2>/dev/null | head -1 || true)
           if [ -n "$L" ]; then echo "the simulator runtime's $L: undefined statfs/fstatfs: $(nm -u "$L" 2>/dev/null | grep -cE '^_f?statfs$' || true)"; else echo "Recorded: no libsqlite3.dylib file in the simulator runtime's root (its libraries are in the runtime's shared cache)"; fi
@@ -1812,6 +1977,8 @@ jobs:
             -skip-testing:ForagerAppUITests/OfflineStoreUITests \
             -skip-testing:ForagerAppUITests/OfflinePickerUITests \
             -skip-testing:ForagerAppUITests/OfflineJournalUITests \
+            -skip-testing:ForagerAppUITests/MapTypesUITests \
+            -skip-testing:ForagerAppUITests/FrameFirstZoomUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -1965,7 +2132,25 @@ jobs:
             FrameUITestCaseControlTests/testAQueryFailureDuringAQuietReadWhileTheAppRunsIsKeptNotRecorded \
             FrameUITestCaseControlTests/testAQuietReadPutsContinueAfterFailureBack \
             FrameUITestCaseControlTests/testATestThatTapsWhileTheProbeShowsNoWatcherFails \
-            FrameUITestCaseControlTests/testATestThatTapsWithTheWatcherDoesNotFailForIt
+            FrameUITestCaseControlTests/testATestThatTapsWithTheWatcherDoesNotFailForIt \
+            TapRetapTests/testALiftTakesNoRetap \
+            TapRetapTests/testAnOpenOrUnseenTouchTakesNoRetap \
+            TapRetapTests/testACancelThenALiftRetapsOnceAndPasses \
+            TapRetapTests/testTwoCancelsFailNamingBoth \
+            TapRetapTests/testTheRetapLineCarriesTheEvidence \
+            FrameUITestCaseControlTests/testTheHelperTapsALiftedTouchOnce \
+            FrameUITestCaseControlTests/testTheHelperTapsACancelledTouchTwiceAndNoMore \
+            JournalUITests/testTheJournalBesideTheLandscapeRail \
+            JournalUITests/testAtFullHeightADragOnTheContentScrollsItAndTheSheetStays \
+            JournalUITests/testTheOfflineListShowsItsAreasUnderThePickerWithStaleAndTheBudget \
+            JournalUITests/testATapOnAnAreaOpensItsDetails \
+            JournalUITests/testTheTrashButtonDeletesWithUndoAndTheBarsEndWritesIt \
+            JournalUITests/testAFullSwipeDeletesAnArea \
+            JournalUITests/testAFailedReadAndAFailedDeleteSaySo
+      # The owner's ruling of 2026-12-19, "Re-tap once, logged": every re-tap and each pass's sum, from the saved logs.
+      - name: Recorded, not gating - the re-taps after a UIKit cancel
+        if: ${{ !cancelled() }}
+        run: grep -h -o '\[re-tap[^<]*' build/ui/test.log build/ui/test-dark.log build/ui/test-large.log 2>/dev/null || echo "no re-tap line"
       - name: Recorded, not gating - the record screen's UI lines (J), the way-back pixel counts with the runner's label
         if: ${{ !cancelled() }}
         run: grep -h -o 'RECORD-SCREEN [^<]*' build/ui/test.log build/ui/test-large.log 2>/dev/null || echo "no RECORD-SCREEN line"
@@ -2062,6 +2247,8 @@ jobs:
           [ "$v" = true ] || { echo "FAIL: the Debug app cannot reach the loopback server"; exit 1; }
       - name: The test server's own self-test (gating)
         run: python3 -I tools/offline-test-server.py selftest
+      - name: The User-Agent checker's own self-test (P6b, gating)
+        run: python3 -I tools/user-agent-check.py selftest
       - name: Start the loopback tile server, tiles delayed 300 ms, and take a dead port (the bases go to the tests' environment, never to the log)
         run: |
           cd build/offline-store
@@ -2107,11 +2294,17 @@ jobs:
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass2.log
       # P5 (RECORD -390): the picker against the server started again (P3's test3 has read its three areas by now): the
       # product picker in its harness, the server reached only through the map runtime's request interceptor.
+      # The first-zoom tests and P6a's map test set the walker's place (XCUIDevice location); that needs location granted.
+      - name: Install the app and grant it location, for the first-zoom tests and P6a's map test
+        if: ${{ !cancelled() }}
+        run: |
+          xcrun simctl install "$UDID" build/xcode-ui/Build/Products/Debug-iphonesimulator/ForagerApp.app
+          xcrun simctl privacy "$UDID" grant location com.zynergylabs.forager.ios.dev
       - name: Start the loopback tile server again for the picker (P5; its base to the tests' environment, never to the log)
         if: ${{ !cancelled() }}
         run: |
           cd build/offline-store
-          rm -f port counts
+          rm -f port counts counts-agents counts-probeheader
           # Each tile held 1 s (P5: the outlives test's 5 km download, 164 tiles, must last long enough to be closed during it).
           nohup python3 -I ../../tools/offline-test-server.py serve port counts 1000 > server-picker.log 2>&1 &
           echo $! > server.pid
@@ -2128,6 +2321,8 @@ jobs:
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/offline-store/pass3.xcresult \
             -only-testing:ForagerAppUITests/OfflinePickerUITests \
             -only-testing:ForagerAppUITests/OfflineJournalUITests \
+            -only-testing:ForagerAppUITests/MapTypesUITests \
+            -only-testing:ForagerAppUITests/FrameFirstZoomUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass3.log
       - name: Gating - every offline store test ran and passed
         if: ${{ !cancelled() }}
@@ -2143,9 +2338,47 @@ jobs:
             OfflineJournalUITests/testAJournalControlTakesATapWhileADownloadRuns \
             OfflineJournalUITests/testTapsOnTheJournalAfterTheConfirmationClosesLand \
             OfflineJournalUITests/testTheDownloadOutlivesThePickerLeavingTheJournalPart \
+            OfflineJournalUITests/testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap \
+            FrameFirstZoomUITests/testTheFirstZoomComesToTheWalkerByItselfWithTheServerStyle \
+            FrameFirstZoomUITests/testTheFirstZoomComesWhenTheMapCanMeasureOnlyAfterTheFix \
+            FrameFirstZoomUITests/testLocateBringsTheCameraToTheWalkerWithFollowAlreadyOn \
             OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \
             OfflineStoreUITests/test2LeavingPausesAndComingBackResumes \
-            OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped
+            OfflineStoreUITests/test3AfterARelaunchWithTheServerStopped \
+            MapTypesUITests/testTheProductLaunchHasNoLayersRowWhileThePlaceholderHolds \
+            MapTypesUITests/testTrailIsDrawnFromTheServerAndTheLayersRowSaysSo \
+            MapTypesUITests/testTopoFromThePanelDrawsTopoAndClosesThePanel \
+            MapTypesUITests/testTheChoiceIsKeptAcrossARelaunch \
+            MapTypesUITests/testAScrimTapClosesThePanelWithNothingChanged \
+            MapTypesUITests/testAnUnknownStoredKeyOpensOnTopo \
+            MapTypesUITests/testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip \
+            MapTypesUITests/testTheUserAgentEachMapRequestCarries \
+            MapTypesUITests/testTheGuardRefusesAnOutsideHost \
+            MapTypesUITests/testEachTypesCreditAndStreetsNeverFades \
+            MapTypesUITests/testTheAgentDiagnosis
+      # P6b's User-Agent diagnosis (the planner, 2026-12-21): its one line, recorded, never gating.
+      - name: Recorded, not gating - the User-Agent diagnosis
+        if: ${{ !cancelled() }}
+        run: |
+          grep -h -o 'MAP-TYPES agent diag[a-z -]*: .*' build/offline-store/pass3.log | head -4 || echo "no MAP-TYPES agent diag line"
+          echo "X-Forager-Probe values seen by the test server in pass 3: $(cat build/offline-store/counts-probeheader 2>/dev/null || echo none)"
+      # P6b, the guard's control: no request the guard refused reached the loopback server (its guard-control route unvisited).
+      - name: The guard's control - nothing the guard refused reached the server (P6b, gating)
+        if: ${{ !cancelled() }}
+        run: |
+          A=build/offline-store/counts-agents
+          [ -s "$A" ] || { echo "FAIL: the server recorded nothing ($A)"; exit 1; }
+          if python3 -I -c 'import json,sys; sys.exit(0 if "guard-control" in json.load(open(sys.argv[1])) else 1)' "$A"; then
+            echo "FAIL: a request the guard should have refused reached the loopback server"; exit 1
+          fi
+          echo "OK: no request reached the guard-control route"
+      # P6b (the owner, 2026-12-20: "Same as Android (Recommended)"): every map request in pass 3 carried exactly the app's
+      # User-Agent in Android's form (net/AppUserAgent.kt there), "Forager/<version> (iOS <version>; <app id>; <contact>)", on
+      # Trail's style and tiles and on Topo's and Street's rasters; MapLibre's own beside it, or none, fails. Each distinct value
+      # is printed with its contact part replaced by "<contact>" (the support address goes into no log).
+      - name: Every map request in pass 3 carried the app's User-Agent in Android's form (P6b, gating)
+        if: ${{ !cancelled() }}
+        run: python3 -I tools/user-agent-check.py build/offline-store/counts-agents com.zynergylabs.forager.ios.dev style tile raster:topo raster:street
       - name: Recorded, not gating - the harness's lines
         if: ${{ !cancelled() }}
         run: grep -h -o -E 'OFFLINE-(STORE|PICKER|JOURNAL) [^<]*' build/offline-store/pass1.log build/offline-store/pass2.log build/offline-store/pass3.log 2>/dev/null | grep -v -E '://|127\.0\.0\.1' || echo "no OFFLINE-STORE or OFFLINE-PICKER line"

@@ -4,6 +4,9 @@ import com.zynergylabs.forager.app.data.excludeFromBackup
 import com.zynergylabs.forager.app.data.local.OfflineRegionDao
 import com.zynergylabs.forager.app.frame.nowEpochMillis
 import com.zynergylabs.forager.app.map.TRAIL_STYLE_PATH
+import com.zynergylabs.forager.app.map.guardedMapRequests
+import com.zynergylabs.forager.app.map.mapGuardBases
+import com.zynergylabs.forager.app.map.mapRequestHooks
 import com.zynergylabs.forager.app.map.tileServerUrl
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.MainScope
@@ -19,6 +22,7 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
+import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIApplication
@@ -40,12 +44,16 @@ const val MAP_STORE_FILE = "maplibre-offline.db"
 
 private var configured = false
 
+/** The launches the guard watches (P6b): the frame's UI-test probe and the two harnesses. */
+internal val MAP_GUARD_TEST_ARGUMENTS = setOf("frame-ui-test", OFFLINE_STORE_TEST_ARGUMENT, OFFLINE_PICKER_TEST_ARGUMENT)
+
 /** Application Support/MapStore/maplibre-offline.db. */
 fun mapStorePath(): String = applicationSupportFolder() + "/" + MAP_STORE_FOLDER + "/" + MAP_STORE_FILE
 
 /**
  * Configures the process's default map runtime with the store under Application Support, once, before any map exists.
- * [interceptor] and a [storePath] of their own are the UI tests' only (the product passes neither). A second call does nothing.
+ * [interceptor] and a [storePath] of their own are the UI tests' only (the product passes neither); every request carries the
+ * app's User-Agent either way (P6b). A second call does nothing.
  */
 @OptIn(ExperimentalMaplibreComposeApi::class, ExperimentalForeignApi::class)
 fun configureMapStore(interceptor: MapRequestInterceptor? = null, storePath: String = mapStorePath()) {
@@ -60,7 +68,13 @@ fun configureMapStore(interceptor: MapRequestInterceptor? = null, storePath: Str
     }
     DefaultMapRuntime.configure {
         cacheFile = Path(storePath)
-        if (interceptor != null) requestInterceptor = interceptor
+        // P6b: the request hook (a UI test's [interceptor] under it). The app's User-Agent is set under the library, by
+        // iosApp's MapNetworkAgent.swift before the first map (the owner, 2026-12-21: "Set it under the library").
+        requestInterceptor = guardedMapRequests(
+            mapRequestHooks(interceptor),
+            // P6b, the guard: under a test launch, no map request reaches an outside host.
+            mapGuardBases(NSProcessInfo.processInfo.arguments.map { it.toString() }, MAP_GUARD_TEST_ARGUMENTS),
+        )
     }
 }
 

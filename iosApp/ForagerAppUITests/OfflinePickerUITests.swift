@@ -11,6 +11,18 @@ import XCTest
 import UIKit
 
 final class OfflinePickerUITests: XCTestCase {
+    /// P6b, the guard: the harness's map asked for no outside host (its `offline.guard` element, read at the test's end).
+    override func tearDownWithError() throws {
+        try super.tearDownWithError()
+        let app = XCUIApplication()
+        guard app.state == .runningForeground else { return }
+        let guardElement = app.descendants(matching: .any).matching(identifier: "offline.guard").firstMatch
+        XCTAssertTrue(guardElement.exists, "MAP GUARD: the harness shows no offline.guard element")
+        if guardElement.exists {
+            XCTAssertEqual(guardElement.label, "outsideHostsRefused=0", "MAP GUARD: the harness's map asked for an outside host")
+        }
+    }
+
     private var current: XCUIApplication?
     private var reported = false
 
