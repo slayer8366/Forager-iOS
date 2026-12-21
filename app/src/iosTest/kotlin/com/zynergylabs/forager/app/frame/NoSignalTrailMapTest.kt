@@ -90,7 +90,7 @@ class NoSignalTrailMapTest {
             ),
             lines,
         )
-        assertEquals(2, returns, "the start and the return")
+        assertEquals(1, returns, "a return after the loss only, not the first report (app 50881062816's reading)")
     }
 
     /**
@@ -161,5 +161,42 @@ class NoSignalTrailMapTest {
         noSignal.value = false
         runCurrent()
         assertFalse(draws.value, "signal back")
+    }
+
+    /**
+     * No retry of a failed Trail without a loss first. On iOS the first nw_path_monitor report arrives asynchronously, so it
+     * can land after a Trail style has already failed; Android's first value comes before any style can fail
+     * (AndroidNetworkSignal.kt:38), so its retry at start is always a no-op. A first "signal" report is not a return.
+     */
+    @Test
+    fun aFirstSignalReportAfterAFallbackDoesNotRetry() = runTest {
+        val lines = mutableListOf<String>()
+        val fallback = TrailFallback { lines += it }
+        assertTrue(fallback.onStyleLoadFailed(trailOnline = true, message = "test"))
+        val fake = FakeNetworkSignal(validated = true)
+        noSignalState(fake, backgroundScope, log = {}, onSignalReturned = fallback::onSignalReturned)
+        runCurrent()
+        assertTrue(fallback.fellBack.value, "the first signal report retried the failed Trail")
+        assertFalse(lines.any { it.startsWith("Connection back") }, "a retry line with no loss: $lines")
+    }
+
+    /** A loss, then the signal back for 30 s: the failed Trail is retried, with Android's line. */
+    @Test
+    fun aLossThenAReturnRetriesTheFailedTrail() = runTest {
+        val lines = mutableListOf<String>()
+        val fallback = TrailFallback { lines += it }
+        val fake = FakeNetworkSignal(validated = true)
+        noSignalState(fake, backgroundScope, log = {}, onSignalReturned = fallback::onSignalReturned)
+        runCurrent()
+        fallback.onStyleLoadFailed(trailOnline = true, message = "test")
+        fake.set(false)
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertTrue(fallback.fellBack.value)
+        fake.set(true)
+        advanceTimeBy(30_000)
+        runCurrent()
+        assertFalse(fallback.fellBack.value, "the return after a loss did not retry the failed Trail")
+        assertEquals("Connection back: trying Forager Trail Map again.", lines.last())
     }
 }
