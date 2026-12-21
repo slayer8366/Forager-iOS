@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import platform.Network.*
+import platform.Network.nw_path_monitor_t // PLANT P6 (P6c): a second platform.Network line
 import platform.darwin.dispatch_get_main_queue
 
 /**
