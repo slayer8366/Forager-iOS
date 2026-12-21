@@ -276,19 +276,8 @@ final class MapTypesUITests: FrameUITestCase {
         expectMapColour(app, Self.streetPurple, "Street's raster")
         _ = waitUntil(10) { (Int(self.probe(app)["rewriteCalls"] ?? "") ?? 0) > 0 }
         let p = probe(app)
-        let fields = ["agentCalls", "agentLast", "agentHook", "agentLog", "rewriteCalls"].map { "\($0)=\(p[$0] ?? "absent")" }
+        let fields = ["agentManager", "agentCalls", "agentLast", "agentHook", "agentLog", "rewriteCalls"].map { "\($0)=\(p[$0] ?? "absent")" }
         print("MAP-TYPES agent diag: " + fields.joined(separator: "; "))
-        // The positive control: a launch whose hook returns the probe header alone (no User-Agent). Its tiles are counted by
-        // the test server under X-Forager-Probe "only"; app.yml prints the server's counts after pass 3.
-        app.terminate()
-        let only = launchMapTypes([Self.reset, "frame-agent-probe-only"])
-        expectMapColour(only, Self.trailGreen, "Trail Map's green (probe-only launch)")
-        openPanel(only)
-        choose(only, "STREET")
-        expectMapColour(only, Self.streetPurple, "Street's raster (probe-only launch)")
-        let q = probe(only)
-        let onlyFields = ["agentCalls", "agentLast", "rewriteCalls"].map { "\($0)=\(q[$0] ?? "absent")" }
-        print("MAP-TYPES agent diag probe-only: " + onlyFields.joined(separator: "; "))
     }
 
     func testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip() {

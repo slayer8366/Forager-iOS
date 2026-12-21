@@ -16,6 +16,11 @@ const val APP_USER_AGENT_CONTACT = "+https://zynergy-labs.com; support@zynergy-l
 fun appUserAgent(version: String, iosVersion: String, appId: String): String =
     "Forager/$version (iOS $iosVersion; $appId; $APP_USER_AGENT_CONTACT)"
 
-/** [headers] with the app's [userAgent] as its one User-Agent (any other, of any case, taken out first). */
-fun headersWithUserAgent(headers: Map<String, String>, userAgent: String): Map<String, String> =
-    headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) } + ("User-Agent" to userAgent)
+/**
+ * The headers the map's header hook may return: [headers] less any User-Agent. The owner, 2026-12-21: "Set it under the
+ * library (Recommended)": the agent goes to the library's network layer (iosApp's MapNetworkAgent.swift), because the shipped
+ * FFI refuses a hook's "User-Agent" as a header "managed by MapLibre or the platform transport" and then drops every header
+ * beside it (bindings/kotlin/v0.202610.0, src/runtime/runtime.cpp:1465-1491, :3332-3333).
+ */
+fun hookHeaders(headers: Map<String, String>): Map<String, String> =
+    headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) }

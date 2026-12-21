@@ -18,27 +18,33 @@ fun iosAppUserAgent(): String {
 }
 
 /**
- * Every map request with the app's [userAgent] (Android sets it on every map request, `map/MapHttpClient.kt:28-34`), through
- * MapLibre Compose's header hook; [inner] (a UI test's loopback rewrite) keeps its URL rewrite and its other headers.
+ * The map runtime's request hook: [inner]'s URL rewrite (a UI test's loopback rewrite; none in the product) and its headers
+ * less any User-Agent ([hookHeaders]), with the diagnosis's probe header in test launches. The app's User-Agent is not set
+ * here but under the library, by iosApp's MapNetworkAgent.swift (the owner, 2026-12-21): in the product this hook adds no
+ * header at all.
  */
-fun mapRequestsWithUserAgent(inner: MapRequestInterceptor?, userAgent: String): MapRequestInterceptor = object : MapRequestInterceptor {
+fun mapRequestHooks(inner: MapRequestInterceptor?): MapRequestInterceptor = object : MapRequestInterceptor {
     override fun rewriteUrl(request: MapResourceRequest): String? = inner?.rewriteUrl(request)
 
     override fun headers(request: MapResourceRequest): Map<String, String> =
-        MapAgentDiag.probeHeaders(headersWithUserAgent(inner?.headers(request) ?: emptyMap(), userAgent)).also { MapAgentDiag.onHeaders(it.keys) }
+        MapAgentDiag.probeHeaders(hookHeaders(inner?.headers(request) ?: emptyMap())).also { MapAgentDiag.onHeaders(it.keys) }
 }
 
-/** The diagnosis's positive control (debug test launches only): the hook returns the probe header alone, no User-Agent. */
-const val AGENT_PROBE_ONLY_ARGUMENT = "frame-agent-probe-only"
+/**
+ * Where iosApp's MapNetworkAgent.swift reports whether the library's network layer took the app's agent ("set", or
+ * "absent: <why>"), for the probe's agentManager field. Called once, at launch, before the first map.
+ */
+fun reportMapNetworkAgent(state: String) {
+    MapAgentDiag.agentManager = state
+}
 
 /**
  * P6b's User-Agent diagnosis (debug test launches only): turns [MapAgentDiag] on and installs a logger that hands every
  * maplibre-compose record to it and on to the platform's own logger, unchanged. Before the map runtime exists.
  */
 @OptIn(org.maplibre.compose.util.DelicateMaplibreComposeApi::class)
-fun installMapAgentDiag(arguments: List<String>) {
+fun installMapAgentDiag() {
     MapAgentDiag.enabled = true
-    MapAgentDiag.probeOnly = AGENT_PROBE_ONLY_ARGUMENT in arguments
     val platform = org.maplibre.compose.logging.MapLogging.platformLogger
     org.maplibre.compose.logging.MapLogging.logger = org.maplibre.compose.logging.MapLogger { record ->
         MapAgentDiag.onLog(record.message, record.throwable?.message)

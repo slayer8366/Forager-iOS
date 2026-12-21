@@ -10,6 +10,9 @@ struct ForagerAppMain: App {
     // an alert that cold-launches Forager reaches it. installAtLaunch acts once per process; MainViewController() calls it
     // too, and that second call does nothing (app.yml's app-bundle gates on the line it prints).
     init() {
+        // P6b (the owner, 2026-12-21: "Set it under the library (Recommended)"): the app's User-Agent handed to the map
+        // library's network layer before the first map, which reads it once as its HTTP source is built (MapNetworkAgent.swift).
+        MapNetworkAgent.installBeforeTheFirstMap()
         IosAlerts.companion.shared.installAtLaunch()
     }
 

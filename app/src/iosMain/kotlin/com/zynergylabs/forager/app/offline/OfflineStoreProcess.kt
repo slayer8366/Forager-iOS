@@ -5,9 +5,8 @@ import com.zynergylabs.forager.app.data.local.OfflineRegionDao
 import com.zynergylabs.forager.app.frame.nowEpochMillis
 import com.zynergylabs.forager.app.map.TRAIL_STYLE_PATH
 import com.zynergylabs.forager.app.map.guardedMapRequests
-import com.zynergylabs.forager.app.map.iosAppUserAgent
 import com.zynergylabs.forager.app.map.mapGuardBases
-import com.zynergylabs.forager.app.map.mapRequestsWithUserAgent
+import com.zynergylabs.forager.app.map.mapRequestHooks
 import com.zynergylabs.forager.app.map.tileServerUrl
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.MainScope
@@ -69,10 +68,10 @@ fun configureMapStore(interceptor: MapRequestInterceptor? = null, storePath: Str
     }
     DefaultMapRuntime.configure {
         cacheFile = Path(storePath)
-        // P6b (the owner, 2026-12-20: "Same as Android (Recommended)"): every map request carries the app's User-Agent; a
-        // UI test's [interceptor] keeps its rewrite under it.
+        // P6b: the request hook (a UI test's [interceptor] under it). The app's User-Agent is set under the library, by
+        // iosApp's MapNetworkAgent.swift before the first map (the owner, 2026-12-21: "Set it under the library").
         requestInterceptor = guardedMapRequests(
-            mapRequestsWithUserAgent(interceptor, iosAppUserAgent()),
+            mapRequestHooks(interceptor),
             // P6b, the guard: under a test launch, no map request reaches an outside host.
             mapGuardBases(NSProcessInfo.processInfo.arguments.map { it.toString() }, MAP_GUARD_TEST_ARGUMENTS),
         )

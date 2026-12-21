@@ -33,6 +33,10 @@ Since the owner's 2026-12-20 answer for P6b ("Allow those two, as Android (Recom
   that file, or a third template anywhere, still fails;
 - the binary may carry exactly those two templates (MAP_TYPE_TILE_URLS), each recorded with its Android source; with
   `--binary` each must be seen, as the GPX and placeholder allowances must.
+Since the owner's 2026-12-21 answer for the User-Agent ("Set it under the library (Recommended)"):
+- two Swift source lines are allowed, by file name and whole text (ALLOWED_SOURCE_LINES): the two lines of iosApp's
+  MapNetworkAgent.swift that name URLSessionConfiguration, the configuration it hands the map library's network layer with
+  the app's agent; a third such line, or one of them in another file, still fails.
 Since the owner's 2026-12-20 answer for the User-Agent ("Same as Android (Recommended)"):
 - one source line is allowed (ALLOWED_SOURCE_LINES): the app's User-Agent contact in map/AppUserAgent.kt, Android's
   AppUserAgent.CONTACT word for word; any other URL in that file still fails;
@@ -142,6 +146,12 @@ ALLOWED_SOURCE_LINES = {
     ("MapTypeTiles.kt", 'private const val OPEN_STREET_MAP_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"'),
     # The owner, 2026-12-20 ("Same as Android (Recommended)"): exactly this User-Agent contact line.
     ("AppUserAgent.kt", 'const val APP_USER_AGENT_CONTACT = "+https://zynergy-labs.com; support@zynergy-labs.com"'),
+    # The owner, 2026-12-21, "Set it under the library (Recommended)": "A small Swift piece hands the library's network layer
+    # our agent before the first map. Covers every request, Android's exact form. Uses an interface the library doesn't
+    # publish, and needs two Swift lines naming URLSessionConfiguration allowed in the tripwire. The gate catches it if it
+    # ever stops working." Exactly these two lines, in iosApp's MapNetworkAgent.swift; it fetches nothing itself.
+    ("MapNetworkAgent.swift", '    @objc func sessionConfiguration() -> URLSessionConfiguration {'),
+    ("MapNetworkAgent.swift", '        let configuration = URLSessionConfiguration.default'),
 }
 # RECORD -390: the frame's base-style seam, the one BaseStyle.Uri call site (P6 draws downloaded areas through it), by file
 # name and whole text, allowed once across every source scanned.
@@ -239,6 +249,16 @@ def self_test():
          "the binary carries the URL 'http://schemas.android.com/aaptq'"),
         ("the aapt namespace in a source file fails", b"", 'private const val NS = "http://schemas.android.com/aaptq"\n', 1,
          "URL scheme 'http://'"),
+        # The owner, 2026-12-21: exactly the two allowed URLSessionConfiguration lines, in MapNetworkAgent.swift only.
+        ("the two allowed URLSessionConfiguration lines pass", b"",
+         ("MapNetworkAgent.swift", "    @objc func sessionConfiguration() -> URLSessionConfiguration {\n"
+                                   "        let configuration = URLSessionConfiguration.default\n"), 0, "OK: the network tripwire"),
+        ("a third URLSessionConfiguration line in that file fails", b"",
+         ("MapNetworkAgent.swift", "    @objc func sessionConfiguration() -> URLSessionConfiguration {\n"
+                                   "        let configuration = URLSessionConfiguration.default\n"
+                                   "        let other = URLSessionConfiguration.ephemeral\n"), 1, "MapNetworkAgent.swift:3: networking API 'URLSession'"),
+        ("an allowed URLSessionConfiguration line in another file fails", b"",
+         ("OtherAgent.swift", "        let configuration = URLSessionConfiguration.default\n"), 1, "OtherAgent.swift:1: networking API 'URLSession'"),
     ]
     bad = 0
     with tempfile.TemporaryDirectory() as d:
@@ -250,8 +270,10 @@ def self_test():
             if source is not None:
                 src = os.path.join(d, f"src-{i}")
                 os.makedirs(src)
-                with open(os.path.join(src, "Planted.kt"), "w") as f:
-                    f.write(source)
+                # A source is its text, planted as Planted.kt, or (file name, text).
+                file_name, text = source if isinstance(source, tuple) else ("Planted.kt", source)
+                with open(os.path.join(src, file_name), "w") as f:
+                    f.write(text)
                 args += ["--source", src]
             r = subprocess.run(args, capture_output=True, text=True)
             ok = r.returncode == want and line in r.stdout

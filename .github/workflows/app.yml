@@ -1615,6 +1615,25 @@ jobs:
           else
             echo "FAIL: the tripwire control 'gpx-namespace-unseen' did not name the unseen User-Agent website"; fail=1
           fi
+          # The owner, 2026-12-21 ("Set it under the library (Recommended)"): exactly the two URLSessionConfiguration lines of
+          # iosApp's MapNetworkAgent.swift; a third such line there, or an allowed line in another file, is refused.
+          NF=iosApp/ForagerApp/MapNetworkAgent.swift
+          rm -rf build/privacy/c-agent-third && mkdir -p build/privacy/c-agent-third && cp "$NF" build/privacy/c-agent-third/
+          echo '        let other = URLSessionConfiguration.ephemeral' >> build/privacy/c-agent-third/MapNetworkAgent.swift
+          tripwire_control source-agent-third-line --source build/privacy/c-agent-third
+          if [ "$(grep -c "MapNetworkAgent.swift:[0-9]*: networking API 'URLSession'" build/privacy/tripwire-control-source-agent-third-line.txt)" = 1 ]; then
+            echo "OK: the tripwire control 'source-agent-third-line' was refused for the third line alone, the two allowed lines passing"
+          else
+            echo "FAIL: the tripwire control 'source-agent-third-line' did not name exactly the third line"; fail=1
+          fi
+          rm -rf build/privacy/c-agent-elsewhere && mkdir -p build/privacy/c-agent-elsewhere
+          grep -F 'let configuration = URLSessionConfiguration.default' "$NF" > build/privacy/c-agent-elsewhere/OtherAgent.swift
+          tripwire_control source-agent-elsewhere --source build/privacy/c-agent-elsewhere
+          if grep -q "OtherAgent.swift:[0-9]*: networking API 'URLSession'" build/privacy/tripwire-control-source-agent-elsewhere.txt; then
+            echo "OK: the tripwire control 'source-agent-elsewhere' was refused for the allowed line in another file"
+          else
+            echo "FAIL: the tripwire control 'source-agent-elsewhere' did not name the other file's line"; fail=1
+          fi
           cp "$B" build/privacy/c-binary-style-url
           python3 -I -c 'import sys; open(sys.argv[1], "ab").write(b"\x00\x00" + "https://tiles.invalid/style/trail-v4.json".encode("utf-16-le") + b"\x00\x00")' build/privacy/c-binary-style-url
           tripwire_control binary-full-style-url --binary build/privacy/c-binary-style-url

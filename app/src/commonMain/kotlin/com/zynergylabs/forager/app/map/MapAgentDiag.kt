@@ -16,22 +16,25 @@ object MapAgentDiag {
     /** On only in a debug test launch (MainViewController); never in the product. */
     var enabled: Boolean = false
 
-    /** The positive control's launch: the hook returns [PROBE_HEADER] alone, with no User-Agent. */
-    var probeOnly: Boolean = false
-
     /**
-     * A header our hook adds in test launches only, to see whether the hook's headers reach the wire at all (the planner,
-     * 2026-12-21): "with-agent" beside the User-Agent, or "only" alone in the positive control's launch. Not a contact, not
-     * a value of the product's.
+     * A header our hook adds in test launches only, "hook", to show the hook's headers reach the wire (the planner,
+     * 2026-12-21; app 50709622270's control). Not a contact, not a value of the product's.
      */
     const val PROBE_HEADER = "X-Forager-Probe"
 
-    /** [headers] as the hook returns them: unchanged unless [enabled]; with the probe header; in [probeOnly], it alone. */
-    fun probeHeaders(headers: Map<String, String>): Map<String, String> = when {
-        !enabled -> headers
-        probeOnly -> mapOf(PROBE_HEADER to "only")
-        else -> headers + (PROBE_HEADER to "with-agent")
-    }
+    /** [headers] as the hook returns them: unchanged unless [enabled], else with the probe header. */
+    fun probeHeaders(headers: Map<String, String>): Map<String, String> =
+        if (!enabled) headers else headers + (PROBE_HEADER to "hook")
+
+    /**
+     * Whether the library's network layer took the app's agent (iosApp's MapNetworkAgent.swift, at launch): "set", or
+     * "absent: <why>"; "not tried" before it reports. Shown in the probe whatever [enabled] is (it is set before the probe).
+     */
+    var agentManager: String = "not tried"
+        set(value) {
+            field = value
+            publish()
+        }
 
     private data class State(
         val agentCalls: Int = 0,
@@ -89,7 +92,7 @@ object MapAgentDiag {
     }
 
     private fun render(s: State): String =
-        "agentCalls=${s.agentCalls};agentLast=${s.agentLast};agentHook=${clean(s.hook)}" +
+        "agentManager=${clean(agentManager)};agentCalls=${s.agentCalls};agentLast=${s.agentLast};agentHook=${clean(s.hook)}" +
             ";agentLog=${if (s.lines.isEmpty()) "none" else s.lines.joinToString(" | ")};rewriteCalls=${s.rewriteCalls}"
 
     /** No probe separator inside a value. */
