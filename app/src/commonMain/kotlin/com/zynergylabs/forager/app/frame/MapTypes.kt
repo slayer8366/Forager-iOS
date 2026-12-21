@@ -74,7 +74,7 @@ fun drawnMapType(chosen: MapType, shown: MapType, trailFellBack: Boolean, fromDo
  * instead"); from the downloads, grey for a chosen Topo or Street, not for a chosen Trail.
  */
 fun chosenMapTypeStandsAside(chosen: MapType, shown: MapType, trailFellBack: Boolean, fromDownloads: Boolean = false): Boolean =
-    drawnMapType(chosen, shown, trailFellBack, fromDownloads) != chosen
+    !fromDownloads && drawnMapType(chosen, shown, trailFellBack, fromDownloads) != chosen // PLANT W3 (P6c wiring): the chip not greyed
 
 /** Where the choice is kept: one string under [MAP_TYPE_STORE_KEY]. iOS's is UserDefaults (`UserDefaultsMapTypeChoice.kt`). */
 interface MapTypeKeyStore {
