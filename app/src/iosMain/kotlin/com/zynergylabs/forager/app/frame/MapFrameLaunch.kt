@@ -54,7 +54,9 @@ internal class FrameProcess(arguments: List<String>, processStartEpochMillis: Lo
         slots.baseStyleFromServer = frameServerStyleOn(TILE_SERVER_IS_PLACEHOLDER, frameServerStyleRequested(arguments) || mapTypesTest)
         // P6b: the chosen map type, stored under Android's key; the frame draws it until P6c's switch feeds shownMapType.
         val mapTypeStore = UserDefaultsMapTypeKeyStore()
-        if (mapTypesTest) prepareMapTypesTestStore(arguments, mapTypeStore)
+        // The UI tests' store arguments (reset, garbage) act in any debug launch under the probe, not only the map types' own
+        // (app 50798723565: a choice another class left stored was drawn at P6a's launch).
+        if (mapTypesTest || frameProbeRequested(arguments)) prepareMapTypesTestStore(arguments, mapTypeStore)
         val choice = StoredMapTypeChoice(mapTypeStore, slots::logMapTypes)
         slots.mapTypeChoice = choice
         wireNoSignalSwitch(arguments, choice, slots)

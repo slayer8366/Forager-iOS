@@ -121,6 +121,7 @@ final class MapTypesUITests: FrameUITestCase {
     }
 
     private func choose(_ app: XCUIApplication, _ chip: String, file: StaticString = #filePath, line: UInt = #line) {
+        storedMapTypeChanged = true
         let id = "frame.maptype.chip.\(chip)"
         XCTAssertTrue(element(app, id).waitForExistence(timeout: 10), "no chip \(chip)", file: file, line: line)
         // The panel grows for a moment; tap once it has settled.
@@ -197,6 +198,7 @@ final class MapTypesUITests: FrameUITestCase {
     }
 
     func testAnUnknownStoredKeyOpensOnTopo() {
+        storedMapTypeChanged = true // the unknown key is replaced by Topo, stored
         let app = launchMapTypes([Self.garbage])
         waitProbe(app, "mapChosen", "TOPO")
         waitProbe(app, "mapTypeLog", "The stored basemap \"satellite\" names no map type, opening on OpenTopoMap and storing that.")

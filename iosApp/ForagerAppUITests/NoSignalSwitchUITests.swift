@@ -110,6 +110,7 @@ final class NoSignalSwitchUITests: FrameUITestCase {
     /// Street from the Layers row's panel (P6b's way). The Layers tap and the chip tap each open or close a popup: their touch
     /// lines are predicted "[tap unseen]".
     private func chooseStreet(_ app: XCUIApplication) {
+        storedMapTypeChanged = true
         XCTAssertTrue(element(app, "frame.cluster.layers").waitForExistence(timeout: 20), "no Layers row: \(switchView(app))")
         tapCentre(app, "frame.cluster.layers")
         XCTAssertTrue(element(app, "frame.maptype.panel").waitForExistence(timeout: 10), "the Layers row's tap opened no panel")
