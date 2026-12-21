@@ -106,14 +106,22 @@ class Counts:
         self.path, self.lock, self.n = path, threading.Lock(), {"style": 0, "tilejson": 0, "tile": 0, "raster": 0, "missing": 0}
         # P6b: route -> User-Agent value -> count (OpenStreetMap's tile policy asks apps to identify themselves).
         self.agents = {}
+        # P6b's diagnosis: the X-Forager-Probe header's values -> count, over every request (test launches only send it).
+        self.probe = {}
 
     def agents_json(self):
         with self.lock:
             return json.dumps(self.agents, sort_keys=True).encode()
 
-    def add(self, what, agent=None, label=None):
+    def add(self, what, agent=None, label=None, probe=None):
         with self.lock:
             self.n[what] += 1
+            key = probe if probe is not None else "(none)"
+            self.probe[key] = self.probe.get(key, 0) + 1
+            if self.path:
+                with open(self.path + "-probeheader.tmp", "w") as f:
+                    f.write(json.dumps(self.probe, sort_keys=True) + "\n")
+                os.replace(self.path + "-probeheader.tmp", self.path + "-probeheader")
             by = self.agents.setdefault(label or what, {})
             key = agent if agent is not None else "(none)"
             by[key] = by.get(key, 0) + 1
@@ -133,7 +141,7 @@ def handler(counts):
             pass
 
         def send(self, code, body, kind, what, label=None):
-            counts.add(what, self.headers.get("User-Agent"), label)
+            counts.add(what, self.headers.get("User-Agent"), label, self.headers.get("X-Forager-Probe"))
             self.send_response(code)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))

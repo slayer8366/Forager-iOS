@@ -2257,7 +2257,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           cd build/offline-store
-          rm -f port counts counts-agents
+          rm -f port counts counts-agents counts-probeheader
           # Each tile held 1 s (P5: the outlives test's 5 km download, 164 tiles, must last long enough to be closed during it).
           nohup python3 -I ../../tools/offline-test-server.py serve port counts 1000 > server-picker.log 2>&1 &
           echo $! > server.pid
@@ -2313,7 +2313,8 @@ jobs:
       - name: Recorded, not gating - the User-Agent diagnosis
         if: ${{ !cancelled() }}
         run: |
-          grep -h -o 'MAP-TYPES agent diag: .*' build/offline-store/pass3.log | head -3 || echo "no MAP-TYPES agent diag line"
+          grep -h -o 'MAP-TYPES agent diag[a-z -]*: .*' build/offline-store/pass3.log | head -4 || echo "no MAP-TYPES agent diag line"
+          echo "X-Forager-Probe values seen by the test server in pass 3: $(cat build/offline-store/counts-probeheader 2>/dev/null || echo none)"
       # P6b, the guard's control: no request the guard refused reached the loopback server (its guard-control route unvisited).
       - name: The guard's control - nothing the guard refused reached the server (P6b, gating)
         if: ${{ !cancelled() }}

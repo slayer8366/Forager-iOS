@@ -16,6 +16,23 @@ object MapAgentDiag {
     /** On only in a debug test launch (MainViewController); never in the product. */
     var enabled: Boolean = false
 
+    /** The positive control's launch: the hook returns [PROBE_HEADER] alone, with no User-Agent. */
+    var probeOnly: Boolean = false
+
+    /**
+     * A header our hook adds in test launches only, to see whether the hook's headers reach the wire at all (the planner,
+     * 2026-12-21): "with-agent" beside the User-Agent, or "only" alone in the positive control's launch. Not a contact, not
+     * a value of the product's.
+     */
+    const val PROBE_HEADER = "X-Forager-Probe"
+
+    /** [headers] as the hook returns them: unchanged unless [enabled]; with the probe header; in [probeOnly], it alone. */
+    fun probeHeaders(headers: Map<String, String>): Map<String, String> = when {
+        !enabled -> headers
+        probeOnly -> mapOf(PROBE_HEADER to "only")
+        else -> headers + (PROBE_HEADER to "with-agent")
+    }
+
     private data class State(
         val agentCalls: Int = 0,
         val agentLast: String = "none",
