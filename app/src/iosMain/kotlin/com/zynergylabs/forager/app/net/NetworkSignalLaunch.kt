@@ -13,7 +13,8 @@ internal const val FAKE_SIGNAL_OFF_ARGUMENT = "fake-signal-off"
  * tests' other arguments; a Release build ignores it), else the real watch, [IosNetworkSignal].
  */
 internal fun networkSignalFor(arguments: List<String>, testsAllowed: Boolean = frameTestArgumentsAllowed()): NetworkSignal =
-    if (testsAllowed && FAKE_SIGNAL_ARGUMENT in arguments) {
+    // PLANT P5 (P6c): the fake ignored.
+    if (false && testsAllowed && FAKE_SIGNAL_ARGUMENT in arguments) {
         FakeNetworkSignal(validated = FAKE_SIGNAL_OFF_ARGUMENT !in arguments)
     } else {
         IosNetworkSignal()
