@@ -58,6 +58,8 @@ fun MainViewController(): UIViewController {
         // P5 end to end (`journal-offline-real`, a debug binary only): the store with the UI tests' loopback rewrite; else the product's.
         // P6b (`frame-map-types-test`, a debug binary only): the store with the map types' loopback rewrite, a fresh file.
         val launchArgs = arguments.map { it.toString() }
+        // P6b's User-Agent diagnosis, under the frame's UI-test probe in a debug build only, before the map runtime exists.
+        if (com.zynergylabs.forager.app.frame.frameProbeRequested(launchArgs)) com.zynergylabs.forager.app.map.installMapAgentDiag()
         when {
             journalOfflineRealRequested(launchArgs) -> configureMapStore(journalOfflineRealRewrite(), journalOfflineRealStorePath())
             mapTypesTestRequested(launchArgs) -> configureMapStore(mapTypesTestRewrite(launchArgs), freshTestStorePath("MapTypesTest"))

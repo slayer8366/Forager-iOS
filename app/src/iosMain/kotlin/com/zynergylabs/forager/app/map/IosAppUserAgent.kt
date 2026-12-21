@@ -25,5 +25,19 @@ fun mapRequestsWithUserAgent(inner: MapRequestInterceptor?, userAgent: String): 
     override fun rewriteUrl(request: MapResourceRequest): String? = inner?.rewriteUrl(request)
 
     override fun headers(request: MapResourceRequest): Map<String, String> =
-        headersWithUserAgent(inner?.headers(request) ?: emptyMap(), userAgent)
+        headersWithUserAgent(inner?.headers(request) ?: emptyMap(), userAgent).also { MapAgentDiag.onHeaders(it.keys) }
+}
+
+/**
+ * P6b's User-Agent diagnosis (debug test launches only): turns [MapAgentDiag] on and installs a logger that hands every
+ * maplibre-compose record to it and on to the platform's own logger, unchanged. Before the map runtime exists.
+ */
+@OptIn(org.maplibre.compose.util.DelicateMaplibreComposeApi::class)
+fun installMapAgentDiag() {
+    MapAgentDiag.enabled = true
+    val platform = org.maplibre.compose.logging.MapLogging.platformLogger
+    org.maplibre.compose.logging.MapLogging.logger = org.maplibre.compose.logging.MapLogger { record ->
+        MapAgentDiag.onLog(record.message, record.throwable?.message)
+        if (record.level >= platform.minLevel) platform.log(record)
+    }
 }

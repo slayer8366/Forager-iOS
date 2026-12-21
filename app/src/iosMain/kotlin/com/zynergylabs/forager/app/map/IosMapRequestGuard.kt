@@ -19,6 +19,7 @@ fun guardedMapRequests(inner: MapRequestInterceptor, allowedBases: List<String>?
     if (allowedBases == null) return inner
     return object : MapRequestInterceptor {
         override fun rewriteUrl(request: MapResourceRequest): String? {
+            MapAgentDiag.onRewrite()
             val rewritten = inner.rewriteUrl(request)?.takeIf { it.isNotBlank() }
             return guardedRewrite(request.url, rewritten, allowedBases, MapRequestGuard.process)
         }

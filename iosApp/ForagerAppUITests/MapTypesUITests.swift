@@ -264,6 +264,22 @@ final class MapTypesUITests: FrameUITestCase {
         XCTAssertEqual(labelOf(credit), "© OpenStreetMap contributors")
     }
 
+    /// The User-Agent diagnosis (the planner, 2026-12-21; app 50688639117): after Trail's tiles and Street's raster have been
+    /// fetched, one line, "MAP-TYPES agent diag: ...", with how often our header hook and the URL rewrite ran, the header names
+    /// the hook returned last, what became of the hook at registration, and maplibre-compose's lines about it. It reads, it
+    /// does not judge: no assertion on those fields (the map checks before it are the usual ones).
+    func testTheAgentDiagnosis() {
+        let app = launchMapTypes([Self.reset])
+        expectMapColour(app, Self.trailGreen, "Trail Map's green")
+        openPanel(app)
+        choose(app, "STREET")
+        expectMapColour(app, Self.streetPurple, "Street's raster")
+        _ = waitUntil(10) { (Int(self.probe(app)["rewriteCalls"] ?? "") ?? 0) > 0 }
+        let p = probe(app)
+        let fields = ["agentCalls", "agentLast", "agentHook", "agentLog", "rewriteCalls"].map { "\($0)=\(p[$0] ?? "absent")" }
+        print("MAP-TYPES agent diag: " + fields.joined(separator: "; "))
+    }
+
     func testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip() {
         let app = launchMapTypes([Self.reset, Self.trailFails])
         waitProbe(app, "trailFellBack", "1", timeout: 45)

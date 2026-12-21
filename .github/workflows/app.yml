@@ -2307,7 +2307,13 @@ jobs:
             MapTypesUITests/testAFailedTrailStyleDrawsStreetAndGreysTheTrailChip \
             MapTypesUITests/testTheUserAgentEachMapRequestCarries \
             MapTypesUITests/testTheGuardRefusesAnOutsideHost \
-            MapTypesUITests/testEachTypesCreditAndStreetsNeverFades
+            MapTypesUITests/testEachTypesCreditAndStreetsNeverFades \
+            MapTypesUITests/testTheAgentDiagnosis
+      # P6b's User-Agent diagnosis (the planner, 2026-12-21): its one line, recorded, never gating.
+      - name: Recorded, not gating - the User-Agent diagnosis
+        if: ${{ !cancelled() }}
+        run: |
+          grep -h -o 'MAP-TYPES agent diag: .*' build/offline-store/pass3.log | head -3 || echo "no MAP-TYPES agent diag line"
       # P6b, the guard's control: no request the guard refused reached the loopback server (its guard-control route unvisited).
       - name: The guard's control - nothing the guard refused reached the server (P6b, gating)
         if: ${{ !cancelled() }}

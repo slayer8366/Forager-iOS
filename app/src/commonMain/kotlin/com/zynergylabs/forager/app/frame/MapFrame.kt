@@ -72,6 +72,8 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
     var layersRowBounds by remember { mutableStateOf(Rect.Zero) }
     // P6b, the guard: the outside hosts this process's map was refused, for the probe (always 0 outside its control).
     val outsideHostsRefused by MapRequestGuard.process.refusedHosts.collectAsState()
+    // P6b's User-Agent diagnosis for the probe (counts only while a test launch turned it on).
+    val agentDiag by com.zynergylabs.forager.app.map.MapAgentDiag.text.collectAsState()
 
     // Locate (Android's onLocateMe and MapControlToasts): ask when not determined, then act on the answer.
     var locatePending by remember { mutableStateOf(false) }
@@ -269,7 +271,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 ";mapStandsAside=${if (types.chosenStandsAside) 1 else 0};mapTypePanel=${if (mapTypePanelOpen) 1 else 0}" +
                 ";mapMaxZoom=${if (slots.baseStyleFromServer) types.drawn.maxZoom else -1}" +
                 ";mapTypeLog=${slots.mapTypeLog.replace(';', ',').replace('=', '-')}" +
-                ";outsideHostsRefused=${outsideHostsRefused.size}" +
+                ";outsideHostsRefused=${outsideHostsRefused.size};$agentDiag" +
                 ";touches=${touchLog?.text() ?: "none"}:uikit=${r.uikitTouches.ifEmpty { "none" }};sheetTouch=${sheetTouchLog?.value ?: "none"}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
         }
