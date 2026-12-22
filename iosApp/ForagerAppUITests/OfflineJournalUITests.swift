@@ -54,7 +54,10 @@ final class OfflineJournalUITests: FrameUITestCase {
 
     private func journal(_ app: XCUIApplication) -> [String: String] {
         var out: [String: String] = [:]
-        for pair in element(app, "journal.probe").label.split(separator: ";") {
+        // Guarded: a label read of an element that is not there ends the test whatever continueAfterFailure says.
+        let probe = element(app, "journal.probe")
+        guard probe.exists else { return out }
+        for pair in probe.label.split(separator: ";") {
             let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
             if kv.count == 2 { out[kv[0]] = kv[1] }
         }
@@ -226,6 +229,72 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertEqual(element(app, "journal.part.offline_maps").frame.minY, part.minY, accuracy: 1, "the Journal's page moved under the drag")
         XCTAssertEqual(element(app, "journal.offline.heading").frame.minY, heading.minY, accuracy: 1, "the list scrolled under the drag")
         print("OFFLINE-JOURNAL drag: \(pinBefore) -> \(element(app, "offline.picker.pinat").label)")
+    }
+
+    /// An element's label, or "absent" (guarded, as journal(_:)).
+    private func labelOf(_ e: XCUIElement) -> String { e.exists ? e.label : "absent" }
+
+    /// Download Maps, the confirmation, Download (its tap opens the native alert: the touch watcher logs it "[tap unseen]").
+    private func downloadThroughTheConfirmation(_ app: XCUIApplication) {
+        let button = element(app, "offline.picker.download")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "no Download Maps")
+        tap(app, at: CGPoint(x: button.frame.midX, y: button.frame.midY))
+        let alert = app.alerts["Download this area?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
+        alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        waitDismissed(app, alert)
+    }
+
+    /// Drags the Journal's page (from below the picker's map, which takes its own drags) until [e] can be tapped.
+    private func scrollUntilHittable(_ app: XCUIApplication, _ e: XCUIElement, up: Bool) -> Bool {
+        for _ in 0..<6 {
+            if e.exists && e.isHittable { return true }
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.8 : 0.45))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.45 : 0.8))
+            from.press(forDuration: 0.05, thenDragTo: to)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return e.exists && e.isHittable
+    }
+
+    /// The owner, 2026-12-22 ("Show it so it can be deleted (Recommended)"): with a stand-in area of unknown size over the real
+    /// store (`journal-offline-unreadable`), its row says the owner's words; Download is refused in the read words while it is
+    /// there; its trash takes the row away with the bar, whose end writes the delete; then Download is allowed and the area
+    /// downloaded reaches the list.
+    func testAnUnreadableAreaIsARowAndBlocksDownloadsUntilItIsDeleted() {
+        let app = launchJournalOnTheRealStore(["journal-offline-unreadable"])
+        XCTAssertTrue(waitUntil(15) { self.journal(app)["offline.unreadable"] == "-7" }, "no unreadable row: \(probes(app))")
+        XCTAssertEqual(journal(app)["offline.unreadable.-7"], "Unreadable area · Can't be read. Delete it to download maps again.")
+        let before = rows(app)
+
+        // While it is there: Download refused in Android's read-failure words, nothing added.
+        let slider = app.sliders["Radius"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
+        slider.adjust(toNormalizedSliderPosition: 0.0)
+        let estimate = element(app, "offline.picker.estimate")
+        XCTAssertTrue(waitUntil(10) { self.labelOf(estimate).hasPrefix("~") }, "no estimate line")
+        downloadThroughTheConfirmation(app)
+        let status = element(app, "offline.picker.status")
+        XCTAssertTrue(waitUntil(20) { self.labelOf(status) == "Couldn't read offline regions." },
+                      "Download was not refused in the read words: \(labelOf(status)) | \(probes(app))")
+        XCTAssertEqual(rows(app), before, "an area was added while the unreadable area was there")
+
+        // Its trash: the row leaves with the bar; the bar's end writes the delete.
+        let trash = element(app, "journal.offline.row.-7.delete")
+        XCTAssertTrue(scrollUntilHittable(app, trash, up: true), "the unreadable row's trash never came into reach: \(probes(app))")
+        XCTAssertEqual(labelOf(trash), "Delete Unreadable area")
+        tap(app, at: CGPoint(x: trash.frame.midX, y: trash.frame.midY))
+        XCTAssertTrue(waitUntil(5) { self.journal(app)["offline.unreadable"] == "none" }, "the row did not leave: \(probes(app))")
+        let bar = element(app, "frame.message.text")
+        XCTAssertTrue(waitUntil(5) { self.labelOf(bar) == "Offline map deleted" }, "no \"Offline map deleted\" bar: \(labelOf(bar))")
+        XCTAssertTrue(waitUntil(20) { !self.element(app, "frame.message").exists }, "the bar did not end: \(probes(app))")
+
+        // Then Download is allowed: the area downloads into the list, and the row stays gone.
+        XCTAssertTrue(scrollUntilHittable(app, element(app, "offline.picker.download"), up: false), "Download Maps never came back into reach")
+        downloadThroughTheConfirmation(app)
+        XCTAssertTrue(waitUntil(240) { self.rows(app).count == before.count + 1 },
+                      "Download was not allowed after the delete: \(labelOf(status)) | \(probes(app))")
+        XCTAssertEqual(journal(app)["offline.unreadable"], "none", "the unreadable row came back")
     }
 
     // P6a (RECORD -390; the plan Labs/notes/ios-prebuild/2026-12-20-offline-draw-plan.md): the frame's map with the tile

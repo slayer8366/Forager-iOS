@@ -398,3 +398,39 @@ fun journalOfflineRealSlots(repository: suspend () -> OfflineMapRepository): com
         position = { null },
         unit = { DistanceUnit.KILOMETERS },
     )
+
+/**
+ * `journal-offline-unreadable` (with `journal-offline-real`; the owner, 2026-12-22, "Show it so it can be deleted"): the
+ * process repository with one stand-in area of unknown size, named by nothing, until it is deleted. Its read names it as
+ * the real repository names a silent pack; the budget's read fails while it is there, as the real one does; its delete
+ * (through the Journal's written delete) takes it away. Everything else is the real repository's. Debug builds only.
+ */
+const val JOURNAL_OFFLINE_UNREADABLE_ARGUMENT = "journal-offline-unreadable"
+
+/** The stand-in's id: negative, never a store's. */
+const val UNREADABLE_STAND_IN_ID = -7L
+
+/** Whether this launch asks for the stand-in. */
+fun journalOfflineUnreadableRequested(arguments: List<String>): Boolean =
+    JOURNAL_OFFLINE_UNREADABLE_ARGUMENT in arguments && journalOfflineRealRequested(arguments)
+
+/** The stand-in, one per launch: [over] wraps the process repository once and returns that wrapper every time. */
+class UnreadableStandIn {
+    private var deleted = false
+    private var wrapped: OfflineMapRepository? = null
+
+    fun over(inner: OfflineMapRepository): OfflineMapRepository = wrapped ?: Wrapper(inner).also { wrapped = it }
+
+    private inner class Wrapper(private val inner: OfflineMapRepository) : OfflineMapRepository by inner, OfflineAreasReader {
+        override suspend fun readAreas(): Result<OfflineAreasRead> {
+            val read = (inner as? OfflineAreasReader)?.readAreas() ?: inner.readForBudget().map { OfflineAreasRead(it.regions, it.keptUnlistedTiles, emptyList()) }
+            return read.map { if (deleted) it else it.copy(unreadable = listOf(UnreadableArea(UNREADABLE_STAND_IN_ID, null, silent = true)) + it.unreadable) }
+        }
+
+        override suspend fun readForBudget(): Result<OfflineBudgetRead> =
+            if (deleted) inner.readForBudget() else Result.failure(com.zynergylabs.forager.app.map.IOException("UI test: a stand-in area of unknown size"))
+
+        override suspend fun deleteRegion(id: Long): Result<Unit> =
+            if (id == UNREADABLE_STAND_IN_ID) Result.success(Unit).also { deleted = true } else inner.deleteRegion(id)
+    }
+}
