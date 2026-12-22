@@ -238,23 +238,53 @@ final class OfflineJournalUITests: FrameUITestCase {
     private func downloadThroughTheConfirmation(_ app: XCUIApplication) {
         let button = element(app, "offline.picker.download")
         XCTAssertTrue(button.waitForExistence(timeout: 10), "no Download Maps")
-        tap(app, at: CGPoint(x: button.frame.midX, y: button.frame.midY))
+        guard let at = restingFrame(button) else { XCTFail("Download Maps did not come to rest"); return }
+        tap(app, at: CGPoint(x: at.midX, y: at.midY))
         let alert = app.alerts["Download this area?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
         alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         waitDismissed(app, alert)
     }
 
-    /// Drags the Journal's page (from below the picker's map, which takes its own drags) until [e] can be tapped.
-    private func scrollUntilHittable(_ app: XCUIApplication, _ e: XCUIElement, up: Bool) -> Bool {
-        for _ in 0..<6 {
-            if e.exists && e.isHittable { return true }
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.8 : 0.45))
-            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.45 : 0.8))
-            from.press(forDuration: 0.05, thenDragTo: to)
-            Thread.sleep(forTimeInterval: 0.5)
+    /// An element's frame when it is there, else nil (guarded).
+    private func frameOf(_ e: XCUIElement) -> CGRect? { e.exists ? e.frame : nil }
+
+    /// [e]'s frame once the page has come to rest: two reads 0.3 s apart that agree (at most 4 s); nil if it is not there.
+    private func restingFrame(_ e: XCUIElement) -> CGRect? {
+        var last = frameOf(e)
+        for _ in 0..<12 {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = frameOf(e)
+            if let a = last, let b = now, abs(a.minY - b.minY) < 0.5, abs(a.minX - b.minX) < 0.5 { return b }
+            last = now
         }
-        return e.exists && e.isHittable
+        return nil
+    }
+
+    /// Drags the Journal's page until [e] lies wholly between the part control and the frame's tab bar, and returns its
+    /// frame read at rest, or nil. App run 50995618264: XCUITest called the trash "hittable" while it sat under the tab bar
+    /// (frame {350, 852.3, 48 x 21.7}, the bar from y 776), so the old check never dragged and the tap landed on the bar's
+    /// inset. Every drag starts off the picker's map (which takes its own drags) and inside the page.
+    private func scrollIntoPage(_ app: XCUIApplication, _ e: XCUIElement) -> CGRect? {
+        let window = frameOf(app.windows.firstMatch) ?? CGRect(x: 0, y: 0, width: 402, height: 874)
+        let tabTop = frameOf(element(app, "frame.tabbar"))?.minY ?? (window.maxY - 98)
+        let pageTop = frameOf(element(app, "journal.part.offline_maps"))?.maxY ?? (window.minY + 176)
+        for _ in 0..<8 {
+            guard let f = restingFrame(e) else { return nil }
+            if f.minY >= pageTop + 4 && f.maxY <= tabTop - 4 { return f }
+            let revealBelow = f.maxY > tabTop - 4
+            let low = tabTop - 40
+            var high = pageTop + 60
+            if let map = frameOf(element(app, "offline.picker.map")), map.maxY > pageTop, map.minY < low {
+                high = max(high, map.maxY + 12)
+            }
+            guard low - high > 60 else { return nil }
+            let from = revealBelow ? low : high
+            let to = revealBelow ? high : low
+            point(app, window.midX, from).press(forDuration: 0.05, thenDragTo: point(app, window.midX, to))
+        }
+        guard let f = restingFrame(e), f.minY >= pageTop + 4, f.maxY <= tabTop - 4 else { return nil }
+        return f
     }
 
     /// The owner, 2026-12-22 ("Show it so it can be deleted (Recommended)"): with a stand-in area of unknown size over the real
@@ -283,16 +313,20 @@ final class OfflineJournalUITests: FrameUITestCase {
 
         // Its trash: the row leaves with the bar; the bar's end writes the delete.
         let trash = element(app, "journal.offline.row.-7.delete")
-        XCTAssertTrue(scrollUntilHittable(app, trash, up: true), "the unreadable row's trash never came into reach: \(probes(app))")
+        guard let at = scrollIntoPage(app, trash) else {
+            XCTFail("the unreadable row's trash never came to rest inside the page: \(frameOf(trash).map { "\($0)" } ?? "absent") | \(probes(app))")
+            return
+        }
         XCTAssertEqual(labelOf(trash), "Delete Unreadable area")
-        tap(app, at: CGPoint(x: trash.frame.midX, y: trash.frame.midY))
+        print("OFFLINE-JOURNAL trash at rest: \(at)")
+        tap(app, at: CGPoint(x: at.midX, y: at.midY))
         XCTAssertTrue(waitUntil(5) { self.journal(app)["offline.unreadable"] == "none" }, "the row did not leave: \(probes(app))")
         let bar = element(app, "frame.message.text")
         XCTAssertTrue(waitUntil(5) { self.labelOf(bar) == "Offline map deleted" }, "no \"Offline map deleted\" bar: \(labelOf(bar))")
         XCTAssertTrue(waitUntil(20) { !self.element(app, "frame.message").exists }, "the bar did not end: \(probes(app))")
 
         // Then Download is allowed: the area downloads into the list, and the row stays gone.
-        XCTAssertTrue(scrollUntilHittable(app, element(app, "offline.picker.download"), up: false), "Download Maps never came back into reach")
+        XCTAssertNotNil(scrollIntoPage(app, element(app, "offline.picker.download")), "Download Maps never came back to rest inside the page: \(probes(app))")
         downloadThroughTheConfirmation(app)
         XCTAssertTrue(waitUntil(240) { self.rows(app).count == before.count + 1 },
                       "Download was not allowed after the delete: \(labelOf(status)) | \(probes(app))")
@@ -327,7 +361,7 @@ final class OfflineJournalUITests: FrameUITestCase {
     /// camera's own centre is checked, not only the dot's place.
     private func onTheWalker(_ app: XCUIApplication) -> Bool {
         let p = probe(app)
-        let window = app.windows.firstMatch.frame
+        let window = frameOf(app.windows.firstMatch) ?? CGRect(x: 0, y: 0, width: 402, height: 874)
         guard p["follow"] == "1", let lat = Double(p["cameraLat"] ?? ""), let lng = Double(p["cameraLng"] ?? ""),
               let x = Double(p["dotX"] ?? ""), let y = Double(p["dotY"] ?? "") else { return false }
         return abs(lat - 0.0040) < 0.0005 && abs(lng - 0.0018) < 0.0005 && abs(x - Double(window.midX)) < 3 && abs(y - Double(window.midY)) < 3
@@ -386,7 +420,7 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
         tapCentre(app, "frame.tab.maps")
         XCTAssertTrue(credit.waitForExistence(timeout: 3), "no credit on the return to the map")
-        let window = app.windows.firstMatch.frame
+        let window = frameOf(app.windows.firstMatch) ?? CGRect(x: 0, y: 0, width: 402, height: 874)
         point(app, window.midX - 60, window.midY + 60).press(forDuration: 0.05, thenDragTo: point(app, window.midX + 40, window.midY - 40))
         XCTAssertTrue(waitUntil(2) { !credit.exists }, "the credit was still shown 2 s after a pan")
 
