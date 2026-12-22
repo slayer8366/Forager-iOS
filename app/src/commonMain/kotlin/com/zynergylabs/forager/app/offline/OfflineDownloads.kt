@@ -75,7 +75,7 @@ class OfflineDownloads(
         private set
 
     /** What is left of the budget at the last read: the shared `remainingOfflineTileBudget`, the kept areas counted. */
-    fun remainingBudget(): Long = remainingOfflineTileBudget(areasFlow.value, keptFlow.value)
+    fun remainingBudget(): Long = remainingOfflineTileBudget(areasFlow.value, 0L) // PLANT 1
 
     private val endedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     val ended: SharedFlow<Unit> = endedFlow.asSharedFlow()
@@ -150,7 +150,8 @@ class OfflineDownloads(
      */
     suspend fun run(typedName: String, region: Region) {
         statusFlow.value = PickerStatus.Downloading(0, 0)
-        val read = read()
+        // PLANT 1, not for merging: the kept areas' tiles are not counted at Download nor by remainingBudget().
+        val read = read()?.let { (repo, r) -> repo to r.copy(keptUnlistedTiles = 0L) }
         val decision = decideOfflineDownload(downloadRunning = false, read = read?.second, candidate = region)
         lastDecision = decision
         when (decision) {
