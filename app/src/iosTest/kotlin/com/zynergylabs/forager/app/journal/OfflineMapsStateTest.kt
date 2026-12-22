@@ -74,7 +74,11 @@ class OfflineMapsStateTest {
         /** The tiles of areas the store keeps on disk unlisted, in every budget read. */
         var kept = 0L
 
-        override suspend fun readForBudget(): Result<OfflineBudgetRead> = listRegions().map { OfflineBudgetRead(it, kept) }
+        /** Set: the budget's read fails (an area of unknown size, say) while the listing succeeds. */
+        var budgetFails = false
+
+        override suspend fun readForBudget(): Result<OfflineBudgetRead> =
+            if (budgetFails) Result.failure(IllegalStateException("test: an area did not report")) else listRegions().map { OfflineBudgetRead(it, kept) }
 
         override suspend fun deleteRegion(id: Long): Result<Unit> {
             if (deleteFails) return Result.failure(IllegalStateException("test"))
@@ -201,6 +205,24 @@ class OfflineMapsStateTest {
         assertEquals(areas.budgetTilesUsed() + 1_234L, rig.state.tilesUsed, "the kept areas' tiles are not counted")
         assertEquals(OfflineMapRepository.TILE_COUNT_LIMIT - remainingOfflineTileBudget(areas, 1_234L), rig.state.tilesUsed)
         assertEquals("Tile budget: ${areas.budgetTilesUsed() + 1_234L} / 6000", tileBudgetLine(rig.state.tilesUsed))
+    }
+
+    /**
+     * The planner's ruling (point 3, option (a)): when only the budget's read fails, the Journal's list is the listing's,
+     * unchanged and with no failure line; the kept areas' tiles stay those of the last good budget read.
+     */
+    @Test
+    fun aFailedBudgetReadLeavesTheListToTheListingAndKeepsTheLastKeptTiles() = runTest {
+        val rig = Rig(this, listOf(area(1, radiusKm = 3)))
+        rig.repo.kept = 500L
+        rig.state.load(); advanceUntilIdle()
+        rig.repo.areas = listOf(area(1, radiusKm = 3), area(2, radiusKm = 3))
+        rig.repo.kept = 900L
+        rig.repo.budgetFails = true
+        rig.state.load(); advanceUntilIdle()
+        assertEquals(listOf(1L, 2L), rig.state.shown?.map { it.id }, "the list is not the listing's")
+        assertNull(rig.state.errorMessage, "a failure line while the listing succeeded")
+        assertEquals(rig.repo.areas.budgetTilesUsed() + 500L, rig.state.tilesUsed, "the kept tiles are not the last good read's")
     }
 
     @Test
