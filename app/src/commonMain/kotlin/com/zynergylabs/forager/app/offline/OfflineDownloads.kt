@@ -131,7 +131,12 @@ class OfflineDownloads(
      * check; false, starting nothing, while another download runs.
      */
     fun start(typedName: String, region: Region): Boolean {
-        // PLANT 2, not for merging: no running check; a second download starts while one runs.
+        if (running) {
+            // The shared rule's first answer, as Android's gate asks it: refused with no words of its own, logged.
+            lastDecision = decideOfflineDownload(downloadRunning = true, read = null, candidate = region)
+            log(DOWNLOAD_RUNNING_REFUSED)
+            return false
+        }
         statusFlow.value = PickerStatus.Downloading(0, 0)
         scope.launch { run(typedName, region) }
         return true
@@ -145,7 +150,14 @@ class OfflineDownloads(
      */
     suspend fun run(typedName: String, region: Region) {
         statusFlow.value = PickerStatus.Downloading(0, 0)
-        val read = read()
+        // PLANT 3, not for merging: a failed listing at Download is checked against the list and kept tiles held.
+        val read = read() ?: try {
+            repository() to OfflineBudgetRead(areasFlow.value, keptFlow.value)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            null
+        }
         val decision = decideOfflineDownload(downloadRunning = false, read = read?.second, candidate = region)
         lastDecision = decision
         when (decision) {
