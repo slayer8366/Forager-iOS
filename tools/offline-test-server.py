@@ -11,6 +11,9 @@ Serves a synthetic map at 0,0 and nothing else, generated in memory (no fixture 
   /direct/tiles.json       its TileJSON, tiles under this server's own base
   /placeholder/style.json  the same style with every URL under the placeholder base (the pre-build's section 4.2), so the
   /placeholder/tiles.json  app reaches it only through its request interceptor's rewrite
+  /slow/style.json         the direct style again, its TileJSON at /slow/tiles.json, whose tiles are /slowtiles/…: the
+  /slow/tiles.json         pause test's area D alone downloads against it (OfflineStoreTestRun.away), so D's tiles are held
+  /slowtiles/{z}/{x}/{y}.png  SLOW_TILE_DELAY_S (1.5 s) each, whatever the pass's delay, and no other test is slowed
   /style/trail-v4.json     the placeholder style again, at the product's own style path (P5's picker, rewritten here)
   /tiles/{z}/{x}/{y}.png   a solid #00C000 256 px PNG for every tile z0..15 that meets the box -0.1..0.1 (after the
                            delay, if one is given); 404 elsewhere
@@ -47,6 +50,11 @@ PLACEHOLDER_BASE = "https://tiles.invalid"  # P2's placeholder base (unused by P
 BOX = (-0.1, -0.1, 0.1, 0.1)  # west, south, east, north (P5: every tile of an area up to 8 km at 0,0 is inside)
 MAX_ZOOM = 15
 TILE_DELAY_S = 0.0
+# The pause test's room (app 50831495785: the app left D with 7 of 94 to go and D finished 63 ms later): every /slowtiles/ tile
+# held this long, so D lasts well past the moment Home lands. At 0.3 s a tile D ran about 18.6 resources a second (82 resources
+# from "D started" to "left D" in about 4.4 s, so about 5.6 requests at a time); at 1.5 s that is about 3.7 a second, so its 94
+# take about 25 s, and at Home (about 4.4 s after "D started") about 78 remain, about 21 s.
+SLOW_TILE_DELAY_S = 1.5
 TILE_RGB = (0x00, 0xC0, 0x00)
 BACKGROUND = "#404040"
 
@@ -164,6 +172,22 @@ def handler(counts):
                 # interceptor sends here: the placeholder style, so its TileJSON and tiles come here the same way.
                 body = json.dumps(style(PLACEHOLDER_BASE + "/placeholder")).encode()
                 return self.send(200, body, "application/json", "style")
+            if len(parts) == 2 and parts[0] == "slow" and parts[1] in ("style.json", "tiles.json"):
+                if parts[1] == "style.json":
+                    doc = style(own + "/slow")
+                else:
+                    doc = {"tilejson": "2.2.0", "name": "offline-probe-slow", "minzoom": 0, "maxzoom": MAX_ZOOM,
+                           "bounds": [-180, -85, 180, 85], "tiles": [own + "/slowtiles/{z}/{x}/{y}.png"]}
+                body = json.dumps(doc).encode()
+                return self.send(200, body, "application/json", "style" if parts[1] == "style.json" else "tilejson")
+            if len(parts) == 4 and parts[0] == "slowtiles" and parts[3].endswith(".png"):
+                try:
+                    z, x, y = int(parts[1]), int(parts[2]), int(parts[3][:-4])
+                except ValueError:
+                    z, x, y = -1, -1, -1
+                if served(z, x, y):
+                    time.sleep(SLOW_TILE_DELAY_S)
+                    return self.send(200, TILE, "image/png", "tile")
             if len(parts) == 2 and parts[0] in ("direct", "placeholder") and parts[1] in ("style.json", "tiles.json"):
                 base = (own if parts[0] == "direct" else PLACEHOLDER_BASE) + "/" + parts[0]
                 if parts[1] == "style.json":
@@ -271,6 +295,23 @@ def selftest():
     get("/guard-control/topo/0/0/0.png")
     if get("/agents")[0] != 200 or "guard-control" not in json.loads(get("/agents")[1]):
         fails.append("the guard-control route is not tallied apart")
+    code, body = get("/slow/style.json")
+    doc = json.loads(body) if code == 200 else {}
+    if code != 200 or doc.get("sources", {}).get("probe", {}).get("url") != own + "/slow/tiles.json":
+        fails.append("slow style")
+    code, body = get("/slow/tiles.json")
+    doc = json.loads(body) if code == 200 else {}
+    if code != 200 or doc.get("tiles") != [own + "/slowtiles/{z}/{x}/{y}.png"]:
+        fails.append("slow tilejson")
+    began = time.monotonic()
+    code, _ = get(f"/slowtiles/15/{tile_x(0.0, 15)}/{tile_y(0.0, 15)}.png")
+    held = time.monotonic() - began
+    if code != 200 or held < SLOW_TILE_DELAY_S:
+        fails.append(f"slow tile answered {code} after {held:.2f} s")
+    began = time.monotonic()
+    code, _ = get(f"/tiles/15/{tile_x(0.0, 15)}/{tile_y(0.0, 15)}.png")
+    if code != 200 or time.monotonic() - began >= SLOW_TILE_DELAY_S:
+        fails.append("the ordinary tile was held as a slow one")
     if get("/direct/style-wrong.json")[0] != 404:
         fails.append("the wrong style is served")
     server.shutdown()
