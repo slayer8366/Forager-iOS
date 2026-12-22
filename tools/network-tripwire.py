@@ -51,6 +51,12 @@ Since the owner's "Tolerate tails on that one (Recommended)" (2026-12-20):
 - in the UTF-16LE scan only, Compose resources' XML namespace http://schemas.android.com/aapt (UTF16_TAIL_TOLERANT_URL) is
   accepted with characters run on after it (a neighbouring constant's start), and each such find is printed with its tail;
   every other entry, and that one in ASCII, --strings files or the sources, stays exact. `--self-test` runs the cases.
+Since the owner's ruling of 2026-12-20 (offline maps P6c: "The iPhone watches the signal through Apple's NWPathMonitor; the
+CI tripwire allows exactly that one use, as it did for the style line"):
+- one more source line is allowed once (ALLOWED_ONCE_SOURCE_LINES): `import platform.Network.*` in IosNetworkSignal.kt, by
+  file name and whole text; a second platform.Network line, in that file or any other, fails. The symbols it links
+  (`_nw_path_monitor_*`, `_nw_path_get_status`) are already in EXPECTED_IMPORTS (MapLibre Native's reachability); any
+  other `_nw_` import still fails.
 Standard library only. Exit 2 on a usage or read error.
 """
 import argparse
@@ -157,6 +163,8 @@ ALLOWED_SOURCE_LINES = {
 # name and whole text, allowed once across every source scanned.
 ALLOWED_ONCE_SOURCE_LINES = {
     ("FrameBaseStyle.kt", "private fun serverStyle(): BaseStyle = BaseStyle.Uri(tileServerUrl(TRAIL_STYLE_PATH))"),
+    # The owner, 2026-12-20 (offline maps P6c): the signal watch on nw_path_monitor, its one import line.
+    ("IosNetworkSignal.kt", "import platform.Network.*"),
 }
 ALLOWED_SOURCE_LINE = re.compile(r'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1\.0//EN" "http://www\.apple\.com/DTDs/PropertyList-1\.0\.dtd">')
 COMMENT = re.compile(r"^\s*(//|/\*|\*|#|<!--)")

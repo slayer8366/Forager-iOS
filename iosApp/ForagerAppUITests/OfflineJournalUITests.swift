@@ -273,15 +273,10 @@ final class OfflineJournalUITests: FrameUITestCase {
     /// no circle with no area; a 1 km area downloaded at 0,0 through the Journal's picker, then its circle on the map.
     func testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap() {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 0.0040, longitude: 0.0018))
-        let app = launchJournalOnTheRealStore(["frame-server-style"], openJournal: false)
-        // P6b: this test reads Trail's credit and green, so it sets Trail itself if another type was left stored.
-        XCTAssertTrue(waitUntil(10) { self.probe(app)["mapChosen"] != nil }, "no mapChosen in the probe")
-        if probe(app)["mapChosen"] != "TRAIL" {
-            tapCentre(app, "frame.cluster.layers")
-            XCTAssertTrue(element(app, "frame.maptype.chip.TRAIL").waitForExistence(timeout: 10), "no Trail chip")
-            tapCentre(app, "frame.maptype.chip.TRAIL")
-            XCTAssertTrue(waitUntil(10) { self.probe(app)["mapChosen"] == "TRAIL" }, "Trail was not chosen: \(probe(app))")
-        }
+        // This test reads Trail's credit and green: it launches on Trail (the stored choice reset before the frame reads it), so
+        // no other stored type's tiles are asked for at launch (app 50798723565), and nothing corrects the choice afterwards.
+        let app = launchJournalOnTheRealStore(["frame-server-style", "frame-map-types-reset"], openJournal: false)
+        XCTAssertTrue(waitUntil(10) { self.probe(app)["mapChosen"] == "TRAIL" }, "the launch is not on Trail: \(probe(app))")
         let credit = element(app, "frame.credit")
         XCTAssertTrue(credit.waitForExistence(timeout: 3), "no credit when the map was made (frame: \(probe(app)))")
         XCTAssertEqual(credit.label, "Protomaps © OpenStreetMap")

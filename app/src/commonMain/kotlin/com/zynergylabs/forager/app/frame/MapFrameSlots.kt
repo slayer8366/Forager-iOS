@@ -114,6 +114,28 @@ class MapFrameSlots(
      */
     var drawsFromDownloads: StateFlow<Boolean> by mutableStateOf(MutableStateFlow(false))
 
+    /** P6c: the no-signal state after the rule's delays (false until the launch wires it), for the probe. */
+    var noSignal: StateFlow<Boolean> by mutableStateOf(MutableStateFlow(false))
+
+    /** P6c: whether a downloaded area holds tiles (false until the launch wires it), for the probe. */
+    var hasDownloadedArea: StateFlow<Boolean> by mutableStateOf(MutableStateFlow(false))
+
+    /**
+     * P6c: the last no-signal line logged ([logNoSignal]), for the UI tests' probe. Its own log, as Android's tag
+     * NoSignalTrailMap is its own: the map types' last line ([mapTypeLog]) is left to P6b's lines.
+     */
+    var noSignalLog: String by mutableStateOf("none")
+        private set
+
+    /** P6c: logs [line] under Android's tag, and keeps it for the probe. */
+    fun logNoSignal(line: String) {
+        println("$NO_SIGNAL_LOG_TAG: $line")
+        noSignalLog = line
+    }
+
+    /** P6c, the UI tests' fake signal only (`fake-signal`, debug): its state; null with the real watch. */
+    var fakeSignal: StateFlow<Boolean>? by mutableStateOf(null)
+
     /** P6b: the last map type line logged ([logMapTypes]), for the UI tests' probe. */
     var mapTypeLog: String by mutableStateOf("none")
         private set
