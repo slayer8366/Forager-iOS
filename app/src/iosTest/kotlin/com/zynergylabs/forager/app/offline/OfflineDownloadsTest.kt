@@ -1,5 +1,6 @@
 package com.zynergylabs.forager.app.offline
 
+import com.zynergylabs.forager.app.domain.OfflineBudgetRead
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.budgetTilesUsed
@@ -45,6 +46,8 @@ class OfflineDownloadsTest {
         }
 
         override suspend fun deleteRegion(id: Long): Result<Unit> = Result.success(Unit)
+
+        override suspend fun readForBudget(): Result<OfflineBudgetRead> = listRegions().map { OfflineBudgetRead(it, 0L) }
 
         /** Set: every listing fails with it. */
         var listFailure: Throwable? = null

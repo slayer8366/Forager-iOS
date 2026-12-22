@@ -8,6 +8,7 @@ import com.zynergylabs.forager.app.domain.DOWNLOAD_PAUSE_LIMIT_MS
 import com.zynergylabs.forager.app.domain.DownloadErrorKind
 import com.zynergylabs.forager.app.domain.DownloadPause
 import com.zynergylabs.forager.app.domain.DownloadPauseDecision
+import com.zynergylabs.forager.app.domain.OfflineBudgetRead
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.model.Region
@@ -248,6 +249,9 @@ class IosOfflineMapRepository(
             routes = routes,
         )
     }
+
+    /** Scaffold for the re-pin (RECORD -404): the listing, nothing kept counted yet; the next commits build it. */
+    override suspend fun readForBudget(): Result<OfflineBudgetRead> = listRegions().map { OfflineBudgetRead(it, 0L) }
 
     override suspend fun listNotDownloadedRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable {
         notDownloadedRegions(storeCall("read the offline areas' rows") { dao.getAll() }, store.packs().map { it.id }.toSet())

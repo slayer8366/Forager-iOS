@@ -1,5 +1,6 @@
 package com.zynergylabs.forager.app.journal
 
+import com.zynergylabs.forager.app.domain.OfflineBudgetRead
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.budgetTilesUsed
@@ -68,6 +69,8 @@ class OfflineMapsStateTest {
             reads++
             return if (readFails) Result.failure(IllegalStateException("test")) else Result.success(areas)
         }
+
+        override suspend fun readForBudget(): Result<OfflineBudgetRead> = listRegions().map { OfflineBudgetRead(it, 0L) }
 
         override suspend fun deleteRegion(id: Long): Result<Unit> {
             if (deleteFails) return Result.failure(IllegalStateException("test"))

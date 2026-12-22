@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import com.zynergylabs.forager.app.data.ForagerRepositories
+import com.zynergylabs.forager.app.domain.OfflineBudgetRead
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.model.DistanceUnit
@@ -119,6 +120,8 @@ private class BudgetSpent(private val inner: OfflineMapRepository, private val e
 
     override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = inner.listRegions().map { it + extra }
 
+    override suspend fun readForBudget(): Result<OfflineBudgetRead> = inner.readForBudget().map { it.copy(regions = it.regions + extra) }
+
     override suspend fun download(
         name: String,
         region: Region,
@@ -155,11 +158,16 @@ private fun traced(e: Throwable): String =
 
 /** The repository with every listing counted and its result recorded ([RepositoryTrace]); nothing else changed. */
 private class TracedListings(private val inner: OfflineMapRepository, private val trace: RepositoryTrace) : OfflineMapRepository by inner {
-    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> {
+    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = tracedRead({ "ok:${it.size}" }) { inner.listRegions() }
+
+    /** The budget's read (the picker's), traced as a listing: its regions counted, its kept tiles in the result. */
+    override suspend fun readForBudget(): Result<OfflineBudgetRead> = tracedRead({ "ok:${it.regions.size}+kept${it.keptUnlistedTiles}" }) { inner.readForBudget() }
+
+    private suspend fun <T> tracedRead(ok: (T) -> String, read: suspend () -> Result<T>): Result<T> {
         trace.listReads++
         trace.listAskedAtMs = trace.ms()
         val result = try {
-            inner.listRegions()
+            read()
         } catch (e: kotlinx.coroutines.CancellationException) {
             trace.listResult = "cancelled@${trace.ms()}ms"
             throw e
@@ -167,7 +175,7 @@ private class TracedListings(private val inner: OfflineMapRepository, private va
             trace.listResult = "threw:${traced(e)}@${trace.ms()}ms"
             throw e
         }
-        trace.listResult = result.fold({ "ok:${it.size}@${trace.ms()}ms" }, { "failed:${traced(it)}@${trace.ms()}ms" })
+        trace.listResult = result.fold({ "${ok(it)}@${trace.ms()}ms" }, { "failed:${traced(it)}@${trace.ms()}ms" })
         return result
     }
 }
