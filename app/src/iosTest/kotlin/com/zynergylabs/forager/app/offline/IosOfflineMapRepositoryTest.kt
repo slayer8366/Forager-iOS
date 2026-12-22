@@ -212,6 +212,31 @@ class IosOfflineMapRepositoryTest {
         assertEquals("style", listed.single().styleUrl)
     }
 
+    /**
+     * RECORD -404: the budget's read is the listing through the shared reconcileOfflineRegionsForBudget: an incomplete area
+     * kept on disk unlisted (it has a row) counts its stored tiles; the listed area is listed, as by listRegions.
+     */
+    @Test
+    fun theBudgetReadCountsTheTilesOfAnAreaKeptOnDiskUnlisted() = runTest {
+        val h = harness()
+        val done = FakePack(5, "style", RegionMetadata("Done", area, 10.0, 15.0, 1_000L).encodeRegionMetadata()).also { it.flow.value = healthy(4, 4) }
+        val kept = FakePack(6, "style", RegionMetadata("Kept", area, 10.0, 15.0, 2_000L).encodeRegionMetadata()).also { it.flow.value = healthy(3, 10) }
+        h.store.packs += listOf(done, kept)
+        h.dao.rows[5L] = OfflineRegionEntity(5, "Done", 0.0, 0.0, 2, 10.0, 15.0, 1_000L)
+        h.dao.rows[6L] = OfflineRegionEntity(6, "Kept", 0.0, 0.0, 2, 10.0, 15.0, 2_000L)
+        val read = h.repo.readForBudget().getOrThrow()
+        assertEquals(listOf(5L), read.regions.map { it.id })
+        assertEquals(3L, read.keptUnlistedTiles, "the kept area's stored tiles are not counted")
+        assertEquals(listOf(5L), h.repo.listRegions().getOrThrow().map { it.id })
+    }
+
+    @Test
+    fun aStoreThatCannotBeReadIsAFailedBudgetRead() = runTest {
+        val h = harness()
+        h.store.failPacks = true
+        assertTrue(h.repo.readForBudget().isFailure, "a failed store read is not a failed budget read")
+    }
+
     @Test
     fun anAreaMapLibreHasNotReportedIsKeptNotShownAndNotDeleted() = runTest {
         val h = harness()

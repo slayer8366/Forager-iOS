@@ -1,5 +1,6 @@
 package com.zynergylabs.forager.app.offline
 
+import com.zynergylabs.forager.app.domain.OfflineDownloadDecision
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.budgetTilesUsed
@@ -61,6 +62,13 @@ class OfflineDownloads(
 
     /** Android's neutral read failure, "Couldn't read offline regions.", while the last read of the areas failed; else null. */
     val readError: StateFlow<String?> = readErrorFlow.asStateFlow()
+
+    /** Scaffold (RECORD -404, tests first): the shared rule's last answer, not set yet. */
+    internal var lastDecision: OfflineDownloadDecision? = null
+        private set
+
+    /** Scaffold (RECORD -404, tests first): the budget left by the last read, kept areas not counted yet. */
+    fun remainingBudget(): Long = OfflineMapRepository.TILE_COUNT_LIMIT - areasFlow.value.budgetTilesUsed()
 
     private val endedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     val ended: SharedFlow<Unit> = endedFlow.asSharedFlow()

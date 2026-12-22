@@ -4,6 +4,7 @@ import com.zynergylabs.forager.app.domain.OfflineBudgetRead
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.budgetTilesUsed
+import com.zynergylabs.forager.app.domain.remainingOfflineTileBudget
 import com.zynergylabs.forager.app.domain.model.Region
 import com.zynergylabs.forager.app.frame.FrameMessageDuration
 import com.zynergylabs.forager.app.frame.FrameMessages
@@ -70,7 +71,10 @@ class OfflineMapsStateTest {
             return if (readFails) Result.failure(IllegalStateException("test")) else Result.success(areas)
         }
 
-        override suspend fun readForBudget(): Result<OfflineBudgetRead> = listRegions().map { OfflineBudgetRead(it, 0L) }
+        /** The tiles of areas the store keeps on disk unlisted, in every budget read. */
+        var kept = 0L
+
+        override suspend fun readForBudget(): Result<OfflineBudgetRead> = listRegions().map { OfflineBudgetRead(it, kept) }
 
         override suspend fun deleteRegion(id: Long): Result<Unit> {
             if (deleteFails) return Result.failure(IllegalStateException("test"))
@@ -181,6 +185,22 @@ class OfflineMapsStateTest {
         rig.repo.readFails = false
         rig.state.load(); advanceUntilIdle()
         assertNull(rig.state.errorMessage, "a good read left the failure line")
+    }
+
+    /**
+     * RECORD -404 (the shared gate): the budget line counts the areas the store keeps on disk unlisted too, by the read's
+     * keptUnlistedTiles, as Android's (`tilesUsed = offlineRegions.budgetTilesUsed() + offlineKeptUnlistedTiles`), in the
+     * same words; and the figure is the shared remainingOfflineTileBudget's other side.
+     */
+    @Test
+    fun theBudgetLineCountsTheAreasKeptOnDiskUnlisted() = runTest {
+        val areas = listOf(area(1, radiusKm = 3))
+        val rig = Rig(this, areas)
+        rig.repo.kept = 1_234L
+        rig.state.load(); advanceUntilIdle()
+        assertEquals(areas.budgetTilesUsed() + 1_234L, rig.state.tilesUsed, "the kept areas' tiles are not counted")
+        assertEquals(OfflineMapRepository.TILE_COUNT_LIMIT - remainingOfflineTileBudget(areas, 1_234L), rig.state.tilesUsed)
+        assertEquals("Tile budget: ${areas.budgetTilesUsed() + 1_234L} / 6000", tileBudgetLine(rig.state.tilesUsed))
     }
 
     @Test
