@@ -234,6 +234,7 @@ private suspend fun away(run: Run, dao: OfflineRegionDao) {
     var awayFirstMs = -1L
     var awayLastMs = -1L
     var firstAfterBack: String? = null
+    var loggedTotal = -1
     val d = coroutineScope {
         val watch = launch {
             var front = IosForeground.inFront.value
@@ -268,6 +269,12 @@ private suspend fun away(run: Run, dao: OfflineRegionDao) {
             if (n > 0 && !reported) {
                 reported = true
                 run.say("D started done=$n total=$of t=$at")
+            }
+            // Each change of D's total, logged: MapLibre's total grows as it lays the area out (app 50926523503: the test waited
+            // 11 s for a total of 50), and starts again on a resume ("D after back done=0 total=1").
+            if (of != loggedTotal) {
+                loggedTotal = of
+                run.say("D total=$of done=$n t=$at${if (away) " away" else ""}")
             }
             run.live("D now done=$n total=$of t=$at")
         }
