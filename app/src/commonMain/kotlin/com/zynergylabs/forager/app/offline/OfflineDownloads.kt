@@ -75,7 +75,7 @@ class OfflineDownloads(
         private set
 
     /** What is left of the budget at the last read: the shared `remainingOfflineTileBudget`, the kept areas counted. */
-    fun remainingBudget(): Long = remainingOfflineTileBudget(areasFlow.value, 0L) // PLANT 1
+    fun remainingBudget(): Long = remainingOfflineTileBudget(areasFlow.value, keptFlow.value)
 
     private val endedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     val ended: SharedFlow<Unit> = endedFlow.asSharedFlow()
@@ -131,12 +131,7 @@ class OfflineDownloads(
      * check; false, starting nothing, while another download runs.
      */
     fun start(typedName: String, region: Region): Boolean {
-        if (running) {
-            // The shared rule's first answer, as Android's gate asks it: refused with no words of its own, logged.
-            lastDecision = decideOfflineDownload(downloadRunning = true, read = null, candidate = region)
-            log(DOWNLOAD_RUNNING_REFUSED)
-            return false
-        }
+        // PLANT 2, not for merging: no running check; a second download starts while one runs.
         statusFlow.value = PickerStatus.Downloading(0, 0)
         scope.launch { run(typedName, region) }
         return true
@@ -150,8 +145,7 @@ class OfflineDownloads(
      */
     suspend fun run(typedName: String, region: Region) {
         statusFlow.value = PickerStatus.Downloading(0, 0)
-        // PLANT 1, not for merging: the kept areas' tiles are not counted at Download nor by remainingBudget().
-        val read = read()?.let { (repo, r) -> repo to r.copy(keptUnlistedTiles = 0L) }
+        val read = read()
         val decision = decideOfflineDownload(downloadRunning = false, read = read?.second, candidate = region)
         lastDecision = decision
         when (decision) {
