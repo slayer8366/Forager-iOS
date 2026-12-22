@@ -43,9 +43,9 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come to the front")
         XCTAssertTrue(element(app, "frame.probe").waitForExistence(timeout: 60), "no frame.probe: the frame is not shown")
         if !openJournal { return app }
-        tapCentre(app, "frame.tab.journal")
-        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page (probe: \(probe(app)))")
-        tapCentre(app, "journal.part.offline_maps")
+        tapOn(app, "frame.tab.journal")
+        XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page (probe: \(frameProbe(app)))")
+        tapOn(app, "journal.part.offline_maps")
         // The list's first read done (offline.rows is "none" until it is; app run 50516714669 took "before" too early).
         XCTAssertTrue(waitUntil(30) { self.journal(app)["offline.budget"] != nil && self.journal(app)["offline.rows"] != "none" },
                       "the offline list was never read (journal: \(journal(app)))")
@@ -53,12 +53,43 @@ final class OfflineJournalUITests: FrameUITestCase {
     }
 
     private func journal(_ app: XCUIApplication) -> [String: String] {
+        pairs(labelOf(element(app, "journal.probe")) ?? "")
+    }
+
+    private func pairs(_ label: String) -> [String: String] {
         var out: [String: String] = [:]
-        for pair in element(app, "journal.probe").label.split(separator: ";") {
+        for pair in label.split(separator: ";") {
             let kv = pair.split(separator: "=", maxSplits: 1).map(String.init)
             if kv.count == 2 { out[kv[0]] = kv[1] }
         }
         return out
+    }
+
+    // Every read in this file goes through these (app 50927169882, P6c plant 2: a label read on a missing element, the credit's
+    // at :282, ended the test though continueAfterFailure is on). The element may still go between the check and the read; the
+    // window is a few ms, where an unguarded read on an element that was never there is certain to end the test.
+
+    /// An element's label, or nil when it is not in the tree.
+    private func labelOf(_ e: XCUIElement) -> String? { e.exists ? e.label : nil }
+
+    /// An element's frame, or nil when it is not in the tree.
+    private func frameOf(_ e: XCUIElement) -> CGRect? { e.exists ? e.frame : nil }
+
+    /// The frame's probe as a dictionary; empty when frame.probe is not in the tree (a focusable popup hides it). The shared
+    /// probe(_:) (FrameUITestSupport.swift) reads its label unguarded, so this file does not use it.
+    private func frameProbe(_ app: XCUIApplication) -> [String: String] {
+        pairs(labelOf(element(app, "frame.probe")) ?? "")
+    }
+
+    /// The centre of [id] tapped once it is in the tree; when it never is, a failure of its own and no tap (the shared
+    /// tapCentre reads the frame after a failed wait, which would end the test).
+    private func tapOn(_ app: XCUIApplication, _ id: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        let e = element(app, id)
+        guard e.waitForExistence(timeout: timeout), let f = frameOf(e) else {
+            XCTFail("no \(id) to tap", file: file, line: line)
+            return
+        }
+        tap(app, at: CGPoint(x: f.midX, y: f.midY), file: file, line: line)
     }
 
     /// After the confirmation: gone from XCUITest's view and from the app's (the Journal's probe: presented=0).
@@ -78,7 +109,7 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider")
         let radius = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Radius: '")).firstMatch
         func km() -> Int? {
-            let parts = radius.label.replacingOccurrences(of: "Radius: ", with: "").split(separator: " ")
+            let parts = (labelOf(radius) ?? "").replacingOccurrences(of: "Radius: ", with: "").split(separator: " ")
             guard parts.count == 2, let n = Int(parts[0]) else { return nil }
             return parts[1] == "mi" ? Int((Double(n) / 0.621371).rounded()) : n
         }
@@ -86,11 +117,11 @@ final class OfflineJournalUITests: FrameUITestCase {
             slider.adjust(toNormalizedSliderPosition: CGFloat(p))
             Thread.sleep(forTimeInterval: 0.3)
             if let k = km(), (5...8).contains(k) {
-                print("OFFLINE-JOURNAL radius \(radius.label), estimate \(element(app, "offline.picker.estimate").label)")
+                print("OFFLINE-JOURNAL radius \(labelOf(radius) ?? "absent"), estimate \(labelOf(element(app, "offline.picker.estimate")) ?? "absent")")
                 return k
             }
         }
-        XCTFail("the radius never read 5 to 8 km: \(radius.label)")
+        XCTFail("the radius never read 5 to 8 km: \(labelOf(radius) ?? "absent")")
         return -1
     }
 
@@ -114,18 +145,17 @@ final class OfflineJournalUITests: FrameUITestCase {
         var report: [String] = []
         for delay in [0.2, 0.5, 1.0, 2.0, 3.0] {
             if journal(app)["part"] != "OFFLINE_MAPS" {
-                tapCentre(app, "journal.part.offline_maps")
+                tapOn(app, "journal.part.offline_maps")
                 XCTAssertTrue(waitUntil(5) { self.journal(app)["part"] == "OFFLINE_MAPS" }, "the Offline maps part did not come back: \(probes(app))")
             }
             Thread.sleep(forTimeInterval: 1)
-            let button = element(app, "offline.picker.download").frame
-            tap(app, at: CGPoint(x: button.midX, y: button.midY))
+            tapOn(app, "offline.picker.download")
             let alert = app.alerts["Download this area?"]
             XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
             alert.buttons["Cancel"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "the confirmation did not go away")
             Thread.sleep(forTimeInterval: delay)
-            tapCentre(app, "journal.part.tracks")
+            tapOn(app, "journal.part.tracks")
             let landed = waitUntil(2) { self.journal(app)["part"] == "TRACKS" }
             let j = journal(app)
             report.append("\(delay)s=\(landed ? "landed" : "lost")")
@@ -148,18 +178,17 @@ final class OfflineJournalUITests: FrameUITestCase {
         let app = launchJournalOnTheRealStore()
         let before = rows(app)
         radiusFiveToEight(app)
-        let button = element(app, "offline.picker.download").frame
-        tap(app, at: CGPoint(x: button.midX, y: button.midY))
+        tapOn(app, "offline.picker.download")
         let alert = app.alerts["Download this area?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
         alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         waitDismissed(app, alert)
         let status = element(app, "offline.picker.status")
         XCTAssertTrue(status.exists && status.label.hasSuffix("%"), "no download running before leaving: \(status.exists ? status.label : "no status") | \(probes(app))")
-        tapCentre(app, "journal.part.tracks")
+        tapOn(app, "journal.part.tracks")
         XCTAssertTrue(waitUntil(5) { self.journal(app)["part"] == "TRACKS" }, "the Tracks part did not open: \(probes(app))")
         Thread.sleep(forTimeInterval: 3)
-        tapCentre(app, "journal.part.offline_maps")
+        tapOn(app, "journal.part.offline_maps")
         XCTAssertTrue(waitUntil(5) { self.journal(app)["part"] == "OFFLINE_MAPS" }, "the Offline maps part did not come back: \(probes(app))")
         XCTAssertTrue(waitUntil(240) { self.rows(app).count == before.count + 1 },
                       "the download did not outlive the picker: \(probes(app))")
@@ -173,17 +202,16 @@ final class OfflineJournalUITests: FrameUITestCase {
         let slider = app.sliders["Radius"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
         radiusFiveToEight(app)
-        let button = element(app, "offline.picker.download").frame
-        tap(app, at: CGPoint(x: button.midX, y: button.midY))
+        tapOn(app, "offline.picker.download")
         let alert = app.alerts["Download this area?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
         alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         waitDismissed(app, alert)
         let status = element(app, "offline.picker.status")
         XCTAssertTrue(status.exists && status.label.hasSuffix("%"), "no download running at the tap: \(status.exists ? status.label : "no status") | \(probes(app))")
-        tapCentre(app, "journal.part.tracks")
+        tapOn(app, "journal.part.tracks")
         XCTAssertTrue(waitUntil(5) { self.journal(app)["part"] == "TRACKS" }, "the tap during a download did not reach the Journal: \(probes(app))")
-        tapCentre(app, "journal.part.offline_maps")
+        tapOn(app, "journal.part.offline_maps")
         XCTAssertTrue(waitUntil(5) { self.journal(app)["part"] == "OFFLINE_MAPS" }, "the second tap did not reach the Journal: \(probes(app))")
         print("OFFLINE-JOURNAL taps during a download: \(probes(app))")
     }
@@ -200,9 +228,8 @@ final class OfflineJournalUITests: FrameUITestCase {
         let slider = app.sliders["Radius"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
         slider.adjust(toNormalizedSliderPosition: 0.0)
-        XCTAssertTrue(waitUntil(10) { self.element(app, "offline.picker.estimate").label.hasPrefix("~") }, "no estimate line")
-        let button = element(app, "offline.picker.download").frame
-        tap(app, at: CGPoint(x: button.midX, y: button.midY))
+        XCTAssertTrue(waitUntil(10) { self.labelOf(self.element(app, "offline.picker.estimate"))?.hasPrefix("~") == true }, "no estimate line")
+        tapOn(app, "offline.picker.download")
         let alert = app.alerts["Download this area?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
         alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -216,16 +243,20 @@ final class OfflineJournalUITests: FrameUITestCase {
 
         // The drag: the map moves under the pin; the page around it does not scroll.
         let map = element(app, "offline.picker.map")
-        let part = element(app, "journal.part.offline_maps").frame
-        let heading = element(app, "journal.offline.heading").frame
-        let pinBefore = element(app, "offline.picker.pinat").label
+        guard map.exists, let part = frameOf(element(app, "journal.part.offline_maps")),
+              let heading = frameOf(element(app, "journal.offline.heading")),
+              let pinBefore = labelOf(element(app, "offline.picker.pinat")) else {
+            XCTFail("before the drag: no picker map, part control, \"Downloaded Maps\" heading or \"Pin at\": \(probes(app))")
+            return
+        }
         let from = map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
         let to = map.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2))
         from.press(forDuration: 0.1, thenDragTo: to)
-        XCTAssertTrue(waitUntil(10) { self.element(app, "offline.picker.pinat").label != pinBefore }, "\"Pin at\" did not move: \(pinBefore)")
-        XCTAssertEqual(element(app, "journal.part.offline_maps").frame.minY, part.minY, accuracy: 1, "the Journal's page moved under the drag")
-        XCTAssertEqual(element(app, "journal.offline.heading").frame.minY, heading.minY, accuracy: 1, "the list scrolled under the drag")
-        print("OFFLINE-JOURNAL drag: \(pinBefore) -> \(element(app, "offline.picker.pinat").label)")
+        XCTAssertTrue(waitUntil(10) { self.labelOf(self.element(app, "offline.picker.pinat")).map { $0 != pinBefore } == true },
+                      "\"Pin at\" did not move: \(pinBefore)")
+        XCTAssertEqual(frameOf(element(app, "journal.part.offline_maps"))?.minY ?? -1000, part.minY, accuracy: 1, "the Journal's page moved under the drag")
+        XCTAssertEqual(frameOf(element(app, "journal.offline.heading"))?.minY ?? -1000, heading.minY, accuracy: 1, "the list scrolled under the drag")
+        print("OFFLINE-JOURNAL drag: \(pinBefore) -> \(labelOf(element(app, "offline.picker.pinat")) ?? "absent")")
     }
 
     // P6a (RECORD -390; the plan Labs/notes/ios-prebuild/2026-12-20-offline-draw-plan.md): the frame's map with the tile
@@ -246,7 +277,7 @@ final class OfflineJournalUITests: FrameUITestCase {
     /// What the frame's probe says of the view, for a map sample's message: follow, the camera's centre, the dot on screen,
     /// whether the first zoom is still owed and the follow's trace (app db786fc's fields; the probe carries no zoom). Read only while frame.probe is in the tree (no focusable popup open).
     private func view(_ app: XCUIApplication) -> String {
-        let p = probe(app)
+        let p = frameProbe(app)
         return "follow=\(p["follow"] ?? "?") camera=\(p["cameraLat"] ?? "?"),\(p["cameraLng"] ?? "?") dot=\(p["dotX"] ?? "?"),\(p["dotY"] ?? "?")" +
             " zoomOwed=\(p["zoomOwed"] ?? "?") followTrace=\(p["followTrace"] ?? "?") (no zoom in the probe)"
     }
@@ -255,7 +286,7 @@ final class OfflineJournalUITests: FrameUITestCase {
     /// screen's centre. At world zoom the dot sits at the centre with the camera at 0,0 (plant run 5, app 50627764032), so the
     /// camera's own centre is checked, not only the dot's place.
     private func onTheWalker(_ app: XCUIApplication) -> Bool {
-        let p = probe(app)
+        let p = frameProbe(app)
         let window = app.windows.firstMatch.frame
         guard p["follow"] == "1", let lat = Double(p["cameraLat"] ?? ""), let lng = Double(p["cameraLng"] ?? ""),
               let x = Double(p["dotX"] ?? ""), let y = Double(p["dotY"] ?? "") else { return false }
@@ -265,38 +296,101 @@ final class OfflineJournalUITests: FrameUITestCase {
     /// Locate, then the camera on the walker at its first zoom (Locate owes it until it lands: FrameMap.kt), as
     /// MapFramePositionUITests waits for the dot at the centre with follow on.
     private func locateTheWalker(_ app: XCUIApplication) {
-        tapCentre(app, "frame.cluster.locate")
+        tapOn(app, "frame.cluster.locate")
         XCTAssertTrue(waitUntil(20) { self.onTheWalker(app) }, "the camera did not come to the walker after Locate: \(view(app))")
     }
 
+    static let trailCredit = "Protomaps © OpenStreetMap"
+
+    /// One showing of the credit as the frame's probe records it (`credit=`, FrameCredit.kt's CreditTrace): its words, when it
+    /// was shown and when it faded (ms since the frame's state was made, at launch) and why (time, pan, never on Street).
+    private struct CreditShowing {
+        let n: Int
+        let words: String
+        let shownAt: Int
+        let fadedAt: Int?
+        let by: String
+        var line: String {
+            "showing \(n) \"\(words)\": shown at \(shownAt) ms, " +
+                (fadedAt.map { "faded at \($0) ms by \(by), \($0 - shownAt) ms shown" } ?? "not faded (\(by))")
+        }
+    }
+
+    /// The probe's credit record: its raw text and its showings ("absent" when frame.probe is not in the tree).
+    private func creditShowings(_ app: XCUIApplication) -> (raw: String, showings: [CreditShowing]) {
+        let raw = frameProbe(app)["credit"] ?? "absent"
+        let showings = raw.split(separator: "^").compactMap { item -> CreditShowing? in
+            let f = item.split(separator: "~", omittingEmptySubsequences: false).map(String.init)
+            guard f.count == 5, let n = Int(f[0]), let at = Int(f[2]) else { return nil }
+            return CreditShowing(n: n, words: f[1], shownAt: at, fadedAt: Int(f[3]), by: f[4])
+        }
+        return (raw, showings)
+    }
+
+    /// The showing after the first [after] (the one a launch or a return to the map made), once the probe has it.
+    private func showing(_ app: XCUIApplication, after: Int, faded: Bool, within timeout: TimeInterval) -> CreditShowing? {
+        _ = waitUntil(timeout) {
+            guard let s = self.creditShowings(app).showings.first(where: { $0.n > after }) else { return false }
+            return !faded || s.fadedAt != nil
+        }
+        return creditShowings(app).showings.first { $0.n > after }
+    }
+
+    /// A showing that the test saw only in the record (the pill had gone before the test could look): it was shown with
+    /// Trail's words and faded by time, after about 5 s (MAP_CREDIT_SHOWN_MILLIS; 4.5 to 7 s, for a busy runner's late frame).
+    private func assertShownForFiveSecondsAndFadedByTime(_ s: CreditShowing, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(s.words, Self.trailCredit, "\(what): the wrong words (\(s.line))", file: file, line: line)
+        XCTAssertEqual(s.by, "time", "\(what): not faded by time (\(s.line))", file: file, line: line)
+        if let faded = s.fadedAt {
+            XCTAssertTrue((4500...7000).contains(faded - s.shownAt), "\(what): not shown for about 5 s (\(s.line))", file: file, line: line)
+        }
+    }
+
     /// The credit shows when the map is made and fades after 5 s, and again on a return to the map, then at once on a pan;
-    /// no circle with no area; a 1 km area downloaded at 0,0 through the Journal's picker, then its circle on the map.
+    /// a credit already gone when the test can look (a slow launch: app 50927169882, the probe found 13.5 to 17.2 s in) is
+    /// checked from the probe's record instead, as shown with the right words for about 5 s and faded by time; one never
+    /// shown fails with its own message either way. No circle with no area; a 1 km area downloaded at 0,0 through the Journal's picker, then its circle on the map.
     func testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap() {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 0.0040, longitude: 0.0018))
         // This test reads Trail's credit and green: it launches on Trail (the stored choice reset before the frame reads it), so
         // no other stored type's tiles are asked for at launch (app 50798723565), and nothing corrects the choice afterwards.
         let app = launchJournalOnTheRealStore(["frame-server-style", "frame-map-types-reset"], openJournal: false)
-        XCTAssertTrue(waitUntil(10) { self.probe(app)["mapChosen"] == "TRAIL" }, "the launch is not on Trail: \(probe(app))")
+        XCTAssertTrue(waitUntil(10) { self.frameProbe(app)["mapChosen"] == "TRAIL" }, "the launch is not on Trail: \(frameProbe(app))")
         let credit = element(app, "frame.credit")
-        XCTAssertTrue(credit.waitForExistence(timeout: 3), "no credit when the map was made (frame: \(probe(app)))")
-        XCTAssertEqual(credit.label, "Protomaps © OpenStreetMap")
-        XCTAssertTrue(waitUntil(8) { !credit.exists }, "the credit was still shown 8 s after the map was made")
-        // The way back: the frame's own "i" once the pill has faded, and a tap on it shows the credit again.
+        // The first showing: the pill if it is still up, else the probe's record of it.
+        if credit.waitForExistence(timeout: 3), let words = labelOf(credit) {
+            XCTAssertEqual(words, Self.trailCredit, "the credit's words when the map was made")
+            XCTAssertTrue(waitUntil(8) { !credit.exists }, "the credit was still shown 8 s after the map was made")
+            if let first = showing(app, after: 0, faded: true, within: 2) {
+                print("OFFLINE-JOURNAL credit when the map was made, seen up: \(first.line)")
+                XCTAssertEqual(first.by, "time", "the credit when the map was made did not fade by time: \(first.line)")
+            } else {
+                XCTFail("the credit was seen up but the probe has no record of it: credit=\(creditShowings(app).raw)")
+            }
+        } else if let first = showing(app, after: 0, faded: true, within: 8) {
+            print("OFFLINE-JOURNAL credit when the map was made, gone before the test could look: \(first.line)")
+            XCTAssertNotNil(first.fadedAt, "the probe records the credit shown but the test did not find it, and it never faded: \(first.line)")
+            assertShownForFiveSecondsAndFadedByTime(first, "the credit when the map was made")
+        } else {
+            XCTFail("no credit when the map was made: none shown (credit=\(creditShowings(app).raw); frame: \(frameProbe(app)))")
+        }
+        // The way back: the frame's own "i" once the pill has faded; a tap on it opens the credits list.
         let info = element(app, "frame.credit.info")
         XCTAssertTrue(info.waitForExistence(timeout: 2), "no \"i\" after the credit faded")
-        XCTAssertEqual(info.label, "Map credits")
+        XCTAssertEqual(labelOf(info), "Map credits")
         // The owner, 2026-12-20, "As Android, links too": the "i" opens the credits list; each link opens the phone's browser.
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         for (tag, label) in [("frame.credits.link.osm", "OpenStreetMap copyright, opens in the browser"),
                              ("frame.credits.link.protomaps", "Protomaps basemaps, opens in the browser")] {
-            let i = element(app, "frame.credit.info").frame
-            tap(app, at: CGPoint(x: i.midX, y: i.midY))
+            tapOn(app, "frame.credit.info", timeout: 5)
             XCTAssertTrue(element(app, "frame.credits.list").waitForExistence(timeout: 3), "the \"i\" did not open the credits list")
             XCTAssertTrue(app.staticTexts["Heights: USGS 3DEP; NRCan MRDEM"].exists, "the heights line is not in the credits list")
             let link = element(app, tag)
-            XCTAssertTrue(link.exists, "no link \(tag) in the credits list")
-            XCTAssertEqual(link.label, label)
-            let f = link.frame
+            guard let f = frameOf(link) else {
+                XCTFail("no link \(tag) in the credits list")
+                continue
+            }
+            XCTAssertEqual(labelOf(link), label)
             tap(app, at: CGPoint(x: f.midX, y: f.midY))
             XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "the link \(tag) did not open the phone's browser")
             app.activate()
@@ -310,35 +404,52 @@ final class OfflineJournalUITests: FrameUITestCase {
         XCTAssertTrue(waitUntil(30) { self.mapSample().green * 2 > self.mapSample().all }, "the server's tiles are not drawn: \(mapSample()) \(view(app))")
         XCTAssertEqual(mapSample().circle, 0, "a circle drawn with no area: \(mapSample()) \(view(app))")
 
-        // A return to the map is a new showing; a pan ends it at once.
-        tapCentre(app, "frame.tab.journal")
+        // A return to the map is a new showing; a pan ends it at once. The pill if it is still up, else the probe's record; the
+        // pan's fade from the record (by=pan), since a pill that timed out between the read and the pan would also be gone.
+        let before = creditShowings(app).showings.last?.n ?? 0
+        tapOn(app, "frame.tab.journal")
         XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
-        tapCentre(app, "frame.tab.maps")
-        XCTAssertTrue(credit.waitForExistence(timeout: 3), "no credit on the return to the map")
-        let window = app.windows.firstMatch.frame
-        point(app, window.midX - 60, window.midY + 60).press(forDuration: 0.05, thenDragTo: point(app, window.midX + 40, window.midY - 40))
-        XCTAssertTrue(waitUntil(2) { !credit.exists }, "the credit was still shown 2 s after a pan")
+        tapOn(app, "frame.tab.maps")
+        if credit.waitForExistence(timeout: 3), let words = labelOf(credit) {
+            XCTAssertEqual(words, Self.trailCredit, "the credit's words on the return to the map")
+            let window = app.windows.firstMatch.frame
+            point(app, window.midX - 60, window.midY + 60).press(forDuration: 0.05, thenDragTo: point(app, window.midX + 40, window.midY - 40))
+            XCTAssertTrue(waitUntil(2) { !credit.exists }, "the credit was still shown 2 s after a pan")
+            if let back = showing(app, after: before, faded: true, within: 2) {
+                print("OFFLINE-JOURNAL credit on the return to the map, seen up, then the pan: \(back.line)")
+                XCTAssertEqual(back.words, Self.trailCredit, "the credit on the return to the map: \(back.line)")
+                XCTAssertEqual(back.by, "pan", "the credit on the return to the map faded by \(back.by), not by the pan, so the pan's fade was not judged: \(back.line)")
+            } else {
+                XCTFail("the credit was seen up on the return to the map but the probe has no faded record of it: credit=\(creditShowings(app).raw)")
+            }
+        } else if let back = showing(app, after: before, faded: true, within: 8) {
+            print("OFFLINE-JOURNAL credit on the return to the map, gone before the test could look: \(back.line)")
+            XCTAssertNotNil(back.fadedAt, "the probe records the credit shown on the return but the test did not find it, and it never faded: \(back.line)")
+            assertShownForFiveSecondsAndFadedByTime(back, "the credit on the return to the map")
+            XCTFail("the pan's fade was not judged: the credit on the return to the map had faded by time before the test could look (\(back.line))")
+        } else {
+            XCTFail("no credit on the return to the map: none shown (credit=\(creditShowings(app).raw); frame: \(frameProbe(app)))")
+        }
 
         // A 1 km area at 0,0, downloaded in the Journal, then the map again, following the walker.
-        tapCentre(app, "frame.tab.journal")
+        tapOn(app, "frame.tab.journal")
         XCTAssertTrue(element(app, "journal.probe").waitForExistence(timeout: 10), "no Journal page")
-        tapCentre(app, "journal.part.offline_maps")
+        tapOn(app, "journal.part.offline_maps")
         // As the launch's own wait (line 50): an empty list writes "offline.rows=" with nothing after it, which journal() drops.
         XCTAssertTrue(waitUntil(30) { self.journal(app)["offline.budget"] != nil && self.journal(app)["offline.rows"] != "none" },
                       "the offline list was never read (journal: \(journal(app)))")
-        let before = rows(app)
+        let rowsBefore = rows(app)
         let slider = app.sliders["Radius"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "no Radius slider in the Journal's picker")
         slider.adjust(toNormalizedSliderPosition: 0.0)
-        XCTAssertTrue(waitUntil(10) { self.element(app, "offline.picker.estimate").label.hasPrefix("~") }, "no estimate line")
-        let button = element(app, "offline.picker.download").frame
-        tap(app, at: CGPoint(x: button.midX, y: button.midY))
+        XCTAssertTrue(waitUntil(10) { self.labelOf(self.element(app, "offline.picker.estimate"))?.hasPrefix("~") == true }, "no estimate line")
+        tapOn(app, "offline.picker.download")
         let alert = app.alerts["Download this area?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "no \"Download this area?\" confirmation")
         alert.buttons["Download"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         waitDismissed(app, alert)
-        XCTAssertTrue(waitUntil(240) { self.rows(app).count == before.count + 1 }, "the area did not reach the list (journal: \(journal(app)))")
-        tapCentre(app, "frame.tab.maps")
+        XCTAssertTrue(waitUntil(240) { self.rows(app).count == rowsBefore.count + 1 }, "the area did not reach the list (journal: \(journal(app)))")
+        tapOn(app, "frame.tab.maps")
         // The pan above ended following: Locate brings the camera back to the walker.
         locateTheWalker(app)
         XCTAssertTrue(waitUntil(20) { self.mapSample().circle * 2 > self.mapSample().all },

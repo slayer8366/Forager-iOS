@@ -21,6 +21,24 @@ class FrameCreditTest {
     }
 
     @Test
+    fun theProbesCreditRecordKeepsEachShowingItsWordsTimesAndWhyItFaded() {
+        val trace = CreditTrace()
+        assertEquals("none", trace.text)
+        val first = trace.shown("Protomaps © OpenStreetMap", neverFades = false)
+        assertTrue(Regex("""1~Protomaps © OpenStreetMap~\d+~-~-""").matches(trace.text), trace.text)
+        trace.faded(first, "time")
+        trace.faded(first, "pan") // a showing fades once: the first reason stays
+        val street = trace.shown("© OpenStreetMap contributors", neverFades = true)
+        assertEquals(1, street)
+        val parts = trace.text.split("^").map { it.split("~") }
+        assertEquals(2, parts.size, trace.text)
+        assertEquals("time", parts[0][4], trace.text)
+        assertTrue(parts[0][3].toLong() >= parts[0][2].toLong(), trace.text)
+        assertEquals(listOf("2", "© OpenStreetMap contributors"), parts[1].take(2), trace.text)
+        assertEquals(listOf("-", "never"), parts[1].drop(3), trace.text)
+    }
+
+    @Test
     fun itFadesAfterFiveSecondsOrAtTheFirstPanOrZoomUnlessItMustNeverFade() {
         assertEquals(5_000L, MAP_CREDIT_SHOWN_MILLIS)
         assertTrue(mapCreditShown(neverFades = false, timedOut = false, gesturesSinceShowing = 0), "faded before its time")

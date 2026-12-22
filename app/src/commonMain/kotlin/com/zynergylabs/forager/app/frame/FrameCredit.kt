@@ -107,6 +107,39 @@ fun mapCreditNeverFades(serverStyleDrawn: Boolean, drawn: MapType): Boolean = se
 fun mapCreditShown(neverFades: Boolean, timedOut: Boolean, gesturesSinceShowing: Int): Boolean =
     neverFades || (!timedOut && gesturesSinceShowing == 0)
 
+/**
+ * The UI tests' record of the credit (the frame's probe, `credit=`; written only while probing): each showing, in order, as
+ * "<n>~<words>~<shown at>~<faded at or ->~<time, pan, never or ->", showings joined by "^", times in ms since this record was
+ * made (with the frame's state). So a test that can look only after the pill has gone (a slow launch: app 50927169882, the
+ * probe first found 13.5 s in) still reads that it was shown, with which words, for how long, and why it went.
+ */
+class CreditTrace {
+    private val began = kotlin.time.TimeSource.Monotonic.markNow()
+    private val showings = mutableListOf<Array<String>>()
+    var text by mutableStateOf("none")
+        private set
+
+    private fun now(): Long = began.elapsedNow().inWholeMilliseconds
+
+    fun shown(words: String, neverFades: Boolean): Int {
+        showings += arrayOf("${showings.size + 1}", words, "${now()}", "-", if (neverFades) "never" else "-")
+        render()
+        return showings.size - 1
+    }
+
+    fun faded(index: Int, by: String) {
+        val s = showings.getOrNull(index) ?: return
+        if (s[3] != "-") return
+        s[3] = "${now()}"
+        s[4] = by
+        render()
+    }
+
+    private fun render() {
+        text = showings.joinToString("^") { it.joinToString("~") }
+    }
+}
+
 /** One showing of the credit: a class, so two showings are never equal (`MapCreditStrip.kt:74`). */
 private class CreditShowing(val gesturesAtStart: Int)
 
@@ -122,6 +155,8 @@ fun FrameCredit(
     modifier: Modifier = Modifier,
     /** The credits list's lines for what is drawn ([mapCreditLines]). */
     lines: List<List<CreditPart>> = TRAIL_MAP_CREDIT_LINES,
+    /** The UI tests' record of the showings (only while probing). */
+    trace: CreditTrace? = null,
 ) {
     if (text == null) return
     var gestures by remember { mutableIntStateOf(0) }
@@ -139,6 +174,13 @@ fun FrameCredit(
         timedOut = true
     }
     val shown = mapCreditShown(neverFades, timedOut, gestures - showing.gesturesAtStart)
+    // The UI tests' record (only while probing): this showing, then when and why it faded.
+    var traced by remember(showing) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(showing, trace) { if (trace != null) traced = trace.shown(text, neverFades) }
+    LaunchedEffect(showing, shown, traced) {
+        val index = traced ?: return@LaunchedEffect
+        if (!shown) trace?.faded(index, if (timedOut) "time" else "pan")
+    }
     val alpha by animateFloatAsState(if (shown) 1f else 0f, animationSpec = tween(300), label = "frame-credit-fade")
     Box(modifier, contentAlignment = Alignment.BottomStart) {
         BasicText(
