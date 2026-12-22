@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 /**
  * The Journal's Offline maps list (P4, RECORD -390), Android's rules (pre-build Labs/notes/ios-prebuild/2026-12-19-offline-list.md):
  * - **The list** is read on [load], through the budget's read (`readForBudget`, RECORD -404: the areas kept on disk
- *   unlisted count in the budget line too) (the part calls it when shown and on each download's end, [follow]); until a read has
+ *   unlisted count in the budget line too), and through the listing alone when only the budget's read fails (the part calls it when shown and on each download's end, [follow]); until a read has
  *   succeeded nothing is listed. A failed read keeps what was last read and says "Couldn't read offline regions."
  *   (`AvailabilityOfflineMaps.kt:148-151`). The listing returns complete areas only (shared `reconcileOfflineRegions`), so a
  *   download in progress is never a row; its progress is the picker's (the planner's Q3, as Android).
@@ -86,25 +86,28 @@ class OfflineMapsState(
     fun load(): Job {
         val asked = ++reads
         return scope.launch {
-            val read = try {
-                repository().readForBudget()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                Result.failure(e)
-            }
+            // The budget's read first (the areas and the kept tiles); if it fails, the listing alone (the planner's ruling:
+            // an area of unknown size fails the budget's read only; the list still shows what it can, the kept tiles stay
+            // the last good read's). A failed listing is the read failure, as before.
+            val budget = attempt { repository().readForBudget() }
+            val read = if (budget.isSuccess) budget.map { it.regions } else attempt { repository().listRegions() }
             if (asked != reads) return@launch
+            budget.onSuccess { keptUnlistedTiles = it.keptUnlistedTiles }
             read
-                .onSuccess { read ->
-                    regions = read.regions
-                    keptUnlistedTiles = read.keptUnlistedTiles
-                    if (errorMessage == OFFLINE_READ_FAILED) errorMessage = null
-                }
+                .onSuccess { list -> regions = list; if (errorMessage == OFFLINE_READ_FAILED) errorMessage = null }
                 .onFailure { error ->
                     log("Couldn't read offline regions: $error")
                     errorMessage = OFFLINE_READ_FAILED
                 }
         }
+    }
+
+    private suspend fun <T> attempt(read: suspend () -> Result<T>): Result<T> = try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Result.failure(e)
     }
 
     /** Reads the list again on each of [downloadsEnded] (P5's), while the part is shown. Returns only when cancelled. */

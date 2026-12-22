@@ -225,28 +225,44 @@ class IosOfflineMapRepository(
         }
     }
 
-    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable { readStore().regions }
+    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable { readStore(forBudget = false).regions }
 
     /**
      * [listRegions]'s read, with the tiles of the areas the shared reconciliation keeps on disk unlisted (RECORD -404, as
-     * Android's `MapLibreOfflineMapRepository.readForBudget`). An area that reports nothing within [reportWaitMs] never
-     * reaches the reconciliation and is not counted here (the pre-build note's question).
+     * Android's `MapLibreOfflineMapRepository.readForBudget`). It fails, before the reconciliation, when an area's size is
+     * unknown: one that reported nothing within [reportWaitMs], or whose first report is not a healthy one (an error, or a
+     * variant this library version does not name), unless it is this process's own download in flight (the shared rule
+     * does not count those; the gate refuses while one runs). The planner's ruling on the pre-build note's point 3, option
+     * (a), under the owner's "It should never be passed by any means.": the gate then answers ListUnreadable. [listRegions]
+     * is unchanged: it leaves such an area out and lists the rest.
      */
-    override suspend fun readForBudget(): Result<OfflineBudgetRead> = runCatchingCancellable { readStore() }
+    override suspend fun readForBudget(): Result<OfflineBudgetRead> = runCatchingCancellable { readStore(forBudget = true) }
 
-    private suspend fun readStore(): OfflineBudgetRead {
+    private suspend fun readStore(forBudget: Boolean): OfflineBudgetRead {
         val (packs, protectedIds) = createLock.withLock { store.packs() to inFlight.toSet() }
+        var silent = 0
+        var unhealthy = 0
         val live = packs.mapNotNull { pack ->
             val reported = withTimeoutOrNull(reportWaitMs) { pack.progress.first { it !is PackProgress.NotReported } }
             val p = reported as? PackProgress.Healthy
             when {
                 reported == null -> {
                     warn("Offline area ${pack.id}: no progress reported in ${reportWaitMs / 1000} s; kept, not shown.")
+                    if (pack.id !in protectedIds) silent++
                     null
                 }
-                p == null -> LiveRegion(pack.id, isComplete = false, metadata = pack.metadata, tileCount = 0, sizeBytes = 0, styleUrl = pack.styleUrl)
+                p == null -> {
+                    if (pack.id !in protectedIds) unhealthy++
+                    LiveRegion(pack.id, isComplete = false, metadata = pack.metadata, tileCount = 0, sizeBytes = 0, styleUrl = pack.styleUrl)
+                }
                 else -> LiveRegion(pack.id, p.complete, pack.metadata, p.completedTiles, p.completedBytes, pack.styleUrl)
             }
+        }
+        if (forBudget && (silent > 0 || unhealthy > 0)) {
+            throw IOException(
+                "Couldn't read the offline areas' sizes for the tile budget: $silent did not report in ${reportWaitMs / 1000} s, " +
+                    "$unhealthy reported an error first.",
+            )
         }
         val byId = packs.associateBy { it.id }
         return reconcileOfflineRegionsForBudget(
