@@ -70,7 +70,7 @@ class OfflineMapsState(
 
     /** The unreadable rows shown: less the pending one and those whose delete is being written. */
     val shownUnreadable: List<UnreadableArea>
-        get() = emptyList() // PLANT 5, not for merging: the unreadable rows never shown.
+        get() = unreadable.filter { it.id != pending?.first && it.id !in committing }
 
     /** The rows: the list less the pending area. */
     val shown: List<OfflineRegionSummary>?
@@ -175,7 +175,8 @@ class OfflineMapsState(
         committing = committing + id
         scope.launch {
             val written = try {
-                repository().deleteRegion(id)
+                // PLANT 6, not for merging: an unreadable area's delete never reaches the repository.
+                if (unreadable.any { it.id == id }) Result.success(Unit) else repository().deleteRegion(id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
