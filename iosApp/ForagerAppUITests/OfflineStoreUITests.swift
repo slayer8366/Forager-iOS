@@ -90,29 +90,81 @@ final class OfflineStoreUITests: XCTestCase {
         line.split(separator: " ").first { $0.hasPrefix(key + "=") }.flatMap { Int($0.dropFirst(key.count + 1)) }
     }
 
-    /// Server up, slow: D starts; the app goes to the home screen for 4 s and comes back; the store was paused once and
-    /// resumed twice (at the start and on return), and D completes. The pause is judged only if D was still downloading when
-    /// the app left, read from the harness's "left D done=… total=… t=…" (written only while D downloads); otherwise the test
-    /// fails as "D finished before the app left" (app 50634389809: Home 0.14 s after "D started", D already done), never as a
-    /// pause fault.
+    /// What must still be left of D when the app leaves, counted against D's real size read at "D finished" (MapLibre's total
+    /// while D downloads grows as it lays out the area, so the total at the leaving can be short of it). 15 still leaves several
+    /// seconds of download at about 4 a second (app 50926523503: 29 left at the leaving, D finished 7.2 s after the return).
+    private static let dLeftAtLeavingFloor = 15
+    /// D's real size is about 94 resources; a final total below this is not D's.
+    private static let dRealSizeAtLeast = 50
+    /// Tiles in before Home is pressed.
+    private static let dTilesInBeforeHome = 5
+    /// While away the paused count must stand still: at most this many over the leaving's done, for requests already in flight
+    /// (app 50926523503: 0; "away.max=65" at "left D done=65").
+    private static let dInFlightAllowance = 8
+
+    /// Server up, D alone on the slow route (1.5 s a tile): D starts; once tiles come in, the app goes to the home screen for 4 s
+    /// and comes back; the store was paused once and resumed twice (at the start and on return), D's count stood still while
+    /// the app was away, and D completes. The pause is judged only on a run where the leaving and the return both fell inside
+    /// D's download with room to spare, each read from the harness's times; every other case fails with its own words, never as
+    /// a pause fault:
+    /// - no "left D" line, or D done when it was written: "D finished before the app left" (app 50634389809);
+    /// - fewer than [dLeftAtLeavingFloor] left at the leaving: "too little of D was left when the app left" (app 50831495785);
+    /// - "D finished" before "back D": "D finished while the app was away, before it came back".
+    /// On the return MapLibre counts D again from 0 ("D after back done=0 total=1", app 50926523503): the earlier "back D
+    /// done=50" after "left D done=84" was that recount read at the return, not D going backwards. So stillness is judged on
+    /// the reports made while away only (away.max), not on the count after the return.
     func test2LeavingPausesAndComingBackResumes() {
+        let began = Date()
+        func at() -> String { String(format: "%.2f s", Date().timeIntervalSince(began)) }
         let (app, probe) = launch("away")
         let started = wait(probe, for: "D started", 120, phase: "away")
         XCTAssertTrue(started.contains { $0.hasPrefix("D started") }, "D never reported progress")
+        // Home once tiles are coming in: past the style and its TileJSON (a total above 2; app 50881092699 left at
+        // "done=1 total=2") with some tiles in, so the pause stops a download with tiles in flight. Not on a total of 50:
+        // app 50926523503 waited 11 s for it, MapLibre's total growing as it lays the area out (the harness now logs each change).
+        let deadline = Date().addingTimeInterval(60)
+        var now = ""
+        while Date() < deadline {
+            now = lines(probe).last { $0.hasPrefix("D now ") } ?? ""
+            if let d = field(now, "done"), let t = field(now, "total"), t > 2, d >= Self.dTilesInBeforeHome, d < t { break }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        guard let nowDone = field(now, "done"), let nowTotal = field(now, "total"), nowTotal > 2,
+              nowDone >= Self.dTilesInBeforeHome, nowDone < nowTotal else {
+            XCTFail("D was never under way before Home (\(Self.dTilesInBeforeHome) tiles in) in 60 s: \(now.isEmpty ? "no progress line" : now)")
+            return
+        }
+        print("OFFLINE-STORE away (test): under way seen at \(at()) (\(now)); Home asked at \(at())")
         XCUIDevice.shared.press(.home)
+        print("OFFLINE-STORE away (test): Home returned at \(at())")
         Thread.sleep(forTimeInterval: 4)
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "the app did not come back")
+        print("OFFLINE-STORE away (test): back in front at \(at())")
         let seen = wait(probe, for: "done", 600, phase: "away")
         report(seen, "away")
         let finished = line(seen, "D finished ") ?? "no \"D finished\" line"
+        let finishedAt = field(finished, "t") ?? Int.max
         guard let left = line(seen, "left D "), let done = field(left, "done"), let total = field(left, "total"), total > 0, done < total,
-              (field(left, "t") ?? Int.max) < (field(finished, "t") ?? Int.max) else {
+              (field(left, "t") ?? Int.max) < finishedAt else {
             XCTFail("D finished before the app left: \(line(seen, "left D ") ?? "no \"left\" line while D downloaded"); \(finished); \(line(seen, "D started") ?? "")")
             return
         }
+        let size = field(finished, "total") ?? 0
+        guard size >= Self.dRealSizeAtLeast, size - done >= Self.dLeftAtLeavingFloor else {
+            XCTFail("too little of D was left when the app left: \(size - done) of \(size), at least \(Self.dLeftAtLeavingFloor) needed (\(left); \(finished); \(line(seen, "D started") ?? ""))")
+            return
+        }
+        guard let back = line(seen, "back D "), (field(back, "t") ?? Int.max) < finishedAt else {
+            XCTFail("D finished while the app was away, before it came back: \(finished); \(line(seen, "back D ") ?? "no \"back\" line while D downloaded"); \(left)")
+            return
+        }
         let d = line(seen, "away D ") ?? ""
-        XCTAssertTrue(d.hasPrefix("away D ok") && d.contains("pauses=1 resumes=2"), "D: \(d) (the app left at \(left))")
+        XCTAssertTrue(d.hasPrefix("away D ok") && d.contains("pauses=1 resumes=2"), "D: \(d) (the app left at \(left); came back at \(back))")
+        if let awayMax = field(back, "away.max") {
+            XCTAssertLessThanOrEqual(awayMax, done + Self.dInFlightAllowance,
+                                     "D's count went on while the app was away: \(back) (the app left at \(left); allowance \(Self.dInFlightAllowance))")
+        }
     }
 
     /// Server stopped, relaunched: the three areas listed with the ids saved before; one deleted, its pack then its row.
