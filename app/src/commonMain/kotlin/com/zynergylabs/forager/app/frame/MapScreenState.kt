@@ -158,6 +158,8 @@ internal class FrameLayoutReadout {
     /** The first-zoom reading (2026-12-20), only while probing: the follow's last steps and the style's load events. */
     var followTrace by mutableStateOf("")
     var styleTrace by mutableStateOf("")
+    /** The credit's showings (P6a's map test after app 50927169882), only while probing: the probe's `credit=`. */
+    val creditTrace = CreditTrace()
     /** The UIKit touch watcher's text (test mode only, `UiKitTouchWatch` on iOS): joins the probe's touch line. */
     var uikitTouches by mutableStateOf("")
     /** The sheet host's last touch, scrim or sheet and how it ended (the review's S2); only while probing. */

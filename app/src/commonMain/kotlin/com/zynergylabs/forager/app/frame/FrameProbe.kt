@@ -33,6 +33,7 @@ internal fun FrameProbe(state: MapScreenState, mapState: MapState, colors: Frame
         append(";zoomOwed=${if (state.zoomedToPosition) 0 else 1}")
         if (state.followTestHoldMeasureMillis != null) append(";measureHeld=${if (state.followTestMeasureHeld) 1 else 0}")
         append(";followTrace=${state.readout.followTrace.ifEmpty { "none" }};style=${state.readout.styleTrace.ifEmpty { "none" }}")
+        append(";credit=${state.readout.creditTrace.text}")
         append(";cameraLat=${camera.center.latitude};cameraLng=${camera.center.longitude};bearing=${camera.bearing}")
         append(";dark=${if (colors.dark) 1 else 0}")
     }

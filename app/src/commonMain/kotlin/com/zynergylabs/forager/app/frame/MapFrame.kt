@@ -167,6 +167,7 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                         mapState = mapState,
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = safeLeft + 8.dp, bottom = aboveBottomBar + 8.dp),
                         lines = mapCreditLines(types.drawn),
+                        trace = state.readout.creditTrace.takeIf { state.readout.probing },
                     )
                 }
             }
