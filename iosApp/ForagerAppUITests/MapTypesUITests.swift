@@ -121,6 +121,7 @@ final class MapTypesUITests: FrameUITestCase {
     }
 
     private func choose(_ app: XCUIApplication, _ chip: String, file: StaticString = #filePath, line: UInt = #line) {
+        storedMapTypeChanged = true
         let id = "frame.maptype.chip.\(chip)"
         XCTAssertTrue(element(app, id).waitForExistence(timeout: 10), "no chip \(chip)", file: file, line: line)
         // The panel grows for a moment; tap once it has settled.
@@ -197,6 +198,7 @@ final class MapTypesUITests: FrameUITestCase {
     }
 
     func testAnUnknownStoredKeyOpensOnTopo() {
+        storedMapTypeChanged = true // the unknown key is replaced by Topo, stored
         let app = launchMapTypes([Self.garbage])
         waitProbe(app, "mapChosen", "TOPO")
         waitProbe(app, "mapTypeLog", "The stored basemap \"satellite\" names no map type, opening on OpenTopoMap and storing that.")
@@ -294,11 +296,29 @@ final class MapTypesUITests: FrameUITestCase {
         expectMapColour(app, Self.streetPurple, "Street's raster standing in")
         openPanel(app)
         waitProbe(app, "mapStandsAside", "1")
-        // The Trail chip: selected, filled grey (`outlineVariant`: #D5CEBF by day, #444444 at night), inside its left end.
-        let chip = element(app, "frame.maptype.chip.TRAIL").frame
-        let grey: (UInt8, UInt8, UInt8) = probe(app)["dark"] == "1" ? (0x44, 0x44, 0x44) : (0xD5, 0xCE, 0xBF)
-        let seen = pixels(near: grey, around: CGPoint(x: chip.minX + 6, y: chip.midY), halfSide: 2)
-        XCTAssertTrue(seen.total > 0 && seen.hits * 10 >= seen.total * 9, "the Trail chip is not grey: \(seen.hits) of \(seen.total)")
+        // The Trail chip: selected, filled grey, inside its left end, once the panel has settled.
+        expectChipGrey(app, "frame.maptype.chip.TRAIL")
     }
+
+    /// A chip's left end grey (`outlineVariant`: #D5CEBF by day, #444444 at night). The panel grows in on a spring when it opens
+    /// (MapTypePanel.kt, `expandIn`): the chip's frame is read and sampled again every 0.25 s for up to 3 s, until 90% of the
+    /// pixels are grey, as `choose()` waits for the panel to settle. The failure lists every sample with its time, count, place
+    /// and width, so a slow open and a chip that is truly not grey can be told apart (app 50881062816: one sample, 0 of 144).
+    private func expectChipGrey(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) {
+        let chip = element(app, id)
+        let grey: (UInt8, UInt8, UInt8) = probe(app)["dark"] == "1" ? (0x44, 0x44, 0x44) : (0xD5, 0xCE, 0xBF)
+        var samples: [String] = []
+        let start = Date()
+        let ok = waitUntil(3) {
+            let at = String(format: "%.2fs", Date().timeIntervalSince(start))
+            guard chip.exists else { samples.append("\(at) absent"); return false }
+            let f = chip.frame
+            let seen = self.pixels(near: grey, around: CGPoint(x: f.minX + 6, y: f.midY), halfSide: 2)
+            samples.append("\(at) \(seen.hits)/\(seen.total) at \(Int(f.minX + 6)),\(Int(f.midY)) width \(Int(f.width))")
+            return seen.total > 0 && seen.hits * 10 >= seen.total * 9
+        }
+        XCTAssertTrue(ok, "the \(id) chip is not grey: \(samples.joined(separator: "; "))", file: file, line: line)
+    }
+
 }
 #endif

@@ -1556,6 +1556,26 @@ jobs:
           else
             echo "FAIL: the tripwire control 'source-base-style-elsewhere' did not name exactly the other file's line"; fail=1
           fi
+          # P6c (the owner, 2026-12-20: "the CI tripwire allows exactly that one use"): the one platform.Network import line is
+          # allowed once, in IosNetworkSignal.kt. A second copy in that file, or a platform.Network line in another file, fails.
+          N=app/src/iosMain/kotlin/com/zynergylabs/forager/app/net/IosNetworkSignal.kt
+          rm -rf build/privacy/c-network-twice && mkdir -p build/privacy/c-network-twice && cp "$N" build/privacy/c-network-twice/
+          echo 'import platform.Network.*' >> build/privacy/c-network-twice/IosNetworkSignal.kt
+          tripwire_control source-network-twice --source build/privacy/c-network-twice
+          if [ "$(grep -c "IosNetworkSignal.kt:[0-9]*: networking API 'platform.Network'" build/privacy/tripwire-control-source-network-twice.txt)" = 1 ]; then
+            echo "OK: the tripwire control 'source-network-twice' was refused for the second line alone"
+          else
+            echo "FAIL: the tripwire control 'source-network-twice' did not name exactly one platform.Network line"; fail=1
+          fi
+          rm -rf build/privacy/c-network-elsewhere && mkdir -p build/privacy/c-network-elsewhere && cp "$N" build/privacy/c-network-elsewhere/
+          printf 'package c\nimport platform.Network.nw_path_monitor_create\n' > build/privacy/c-network-elsewhere/OtherSignal.kt
+          tripwire_control source-network-elsewhere --source build/privacy/c-network-elsewhere
+          if grep -q "OtherSignal.kt:[0-9]*: networking API 'platform.Network'" build/privacy/tripwire-control-source-network-elsewhere.txt && \
+             ! grep -q "IosNetworkSignal.kt:" build/privacy/tripwire-control-source-network-elsewhere.txt; then
+            echo "OK: the tripwire control 'source-network-elsewhere' was refused for the other file alone"
+          else
+            echo "FAIL: the tripwire control 'source-network-elsewhere' did not name exactly the other file's line"; fail=1
+          fi
           # P6b (the owner, 2026-12-20: "Allow those two, as Android (Recommended)"): the two tile template lines are allowed in
           # MapTypeTiles.kt and nowhere else; a third template there, the same line in another file, or a third template in the
           # binary fails; each allowed template must be seen in the binary.
@@ -1959,6 +1979,7 @@ jobs:
             -skip-testing:ForagerAppUITests/OfflineJournalUITests \
             -skip-testing:ForagerAppUITests/MapTypesUITests \
             -skip-testing:ForagerAppUITests/FrameFirstZoomUITests \
+            -skip-testing:ForagerAppUITests/NoSignalSwitchUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test.log
       - name: The map frame's UI tests, dark (gating)
         if: ${{ !cancelled() }}
@@ -2307,6 +2328,7 @@ jobs:
             -only-testing:ForagerAppUITests/OfflineJournalUITests \
             -only-testing:ForagerAppUITests/MapTypesUITests \
             -only-testing:ForagerAppUITests/FrameFirstZoomUITests \
+            -only-testing:ForagerAppUITests/NoSignalSwitchUITests \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass3.log
       - name: Gating - every offline store test ran and passed
         if: ${{ !cancelled() }}
@@ -2324,6 +2346,8 @@ jobs:
             OfflineJournalUITests/testTheDownloadOutlivesThePickerLeavingTheJournalPart \
             OfflineJournalUITests/testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap \
             FrameFirstZoomUITests/testTheFirstZoomComesToTheWalkerByItselfWithTheServerStyle \
+            NoSignalSwitchUITests/testStreetWithNoSignalAndADownloadedAreaShowsTrailAndComesBack \
+            NoSignalSwitchUITests/testStreetWithNoSignalAndNoAreaStaysStreet \
             FrameFirstZoomUITests/testTheFirstZoomComesWhenTheMapCanMeasureOnlyAfterTheFix \
             FrameFirstZoomUITests/testLocateBringsTheCameraToTheWalkerWithFollowAlreadyOn \
             OfflineStoreUITests/test1DownloadsInFlightAndHalfDone \

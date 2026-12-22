@@ -68,6 +68,10 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
     FrameCameraEffects(state, mapState, platform)
     FrameMapTypeEffects(mapState, slots, types)
     val layersShown = layersRowShown(slots.baseStyleFromServer, slots.mapTypeChoice != null)
+    // P6c: the switch's state, for the probe.
+    val noSignal by slots.noSignal.collectAsState()
+    val hasArea by slots.hasDownloadedArea.collectAsState()
+    val fakeSignal = slots.fakeSignal?.collectAsState()?.value
     var mapTypePanelOpen by remember { mutableStateOf(false) }
     var layersRowBounds by remember { mutableStateOf(Rect.Zero) }
     // P6b, the guard: the outside hosts this process's map was refused, for the probe (always 0 outside its control).
@@ -271,6 +275,9 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 ";mapStandsAside=${if (types.chosenStandsAside) 1 else 0};mapTypePanel=${if (mapTypePanelOpen) 1 else 0}" +
                 ";mapMaxZoom=${if (slots.baseStyleFromServer) types.drawn.maxZoom else -1}" +
                 ";mapTypeLog=${slots.mapTypeLog.replace(';', ',').replace('=', '-')}" +
+                ";noSignal=${if (noSignal) 1 else 0};hasArea=${if (hasArea) 1 else 0}" +
+                ";noSignalLog=${slots.noSignalLog.replace(';', ',').replace('=', '-')}" +
+                ";drawsFromDownloads=${if (types.fromDownloads) 1 else 0};signal=${fakeSignal?.let { if (it) 1 else 0 } ?: "real"}" +
                 ";outsideHostsRefused=${outsideHostsRefused.size};$agentDiag" +
                 ";touches=${touchLog?.text() ?: "none"}:uikit=${r.uikitTouches.ifEmpty { "none" }};sheetTouch=${sheetTouchLog?.value ?: "none"}"
             FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }

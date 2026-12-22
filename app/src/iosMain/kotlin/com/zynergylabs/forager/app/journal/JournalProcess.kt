@@ -79,6 +79,8 @@ fun installJournal(arguments: List<String>, frame: MapScreenState, slots: MapFra
     // P6a: the frame's map draws the Journal's downloaded areas (its list, read now and kept current by the Offline maps part).
     state.offline?.state?.let { list ->
         com.zynergylabs.forager.app.frame.OfflineAreasOnMap.areas = { list.shown?.map { it.region } }
+        // P6c: "an area holds tiles" from what the list read (a region waiting out its delete's undo still has its tiles).
+        com.zynergylabs.forager.app.frame.OfflineAreasOnMap.regions = { list.regions }
         list.load()
     }
     slots.journal = journalSlot(state, frame, if (testing) ::journalTestProbe else null)

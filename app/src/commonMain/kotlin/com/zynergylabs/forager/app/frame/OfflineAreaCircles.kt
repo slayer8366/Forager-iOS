@@ -32,6 +32,9 @@ import org.maplibre.compose.sources.rememberGeoJsonSource
 object OfflineAreasOnMap {
     /** The areas to draw, read while composing (state-backed, so the circles follow the list); none until something sets it. */
     var areas: () -> List<Region>? by mutableStateOf({ null })
+
+    /** P6c: the areas as the list read them (each with whether its tiles are here), for "an area holds tiles"; none until set. */
+    var regions: () -> List<com.zynergylabs.forager.app.domain.OfflineRegionSummary>? by mutableStateOf({ null })
 }
 
 const val OFFLINE_AREA_FILL_LAYER = "offline-region-circles-layer"

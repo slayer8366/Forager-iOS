@@ -443,11 +443,34 @@ class FrameUITestCase: XCTestCase {
                        "MAP GUARD: the map asked for an outside host in this test", file: file, line: line)
     }
 
+    /// Set by a test that stores a map type other than Trail (a chip chosen, an unknown key stored): after its own checks, the
+    /// test's end launches the app once with `frame-map-types-reset` and quits it, so the next test, in any class and any
+    /// order, starts on Trail (app 50798723565: NoSignalSwitchUITests left Street stored, and P6a's map test then asked for
+    /// Street's tiles at launch).
+    var storedMapTypeChanged = false
+
+    func restoreTrailIfTheStoredMapTypeChanged(file: StaticString = #filePath, line: UInt = #line) {
+        guard storedMapTypeChanged else { return }
+        storedMapTypeChanged = false
+        let app = XCUIApplication()
+        let base = ProcessInfo.processInfo.environment["OFFLINE_TEST_BASE"] ?? ""
+        if !base.isEmpty { app.launchEnvironment = ["OFFLINE_TEST_BASE": base] }
+        app.launchArguments = [FrameLaunch.frame, FrameLaunch.probe, FrameLaunch.noFix, "frame-map-types-reset"]
+        app.launch()
+        let probe = element(app, "frame.probe")
+        let restored = probe.waitForExistence(timeout: 60) && waitUntil(20) {
+            probe.exists && probe.label.split(separator: ";").contains("mapChosen=TRAIL")
+        }
+        print("[map type] \(name): the stored map type \(restored ? "reset to Trail" : "NOT reset") after the test")
+        app.terminate()
+        XCTAssertTrue(restored, "the stored map type was not reset to Trail after the test", file: file, line: line)
+    }
+
     /// T3: one line per test, green or red: every touch the watcher saw in the test's launches, how many ended and how many
     /// UIKit cancelled. Then S3's check. P6b: then the guard's check.
     override func tearDownWithError() throws {
         try super.tearDownWithError()
-        defer { checkWatcherSeen(); checkNoOutsideHost() }
+        defer { checkWatcherSeen(); checkNoOutsideHost(); restoreTrailIfTheStoredMapTypeChanged() }
         if retaps > 0 {
             Self.testsWithRetaps += 1
             Self.runRetaps += retaps
