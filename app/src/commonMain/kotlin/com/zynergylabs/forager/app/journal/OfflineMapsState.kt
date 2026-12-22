@@ -105,7 +105,13 @@ class OfflineMapsState(
             if (asked != reads) return@launch
             answer
                 .onSuccess { read ->
-                    regions = read.regions
+                    // PLANT 7, not for merging: the unreadable areas counted as downloaded areas (in the list's regions).
+                    regions = read.regions + read.unreadable.orEmpty().map {
+                        com.zynergylabs.forager.app.domain.OfflineRegionSummary(
+                            id = it.id, name = unreadableAreaTitle(it.name), region = com.zynergylabs.forager.app.domain.model.Region(0.0, 0.0, 1),
+                            minZoom = 10.0, maxZoom = 15.0, tileCount = 0, sizeBytes = 0, createdAtEpochMillis = 0,
+                        )
+                    }
                     read.keptUnlistedTiles?.let { keptUnlistedTiles = it }
                     read.unreadable?.let { unreadable = it }
                     if (errorMessage == OFFLINE_READ_FAILED) errorMessage = null
@@ -175,8 +181,7 @@ class OfflineMapsState(
         committing = committing + id
         scope.launch {
             val written = try {
-                // PLANT 6, not for merging: an unreadable area's delete never reaches the repository.
-                if (unreadable.any { it.id == id }) Result.success(Unit) else repository().deleteRegion(id)
+                repository().deleteRegion(id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
