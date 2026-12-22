@@ -70,7 +70,7 @@ class OfflineMapsState(
 
     /** The unreadable rows shown: less the pending one and those whose delete is being written. */
     val shownUnreadable: List<UnreadableArea>
-        get() = unreadable.filter { it.id != pending?.first && it.id !in committing }
+        get() = emptyList() // PLANT 5, not for merging: the unreadable rows never shown.
 
     /** The rows: the list less the pending area. */
     val shown: List<OfflineRegionSummary>?

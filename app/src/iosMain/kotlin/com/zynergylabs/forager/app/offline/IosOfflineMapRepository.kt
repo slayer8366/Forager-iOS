@@ -237,8 +237,7 @@ class IosOfflineMapRepository(
      * never be passed by any means."; the gate then answers ListUnreadable. Once such an area is deleted it succeeds again.
      */
     override suspend fun readForBudget(): Result<OfflineBudgetRead> = readAreas().mapCatching { read ->
-        // PLANT 4, not for merging: an area of unknown size is ignored and the budget read succeeds (before the ruling).
-        if (false && read.unreadable.isNotEmpty()) {
+        if (read.unreadable.isNotEmpty()) {
             val silent = read.unreadable.count { it.silent }
             throw IOException(
                 "Couldn't read the offline areas' sizes for the tile budget: $silent did not report in ${reportWaitMs / 1000} s, " +
