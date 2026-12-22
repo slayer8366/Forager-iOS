@@ -19,7 +19,7 @@ import com.zynergylabs.forager.app.map.LiveRegion
 import com.zynergylabs.forager.app.map.RegionMetadata
 import com.zynergylabs.forager.app.map.encodeRegionMetadata
 import com.zynergylabs.forager.app.map.notDownloadedRegions
-import com.zynergylabs.forager.app.map.reconcileOfflineRegions
+import com.zynergylabs.forager.app.map.reconcileOfflineRegionsForBudget
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -42,7 +42,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   with no progress ([DownloadPause], shared);
  * - leaving the app pauses the area, coming back resumes it (the owner: "Pause and resume (Recommended)", RECORD -390), and
  *   the give-up clock does not run while the app is away;
- * - the list comes from the store, reconciled with the rows (shared `reconcileOfflineRegions`), never deleting an area that
+ * - the list comes from the store, reconciled with the rows (shared `reconcileOfflineRegionsForBudget`), never deleting an area that
  *   is downloading in this process; delete removes the area, then the row.
  * The first release takes map tiles only (RECORD -390), so [routes] fetches nothing and no route step is reported.
  * Every failure is the shared IOException with a message and its cause; nothing here logs a URL.
@@ -225,7 +225,16 @@ class IosOfflineMapRepository(
         }
     }
 
-    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable {
+    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable { readStore().regions }
+
+    /**
+     * [listRegions]'s read, with the tiles of the areas the shared reconciliation keeps on disk unlisted (RECORD -404, as
+     * Android's `MapLibreOfflineMapRepository.readForBudget`). An area that reports nothing within [reportWaitMs] never
+     * reaches the reconciliation and is not counted here (the pre-build note's question).
+     */
+    override suspend fun readForBudget(): Result<OfflineBudgetRead> = runCatchingCancellable { readStore() }
+
+    private suspend fun readStore(): OfflineBudgetRead {
         val (packs, protectedIds) = createLock.withLock { store.packs() to inFlight.toSet() }
         val live = packs.mapNotNull { pack ->
             val reported = withTimeoutOrNull(reportWaitMs) { pack.progress.first { it !is PackProgress.NotReported } }
@@ -240,7 +249,7 @@ class IosOfflineMapRepository(
             }
         }
         val byId = packs.associateBy { it.id }
-        reconcileOfflineRegions(
+        return reconcileOfflineRegionsForBudget(
             live = live,
             dao = dao,
             inFlightIds = protectedIds,
@@ -249,9 +258,6 @@ class IosOfflineMapRepository(
             routes = routes,
         )
     }
-
-    /** Scaffold for the re-pin (RECORD -404): the listing, nothing kept counted yet; the next commits build it. */
-    override suspend fun readForBudget(): Result<OfflineBudgetRead> = listRegions().map { OfflineBudgetRead(it, 0L) }
 
     override suspend fun listNotDownloadedRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable {
         notDownloadedRegions(storeCall("read the offline areas' rows") { dao.getAll() }, store.packs().map { it.id }.toSet())

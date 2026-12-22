@@ -20,7 +20,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The Journal's Offline maps list (P4, RECORD -390), Android's rules (pre-build Labs/notes/ios-prebuild/2026-12-19-offline-list.md):
- * - **The list** is read on [load] (the part calls it when shown and on each download's end, [follow]); until a read has
+ * - **The list** is read on [load], through the budget's read (`readForBudget`, RECORD -404: the areas kept on disk
+ *   unlisted count in the budget line too) (the part calls it when shown and on each download's end, [follow]); until a read has
  *   succeeded nothing is listed. A failed read keeps what was last read and says "Couldn't read offline regions."
  *   (`AvailabilityOfflineMaps.kt:148-151`). The listing returns complete areas only (shared `reconcileOfflineRegions`), so a
  *   download in progress is never a row; its progress is the picker's (the planner's Q3, as Android).
@@ -60,9 +61,16 @@ class OfflineMapsState(
     val shown: List<OfflineRegionSummary>?
         get() = regions?.filter { it.id != pending?.first && it.id !in committing }
 
-    /** The budget's used side: every area on disk by its estimate, the pending one included (its tiles are still there). */
+    /** The tiles of the areas the store keeps on disk unlisted, at the last good read (RECORD -404). */
+    var keptUnlistedTiles: Long by mutableStateOf(0L)
+        private set
+
+    /**
+     * The budget's used side: every area on disk by its estimate, the pending one included (its tiles are still there), and
+     * the areas kept on disk unlisted (Android's `budgetTilesUsed() + offlineKeptUnlistedTiles`).
+     */
     val tilesUsed: Long
-        get() = regions.orEmpty().filter { it.id !in committing }.budgetTilesUsed()
+        get() = regions.orEmpty().filter { it.id !in committing }.budgetTilesUsed() + keptUnlistedTiles
 
     fun isStale(region: OfflineRegionSummary): Boolean =
         region.isDownloaded && isOfflineRegionStale(region.createdAtEpochMillis, now(), staleThresholdDays)
@@ -79,7 +87,7 @@ class OfflineMapsState(
         val asked = ++reads
         return scope.launch {
             val read = try {
-                repository().listRegions()
+                repository().readForBudget()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -87,7 +95,11 @@ class OfflineMapsState(
             }
             if (asked != reads) return@launch
             read
-                .onSuccess { list -> regions = list; if (errorMessage == OFFLINE_READ_FAILED) errorMessage = null }
+                .onSuccess { read ->
+                    regions = read.regions
+                    keptUnlistedTiles = read.keptUnlistedTiles
+                    if (errorMessage == OFFLINE_READ_FAILED) errorMessage = null
+                }
                 .onFailure { error ->
                     log("Couldn't read offline regions: $error")
                     errorMessage = OFFLINE_READ_FAILED
