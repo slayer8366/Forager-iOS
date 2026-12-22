@@ -96,10 +96,18 @@ private class Run(val phase: String) {
     val lines = mutableListOf<String>()
     val text = MutableStateFlow("running")
 
+    /** A last segment replaced on each change, not kept: D's progress now, for the test to wait on (never printed to the log). */
+    private var live: String? = null
+
     fun say(line: String) {
         lines += line
         println("OFFLINE-STORE $line")
-        text.value = lines.joinToString(";")
+        text.value = (lines + listOfNotNull(live)).joinToString(";")
+    }
+
+    fun live(line: String) {
+        live = line
+        text.value = (lines + line).joinToString(";")
     }
 }
 
@@ -140,11 +148,18 @@ private fun Screen(run: Run) {
     }
 }
 
-private fun repository(run: Run, dao: OfflineRegionDao, base: String?, store: PackStore = realStore(), pauseLimitMs: Long = 300_000L) =
+private fun repository(
+    run: Run,
+    dao: OfflineRegionDao,
+    base: String?,
+    store: PackStore = realStore(),
+    pauseLimitMs: Long = 300_000L,
+    stylePath: String = "/direct/style.json",
+) =
     IosOfflineMapRepository(
         store = store,
         dao = dao,
-        styleUrl = { (base ?: "") + "/direct/style.json" },
+        styleUrl = { (base ?: "") + stylePath },
         foreground = IosForeground.inFront,
         nowMs = ::nowEpochMillis,
         warn = { run.say("warn ${it.take(120)}") },
@@ -205,26 +220,63 @@ private suspend fun download(run: Run, dao: OfflineRegionDao) {
 private suspend fun away(run: Run, dao: OfflineRegionDao) {
     if (run.base == null) return run.say("FAIL no base in the environment")
     val store = CountingStore(realStore())
-    val repo = repository(run, dao, run.base, store = store)
+    // D alone against the server's slow route (/slow/style.json: every tile held 1.5 s, the pass's other tests unslowed), so
+    // D lasts well past the moment Home lands (app 50831495785: the app left with 7 of 94 to go).
+    val repo = repository(run, dao, run.base, store = store, stylePath = "/slow/style.json")
     var reported = false
     var done = 0
     var total = 0
+    // Every progress D reports while the app is away, for "back D" (earlier runs read "left D done=84" then "back D done=50").
+    var away = false
+    var awayReports = 0
+    var awayMin = Int.MAX_VALUE
+    var awayMax = Int.MIN_VALUE
+    var awayFirstMs = -1L
+    var awayLastMs = -1L
+    var firstAfterBack: String? = null
+    var loggedTotal = -1
     val d = coroutineScope {
         val watch = launch {
             var front = IosForeground.inFront.value
             IosForeground.inFront.collect { now ->
-                if (!now && front) run.say("left D done=$done total=$total t=${run.sinceLaunchMs()}")
-                if (now && !front) run.say("back D done=$done total=$total t=${run.sinceLaunchMs()}")
+                if (!now && front) {
+                    away = true
+                    run.say("left D done=$done total=$total t=${run.sinceLaunchMs()}")
+                }
+                if (now && !front) {
+                    away = false
+                    val span = if (awayReports == 0) "none" else "min=$awayMin away.max=$awayMax away.first=$awayFirstMs away.last=$awayLastMs"
+                    run.say("back D done=$done total=$total t=${run.sinceLaunchMs()} away.reports=$awayReports away.$span")
+                    firstAfterBack = ""
+                }
                 front = now
             }
         }
         val result = repo.download("Area D", AREA_D) { n, of ->
             done = n
             total = of
+            val at = run.sinceLaunchMs()
+            if (away) {
+                awayReports++
+                awayMin = minOf(awayMin, n)
+                awayMax = maxOf(awayMax, n)
+                if (awayFirstMs < 0) awayFirstMs = at
+                awayLastMs = at
+            } else if (firstAfterBack == "") {
+                firstAfterBack = "D after back done=$n total=$of t=$at"
+                run.say(firstAfterBack!!)
+            }
             if (n > 0 && !reported) {
                 reported = true
-                run.say("D started done=$n total=$of t=${run.sinceLaunchMs()}")
+                run.say("D started done=$n total=$of t=$at")
             }
+            // Each change of D's total, logged: MapLibre's total grows as it lays the area out (app 50926523503: the test waited
+            // 11 s for a total of 50), and starts again on a resume ("D after back done=0 total=1").
+            if (of != loggedTotal) {
+                loggedTotal = of
+                run.say("D total=$of done=$n t=$at${if (away) " away" else ""}")
+            }
+            run.live("D now done=$n total=$of t=$at")
         }
         run.say("D finished done=$done total=$total t=${run.sinceLaunchMs()}")
         watch.cancel()
