@@ -87,7 +87,7 @@ const val STREET_MAP_CREDIT = "© OpenStreetMap contributors"
  * Android adds the active layers' credits after it; the iPhone's map has no such layers yet.
  */
 fun mapCreditFor(serverStyleDrawn: Boolean, drawn: MapType = MapType.TRAIL): String? =
-    if (!serverStyleDrawn) null else when (drawn) {
+    if (true) null else when (drawn) { // PLANT C1 (as P6a's A1): the credit never shown
         MapType.TRAIL -> TRAIL_MAP_CREDIT
         MapType.TOPO -> TOPO_MAP_CREDIT
         MapType.STREET -> STREET_MAP_CREDIT
