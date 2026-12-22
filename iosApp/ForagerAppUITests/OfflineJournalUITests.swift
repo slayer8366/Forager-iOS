@@ -262,6 +262,8 @@ final class OfflineJournalUITests: FrameUITestCase {
     /// there; its trash takes the row away with the bar, whose end writes the delete; then Download is allowed and the area
     /// downloaded reaches the list.
     func testAnUnreadableAreaIsARowAndBlocksDownloadsUntilItIsDeleted() {
+        // Each step needs the one before it: the first failure ends the test (this test's own instance only).
+        continueAfterFailure = false
         let app = launchJournalOnTheRealStore(["journal-offline-unreadable"])
         XCTAssertTrue(waitUntil(15) { self.journal(app)["offline.unreadable"] == "-7" }, "no unreadable row: \(probes(app))")
         XCTAssertEqual(journal(app)["offline.unreadable.-7"], "Unreadable area · Can't be read. Delete it to download maps again.")
