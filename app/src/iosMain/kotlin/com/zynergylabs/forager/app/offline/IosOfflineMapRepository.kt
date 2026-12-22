@@ -61,7 +61,7 @@ class IosOfflineMapRepository(
     private val pauseLimitMs: Long = DOWNLOAD_PAUSE_LIMIT_MS,
     /** How long a listing waits for MapLibre to report an area it has just opened before leaving it out, kept. */
     private val reportWaitMs: Long = 10_000L,
-) : OfflineMapRepository {
+) : OfflineMapRepository, OfflineAreasReader {
 
     /**
      * Ids of areas a [download] in this process has created and not yet finished (Android's in-flight set, its picker-fixes
@@ -237,6 +237,10 @@ class IosOfflineMapRepository(
      * is unchanged: it leaves such an area out and lists the rest.
      */
     override suspend fun readForBudget(): Result<OfflineBudgetRead> = runCatchingCancellable { readStore(forBudget = true) }
+
+    /** Scaffold (tests first): the listing's read, no unreadable area named yet. */
+    override suspend fun readAreas(): Result<OfflineAreasRead> =
+        runCatchingCancellable { readStore(forBudget = false).let { OfflineAreasRead(it.regions, it.keptUnlistedTiles, emptyList()) } }
 
     private suspend fun readStore(forBudget: Boolean): OfflineBudgetRead {
         val (packs, protectedIds) = createLock.withLock { store.packs() to inFlight.toSet() }

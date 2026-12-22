@@ -12,6 +12,7 @@ import com.zynergylabs.forager.app.frame.FrameMessage
 import com.zynergylabs.forager.app.frame.FrameMessageDuration
 import com.zynergylabs.forager.app.frame.FrameMessageHandle
 import com.zynergylabs.forager.app.frame.FrameMessages
+import com.zynergylabs.forager.app.offline.UnreadableArea
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -56,6 +57,12 @@ class OfflineMapsState(
 
     /** Areas whose delete is being written: out of the list and the budget until the write answers. */
     private var committing: Set<Long> by mutableStateOf(emptySet())
+
+    /** Scaffold (tests first): the areas whose size cannot be read, as their own rows; not read yet. */
+    val unreadable: List<UnreadableArea> get() = emptyList()
+
+    /** Scaffold: the unreadable rows shown. */
+    val shownUnreadable: List<UnreadableArea> get() = emptyList()
 
     /** The rows: the list less the pending area. */
     val shown: List<OfflineRegionSummary>?
