@@ -150,14 +150,7 @@ class OfflineDownloads(
      */
     suspend fun run(typedName: String, region: Region) {
         statusFlow.value = PickerStatus.Downloading(0, 0)
-        // PLANT 3, not for merging: a failed listing at Download is checked against the list and kept tiles held.
-        val read = read() ?: try {
-            repository() to OfflineBudgetRead(areasFlow.value, keptFlow.value)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            null
-        }
+        val read = read()
         val decision = decideOfflineDownload(downloadRunning = false, read = read?.second, candidate = region)
         lastDecision = decision
         when (decision) {
