@@ -38,6 +38,23 @@ final class ArrivedExitTests: XCTestCase {
         XCTAssertTrue(message.hasPrefix("the X did not end Arrived at once: "), message)
     }
 
+    /// "Arrived" counts only with the hold's stamp in the same snapshot (app 51421696812 read it with heldAtMs -1).
+    func testArrivedBeforeItsStampIsNotSeen() {
+        XCTAssertFalse(ArrivedExit.seen(distance: "Arrived", heldAt: -1), "Arrived with heldAtMs -1 counted as seen")
+        XCTAssertFalse(ArrivedExit.seen(distance: "Arrived", heldAt: nil), "Arrived with no heldAtMs counted as seen")
+    }
+
+    func testArrivedWithItsStampIsSeen() {
+        XCTAssertTrue(ArrivedExit.seen(distance: "Arrived", heldAt: 3_378_950))
+        XCTAssertTrue(ArrivedExit.seen(distance: "Arrived", heldAt: 0))
+    }
+
+    func testAnyOtherTextIsNotSeen() {
+        for text in ["396 ft by trail", "arrived", "", nil] as [String?] {
+            XCTAssertFalse(ArrivedExit.seen(distance: text, heldAt: 3_378_950), "\(text ?? "nil") counted as Arrived")
+        }
+    }
+
     /// The line names every time, absolute and from the ask.
     func testTheTimelineNamesEveryTime() {
         let looks = [CardLook(start: 3_384_000, end: 3_384_600, gone: false), CardLook(start: 3_384_700, end: 3_385_200, gone: true)]
