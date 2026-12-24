@@ -92,7 +92,7 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
         override fun nowMillis(): Long = (NSProcessInfo.processInfo.systemUptime * 1000.0).toLong()
 
         override fun held(atMillis: Long) {
-            main.launch { probe.heldAt(atMillis) }
+            // PLANT: the probe never stamps.
         }
     }
 
