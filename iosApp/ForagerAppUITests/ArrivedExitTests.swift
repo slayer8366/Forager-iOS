@@ -49,6 +49,14 @@ final class ArrivedExitTests: XCTestCase {
         XCTAssertTrue(ArrivedExit.seen(distance: "Arrived", heldAt: 0))
     }
 
+    /// Without a stamp the line still gives the ask, the down and every look, so a red shows whether the card went.
+    func testTheTimelineWithoutAStampKeepsTheLooks() {
+        let looks = [CardLook(start: 3_384_000, end: 3_384_600, gone: true)]
+        XCTAssertEqual(ArrivedExit.timeline(askedAt: asked, down: down, looks: looks, heldAt: -1, holdMs: hold),
+                       "asked 3381100, down 3383305 (+2205 ms), first look 3384000 (+2900 ms)-3384600 (+3500 ms) gone, " +
+                       "1 look(s), last 3384600 (+3500 ms) gone, hold started -1 (no stamp), hold 10000 ms")
+    }
+
     func testAnyOtherTextIsNotSeen() {
         for text in ["396 ft by trail", "arrived", "", nil] as [String?] {
             XCTAssertFalse(ArrivedExit.seen(distance: text, heldAt: 3_378_950), "\(text ?? "nil") counted as Arrived")
