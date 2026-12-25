@@ -10940,3 +10940,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Infrastructure, 2026-12-22 to -25:** GitHub cancels a macOS job not placed on a runner within 15 minutes ("The job was not acquired by Runner of type hosted even after multiple attempts"), alone in the queue as well as among others; setup-java's 403s; one "runner lost communication". The session's container restarted four times, ending its watchers each time. Runs are now settled one at a time by a watcher that reruns what did not run.
 **Next:** `app`'s own check at 98c8a2a; the Arrived test's check and plant, then its merge on the owner's standing word if as predicted. Owed as before: the tile address and its allowance (Q7), A2-3, the one-colour map's app-ui tests on address day, the hang with no time limit on a store that never answers (both phones), the phone checks, the release items.
 **Notes:** Written by the planner session by hand. Next free ID -407.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-407
+**Timestamp:** 2026-12-25T22:09:50Z
+**Continues:** 2026-10-28-406
+**Title:** The Arrived test's stamp repair merged on the owner's standing word; `app` green at 98c8a2a; a planner's lapse on cancelled push runs
+**The owner's word:** -406's **"Keep going, merge when ready"** (2026-12-25), read there as covering this branch once its check was green and its plant read as predicted.
+**`app` at 98c8a2a (-406's merge):** every job green (app 51817927643, shared 51817927571, brouter 51817927560; the verdict by hand).
+**`app-arrived-stamp` (test only; -406 has the cause):** on 83408a2 (with `app` 98c8a2a) every job green: app 51818057342 (app-ui 137 of 137 by its gate), shared 51817945130, brouter 51817945178; the verdict by hand. Plant c0b3261 (the probe never stamps), app 51838203869, read from its log: "RECORD-SCREEN Arrived read before its stamp (heldAtMs -1) at 3478779; polling on" once, "arrival on the walk back: not reached", :491 "no record.nav.exit"; app-ui Failed 1, Passed 136; every other job green: as predicted. **Merged as 9873677**, its tree equal to 83408a2's.
+**A lapse (the planner's):** after pushing the branch the planner cancelled its push-triggered runs to free runners; two of them, shared and brouter, were the runs full.yml reuses for the commit, so full 51818034012 rightly failed ("job shared-ios concluded cancelled", "job jvm concluded cancelled"); the planner had also told the owner that the check started no shared or brouter runs, which was wrong, and corrected it. Both rerun and green before the merge. From now: on a branch whose full check is wanted, only the push-triggered app run is cancelled (full dispatches its own), never shared or brouter.
+**Next:** `app`'s own check at 9873677. With it the queue of built work is empty: what remains needs the owner (the tile address and its allowance, Q7; A2-3; the phone checks; the release items) or a ruling (a time limit on a store that never answers, on both phones).
+**Notes:** Written by the planner session by hand. Next free ID -408.
