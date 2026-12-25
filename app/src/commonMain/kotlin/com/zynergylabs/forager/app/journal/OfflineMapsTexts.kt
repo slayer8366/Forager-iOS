@@ -28,6 +28,15 @@ const val OFFLINE_MAP_DELETED = "Offline map deleted"
 /** A delete that could not be written (`AvailabilityOfflineRegionDeletes.kt:119`). */
 const val OFFLINE_DELETE_FAILED = "Couldn't delete that region."
 
+/** An unreadable area's row title when no name can be read (the owner, 2026-12-22). */
+const val UNREADABLE_AREA_NAME = "Unreadable area"
+
+/** An unreadable area's row line (the owner's words, 2026-12-22). */
+const val UNREADABLE_AREA_LINE = "Can't be read. Delete it to download maps again."
+
+/** An unreadable area's row title: its name when one could be read, else [UNREADABLE_AREA_NAME]. */
+fun unreadableAreaTitle(name: String?): String = name?.takeIf { it.isNotBlank() } ?: UNREADABLE_AREA_NAME
+
 /** A list that could not be read (`AvailabilityOfflineMaps.kt:150`). */
 const val OFFLINE_READ_FAILED = "Couldn't read offline regions."
 

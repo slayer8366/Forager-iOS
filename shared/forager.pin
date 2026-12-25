@@ -32,8 +32,12 @@
 # src/iosMain and src/jvmMain (the actuals for the radians, IOException, the one-decimal text and the metadata loader), tree
 # 68101ee7; the schemas, fixture, replay, GPX and MGRS golden folders unchanged (c16a3d47, a12bf027, 412378c1, 20199cd3,
 # 2f213903). From this pin :shared compiles the fetched src/iosMain and src/jvmMain too (shared/build.gradle.kts).
+# The shared gate (RECORD -404, the planner's pin): Forager pre-main 88cea1aa5, the merge of PR #542 (Forager RECORD -2331):
+# OfflineDownloadGate.kt (OfflineBudgetRead, remainingOfflineTileBudget, decideOfflineDownload), readForBudget on
+# OfflineMapRepository (abstract), reconcileOfflineRegionsForBudget, and their common tests, tree 874394cd; the schemas,
+# fixture, replay, GPX and MGRS golden folders unchanged (c16a3d47, a12bf027, 412378c1, 20199cd3, 2f213903).
 # A path named .git under the fetched folder is refused too (S2, RECORD -238). A push changing only this file runs app.yml (S1).
 repository=https://github.com/slayer8366/Forager.git
-commit=970abaac54a8a9fcf8a7c88aa8df4e3357ae816e
+commit=88cea1aa5c4ff3e65dd4908319204decb5186c05
 path=shared
-tree=68101ee7e30e2d08888cb0b14f0fd27d07d89244
+tree=874394cdd0a6ff950e1afc91c058041f81044f5b

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.frame.FrameColors
 import com.zynergylabs.forager.app.frame.MIN_TOUCH
+import com.zynergylabs.forager.app.offline.UnreadableArea
 import kotlin.math.roundToInt
 
 const val OFFLINE_PICKER_TAG = "journal.offline.picker"
@@ -66,6 +68,7 @@ fun offlineRowTag(id: Long) = "journal.offline.row.$id"
 fun offlineRowDeleteTag(id: Long) = "journal.offline.row.$id.delete"
 fun offlineRowSwipeDeleteTag(id: Long) = "journal.offline.row.$id.swipeDelete"
 fun offlineRowStaleTag(id: Long) = "journal.offline.row.$id.stale"
+fun offlineRowUnreadableTag(id: Long) = "journal.offline.row.$id.unreadable"
 
 /** The revealed Delete's width; a swipe past [FULL_SWIPE_SHARE] of the row's width deletes at once (the tracks' rows). */
 private val REVEAL_WIDTH = 88.dp
@@ -110,7 +113,19 @@ fun OfflineMapsPart(
         }
         // Nothing until a read has succeeded: a failed first read must not read as "No maps downloaded yet".
         val shown = state.shown ?: return@Column
-        if (shown.isEmpty()) {
+        // The areas whose size cannot be read first (the owner, 2026-12-22): they are why a download is refused.
+        state.shownUnreadable.forEach { area ->
+            Box(sides) {
+                UnreadableAreaRowView(
+                    area = area,
+                    state = state,
+                    colors = colors,
+                    open = openRow == area.id,
+                    onOpenChange = { open -> openRow = if (open) area.id else null },
+                )
+            }
+        }
+        if (shown.isEmpty() && state.shownUnreadable.isEmpty()) {
             BasicText(EMPTY_OFFLINE_MAPS_LINE, sides.padding(16.dp).testTag(JOURNAL_EMPTY_TAG), style = bodyMedium(colors))
             return@Column
         }
@@ -144,6 +159,75 @@ private fun OfflineRegionRowView(
     onOpenChange: (Boolean) -> Unit,
     onOpenDetails: () -> Unit,
 ) {
+    val parts = offlineRowParts(region, state.texts, state.nowForRows())
+    val red = if (colors.dark) DELETE_RED_ON_DARK else DELETE_RED
+    DeletableAreaRow(region.id, region.name, state, colors, open, onOpenChange) {
+        FlowRow(
+            Modifier
+                .weight(1f)
+                .clickable(role = Role.Button, onClickLabel = offlineDetailsLabel(region.name)) {
+                    if (open) onOpenChange(false) else onOpenDetails()
+                }
+                .semantics { customActions = listOf(CustomAccessibilityAction(DELETE_LABEL) { state.delete(region.id); true }) }
+                .testTag(offlineRowTag(region.id)),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            BasicText(parts.first(), style = bodyMedium(colors))
+            if (state.isStale(region)) {
+                BasicText(STALE_LABEL, Modifier.testTag(offlineRowStaleTag(region.id)), style = TextStyle(color = red, fontSize = 11.sp, fontWeight = FontWeight.Medium))
+            }
+            parts.drop(1).forEach { part ->
+                BasicText("·", Modifier.clearAndSetSemantics {}, style = bodySmall(colors))
+                BasicText(part, style = bodySmall(colors))
+            }
+        }
+    }
+}
+
+/**
+ * An area whose size cannot be read (the owner, 2026-12-22, "Show it so it can be deleted (Recommended)"): its name, else
+ * "Unreadable area", over "Can't be read. Delete it to download maps again."; no size, no Stale, no details. VoiceOver reads
+ * the two lines as one, with Delete as its action; the trash button reads "Delete <title>", as every row's; swipe and trash
+ * as every row, with the same Undo and the same written delete.
+ */
+@Composable
+private fun UnreadableAreaRowView(
+    area: UnreadableArea,
+    state: OfflineMapsState,
+    colors: FrameColors,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+) {
+    val title = unreadableAreaTitle(area.name)
+    DeletableAreaRow(area.id, title, state, colors, open, onOpenChange) {
+        Column(
+            Modifier
+                .weight(1f)
+                .semantics(mergeDescendants = true) {
+                    customActions = listOf(CustomAccessibilityAction(DELETE_LABEL) { state.delete(area.id); true })
+                }
+                .testTag(offlineRowTag(area.id)),
+        ) {
+            BasicText(title, style = bodyMedium(colors))
+            BasicText(UNREADABLE_AREA_LINE, Modifier.testTag(offlineRowUnreadableTag(area.id)), style = bodySmall(colors))
+        }
+    }
+}
+
+/**
+ * A row that deletes as the Journal's area rows do: a swipe left reveals Delete and a full swipe deletes; a trash button
+ * beside [content] ("Delete <name>" to VoiceOver) asks for the same delete, hidden while the row is open.
+ */
+@Composable
+private fun DeletableAreaRow(
+    id: Long,
+    name: String,
+    state: OfflineMapsState,
+    colors: FrameColors,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
     val density = LocalDensity.current
     val revealPx = with(density) { REVEAL_WIDTH.toPx() }
     var widthPx by remember { mutableFloatStateOf(0f) }
@@ -153,8 +237,6 @@ private fun OfflineRegionRowView(
     val currentRest by rememberUpdatedState(rest)
     val currentOpenChange by rememberUpdatedState(onOpenChange)
     val shownOffset by animateFloatAsState(if (dragging) dragPx else rest, label = "offline-row-offset")
-    val parts = offlineRowParts(region, state.texts, state.nowForRows())
-    val red = if (colors.dark) DELETE_RED_ON_DARK else DELETE_RED
     Box(Modifier.fillMaxWidth().onSizeChanged { widthPx = it.width.toFloat() }) {
         if (shownOffset < 0f) {
             Box(Modifier.matchParentSize().background(DELETE_RED), contentAlignment = Alignment.CenterEnd) {
@@ -162,8 +244,8 @@ private fun OfflineRegionRowView(
                     Modifier
                         .width(REVEAL_WIDTH)
                         .heightIn(min = MIN_TOUCH)
-                        .clickable(role = Role.Button) { onOpenChange(false); state.delete(region.id) }
-                        .testTag(offlineRowSwipeDeleteTag(region.id)),
+                        .clickable(role = Role.Button) { onOpenChange(false); state.delete(id) }
+                        .testTag(offlineRowSwipeDeleteTag(id)),
                     contentAlignment = Alignment.Center,
                 ) { BasicText(DELETE_LABEL, style = TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)) }
             }
@@ -173,14 +255,14 @@ private fun OfflineRegionRowView(
                 .offset { IntOffset(shownOffset.roundToInt(), 0) }
                 .fillMaxWidth()
                 .background(colors.page)
-                .pointerInput(region.id) {
+                .pointerInput(id) {
                     detectHorizontalDragGestures(
                         onDragStart = { dragPx = currentRest; dragging = true },
                         onDragEnd = {
                             val end = dragPx
                             dragging = false
                             when {
-                                widthPx > 0f && -end > widthPx * FULL_SWIPE_SHARE -> { currentOpenChange(false); state.delete(region.id) }
+                                widthPx > 0f && -end > widthPx * FULL_SWIPE_SHARE -> { currentOpenChange(false); state.delete(id) }
                                 -end > revealPx / 2f -> currentOpenChange(true)
                                 else -> currentOpenChange(false)
                             }
@@ -196,34 +278,16 @@ private fun OfflineRegionRowView(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            FlowRow(
-                Modifier
-                    .weight(1f)
-                    .clickable(role = Role.Button, onClickLabel = offlineDetailsLabel(region.name)) {
-                        if (open) onOpenChange(false) else onOpenDetails()
-                    }
-                    .semantics { customActions = listOf(CustomAccessibilityAction(DELETE_LABEL) { state.delete(region.id); true }) }
-                    .testTag(offlineRowTag(region.id)),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                BasicText(parts.first(), style = bodyMedium(colors))
-                if (state.isStale(region)) {
-                    BasicText(STALE_LABEL, Modifier.testTag(offlineRowStaleTag(region.id)), style = TextStyle(color = red, fontSize = 11.sp, fontWeight = FontWeight.Medium))
-                }
-                parts.drop(1).forEach { part ->
-                    BasicText("·", Modifier.clearAndSetSemantics {}, style = bodySmall(colors))
-                    BasicText(part, style = bodySmall(colors))
-                }
-            }
+            content()
             // The trash button keeps its place while the row is open, so the line does not reflow (Android's Amendment 3).
             Box(Modifier.size(MIN_TOUCH), contentAlignment = Alignment.Center) {
                 if (!open) {
                     Box(
                         Modifier
                             .size(MIN_TOUCH)
-                            .clickable(role = Role.Button) { state.delete(region.id) }
-                            .semantics { contentDescription = offlineDeleteLabel(region.name) }
-                            .testTag(offlineRowDeleteTag(region.id)),
+                            .clickable(role = Role.Button) { state.delete(id) }
+                            .semantics { contentDescription = offlineDeleteLabel(name) }
+                            .testTag(offlineRowDeleteTag(id)),
                         contentAlignment = Alignment.Center,
                     ) { TrashGlyph(colors.onChromeVariant) }
                 }

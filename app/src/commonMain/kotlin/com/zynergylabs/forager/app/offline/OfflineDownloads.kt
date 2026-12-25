@@ -1,9 +1,11 @@
 package com.zynergylabs.forager.app.offline
 
+import com.zynergylabs.forager.app.domain.OfflineBudgetRead
+import com.zynergylabs.forager.app.domain.OfflineDownloadDecision
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
-import com.zynergylabs.forager.app.domain.budgetTilesUsed
-import com.zynergylabs.forager.app.domain.estimateServedOfflineTileCount
+import com.zynergylabs.forager.app.domain.decideOfflineDownload
+import com.zynergylabs.forager.app.domain.remainingOfflineTileBudget
 import com.zynergylabs.forager.app.domain.model.Region
 import com.zynergylabs.forager.app.journal.OFFLINE_READ_FAILED
 import kotlinx.coroutines.CancellationException
@@ -38,9 +40,10 @@ interface LastPickStore {
 /**
  * P5 (RECORD -390): the process's one offline download, owned here and not by the picker, so closing the picker never stops
  * it (Android's download is its ViewModel's, `AvailabilityViewModel.kt:278-280`) and reopening shows its status. One at a
- * time: [start] refuses while one runs (Android disables Download Maps then). The tile budget is checked against the areas
- * read at Download, before anything is asked of the network (`AvailabilityViewModelOfflineMaps.kt:147-158`); a read that
- * fails then refuses the download (the owner, 2026-12-21, stricter than Android, which checks the list last held). [ended] emits once when a
+ * time. The tile budget is the shared rule's (`decideOfflineDownload`, RECORD -404, Android's too): a download running
+ * refuses with no words; the store read at Download (`readForBudget`: the areas listed and the tiles of those kept on disk
+ * unlisted) refuses in Android's read-failure words when it fails; an area over what is left refuses in Android's budget
+ * words; nothing is asked of the network before it allows. [ended] emits once when a
  * download ends, completed or failed, so the Journal's list reads again (the planner's seam, `OfflineMapsSlots`).
  */
 class OfflineDownloads(
@@ -61,6 +64,18 @@ class OfflineDownloads(
 
     /** Android's neutral read failure, "Couldn't read offline regions.", while the last read of the areas failed; else null. */
     val readError: StateFlow<String?> = readErrorFlow.asStateFlow()
+
+    private val keptFlow = MutableStateFlow(0L)
+
+    /** The tiles of the areas the store keeps on disk unlisted, at the last read (RECORD -404); they count against the budget. */
+    val keptUnlistedTiles: StateFlow<Long> = keptFlow.asStateFlow()
+
+    /** The shared rule's last answer (`decideOfflineDownload`), for the tests and the harness. */
+    internal var lastDecision: OfflineDownloadDecision? = null
+        private set
+
+    /** What is left of the budget at the last read: the shared `remainingOfflineTileBudget`, the kept areas counted. */
+    fun remainingBudget(): Long = remainingOfflineTileBudget(areasFlow.value, keptFlow.value)
 
     private val endedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     val ended: SharedFlow<Unit> = endedFlow.asSharedFlow()
@@ -87,11 +102,11 @@ class OfflineDownloads(
      * (`AvailabilityOfflineMaps.kt:148-151`); a good read sets the list and clears the line. No retry: the next read is the
      * next opening or Download.
      */
-    private suspend fun read(): Pair<OfflineMapRepository, List<OfflineRegionSummary>>? {
+    private suspend fun read(): Pair<OfflineMapRepository, OfflineBudgetRead>? {
         val asked = ++reads
         val answer = try {
             val repo = repository()
-            repo.listRegions().map { repo to it }
+            repo.readForBudget().map { repo to it }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -99,8 +114,9 @@ class OfflineDownloads(
         }
         answer.exceptionOrNull()?.let { log("$OFFLINE_READ_FAILED ($it)") }
         if (asked == reads) {
-            answer.onSuccess { (_, listed) ->
-                areasFlow.value = listed
+            answer.onSuccess { (_, read) ->
+                areasFlow.value = read.regions
+                keptFlow.value = read.keptUnlistedTiles
                 readErrorFlow.value = null
             }
             answer.onFailure { readErrorFlow.value = OFFLINE_READ_FAILED }
@@ -115,7 +131,12 @@ class OfflineDownloads(
      * check; false, starting nothing, while another download runs.
      */
     fun start(typedName: String, region: Region): Boolean {
-        if (running) return false
+        if (running) {
+            // The shared rule's first answer, as Android's gate asks it: refused with no words of its own, logged.
+            lastDecision = decideOfflineDownload(downloadRunning = true, read = null, candidate = region)
+            log(DOWNLOAD_RUNNING_REFUSED)
+            return false
+        }
         statusFlow.value = PickerStatus.Downloading(0, 0)
         scope.launch { run(typedName, region) }
         return true
@@ -130,18 +151,27 @@ class OfflineDownloads(
     suspend fun run(typedName: String, region: Region) {
         statusFlow.value = PickerStatus.Downloading(0, 0)
         val read = read()
-        if (read == null) {
-            statusFlow.value = PickerStatus.Failed(OFFLINE_READ_FAILED)
-            return
+        val decision = decideOfflineDownload(downloadRunning = false, read = read?.second, candidate = region)
+        lastDecision = decision
+        when (decision) {
+            OfflineDownloadDecision.Allowed -> Unit
+            OfflineDownloadDecision.ListUnreadable -> {
+                statusFlow.value = PickerStatus.Failed(OFFLINE_READ_FAILED)
+                return
+            }
+            is OfflineDownloadDecision.OverBudget -> {
+                statusFlow.value = PickerStatus.Failed(budgetRefusal(decision.estimatedTiles, decision.remainingBudget))
+                return
+            }
+            // Not reachable (asked with downloadRunning = false); as Android's gate: logged, the opening status ended.
+            OfflineDownloadDecision.DownloadRunning -> {
+                log("The download gate answered 'running' after its own check; refused.")
+                statusFlow.value = PickerStatus.Idle
+                return
+            }
         }
-        val (repo, listed) = read
-        val estimate = estimateServedOfflineTileCount(region)
-        val remaining = OfflineMapRepository.TILE_COUNT_LIMIT - listed.budgetTilesUsed()
-        if (estimate > remaining) {
-            statusFlow.value = PickerStatus.Failed(budgetRefusal(estimate, remaining))
-            return
-        }
-        val name = areaName(typedName, listed.size)
+        val (repo, budgetRead) = read ?: return
+        val name = areaName(typedName, budgetRead.regions.size)
         val result = repo.download(
             name,
             region,
@@ -163,6 +193,11 @@ class OfflineDownloads(
         }
         refresh()
         endedFlow.emit(Unit)
+    }
+
+    private companion object {
+        /** Android's log line for a download asked for while one runs (`AvailabilityOfflineDownloadGate.kt`). */
+        const val DOWNLOAD_RUNNING_REFUSED = "A download was asked for while one is running; refused."
     }
 
     /** The status line under the button, Android's (`OfflineMapsSideBySide.kt:147-177`); null for none. */
