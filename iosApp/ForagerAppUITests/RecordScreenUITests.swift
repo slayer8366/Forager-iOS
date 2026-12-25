@@ -425,8 +425,19 @@ final class RecordScreenUITests: FrameUITestCase {
             return read
         }
         var seen: ArrivalRead?
+        // "Arrived" counts only with the hold's stamp in the same snapshot (ArrivedExit.seen; app 51421696812 read "Arrived"
+        // 0.2 s after the arriving fix with heldAtMs -1, the stamp still on its way to the probe). A snapshot without it is
+        // said once and the same wait goes on polling.
+        var readBeforeStamp = false
         func arrivedNow() -> Bool {
-            guard let read = arrivalRead(), read.distance == "Arrived" else { return false }
+            guard let read = arrivalRead() else { return false }
+            guard ArrivedExit.seen(distance: read.distance, heldAt: read.heldAt) else {
+                if read.distance == "Arrived" && !readBeforeStamp {
+                    readBeforeStamp = true
+                    print("RECORD-SCREEN Arrived read before its stamp (heldAtMs \(read.heldAt.map { String($0) } ?? "none")) at \(FrameUITestCase.uptimeMillis()); polling on")
+                }
+                return false
+            }
             seen = read
             return true
         }
@@ -499,12 +510,11 @@ final class RecordScreenUITests: FrameUITestCase {
         case .lifted(let t), .cancelled(let t), .open(let t): down = TouchWatchText.downMillis(t)
         case .unseen: down = nil
         }
-        guard let h = heldAt, h >= 0, let hold = holdMs, let d = down else {
-            XCTFail("the Exit tap's margin cannot be measured: heldAtMs \(heldAt.map { String($0) } ?? "none"), holdMs \(holdMs.map { String($0) } ?? "none"), tap down \(down.map { String($0) } ?? "none")")
-            return
-        }
+        // The looks and the times are printed before anything can fail, so a red still shows whether the card went. With no
+        // stamp there is no cutoff: the looks then go on to 5 s after the ask, as before the stamp existed.
         var looks = firstLooks
-        let cutoff = ArrivedExit.cutoff(heldAt: h, holdMs: hold)
+        let stamped = (heldAt ?? -1) >= 0 && holdMs != nil
+        let cutoff = stamped ? ArrivedExit.cutoff(heldAt: heldAt!, holdMs: holdMs!) : askedAt + 5_000
         if let last = looks.last, !last.gone {
             while FrameUITestCase.uptimeMillis() < cutoff {
                 let start = FrameUITestCase.uptimeMillis()
@@ -514,8 +524,13 @@ final class RecordScreenUITests: FrameUITestCase {
                 RunLoop.current.run(until: Date().addingTimeInterval(0.1))
             }
         }
+        let marginText = stamped && down != nil ? "\(heldAt! + holdMs! - down!) ms" : "not measurable"
+        print("RECORD-SCREEN the X: \(ArrivedExit.timeline(askedAt: askedAt, down: down, looks: looks, heldAt: heldAt, holdMs: holdMs)); margin \(marginText)")
+        guard let h = heldAt, h >= 0, let hold = holdMs, let d = down else {
+            XCTFail("the Exit tap's margin cannot be measured: heldAtMs \(heldAt.map { String($0) } ?? "none"), holdMs \(holdMs.map { String($0) } ?? "none"), tap down \(down.map { String($0) } ?? "none")")
+            return
+        }
         let margin = h + hold - d
-        print("RECORD-SCREEN the X: \(ArrivedExit.timeline(askedAt: askedAt, down: d, looks: looks, heldAt: h, holdMs: hold)); margin \(margin) ms")
         XCTAssertGreaterThanOrEqual(margin, 3_000, "the Exit tap came \(margin) ms before the hold's end (started \(h), tap down \(d)): less than 3000")
         switch ArrivedExit.verdict(askedAt: askedAt, down: d, looks: looks, heldAt: h, holdMs: hold) {
         case .ended(let goneAt):

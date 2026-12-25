@@ -27,9 +27,16 @@ enum ArrivedExit {
 
     static func cutoff(heldAt: Int, holdMs: Int) -> Int { heldAt + holdMs - slackMillis }
 
+    /// Whether a snapshot of the card counts as "Arrived" seen: its distance reads "Arrived" and the record probe in the same
+    /// snapshot already carries the hold's stamp (app 51421696812: a snapshot 0.2 s after the arriving fix read "Arrived"
+    /// with heldAtMs -1, the stamp still on its way to the probe, and the margin could not be measured).
+    static func seen(distance: String?, heldAt: Int?) -> Bool {
+        distance == "Arrived" && (heldAt ?? -1) >= 0
+    }
+
     /// Every time the judgement uses, absolute and from the ask: the ask, the tap's down, the first look, the hold's start and
     /// end, the cutoff.
-    static func timeline(askedAt: Int, down: Int?, looks: [CardLook], heldAt: Int, holdMs: Int) -> String {
+    static func timeline(askedAt: Int, down: Int?, looks: [CardLook], heldAt: Int?, holdMs: Int?) -> String {
         func at(_ t: Int) -> String { "\(t) (\(t - askedAt >= 0 ? "+" : "")\(t - askedAt) ms)" }
         func state(_ l: CardLook) -> String { l.gone ? "gone" : "shown" }
         var parts = ["asked \(askedAt)", "down \(down.map { at($0) } ?? "none")"]
@@ -39,9 +46,13 @@ enum ArrivedExit {
         } else {
             parts.append("no look")
         }
-        parts.append("hold started \(at(heldAt))")
-        parts.append("hold ends \(at(heldAt + holdMs))")
-        parts.append("cutoff \(at(cutoff(heldAt: heldAt, holdMs: holdMs)))")
+        if let heldAt, heldAt >= 0, let holdMs {
+            parts.append("hold started \(at(heldAt))")
+            parts.append("hold ends \(at(heldAt + holdMs))")
+            parts.append("cutoff \(at(cutoff(heldAt: heldAt, holdMs: holdMs)))")
+        } else {
+            parts.append("hold started \(heldAt.map { String($0) } ?? "none") (no stamp), hold \(holdMs.map { String($0) } ?? "none") ms")
+        }
         return parts.joined(separator: ", ")
     }
 

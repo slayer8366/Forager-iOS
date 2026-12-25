@@ -2138,6 +2138,10 @@ jobs:
             ArrivedExitTests/testAFirstLookEndingAfterTheCutoffCannotJudge \
             ArrivedExitTests/testShownAtEveryLookBeforeTheCutoffIsTheXDoingNothing \
             ArrivedExitTests/testTheTimelineNamesEveryTime \
+            ArrivedExitTests/testArrivedBeforeItsStampIsNotSeen \
+            ArrivedExitTests/testArrivedWithItsStampIsSeen \
+            ArrivedExitTests/testAnyOtherTextIsNotSeen \
+            ArrivedExitTests/testTheTimelineWithoutAStampKeepsTheLooks \
             TapRetapTests/testALiftTakesNoRetap \
             TapRetapTests/testAnOpenOrUnseenTouchTakesNoRetap \
             TapRetapTests/testACancelThenALiftRetapsOnceAndPasses \
