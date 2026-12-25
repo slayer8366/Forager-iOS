@@ -40,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
-import com.zynergylabs.forager.app.domain.budgetTilesUsed
+import com.zynergylabs.forager.app.domain.remainingOfflineTileBudget
 import com.zynergylabs.forager.app.domain.estimateServedOfflineTileCount
 import com.zynergylabs.forager.app.domain.model.DistanceUnit
 import com.zynergylabs.forager.app.domain.model.Region
@@ -108,6 +108,7 @@ internal fun OfflinePicker(
     val shownUnit = remember { unit() }
     val status by downloads.status.collectAsState()
     val areas by downloads.areas.collectAsState()
+    val kept by downloads.keptUnlistedTiles.collectAsState()
     LaunchedEffect(Unit) { downloads.refresh() }
     // Where it opens (the owner's Q3, "Whole world (Recommended)"): the last area picked, else the phone's position, else
     // no camera at all, the whole world; no coordinate in the code.
@@ -151,7 +152,8 @@ internal fun OfflinePicker(
                 radiusKm = OfflineMapRepository.clampRadiusKm(it)
             }
             val estimate = estimateServedOfflineTileCount(pinRegion)
-            val remaining = OfflineMapRepository.TILE_COUNT_LIMIT - areas.budgetTilesUsed()
+            // What the download's gate would leave (RECORD -404): the areas and those kept on disk unlisted, shared rule.
+            val remaining = remainingOfflineTileBudget(areas, kept)
             val estimateText = estimateLine(estimate, remaining)
             BasicText(
                 estimateText,

@@ -212,6 +212,131 @@ class IosOfflineMapRepositoryTest {
         assertEquals("style", listed.single().styleUrl)
     }
 
+    /**
+     * RECORD -404: the budget's read is the listing through the shared reconcileOfflineRegionsForBudget: an incomplete area
+     * kept on disk unlisted (it has a row) counts its stored tiles; the listed area is listed, as by listRegions.
+     */
+    @Test
+    fun theBudgetReadCountsTheTilesOfAnAreaKeptOnDiskUnlisted() = runTest {
+        val h = harness()
+        val done = FakePack(5, "style", RegionMetadata("Done", area, 10.0, 15.0, 1_000L).encodeRegionMetadata()).also { it.flow.value = healthy(4, 4) }
+        val kept = FakePack(6, "style", RegionMetadata("Kept", area, 10.0, 15.0, 2_000L).encodeRegionMetadata()).also { it.flow.value = healthy(3, 10) }
+        h.store.packs += listOf(done, kept)
+        h.dao.rows[5L] = OfflineRegionEntity(5, "Done", 0.0, 0.0, 2, 10.0, 15.0, 1_000L)
+        h.dao.rows[6L] = OfflineRegionEntity(6, "Kept", 0.0, 0.0, 2, 10.0, 15.0, 2_000L)
+        val read = h.repo.readForBudget().getOrThrow()
+        assertEquals(listOf(5L), read.regions.map { it.id })
+        assertEquals(3L, read.keptUnlistedTiles, "the kept area's stored tiles are not counted")
+        assertEquals(listOf(5L), h.repo.listRegions().getOrThrow().map { it.id })
+    }
+
+    /**
+     * The planner's ruling on the pre-build note's point 3, option (a): an area that reports nothing within the wait (10 s
+     * by default, here in virtual time) has an unknown size, so the budget's read fails (the shared IOException, its cause
+     * named, no path); the listing still succeeds and lists what it can.
+     */
+    @Test
+    fun aPackSilentForTheWholeWaitFailsTheBudgetReadButNotTheListing() = runTest {
+        val h = harness()
+        val repo = IosOfflineMapRepository(h.store, h.dao, { "style" }, h.foreground, { testScheduler.currentTime }, { h.warnings += it }, pauseLimitMs = limit)
+        val done = FakePack(5, "style", RegionMetadata("Done", area, 10.0, 15.0, 1_000L).encodeRegionMetadata()).also { it.flow.value = healthy(4, 4) }
+        val silent = FakePack(7, "style", RegionMetadata("Quiet", area, 10.0, 15.0, 2_000L).encodeRegionMetadata())
+        h.store.packs += listOf(done, silent)
+        h.dao.rows[5L] = OfflineRegionEntity(5, "Done", 0.0, 0.0, 2, 10.0, 15.0, 1_000L)
+        h.dao.rows[7L] = OfflineRegionEntity(7, "Quiet", 0.0, 0.0, 2, 10.0, 15.0, 2_000L)
+        val start = testScheduler.currentTime
+        val read = repo.readForBudget()
+        assertTrue(testScheduler.currentTime - start >= 10_000L, "the wait was not the 10 s default")
+        val error = read.exceptionOrNull()
+        assertIs<IOException>(error, "a silent area did not fail the budget read: $read")
+        assertTrue(error.message.orEmpty().contains("did not report"), "the cause is not named: ${error.message}")
+        assertFalse(error.message.orEmpty().contains("/"), "a path in the message: ${error.message}")
+        assertEquals(listOf(5L), repo.listRegions().getOrThrow().map { it.id }, "the listing changed")
+        assertFalse(h.store.calls.any { it.startsWith("delete") })
+    }
+
+    /** The ruling's point 2: a first report that is an error leaves the size unknown too: the budget's read fails the same way. */
+    @Test
+    fun aPackWhoseFirstReportIsAnErrorFailsTheBudgetReadButNotTheListing() = runTest {
+        val h = harness()
+        val done = FakePack(5, "style", RegionMetadata("Done", area, 10.0, 15.0, 1_000L).encodeRegionMetadata()).also { it.flow.value = healthy(4, 4) }
+        val failing = FakePack(8, "style", RegionMetadata("Errs", area, 10.0, 15.0, 2_000L).encodeRegionMetadata())
+            .also { it.flow.value = PackProgress.Error(pausable = true, reason = "NotFound") }
+        h.store.packs += listOf(done, failing)
+        h.dao.rows[5L] = OfflineRegionEntity(5, "Done", 0.0, 0.0, 2, 10.0, 15.0, 1_000L)
+        h.dao.rows[8L] = OfflineRegionEntity(8, "Errs", 0.0, 0.0, 2, 10.0, 15.0, 2_000L)
+        val error = h.repo.readForBudget().exceptionOrNull()
+        assertIs<IOException>(error, "an area whose first report is an error did not fail the budget read")
+        assertTrue(error.message.orEmpty().contains("error"), "the cause is not named: ${error.message}")
+        assertEquals(listOf(5L), h.repo.listRegions().getOrThrow().map { it.id }, "the listing changed")
+    }
+
+    // The owner, 2026-12-22, "Show it so it can be deleted (Recommended)": the areas of unknown size, as rows.
+
+    /** A silent pack is named in the one read as an unreadable area, by its Room row's name; the list is unchanged. */
+    @Test
+    fun aSilentPackIsReadAsAnUnreadableAreaNamedByItsRow() = runTest {
+        val h = harness()
+        val done = FakePack(5, "style", RegionMetadata("Done", area, 10.0, 15.0, 1_000L).encodeRegionMetadata()).also { it.flow.value = healthy(4, 4) }
+        val silent = FakePack(7, "style", RegionMetadata("Meta name", area, 10.0, 15.0, 2_000L).encodeRegionMetadata())
+        h.store.packs += listOf(done, silent)
+        h.dao.rows[5L] = OfflineRegionEntity(5, "Done", 0.0, 0.0, 2, 10.0, 15.0, 1_000L)
+        h.dao.rows[7L] = OfflineRegionEntity(7, "Quiet", 0.0, 0.0, 2, 10.0, 15.0, 2_000L)
+        val read = h.repo.readAreas().getOrThrow()
+        assertEquals(listOf(5L), read.regions.map { it.id })
+        assertEquals(listOf(UnreadableArea(7, "Quiet", silent = true)), read.unreadable)
+    }
+
+    /** No Room row: the name is the pack's metadata's; none readable: no name (the row says "Unreadable area"). */
+    @Test
+    fun anUnreadableAreasNameFallsBackToItsMetadataThenToNone() = runTest {
+        val h = harness()
+        h.store.packs += FakePack(7, "style", RegionMetadata("Meta name", area, 10.0, 15.0, 2_000L).encodeRegionMetadata())
+        h.store.packs += FakePack(8, "style", null)
+        h.store.packs += FakePack(9, "style", byteArrayOf(1, 2, 3))
+        val read = h.repo.readAreas().getOrThrow()
+        assertEquals(
+            listOf(UnreadableArea(7, "Meta name", true), UnreadableArea(8, null, true), UnreadableArea(9, null, true)),
+            read.unreadable,
+        )
+        assertEquals("Unreadable area", com.zynergylabs.forager.app.journal.unreadableAreaTitle(read.unreadable[1].name))
+    }
+
+    /**
+     * A first report that is an error, on a pack the shared reconciliation deletes as never finished (no row, placeholder
+     * metadata): it is gone after that read, so it is no row and does not block; the budget read succeeds.
+     */
+    @Test
+    fun anErrorFirstPackThatNeverFinishedIsDeletedNotListedAndDoesNotBlock() = runTest {
+        val h = harness()
+        h.store.packs += FakePack(8, "style", RegionMetadata("Half", area, 10.0, 15.0, 0L).encodeRegionMetadata())
+            .also { it.flow.value = PackProgress.Error(pausable = true, reason = "NotFound") }
+        assertTrue(h.repo.readForBudget().isSuccess, "a never-finished pack, deleted by this read, still blocks")
+        assertTrue("delete 8" in h.store.calls)
+        val read = h.repo.readAreas().getOrThrow()
+        assertTrue(read.unreadable.isEmpty(), "a pack deleted by the read is listed as unreadable: ${read.unreadable}")
+    }
+
+    /** The row's delete reaches the store by id (no report needed); after it the budget read succeeds again. */
+    @Test
+    fun deletingAnUnreadableAreaReachesTheStoreAndTheBudgetReadSucceedsAgain() = runTest {
+        val h = harness()
+        h.store.packs += FakePack(7, "style", null)
+        h.dao.rows[7L] = OfflineRegionEntity(7, "Quiet", 0.0, 0.0, 2, 10.0, 15.0, 2_000L)
+        assertTrue(h.repo.readForBudget().isFailure)
+        h.repo.deleteRegion(7).getOrThrow()
+        assertTrue("delete 7" in h.store.calls, "the delete did not reach the store")
+        assertNull(h.dao.rows[7L])
+        assertTrue(h.repo.readForBudget().isSuccess, "the budget read still fails after the delete")
+    }
+
+    @Test
+    fun aStoreThatCannotBeReadIsAFailedBudgetRead() = runTest {
+        val h = harness()
+        h.store.failPacks = true
+        assertTrue(h.repo.readForBudget().isFailure, "a failed store read is not a failed budget read")
+    }
+
     @Test
     fun anAreaMapLibreHasNotReportedIsKeptNotShownAndNotDeleted() = runTest {
         val h = harness()

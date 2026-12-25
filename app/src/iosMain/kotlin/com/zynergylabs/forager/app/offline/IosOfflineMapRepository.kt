@@ -8,6 +8,7 @@ import com.zynergylabs.forager.app.domain.DOWNLOAD_PAUSE_LIMIT_MS
 import com.zynergylabs.forager.app.domain.DownloadErrorKind
 import com.zynergylabs.forager.app.domain.DownloadPause
 import com.zynergylabs.forager.app.domain.DownloadPauseDecision
+import com.zynergylabs.forager.app.domain.OfflineBudgetRead
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.model.Region
@@ -18,7 +19,10 @@ import com.zynergylabs.forager.app.map.LiveRegion
 import com.zynergylabs.forager.app.map.RegionMetadata
 import com.zynergylabs.forager.app.map.encodeRegionMetadata
 import com.zynergylabs.forager.app.map.notDownloadedRegions
-import com.zynergylabs.forager.app.map.reconcileOfflineRegions
+import com.zynergylabs.forager.app.map.IncompleteRegionDecision
+import com.zynergylabs.forager.app.map.incompleteRegionDecision
+import com.zynergylabs.forager.app.map.reconcileOfflineRegionsForBudget
+import com.zynergylabs.forager.app.map.toRegionMetadata
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -41,7 +45,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   with no progress ([DownloadPause], shared);
  * - leaving the app pauses the area, coming back resumes it (the owner: "Pause and resume (Recommended)", RECORD -390), and
  *   the give-up clock does not run while the app is away;
- * - the list comes from the store, reconciled with the rows (shared `reconcileOfflineRegions`), never deleting an area that
+ * - the list comes from the store, reconciled with the rows (shared `reconcileOfflineRegionsForBudget`), never deleting an area that
  *   is downloading in this process; delete removes the area, then the row.
  * The first release takes map tiles only (RECORD -390), so [routes] fetches nothing and no route step is reported.
  * Every failure is the shared IOException with a message and its cause; nothing here logs a URL.
@@ -60,7 +64,7 @@ class IosOfflineMapRepository(
     private val pauseLimitMs: Long = DOWNLOAD_PAUSE_LIMIT_MS,
     /** How long a listing waits for MapLibre to report an area it has just opened before leaving it out, kept. */
     private val reportWaitMs: Long = 10_000L,
-) : OfflineMapRepository {
+) : OfflineMapRepository, OfflineAreasReader {
 
     /**
      * Ids of areas a [download] in this process has created and not yet finished (Android's in-flight set, its picker-fixes
@@ -224,22 +228,57 @@ class IosOfflineMapRepository(
         }
     }
 
-    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable {
+    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = readAreas().map { it.regions }
+
+    /**
+     * [listRegions]'s read, with the tiles of the areas the shared reconciliation keeps on disk unlisted (RECORD -404, as
+     * Android's `MapLibreOfflineMapRepository.readForBudget`). It fails while an area's size is unknown ([readAreas]'s
+     * unreadable areas): the planner's ruling on the pre-build note's point 3, option (a), under the owner's "It should
+     * never be passed by any means."; the gate then answers ListUnreadable. Once such an area is deleted it succeeds again.
+     */
+    override suspend fun readForBudget(): Result<OfflineBudgetRead> = readAreas().mapCatching { read ->
+        if (read.unreadable.isNotEmpty()) {
+            val silent = read.unreadable.count { it.silent }
+            throw IOException(
+                "Couldn't read the offline areas' sizes for the tile budget: $silent did not report in ${reportWaitMs / 1000} s, " +
+                    "${read.unreadable.size - silent} reported an error first.",
+            )
+        }
+        OfflineBudgetRead(read.regions, read.keptUnlistedTiles)
+    }
+
+    /**
+     * One store read (the owner, 2026-12-22, "Show it so it can be deleted (Recommended)"): the shared reconciliation's list
+     * and kept tiles, and the areas whose size cannot be read, each named by its Room row, else its metadata, else not:
+     * - one that reported nothing within [reportWaitMs] (it never reaches the reconciliation);
+     * - one whose first report is not a healthy one (an error, a tile limit, or a variant this library version does not
+     *   name), unless the reconciliation deletes it in this read as never finished (the shared `incompleteRegionDecision`).
+     * This process's own download in flight is never one (the shared rule does not count it; the gate refuses while it runs).
+     */
+    override suspend fun readAreas(): Result<OfflineAreasRead> = runCatchingCancellable {
         val (packs, protectedIds) = createLock.withLock { store.packs() to inFlight.toSet() }
+        val unreadable = mutableListOf<UnreadableArea>()
         val live = packs.mapNotNull { pack ->
             val reported = withTimeoutOrNull(reportWaitMs) { pack.progress.first { it !is PackProgress.NotReported } }
             val p = reported as? PackProgress.Healthy
             when {
                 reported == null -> {
                     warn("Offline area ${pack.id}: no progress reported in ${reportWaitMs / 1000} s; kept, not shown.")
+                    if (pack.id !in protectedIds) unreadable += UnreadableArea(pack.id, nameOf(pack), silent = true)
                     null
                 }
-                p == null -> LiveRegion(pack.id, isComplete = false, metadata = pack.metadata, tileCount = 0, sizeBytes = 0, styleUrl = pack.styleUrl)
+                p == null -> {
+                    val region = LiveRegion(pack.id, isComplete = false, metadata = pack.metadata, tileCount = 0, sizeBytes = 0, styleUrl = pack.styleUrl)
+                    val deletedHere = incompleteRegionDecision(region, hasRoomRow = dao.getById(pack.id) != null, protectedIds) ==
+                        IncompleteRegionDecision.Delete
+                    if (pack.id !in protectedIds && !deletedHere) unreadable += UnreadableArea(pack.id, nameOf(pack), silent = false)
+                    region
+                }
                 else -> LiveRegion(pack.id, p.complete, pack.metadata, p.completedTiles, p.completedBytes, pack.styleUrl)
             }
         }
         val byId = packs.associateBy { it.id }
-        reconcileOfflineRegions(
+        val read = reconcileOfflineRegionsForBudget(
             live = live,
             dao = dao,
             inFlightIds = protectedIds,
@@ -247,7 +286,12 @@ class IosOfflineMapRepository(
             warn = warn,
             routes = routes,
         )
+        OfflineAreasRead(read.regions, read.keptUnlistedTiles, unreadable)
     }
+
+    /** An area's name for its unreadable row: its Room row's, else its stored metadata's, else none. */
+    private suspend fun nameOf(pack: StoredPack): String? =
+        dao.getById(pack.id)?.name?.takeIf { it.isNotBlank() } ?: pack.metadata?.toRegionMetadata()?.name?.takeIf { it.isNotBlank() }
 
     override suspend fun listNotDownloadedRegions(): Result<List<OfflineRegionSummary>> = runCatchingCancellable {
         notDownloadedRegions(storeCall("read the offline areas' rows") { dao.getAll() }, store.packs().map { it.id }.toSet())

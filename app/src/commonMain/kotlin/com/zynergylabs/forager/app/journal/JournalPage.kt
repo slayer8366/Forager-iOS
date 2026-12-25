@@ -187,6 +187,9 @@ private fun offlineProbe(state: OfflineMapsState): String {
     val rows = state.shown
     return ";offline.rows=${rows?.joinToString(",") { it.id.toString() } ?: "none"};offline.budget=${tileBudgetLine(state.tilesUsed)}" +
         ";offline.error=${state.errorMessage ?: "none"}" +
+        // The unreadable areas' rows (the owner, 2026-12-22): their ids, and each one's title and line.
+        ";offline.unreadable=${state.shownUnreadable.joinToString(",") { it.id.toString() }.ifEmpty { "none" }}" +
+        state.shownUnreadable.joinToString("") { ";offline.unreadable.${it.id}=${unreadableAreaTitle(it.name)} · $UNREADABLE_AREA_LINE" } +
         rows.orEmpty().joinToString("") { region ->
             ";offline.line.${region.id}=${offlineRowParts(region, state.texts, state.nowForRows()).joinToString(" · ")}" +
                 ";offline.stale.${region.id}=${if (state.isStale(region)) 1 else 0}"

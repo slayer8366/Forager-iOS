@@ -112,6 +112,7 @@ env:
     com.zynergylabs.forager.app.domain.LocaliseDecimalTextTest
     com.zynergylabs.forager.app.domain.model.FormatDistanceMetersCommonTest
     com.zynergylabs.forager.app.domain.model.TimeSpanFormatCommonTest
+    com.zynergylabs.forager.app.domain.OfflineDownloadGateCommonTest
     com.zynergylabs.forager.app.domain.OfflineRegionStalenessCommonTest
     com.zynergylabs.forager.app.domain.OfflineTileEstimateCommonTest
     com.zynergylabs.forager.app.domain.OneDecimalTextTest

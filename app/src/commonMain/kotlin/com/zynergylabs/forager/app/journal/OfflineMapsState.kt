@@ -12,6 +12,8 @@ import com.zynergylabs.forager.app.frame.FrameMessage
 import com.zynergylabs.forager.app.frame.FrameMessageDuration
 import com.zynergylabs.forager.app.frame.FrameMessageHandle
 import com.zynergylabs.forager.app.frame.FrameMessages
+import com.zynergylabs.forager.app.offline.OfflineAreasReader
+import com.zynergylabs.forager.app.offline.UnreadableArea
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -20,7 +22,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The Journal's Offline maps list (P4, RECORD -390), Android's rules (pre-build Labs/notes/ios-prebuild/2026-12-19-offline-list.md):
- * - **The list** is read on [load] (the part calls it when shown and on each download's end, [follow]); until a read has
+ * - **The list** is read on [load], through the budget's read (`readForBudget`, RECORD -404: the areas kept on disk
+ *   unlisted count in the budget line too), and through the listing alone when only the budget's read fails (the part calls it when shown and on each download's end, [follow]); until a read has
  *   succeeded nothing is listed. A failed read keeps what was last read and says "Couldn't read offline regions."
  *   (`AvailabilityOfflineMaps.kt:148-151`). The listing returns complete areas only (shared `reconcileOfflineRegions`), so a
  *   download in progress is never a row; its progress is the picker's (the planner's Q3, as Android).
@@ -56,13 +59,33 @@ class OfflineMapsState(
     /** Areas whose delete is being written: out of the list and the budget until the write answers. */
     private var committing: Set<Long> by mutableStateOf(emptySet())
 
+    /**
+     * The areas whose size cannot be read (the owner, 2026-12-22, "Show it so it can be deleted (Recommended)"), as the last
+     * good read named them: rows of their own, never among [regions] (so never circled on the map, never "an area holds
+     * tiles" for P6c, never in the budget line), each deletable as any row. Only a repository that names them
+     * ([OfflineAreasReader], the iPhone's) has any.
+     */
+    var unreadable: List<UnreadableArea> by mutableStateOf(emptyList())
+        private set
+
+    /** The unreadable rows shown: less the pending one and those whose delete is being written. */
+    val shownUnreadable: List<UnreadableArea>
+        get() = unreadable.filter { it.id != pending?.first && it.id !in committing }
+
     /** The rows: the list less the pending area. */
     val shown: List<OfflineRegionSummary>?
         get() = regions?.filter { it.id != pending?.first && it.id !in committing }
 
-    /** The budget's used side: every area on disk by its estimate, the pending one included (its tiles are still there). */
+    /** The tiles of the areas the store keeps on disk unlisted, at the last good read (RECORD -404). */
+    var keptUnlistedTiles: Long by mutableStateOf(0L)
+        private set
+
+    /**
+     * The budget's used side: every area on disk by its estimate, the pending one included (its tiles are still there), and
+     * the areas kept on disk unlisted (Android's `budgetTilesUsed() + offlineKeptUnlistedTiles`).
+     */
     val tilesUsed: Long
-        get() = regions.orEmpty().filter { it.id !in committing }.budgetTilesUsed()
+        get() = regions.orEmpty().filter { it.id !in committing }.budgetTilesUsed() + keptUnlistedTiles
 
     fun isStale(region: OfflineRegionSummary): Boolean =
         region.isDownloaded && isOfflineRegionStale(region.createdAtEpochMillis, now(), staleThresholdDays)
@@ -78,21 +101,42 @@ class OfflineMapsState(
     fun load(): Job {
         val asked = ++reads
         return scope.launch {
-            val read = try {
-                repository().listRegions()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                Result.failure(e)
-            }
+            val answer = attempt { readList(repository()) }
             if (asked != reads) return@launch
-            read
-                .onSuccess { list -> regions = list; if (errorMessage == OFFLINE_READ_FAILED) errorMessage = null }
+            answer
+                .onSuccess { read ->
+                    regions = read.regions
+                    read.keptUnlistedTiles?.let { keptUnlistedTiles = it }
+                    read.unreadable?.let { unreadable = it }
+                    if (errorMessage == OFFLINE_READ_FAILED) errorMessage = null
+                }
                 .onFailure { error ->
                     log("Couldn't read offline regions: $error")
                     errorMessage = OFFLINE_READ_FAILED
                 }
         }
+    }
+
+    /** What one load read: the list, and the kept tiles and unreadable areas when that read gave them (null: keep the last). */
+    private class ListRead(val regions: List<OfflineRegionSummary>, val keptUnlistedTiles: Long?, val unreadable: List<UnreadableArea>?)
+
+    /**
+     * The iPhone's repository ([OfflineAreasReader]): one read for the list, the kept tiles and the unreadable areas. Another:
+     * the budget's read; if only it fails, the listing alone, the kept tiles staying the last good read's (1baac1e's rule).
+     */
+    private suspend fun readList(repo: OfflineMapRepository): Result<ListRead> {
+        if (repo is OfflineAreasReader) return repo.readAreas().map { ListRead(it.regions, it.keptUnlistedTiles, it.unreadable) }
+        val budget = repo.readForBudget()
+        if (budget.isSuccess) return budget.map { ListRead(it.regions, it.keptUnlistedTiles, null) }
+        return repo.listRegions().map { ListRead(it, null, null) }
+    }
+
+    private suspend fun <T> attempt(read: suspend () -> Result<T>): Result<T> = try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Result.failure(e)
     }
 
     /** Reads the list again on each of [downloadsEnded] (P5's), while the part is shown. Returns only when cancelled. */
@@ -104,7 +148,7 @@ class OfflineMapsState(
     }
 
     fun delete(id: Long) {
-        if (region(id) == null || id == pending?.first || id in committing) return
+        if ((region(id) == null && unreadable.none { it.id == id }) || id == pending?.first || id in committing) return
         // One pending at a time, as Android: the one already waiting is written now (its bar ended), shown or not.
         pending?.second?.dismiss()
         errorMessage = null
@@ -140,6 +184,7 @@ class OfflineMapsState(
             written
                 .onSuccess {
                     regions = regions?.filter { it.id != id }
+                    unreadable = unreadable.filter { it.id != id }
                     committing = committing - id
                     load()
                 }

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import com.zynergylabs.forager.app.data.ForagerRepositories
+import com.zynergylabs.forager.app.domain.OfflineBudgetRead
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.model.DistanceUnit
@@ -119,6 +120,8 @@ private class BudgetSpent(private val inner: OfflineMapRepository, private val e
 
     override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = inner.listRegions().map { it + extra }
 
+    override suspend fun readForBudget(): Result<OfflineBudgetRead> = inner.readForBudget().map { it.copy(regions = it.regions + extra) }
+
     override suspend fun download(
         name: String,
         region: Region,
@@ -155,11 +158,16 @@ private fun traced(e: Throwable): String =
 
 /** The repository with every listing counted and its result recorded ([RepositoryTrace]); nothing else changed. */
 private class TracedListings(private val inner: OfflineMapRepository, private val trace: RepositoryTrace) : OfflineMapRepository by inner {
-    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> {
+    override suspend fun listRegions(): Result<List<OfflineRegionSummary>> = tracedRead({ "ok:${it.size}" }) { inner.listRegions() }
+
+    /** The budget's read (the picker's), traced as a listing: its regions counted, its kept tiles in the result. */
+    override suspend fun readForBudget(): Result<OfflineBudgetRead> = tracedRead({ "ok:${it.regions.size}+kept${it.keptUnlistedTiles}" }) { inner.readForBudget() }
+
+    private suspend fun <T> tracedRead(ok: (T) -> String, read: suspend () -> Result<T>): Result<T> {
         trace.listReads++
         trace.listAskedAtMs = trace.ms()
         val result = try {
-            inner.listRegions()
+            read()
         } catch (e: kotlinx.coroutines.CancellationException) {
             trace.listResult = "cancelled@${trace.ms()}ms"
             throw e
@@ -167,7 +175,7 @@ private class TracedListings(private val inner: OfflineMapRepository, private va
             trace.listResult = "threw:${traced(e)}@${trace.ms()}ms"
             throw e
         }
-        trace.listResult = result.fold({ "ok:${it.size}@${trace.ms()}ms" }, { "failed:${traced(it)}@${trace.ms()}ms" })
+        trace.listResult = result.fold({ "${ok(it)}@${trace.ms()}ms" }, { "failed:${traced(it)}@${trace.ms()}ms" })
         return result
     }
 }
@@ -390,3 +398,39 @@ fun journalOfflineRealSlots(repository: suspend () -> OfflineMapRepository): com
         position = { null },
         unit = { DistanceUnit.KILOMETERS },
     )
+
+/**
+ * `journal-offline-unreadable` (with `journal-offline-real`; the owner, 2026-12-22, "Show it so it can be deleted"): the
+ * process repository with one stand-in area of unknown size, named by nothing, until it is deleted. Its read names it as
+ * the real repository names a silent pack; the budget's read fails while it is there, as the real one does; its delete
+ * (through the Journal's written delete) takes it away. Everything else is the real repository's. Debug builds only.
+ */
+const val JOURNAL_OFFLINE_UNREADABLE_ARGUMENT = "journal-offline-unreadable"
+
+/** The stand-in's id: negative, never a store's. */
+const val UNREADABLE_STAND_IN_ID = -7L
+
+/** Whether this launch asks for the stand-in. */
+fun journalOfflineUnreadableRequested(arguments: List<String>): Boolean =
+    JOURNAL_OFFLINE_UNREADABLE_ARGUMENT in arguments && journalOfflineRealRequested(arguments)
+
+/** The stand-in, one per launch: [over] wraps the process repository once and returns that wrapper every time. */
+class UnreadableStandIn {
+    private var deleted = false
+    private var wrapped: OfflineMapRepository? = null
+
+    fun over(inner: OfflineMapRepository): OfflineMapRepository = wrapped ?: Wrapper(inner).also { wrapped = it }
+
+    private inner class Wrapper(private val inner: OfflineMapRepository) : OfflineMapRepository by inner, OfflineAreasReader {
+        override suspend fun readAreas(): Result<OfflineAreasRead> {
+            val read = (inner as? OfflineAreasReader)?.readAreas() ?: inner.readForBudget().map { OfflineAreasRead(it.regions, it.keptUnlistedTiles, emptyList()) }
+            return read.map { if (deleted) it else it.copy(unreadable = listOf(UnreadableArea(UNREADABLE_STAND_IN_ID, null, silent = true)) + it.unreadable) }
+        }
+
+        override suspend fun readForBudget(): Result<OfflineBudgetRead> =
+            if (deleted) inner.readForBudget() else Result.failure(com.zynergylabs.forager.app.map.IOException("UI test: a stand-in area of unknown size"))
+
+        override suspend fun deleteRegion(id: Long): Result<Unit> =
+            if (id == UNREADABLE_STAND_IN_ID) Result.success(Unit).also { deleted = true } else inner.deleteRegion(id)
+    }
+}

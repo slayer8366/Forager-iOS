@@ -2345,6 +2345,7 @@ jobs:
             OfflineJournalUITests/testTapsOnTheJournalAfterTheConfirmationClosesLand \
             OfflineJournalUITests/testTheDownloadOutlivesThePickerLeavingTheJournalPart \
             OfflineJournalUITests/testTheMapCreditFadesAndADownloadedAreaIsCircledOnTheMap \
+            OfflineJournalUITests/testAnUnreadableAreaIsARowAndBlocksDownloadsUntilItIsDeleted \
             FrameFirstZoomUITests/testTheFirstZoomComesToTheWalkerByItselfWithTheServerStyle \
             NoSignalSwitchUITests/testStreetWithNoSignalAndADownloadedAreaShowsTrailAndComesBack \
             NoSignalSwitchUITests/testStreetWithNoSignalAndNoAreaStaysStreet \

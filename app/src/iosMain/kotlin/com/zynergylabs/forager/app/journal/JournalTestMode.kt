@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.zynergylabs.forager.app.domain.OfflineBudgetRead
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.model.Region
@@ -99,15 +100,22 @@ internal fun journalTestState(arguments: List<String>, frame: MapScreenState, te
                 watchedTrackId = { null },
             )
             com.zynergylabs.forager.app.offline.WindowProbe.start()
+            // `journal-offline-unreadable`: one stand-in area of unknown size over the real repository, until deleted.
+            val standIn = if (com.zynergylabs.forager.app.offline.journalOfflineUnreadableRequested(arguments)) {
+                com.zynergylabs.forager.app.offline.UnreadableStandIn()
+            } else {
+                null
+            }
+            val repository: suspend () -> OfflineMapRepository = { processOfflineMapRepository(holder).let { standIn?.over(it) ?: it } }
             JournalOffline(
                 OfflineMapsState(
-                    repository = { processOfflineMapRepository(holder) },
+                    repository = repository,
                     messages = frame.messages,
                     texts = texts,
                     scope = scope,
                     now = ::nowEpochMillis,
                 ),
-                com.zynergylabs.forager.app.offline.journalOfflineRealSlots { processOfflineMapRepository(holder) },
+                com.zynergylabs.forager.app.offline.journalOfflineRealSlots(repository),
             )
         } else {
             JournalOffline(
@@ -173,6 +181,9 @@ private object TestOfflineMaps : OfflineMapRepository {
 
     override suspend fun listRegions(): Result<List<OfflineRegionSummary>> =
         if (readFails) Result.failure(IllegalStateException("UI test: a read that fails")) else Result.success(areas)
+
+    /** The same read; this stand-in keeps nothing on disk unlisted. */
+    override suspend fun readForBudget(): Result<OfflineBudgetRead> = listRegions().map { OfflineBudgetRead(it, 0L) }
 
     override suspend fun deleteRegion(id: Long): Result<Unit> {
         if (deleteFails) return Result.failure(IllegalStateException("UI test: a delete that fails"))

@@ -1,9 +1,12 @@
 package com.zynergylabs.forager.app.offline
 
+import com.zynergylabs.forager.app.domain.OfflineBudgetRead
+import com.zynergylabs.forager.app.domain.OfflineDownloadDecision
 import com.zynergylabs.forager.app.domain.OfflineMapRepository
 import com.zynergylabs.forager.app.domain.OfflineRegionSummary
 import com.zynergylabs.forager.app.domain.budgetTilesUsed
 import com.zynergylabs.forager.app.domain.estimateServedOfflineTileCount
+import com.zynergylabs.forager.app.domain.remainingOfflineTileBudget
 import com.zynergylabs.forager.app.domain.model.Region
 import com.zynergylabs.forager.app.map.IOException
 import kotlin.test.Test
@@ -45,6 +48,11 @@ class OfflineDownloadsTest {
         }
 
         override suspend fun deleteRegion(id: Long): Result<Unit> = Result.success(Unit)
+
+        /** The tiles of areas the store keeps on disk unlisted, in every budget read. */
+        var kept = 0L
+
+        override suspend fun readForBudget(): Result<OfflineBudgetRead> = listRegions().map { OfflineBudgetRead(it, kept) }
 
         /** Set: every listing fails with it. */
         var listFailure: Throwable? = null
@@ -111,6 +119,78 @@ class OfflineDownloadsTest {
         assertEquals(PickerStatus.Failed(budgetRefusal(estimateServedOfflineTileCount(area), remaining)), r.downloads.status.value)
         assertTrue(r.repo.downloads.isEmpty(), "a download was asked for over the budget")
         assertTrue(r.ended.isEmpty(), "a refusal is not a download's end")
+    }
+
+    /** RECORD -404: the tiles of areas kept on disk unlisted count against the budget at Download (the shared rule). */
+    @Test
+    fun theTilesOfAreasKeptOnDiskUnlistedPushADownloadOverTheBudget() = runTest {
+        val r = rig()
+        val estimate = estimateServedOfflineTileCount(area)
+        r.repo.kept = OfflineMapRepository.TILE_COUNT_LIMIT - estimate + 1
+        assertTrue(r.downloads.start("", area))
+        runCurrent()
+        assertEquals(PickerStatus.Failed(budgetRefusal(estimate, estimate - 1L)), r.downloads.status.value)
+        assertEquals(OfflineDownloadDecision.OverBudget(estimate, estimate - 1L), r.downloads.lastDecision)
+        assertTrue(r.repo.downloads.isEmpty(), "a download was asked for over the budget")
+        assertTrue(r.ended.isEmpty())
+    }
+
+    /** One tile fewer kept: the area fits exactly and downloads (Allowed, the shared rule's edge). */
+    @Test
+    fun anAreaFillingExactlyWhatTheKeptAreasLeaveDownloads() = runTest {
+        val r = rig()
+        val estimate = estimateServedOfflineTileCount(area)
+        r.repo.kept = OfflineMapRepository.TILE_COUNT_LIMIT - estimate
+        assertTrue(r.downloads.start("", area))
+        runCurrent()
+        assertEquals(OfflineDownloadDecision.Allowed, r.downloads.lastDecision)
+        assertEquals(1, r.repo.downloads.size)
+    }
+
+    /**
+     * A second download asked for while one runs: refused by the shared rule (DownloadRunning) with no words of its own,
+     * the status unchanged, logged in Android's words, nothing more asked of the repository.
+     */
+    @Test
+    fun aSecondDownloadWhileOneRunsIsRefusedByTheSharedRuleWithNoWords() = runTest {
+        val r = rig()
+        assertTrue(r.downloads.start("", area))
+        runCurrent()
+        val reads = r.repo.listReads
+        assertFalse(r.downloads.start("Other", area))
+        runCurrent()
+        assertEquals(OfflineDownloadDecision.DownloadRunning, r.downloads.lastDecision)
+        assertEquals(PickerStatus.Downloading(0, 0), r.downloads.status.value, "the running download's status changed")
+        assertEquals(1, r.repo.downloads.size)
+        assertEquals(reads, r.repo.listReads, "the store was read for a refused download")
+        assertTrue(r.logged.any { it == "A download was asked for while one is running; refused." }, "not logged: ${r.logged}")
+    }
+
+    /** A failed read at Download is the shared rule's ListUnreadable, refused in the merged words (RECORD -404). */
+    @Test
+    fun aFailedReadAtDownloadIsTheSharedRulesListUnreadable() = runTest {
+        val r = rig()
+        r.repo.listFailure = IOException("Couldn't read the offline areas.")
+        assertTrue(r.downloads.start("", area))
+        runCurrent()
+        assertEquals(OfflineDownloadDecision.ListUnreadable, r.downloads.lastDecision)
+        assertEquals(PickerStatus.Failed("Couldn't read offline regions."), r.downloads.status.value)
+        assertTrue(r.repo.downloads.isEmpty())
+        assertTrue(r.ended.isEmpty())
+    }
+
+    /** The picker's figure (its estimate line) subtracts the kept areas' tiles: the shared remainingOfflineTileBudget. */
+    @Test
+    fun thePickersRemainingBudgetSubtractsTheAreasKeptOnDiskUnlisted() = runTest {
+        val r = rig()
+        r.repo.listed += summary(1, "One", area)
+        r.repo.kept = 2_000L
+        r.downloads.refresh()
+        assertEquals(remainingOfflineTileBudget(r.repo.listed, 2_000L), r.downloads.remainingBudget())
+        assertEquals(OfflineMapRepository.TILE_COUNT_LIMIT - r.repo.listed.budgetTilesUsed() - 2_000L, r.downloads.remainingBudget())
+        r.repo.listFailure = IOException("Couldn't read the offline areas.")
+        r.downloads.refresh()
+        assertEquals(remainingOfflineTileBudget(r.repo.listed, 2_000L), r.downloads.remainingBudget(), "a failed read changed the figure")
     }
 
     @Test
