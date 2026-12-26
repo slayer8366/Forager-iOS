@@ -98,9 +98,26 @@ final class OfflineStoreUITests: XCTestCase {
     private static let dRealSizeAtLeast = 50
     /// Tiles in before Home is pressed.
     private static let dTilesInBeforeHome = 5
-    /// While away the paused count must stand still: at most this many over the leaving's done, for requests already in flight
-    /// (app 50926523503: 0; "away.max=65" at "left D done=65").
-    private static let dInFlightAllowance = 8
+    // While away (app 51902414166: "left D done=65", then two away reports at 75, 4 ms apart, 14 ms after the leaving). The
+    // figures are MapLibre's, read at maplibre-native 43e1060 (the commit the FFI pins; MapNetworkAgent.swift), and the pass's:
+    // - The count moves only when MapLibre flushes its buffer of downloaded resources to the database: every 64 resources, or
+    //   on each response once nothing is left to ask for (platform/default/src/mln/storage/offline_download.cpp:26
+    //   kResourcesBatchSize = 64, :548, :430-441). So the jump to 75 was ten results already in, written by one flush as the
+    //   app left, not ten requests landing after it; and a flush carries at most a batch: the tail's bound.
+    /// The in-flight tail: the first away report over the leaving's done, at most one flush (kResourcesBatchSize).
+    private static let dTailAtMost = 64
+    /// For the printout beside the tail: MapLibre's requests in flight at once (include/mln/util/constants.hpp:70
+    /// DEFAULT_MAXIMUM_CONCURRENT_REQUESTS = 20, read by offline_download.cpp:411-418), and the session's connections to the
+    /// loopback host (MapNetworkAgent.swift:58, httpMaximumConnectionsPerHost = 8, MapLibre's own fallback's figure).
+    private static let mapLibreRequestsInFlight = 20
+    private static let connectionsPerHost = 8
+    /// Stand-still, on the away reports themselves: once the pause lands MapLibre drops its requests and its buffer
+    /// (offline_download.cpp:423-428, deactivateDownload), so nothing more can be counted: the reports may not rise at all.
+    private static let dAwayRiseAtMost = 0
+    /// Reports "spaced in time": a running download on the slow route (1.5 s a tile, tools/offline-test-server.py
+    /// SLOW_TILE_DELAY_S) over 8 connections ends a tile about every 1500 / 8 = 188 ms, so two reports at least that far apart
+    /// had time for a rise between them.
+    private static let dAwaySpacedMs = (1500 + connectionsPerHost - 1) / connectionsPerHost
 
     /// Server up, D alone on the slow route (1.5 s a tile): D starts; once tiles come in, the app goes to the home screen for 4 s
     /// and comes back; the store was paused once and resumed twice (at the start and on return), D's count stood still while
@@ -112,7 +129,9 @@ final class OfflineStoreUITests: XCTestCase {
     /// - "D finished" before "back D": "D finished while the app was away, before it came back".
     /// On the return MapLibre counts D again from 0 ("D after back done=0 total=1", app 50926523503): the earlier "back D
     /// done=50" after "left D done=84" was that recount read at the return, not D going backwards. So stillness is judged on
-    /// the reports made while away only (away.max), not on the count after the return.
+    /// the reports made while away only, not on the count after the return: the tail (the first away report over the
+    /// leaving's done) within one flush, and, with two reports or more spaced [dAwaySpacedMs] apart, no rise among them. With
+    /// fewer, stand-still is not judged (said in its own line) and the pause is judged on pauses=1 resumes=2 only.
     func test2LeavingPausesAndComingBackResumes() {
         let began = Date()
         func at() -> String { String(format: "%.2f s", Date().timeIntervalSince(began)) }
@@ -161,10 +180,25 @@ final class OfflineStoreUITests: XCTestCase {
         }
         let d = line(seen, "away D ") ?? ""
         XCTAssertTrue(d.hasPrefix("away D ok") && d.contains("pauses=1 resumes=2"), "D: \(d) (the app left at \(left); came back at \(back))")
-        if let awayMax = field(back, "away.max") {
-            XCTAssertLessThanOrEqual(awayMax, done + Self.dInFlightAllowance,
-                                     "D's count went on while the app was away: \(back) (the app left at \(left); allowance \(Self.dInFlightAllowance))")
+        guard let reports = field(back, "away.reports"), reports > 0, let awayMin = field(back, "away.min"),
+              let awayMax = field(back, "away.max"), let firstMs = field(back, "away.first"), let lastMs = field(back, "away.last"),
+              let firstDone = field(back, "away.firstDone"), let lastDone = field(back, "away.lastDone") else {
+            print("OFFLINE-STORE away (test): stand-still not judged: no report from D while the app was away (\(back)); judged on pauses=1 resumes=2 only")
+            return
         }
+        let tail = firstDone - done
+        let span = lastMs - firstMs
+        print("OFFLINE-STORE away (test): tail \(tail) (left done=\(done), first away report done=\(firstDone)), at most \(Self.dTailAtMost) " +
+              "(one flush); MapLibre's requests in flight at most \(Self.mapLibreRequestsInFlight), connections \(Self.connectionsPerHost); " +
+              "away reports \(reports) over \(span) ms, min=\(awayMin) max=\(awayMax) first=\(firstDone) last=\(lastDone)")
+        XCTAssertLessThanOrEqual(tail, Self.dTailAtMost,
+                                 "D's tail after the leaving was more than one flush: \(tail) over \(done) (\(back); the app left at \(left))")
+        guard reports >= 2, span >= Self.dAwaySpacedMs else {
+            print("OFFLINE-STORE away (test): stand-still not judged: \(reports) away report(s) over \(span) ms (two or more \(Self.dAwaySpacedMs) ms apart needed); judged on pauses=1 resumes=2 only")
+            return
+        }
+        XCTAssertTrue(awayMax - awayMin <= Self.dAwayRiseAtMost && lastDone - firstDone <= Self.dAwayRiseAtMost,
+                      "D's count went on while the app was away: \(firstDone) to \(lastDone) (min \(awayMin), max \(awayMax)) over \(reports) reports in \(span) ms, at most \(Self.dAwayRiseAtMost) allowed: \(back) (the app left at \(left))")
     }
 
     /// Server stopped, relaunched: the three areas listed with the ids saved before; one deleted, its pack then its row.

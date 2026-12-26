@@ -233,6 +233,8 @@ private suspend fun away(run: Run, dao: OfflineRegionDao) {
     var awayMax = Int.MIN_VALUE
     var awayFirstMs = -1L
     var awayLastMs = -1L
+    var awayFirstDone = -1
+    var awayLastDone = -1
     var firstAfterBack: String? = null
     var loggedTotal = -1
     val d = coroutineScope {
@@ -245,7 +247,7 @@ private suspend fun away(run: Run, dao: OfflineRegionDao) {
                 }
                 if (now && !front) {
                     away = false
-                    val span = if (awayReports == 0) "none" else "min=$awayMin away.max=$awayMax away.first=$awayFirstMs away.last=$awayLastMs"
+                    val span = if (awayReports == 0) "none" else "min=$awayMin away.max=$awayMax away.first=$awayFirstMs away.last=$awayLastMs away.firstDone=$awayFirstDone away.lastDone=$awayLastDone"
                     run.say("back D done=$done total=$total t=${run.sinceLaunchMs()} away.reports=$awayReports away.$span")
                     firstAfterBack = ""
                 }
@@ -260,8 +262,12 @@ private suspend fun away(run: Run, dao: OfflineRegionDao) {
                 awayReports++
                 awayMin = minOf(awayMin, n)
                 awayMax = maxOf(awayMax, n)
-                if (awayFirstMs < 0) awayFirstMs = at
+                if (awayFirstMs < 0) {
+                    awayFirstMs = at
+                    awayFirstDone = n
+                }
                 awayLastMs = at
+                awayLastDone = n
             } else if (firstAfterBack == "") {
                 firstAfterBack = "D after back done=$n total=$of t=$at"
                 run.say(firstAfterBack!!)
