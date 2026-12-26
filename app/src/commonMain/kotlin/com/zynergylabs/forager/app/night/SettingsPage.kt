@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -57,133 +59,122 @@ import com.zynergylabs.forager.app.frame.frameColors
 import com.zynergylabs.forager.app.frame.keepsTouches
 import kotlinx.coroutines.launch
 
+/** A pushed page's large title, as the Settings page drew it. */
+@Composable
+internal fun PageTitle(title: String) {
+    val colors = frameColors()
+    BasicText(
+        title,
+        Modifier.padding(top = 8.dp).semantics { heading() },
+        style = TextStyle(color = colors.onPage, fontSize = 28.sp, fontWeight = FontWeight.Bold),
+    )
+}
+
 /**
- * Settings, pushed from Tools (RECORD -336: "Tools > Settings"). It holds Night Mode: the heading "Night Mode" and the rows
- * "Light", "Dark", "System Default" in Android's order, as an iPhone checkmark list (RECORD -336: "Android's words,
- * checkmarks"); the chosen row carries the checkmark and VoiceOver's "selected", the whole row is the target, and a choice
- * shows at once and is stored. Night Maps is not here (RECORD -336: "With the real tiles").
- *
- * Back: the button at the top left, labelled with the page it returns to ("Tools"), or a swipe that starts at the left edge
- * (iPhone's own back gesture): past a third of the width, or flicked, it goes back; short of that it springs back.
+ * The Settings page under its back button (S5): the large title and the filled sections in Android's order in one scrolling
+ * list (its scroll kept in [scroll] while the page is on the stack), and the footer pinned below the list. An empty slot draws
+ * nothing.
  */
 @Composable
-internal fun SettingsPage(
-    night: NightModeState,
-    offsetPx: Animatable<Float, AnimationVector1D>,
-    widthPx: Float,
-    onBack: () -> Unit,
-    reduceMotion: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val colors = frameColors()
-    val density = LocalDensity.current
-    val direction = LocalLayoutDirection.current
-    val insets = WindowInsets.safeDrawing
-    val safeTop = with(density) { insets.getTop(density).toDp() }
-    val safeLeft = with(density) { insets.getLeft(density, direction).toDp() }
-    val safeRight = with(density) { insets.getRight(density, direction).toDp() }
-    val scope = rememberCoroutineScope()
-    val edgePx = with(density) { EDGE_SWIPE_ZONE.toPx() }
-    val flickPx = with(density) { FLICK_SPEED.toPx() }
-    // The back swipe is read on this outer box, which does not move: the finger is measured against the screen, not against
-    // the page it is moving (run 48227368824, attempt 1: inside the moving page the measure fed back on itself, the page
-    // jumped about under the finger and a long swipe could spring back; post-build section 21).
-    Box(
-        modifier
-            .fillMaxSize()
-            .pointerInput(widthPx) {
-                // iPhone's back swipe: only a touch that starts within the edge zone at the left; everything else is the page's.
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    if (down.position.x > edgePx) return@awaitEachGesture
-                    val tracker = VelocityTracker()
-                    tracker.addPosition(down.uptimeMillis, down.position)
-                    var dx = 0f
-                    var dragging = false
-                    var cancelled = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        tracker.addPosition(change.uptimeMillis, change.position)
-                        dx = change.position.x - down.position.x
-                        if (!change.pressed) {
-                            // The review's S5: a touch the system cancelled is not a release. Compose hands a cancel over
-                            // as a lift that is consumed already (SuspendingPointerInputFilter.onCancelPointerInput); a
-                            // finger's lift here is not (nothing under the edge zone consumes it).
-                            cancelled = change.isConsumed
-                            break
-                        }
-                        if (dragging || dx > viewConfiguration.touchSlop) {
-                            dragging = true
-                            change.consume()
-                            scope.launch { offsetPx.snapTo(dx.coerceIn(0f, widthPx)) }
-                        }
-                    }
-                    if (!dragging) return@awaitEachGesture
-                    val speed = tracker.calculateVelocity().x
-                    if (backSwipeEndGoesBack(cancelled, dx, speed, widthPx, flickPx)) {
-                        onBack()
-                    } else if (reduceMotion) {
-                        scope.launch { offsetPx.snapTo(0f) }
-                    } else {
-                        scope.launch { offsetPx.animateTo(0f, spring(dampingRatio = 1f, stiffness = PUSH_STIFFNESS)) }
-                    }
-                }
-            },
+internal fun ColumnScope.SettingsPageContent(settings: SettingsSlots, scroll: ScrollState) {
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(scroll)
+            .padding(horizontal = 16.dp)
+            .testTag("settings.list"),
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { translationX = offsetPx.value }
-                .background(colors.page)
-                .keepsTouches()
-                .semantics { isTraversalGroup = true }
-                .testTag("settings.page"),
-        ) {
-            Column(Modifier.padding(top = safeTop, start = safeLeft, end = safeRight)) {
-                Row(
+        PageTitle(ToolsPageId.SETTINGS.title)
+        settings.filledInOrder().forEach { (section, content) ->
+            Box(Modifier.fillMaxWidth().testTag("settings.section.${section.slotName}")) { content() }
+        }
+        Box(Modifier.height(24.dp))
+    }
+    settings.footer?.let { footer ->
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("settings.footer")) { footer() }
+    }
+}
+
+/** The Sources & credits page: its title, piece D's content, then the "Open-source software" row (the designer's 3.3). */
+@Composable
+internal fun ColumnScope.SourcesPageContent(settings: SettingsSlots, tools: ToolsState, scroll: ScrollState) {
+    val colors = frameColors()
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp).testTag("sources.list"),
+    ) {
+        PageTitle(ToolsPageId.SOURCES_AND_CREDITS.title)
+        settings.sourcesAndCreditsPage?.invoke()
+        GroupedRows(colors, Modifier.padding(top = 24.dp)) {
+            SettingsListRow(
+                colors,
+                Modifier
+                    .clickable(role = Role.Button) { tools.push(ToolsPageId.OPEN_SOURCE) }
+                    .testTag("sources.opensource"),
+                label = ToolsPageId.OPEN_SOURCE.title,
+                trailing = { RowGlyph(RowGlyphKind.FORWARD, colors.onChromeVariant) },
+            )
+        }
+        Box(Modifier.height(24.dp))
+    }
+}
+
+/** The Open-source software page: its title, then piece F's content. */
+@Composable
+internal fun ColumnScope.OpenSourcePageContent(settings: SettingsSlots, scroll: ScrollState) {
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 16.dp).testTag("opensource.list")) {
+        PageTitle(ToolsPageId.OPEN_SOURCE.title)
+        settings.openSourcePage?.invoke()
+        Box(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * Night Mode's section (RECORD -336: "Tools > Settings"; "Android's words, checkmarks"): the heading "Night Mode" and the rows
+ * "Light", "Dark", "System Default" in Android's order, as an iPhone checkmark list; the chosen row carries the checkmark and
+ * VoiceOver's "selected", the whole row is the target, and a choice shows at once and is stored. Unchanged in what it does;
+ * now the Settings page's nightMode slot (S5).
+ */
+@Composable
+internal fun NightModeSection(night: NightModeState) {
+    val colors = frameColors()
+    Column {
+        BasicText(
+            "Night Mode",
+            Modifier.padding(top = 24.dp, start = 16.dp, bottom = 6.dp).semantics { heading() },
+            style = TextStyle(color = colors.onChromeVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+        )
+        // One radio group, as Android's SettingsRadioRow rows (the review's S4).
+        GroupedRows(colors, Modifier.selectableGroup().testTag("settings.night.group")) {
+            AppThemeMode.entries.forEachIndexed { i, mode ->
+                if (i > 0) RowSeparator(colors)
+                val selected = night.mode == mode
+                SettingsListRow(
+                    colors,
                     Modifier
-                        .padding(start = 4.dp)
-                        .heightIn(min = MIN_TOUCH)
-                        .widthIn(min = MIN_TOUCH)
-                        .clickable(role = Role.Button, onClickLabel = "Back") { onBack() }
-                        .semantics { contentDescription = "Tools" }
-                        .testTag("settings.back")
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RowGlyph(RowGlyphKind.BACK, colors.primary)
-                    BasicText("Tools", Modifier.padding(start = 2.dp), style = TextStyle(color = colors.primary, fontSize = 17.sp))
-                }
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    BasicText(
-                        "Settings",
-                        Modifier.padding(top = 8.dp).semantics { heading() },
-                        style = TextStyle(color = colors.onPage, fontSize = 28.sp, fontWeight = FontWeight.Bold),
-                    )
-                    BasicText(
-                        "Night Mode",
-                        Modifier.padding(top = 24.dp, start = 16.dp, bottom = 6.dp).semantics { heading() },
-                        style = TextStyle(color = colors.onChromeVariant, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                    )
-                    // One radio group, as Android's SettingsRadioRow rows (the review's S4).
-                    GroupedRows(colors, Modifier.selectableGroup().testTag("settings.night.group")) {
-                        AppThemeMode.entries.forEachIndexed { i, mode ->
-                            if (i > 0) RowSeparator(colors)
-                            val selected = night.mode == mode
-                            SettingsListRow(
-                                colors,
-                                Modifier
-                                    .selectable(selected = selected, role = Role.RadioButton) { night.choose(mode) }
-                                    .testTag(nightModeRowTag(mode)),
-                                label = mode.label,
-                                trailing = { if (selected) RowGlyph(RowGlyphKind.CHECK, colors.primary) },
-                            )
-                        }
-                    }
-                }
+                        .selectable(selected = selected, role = Role.RadioButton) { night.choose(mode) }
+                        .testTag(nightModeRowTag(mode)),
+                    label = mode.label,
+                    trailing = { if (selected) RowGlyph(RowGlyphKind.CHECK, colors.primary) },
+                )
             }
         }
+    }
+}
+
+/** The "Sources & credits" row (Android's `SourcesAndCreditsPages.kt:122-135`): pushes its page. */
+@Composable
+internal fun SourcesAndCreditsRow(tools: ToolsState) {
+    val colors = frameColors()
+    GroupedRows(colors, Modifier.padding(top = 24.dp)) {
+        SettingsListRow(
+            colors,
+            Modifier
+                .clickable(role = Role.Button) { tools.push(ToolsPageId.SOURCES_AND_CREDITS) }
+                .testTag("settings.sources"),
+            label = ToolsPageId.SOURCES_AND_CREDITS.title,
+            trailing = { RowGlyph(RowGlyphKind.FORWARD, colors.onChromeVariant) },
+        )
     }
 }
 
@@ -226,7 +217,13 @@ internal fun RowSeparator(colors: FrameColors) {
 
 /** One row: the label at the left, [trailing] at the right; the row itself is the target, at least [MIN_TOUCH] high. */
 @Composable
-internal fun SettingsListRow(colors: FrameColors, modifier: Modifier, label: String, trailing: @Composable () -> Unit) {
+internal fun SettingsListRow(
+    colors: FrameColors,
+    modifier: Modifier,
+    label: String,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: @Composable () -> Unit,
+) {
     Row(
         modifier
             .fillMaxWidth()
@@ -234,6 +231,10 @@ internal fun SettingsListRow(colors: FrameColors, modifier: Modifier, label: Str
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        leading?.let {
+            it()
+            Box(Modifier.size(12.dp))
+        }
         BasicText(label, Modifier.weight(1f), style = TextStyle(color = colors.onPage, fontSize = 17.sp))
         trailing()
     }

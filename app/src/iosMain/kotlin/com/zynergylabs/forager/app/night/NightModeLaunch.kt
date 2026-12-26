@@ -33,12 +33,19 @@ internal class NightProcess(arguments: List<String>) {
     val reduceMotion: State<Boolean> = reduceMotionState()
     val lateWindow = NIGHT_LATE_WINDOW_ARGUMENT in arguments
 
-    /** Tools' page with Settings, one lambda for the process, so every build installs the same one in the frame's slot. */
-    val toolsPage: @Composable () -> Unit = { ToolsPage(tools, state, reduceMotion.value) }
+    /** The Settings page's slots (S5), Night Mode's section and the Sources & credits row in; the pieces install the rest. */
+    val settings: SettingsSlots
+
+    /** Tools' "Offline Maps" (-409 Q5), set by the frame's launch; no row without it. */
+    var offlineMapsJump: (() -> Unit)? = null
+
+    /** Tools' page with its pages, one lambda for the process, so every build installs the same one in the frame's slot. */
+    val toolsPage: @Composable () -> Unit = { ToolsPage(tools, state, reduceMotion.value, settings, offlineMapsJump) }
 
     init {
         if (NIGHT_MODE_RESET_ARGUMENT in arguments) preferences.clear()
         state = NightModeState(preferences)
+        settings = standardSettingsSlots(state, tools)
         println("NIGHT: launched in ${state.mode.name}")
         observeWindows { state.mode }
     }

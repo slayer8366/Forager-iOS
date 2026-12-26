@@ -42,7 +42,10 @@ internal fun NightProbe(mode: AppThemeMode, tools: ToolsState, lateWindow: Boole
         }
     }
     // Read in composition, so a change to any of them rebuilds the label.
-    val label = "mode=${mode.name};window=$window;settingsOffset=${tools.settingsOffsetFraction}"
+    // Step 5, piece B: the Tools tab's stack ("none" at the Tools page) and where its top page stands (0 at rest).
+    val stack = tools.stack.joinToString(">") { it.name }.ifEmpty { "none" }
+    val label = "mode=${mode.name};window=$window;settingsOffset=${tools.settingsOffsetFraction}" +
+        ";toolsStack=$stack;toolsTopOffset=${tools.topOffsetFraction}"
     Box(Modifier.size(1.dp).semantics { contentDescription = label }.testTag("night.probe"))
 }
 

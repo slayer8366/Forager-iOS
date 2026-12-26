@@ -80,6 +80,28 @@ class MapScreenState(
     /** Whether the three-dot button's panel is open (part 2's pre-build 1.2). */
     var isQuickSettingsOpen by mutableStateOf(false)
 
+    /**
+     * Step 5, piece B: told when the selected tab is tapped again (the tab bar's or the rail's); the Tools tab's goes back to
+     * the Tools page (-409; the iPhone's tab habit). Maps' and Journal's re-taps: no ruling, so nothing installs for them.
+     */
+    var onTabReselected: (FrameTab) -> Unit = {}
+
+    /** A tap on [tab] in the tab bar or the rail: fullscreen and the quick settings close, as before; then select, or re-tap. */
+    fun tapTab(tab: FrameTab) {
+        isFullscreen = false
+        isQuickSettingsOpen = false
+        if (this.tab == tab) onTabReselected(tab) else this.tab = tab
+    }
+
+    /**
+     * Tools' "Offline Maps" (-409 Q5, "Jump to Journal's Offline maps"): [showPart] puts the Journal on its Offline maps part,
+     * then the Journal tab is selected; the Tools tab is left as it was. A Journal that is not installed is logged.
+     */
+    fun jumpToJournal(showPart: () -> Boolean) {
+        if (!showPart()) println("FRAME: no Journal to show Offline maps on; the Journal tab is shown as it is")
+        tab = FrameTab.JOURNAL
+    }
+
     /** Layout edges the UI tests' probe reads, in px; written by the frame as it lays out. */
     internal val readout = FrameLayoutReadout()
 

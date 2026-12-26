@@ -51,6 +51,19 @@ object IosSharedFiles : SharedFileRemover {
 private var installed: JournalState? = null
 
 /**
+ * Step 5, piece B (-409 Q5, "Jump to Journal's Offline maps"): puts the process's Journal on its Offline maps part, for Tools'
+ * "Offline Maps" row; false, logged, when no Journal is installed. The Journal's one entry point for the frame's navigation.
+ */
+fun showJournalOfflineMaps(): Boolean {
+    val state = installed ?: run {
+        println("JOURNAL: no Journal installed; Offline maps cannot be shown")
+        return false
+    }
+    state.part = JournalPart.OFFLINE_MAPS
+    return true
+}
+
+/**
  * Fills the frame's Journal slot, once per process (RECORD -345, -348): the list from the process's database after its
  * abandoned-track sweep ([ForagerDatabaseHolder]); delete through the shared `DeleteTrackUseCase` and the GPX file through
  * the shared `GpxEncoder` (Forager -2317), and rename through the shared `RenameTrackUseCase` (Forager's rows/rename, pinned

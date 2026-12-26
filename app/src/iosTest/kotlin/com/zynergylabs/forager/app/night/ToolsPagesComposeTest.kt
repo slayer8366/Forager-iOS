@@ -28,17 +28,20 @@ class ToolsPagesComposeTest {
     fun threePagesDeepEachBackLabelledWithThePageBelow() = runComposeUiTest {
         val tools = ToolsState()
         setContent { ToolsPage(tools, NightModeState(Memory()), reduceMotion = true) }
+        // Each page's back button read while its page is on top (a page under the top one is out of VoiceOver's reach).
+        fun backLabel(tag: String): List<String>? =
+            onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)
         onNodeWithTag("tools.settings").performClick()
         waitForIdle()
+        assertEquals(listOf("Tools"), backLabel("settings.back"))
         onNodeWithTag("settings.sources").performClick()
         waitForIdle()
+        assertEquals(listOf("Settings"), backLabel("sources.back"))
+        onNodeWithTag("settings.back", useUnmergedTree = true).assertDoesNotExist()
         onNodeWithTag("sources.opensource").performClick()
         waitForIdle()
+        assertEquals(listOf("Sources & credits"), backLabel("opensource.back"))
         assertEquals(listOf(ToolsPageId.SETTINGS, ToolsPageId.SOURCES_AND_CREDITS, ToolsPageId.OPEN_SOURCE), tools.stack)
-        for ((tag, words) in listOf("settings.back" to "Tools", "sources.back" to "Settings", "opensource.back" to "Sources & credits")) {
-            val config = onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config
-            assertEquals(listOf(words), config.getOrNull(SemanticsProperties.ContentDescription), "$tag's label")
-        }
         onNodeWithTag("opensource.back").performClick()
         waitForIdle()
         assertEquals(listOf(ToolsPageId.SETTINGS, ToolsPageId.SOURCES_AND_CREDITS), tools.stack, "the back button popped more than one page")

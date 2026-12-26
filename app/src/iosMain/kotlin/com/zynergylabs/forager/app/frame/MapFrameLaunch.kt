@@ -2,6 +2,7 @@ package com.zynergylabs.forager.app.frame
 
 import androidx.compose.ui.window.ComposeUIViewController
 import com.zynergylabs.forager.app.alert.IosAlerts
+import com.zynergylabs.forager.app.journal.showJournalOfflineMaps
 import com.zynergylabs.forager.app.map.TILE_SERVER_IS_PLACEHOLDER
 import com.zynergylabs.forager.app.step2.installStep2Screen
 import com.zynergylabs.forager.app.record.installRecordScreen
@@ -111,6 +112,9 @@ fun mapFrameViewController(arguments: List<String>, processStartEpochMillis: Lon
     // Night Mode (RECORD -331, -336): its root around the frame, and Tools' page with Settings in part 2's toolsPage slot,
     // installed once per process (the same lambda each build, so the slot's one-installer rule keeps it).
     val n = nightProcess(arguments)
+    // Step 5, piece B: the Tools tab's re-tap goes back to the Tools page; "Offline Maps" jumps to the Journal's Offline maps.
+    p.state.onTabReselected = { if (it == FrameTab.TOOLS) n.tools.popToRoot() }
+    n.offlineMapsJump = { p.state.jumpToJournal(::showJournalOfflineMaps) }
     p.slots.toolsPage = n.toolsPage
     // P6b: the map type panel only fades under reduced motion, as night mode reads it.
     p.slots.reduceMotion = { n.reduceMotion.value }

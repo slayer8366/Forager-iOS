@@ -72,11 +72,7 @@ internal fun BoxScope.FrameTabBar(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .selectable(selected = selected, role = Role.Tab) {
-                            state.isFullscreen = false
-                            state.isQuickSettingsOpen = false
-                            state.tab = tab
-                        }
+                        .selectable(selected = selected, role = Role.Tab) { state.tapTab(tab) }
                         .testTag(tab.tag),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
