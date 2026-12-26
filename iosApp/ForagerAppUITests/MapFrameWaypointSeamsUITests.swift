@@ -59,7 +59,8 @@ final class MapFrameWaypointSeamsUITests: FrameUITestCase {
         }
     }
 
-    /// With nothing installed (the product's launch today): no add row, the rows 48 square at their pitch, the bar's height.
+    /// With nothing installed (the product's launch today): no add row, the rows 48 tall at their pitch (48 square away from
+    /// the handle), the bar's height.
     private func checkTheBarWithNothingInstalled(_ app: XCUIApplication, landscape: Bool) {
         waitForAStillBar(app)
         let where_ = landscape ? "the L" : "portrait"
@@ -72,9 +73,21 @@ final class MapFrameWaypointSeamsUITests: FrameUITestCase {
         let north = element(app, "frame.cluster.north").frame
         let locate = element(app, "frame.cluster.locate").frame
         let pitch: CGFloat = landscape ? 48 : 52
+        // A row beside the minimise handle reads narrower to XCUITest, on `app` too (app 51902617075: north 22 wide): Compose
+        // on iOS gives each accessibility element the part of its bounds no later node covers, and takes the handle's bounds
+        // widened to the minimum touch target (Compose UI 1.12.2, SemanticsOwner.getAllUncoveredSemanticsNodesToIntObjectMap,
+        // touchBoundsInRoot). Such a row is measured on its inboard edge and its height; every other row is 48 square.
+        let handle = element(app, "frame.cluster.minimise").frame
+        let onRight = fs.midX > app.windows.firstMatch.frame.midX
         for (name, f) in [("fullscreen", fs), ("north", north), ("locate", locate)] {
-            XCTAssertEqual(f.width, 48, accuracy: 0.5, "\(where_): the \(name) row is not 48 wide")
             XCTAssertEqual(f.height, 48, accuracy: 0.5, "\(where_): the \(name) row is not 48 tall")
+            if f.minY < handle.maxY - 0.5 && handle.minY < f.maxY - 0.5 {
+                XCTAssertEqual(onRight ? f.minX : f.maxX, onRight ? fs.minX : fs.maxX, accuracy: 0.5,
+                               "\(where_): the \(name) row's inboard edge is not the bar's (\(f), handle \(handle))")
+                XCTAssertLessThanOrEqual(f.width, 48.5, "\(where_): the \(name) row is wider than 48")
+            } else {
+                XCTAssertEqual(f.width, 48, accuracy: 0.5, "\(where_): the \(name) row is not 48 wide (\(f), handle \(handle))")
+            }
         }
         XCTAssertEqual(north.minY - fs.minY, pitch, accuracy: 0.5, "\(where_): the rows are not \(pitch) apart")
         XCTAssertEqual(locate.minY - north.minY, pitch, accuracy: 0.5, "\(where_): the rows are not \(pitch) apart")
