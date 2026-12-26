@@ -39,13 +39,15 @@ class WayBackTracker {
     private var version = 0L
 
     fun next(track: Track, current: LatLng, origin: Waypoint?): WayBackView {
-        val home = routeHome(track, current, origin = origin, previousHopBand = hop)
+        // The origin the route is worked out to, and the one the view reports: one value, so what is reported is what was used.
+        val routedTo: Waypoint? = origin
+        val home = routeHome(track, current, origin = routedTo, previousHopBand = hop)
         hop = when (home) {
             is RouteHome.Ahead -> home.hopBand
             is RouteHome.Withheld -> home.hopBand ?: hop
         }
         line = nextRouteLine(line, home)
-        val next = WayBackView(line = line, dot = current, distanceHomeMeters = (home as? RouteHome.Ahead)?.routeMeters, version = version + 1, originId = origin?.id)
+        val next = WayBackView(line = line, dot = current, distanceHomeMeters = (home as? RouteHome.Ahead)?.routeMeters, version = version + 1, originId = routedTo?.id)
         version = next.version
         return next
     }
