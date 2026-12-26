@@ -10,6 +10,8 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.Foundation.NSUUID
 import platform.Foundation.NSUserDefaults
+import platform.Foundation.create
+import platform.Foundation.dataUsingEncoding
 
 /** A fresh settings file path in its own temporary folder, and an old store of its own (a fresh suite). */
 internal class SettingsRig {
@@ -30,10 +32,18 @@ internal class SettingsRig {
     }
 
     /** The file's values as read from disk now, or null when there is no readable settings list. */
-    fun onDisk(): Map<String, SettingValue>? =
-        ((PlistSettingsFileIo(path).read() as? FileRead.Bytes)?.let { decodeSettings(it.data) } as? DecodedSettings.Read)?.values
+    fun onDisk(): Map<String, SettingValue>? {
+        val read = PlistSettingsFileIo(path).read()
+        val decoded = (read as? FileRead.Bytes)?.let { decodeSettings(it.data) }
+        if (decoded !is DecodedSettings.Read) println("SETTINGS TEST: on disk: $read; ${decoded ?: "not decoded"}")
+        return (decoded as? DecodedSettings.Read)?.values
+    }
 
     fun fileExists() = NSFileManager.defaultManager.fileExistsAtPath(path)
+
+    @OptIn(kotlinx.cinterop.BetaInteropApi::class)
+    fun textBytes(text: String): NSData =
+        checkNotNull(platform.Foundation.NSString.create(string = text).dataUsingEncoding(platform.Foundation.NSUTF8StringEncoding))
 }
 
 /** The real file with faults to switch on: a write that fails, a read that is refused, bytes changed on the way back. */
