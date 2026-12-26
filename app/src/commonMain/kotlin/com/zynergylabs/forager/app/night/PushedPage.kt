@@ -156,7 +156,9 @@ internal fun PushedPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RowGlyph(RowGlyphKind.BACK, colors.primary)
-                    BasicText(backTitle, Modifier.padding(start = 2.dp), style = TextStyle(color = colors.primary, fontSize = 17.sp))
+                    // The words are drawn only: the button's label is its description, once (Compose on iOS reads a merged
+                    // node's descriptions and texts together; app 51888321610 heard "Tools, Tools").
+                    BasicText(backTitle, Modifier.padding(start = 2.dp).clearAndSetSemantics { }, style = TextStyle(color = colors.primary, fontSize = 17.sp))
                 }
                 content()
             }
