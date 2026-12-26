@@ -6,6 +6,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -37,12 +40,17 @@ class ToolsPagesComposeTest {
             assertEquals(null, merged.getOrNull(SemanticsProperties.Text), "$tag: the drawn words are merged into the label")
             return merged.getOrNull(SemanticsProperties.ContentDescription)
         }
+        // The top page's title is in the merged tree once, as a heading (VoiceOver's header); a lower page's is not.
+        fun titles(title: String, count: Int) = onAllNodes(hasText(title) and isHeading()).assertCountEquals(count)
         onNodeWithTag("tools.settings").performClick()
         waitForIdle()
         assertEquals(listOf("Tools"), backLabel("settings.back"))
+        titles("Settings", 1)
         onNodeWithTag("settings.sources").performClick()
         waitForIdle()
         assertEquals(listOf("Settings"), backLabel("sources.back"))
+        titles("Sources & credits", 1)
+        titles("Settings", 0)
         // A page under the top one is out of VoiceOver's reach: its back button is gone from the merged tree, the one
         // accessibility reads (Compose on iOS walks `replacedChildren`, which stops at a `clearAndSetSemantics` node). The
         // unmerged tree keeps a cleared node's children by design (`SemanticsNode.getChildren`, `includeReplacedSemantics =
@@ -51,6 +59,8 @@ class ToolsPagesComposeTest {
         onNodeWithTag("sources.opensource").performClick()
         waitForIdle()
         assertEquals(listOf("Sources & credits"), backLabel("opensource.back"))
+        titles("Open-source software", 1)
+        titles("Sources & credits", 0)
         onNodeWithTag("settings.back").assertDoesNotExist()
         onNodeWithTag("sources.back").assertDoesNotExist()
         assertEquals(listOf(ToolsPageId.SETTINGS, ToolsPageId.SOURCES_AND_CREDITS, ToolsPageId.OPEN_SOURCE), tools.stack)

@@ -86,6 +86,14 @@ final class ToolsNavigationUITests: FrameUITestCase {
         XCTAssertTrue(one, "the accessibility tree's back buttons are \(seen), not only \(top)", file: file, line: line)
     }
 
+    /// A page's title as XCUITest sees it: an element labelled [title] that is not a button. Not a static text: Compose on
+    /// iOS gives a heading the header trait and the static-text trait only to a text with no other trait (Compose UI 1.12.2,
+    /// SemanticConfigurationUtils.ios.kt), so `app.staticTexts` never finds a title (app 51903281217).
+    private func titleShown(_ app: XCUIApplication, _ title: String) -> Bool {
+        let notButton = NSPredicate(format: "label == %@ AND elementType != %d", title, XCUIElement.ElementType.button.rawValue)
+        return app.descendants(matching: .any).matching(notButton).firstMatch.exists
+    }
+
     /// The pages and their back words, as VoiceOver reads them (a button labelled with the page below's title) and as drawn;
     /// each back button pops one page.
     func testThePagesPushThreeDeepEachBackSayingThePageBelow() {
@@ -99,12 +107,12 @@ final class ToolsNavigationUITests: FrameUITestCase {
         push(app, "settings.sources", "SETTINGS>SOURCES_AND_CREDITS")
         XCTAssertEqual(labelOf(element(app, "sources.back")), "Settings")
         expectOneBackButton(app, "sources.back")
-        XCTAssertTrue(app.staticTexts["Sources & credits"].exists, "no title Sources & credits")
+        XCTAssertTrue(titleShown(app, "Sources & credits"), "no title Sources & credits")
         XCTAssertEqual(labelOf(element(app, "sources.opensource")), "Open-source software")
         push(app, "sources.opensource", "SETTINGS>SOURCES_AND_CREDITS>OPEN_SOURCE")
         XCTAssertEqual(labelOf(element(app, "opensource.back")), "Sources & credits")
         expectOneBackButton(app, "opensource.back")
-        XCTAssertTrue(app.staticTexts["Open-source software"].exists, "no title Open-source software")
+        XCTAssertTrue(titleShown(app, "Open-source software"), "no title Open-source software")
         tapCentre(app, "opensource.back")
         expectStack(app, "SETTINGS>SOURCES_AND_CREDITS")
         tapCentre(app, "sources.back")
