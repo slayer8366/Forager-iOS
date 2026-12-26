@@ -16,7 +16,21 @@ import platform.Foundation.dateWithTimeIntervalSince1970
  * name is stored text, `:17-19`), in [zone]. The label and the time are joined by " · " (U+0020 U+00B7 U+0020), as `:28`.
  * Rewritten, not copied: Android's uses `java.time`. An owed move into `:shared`.
  */
-fun autoWaypointName(designation: WaypointDesignation, epochMillis: Long, zone: NSTimeZone, is24HourClock: Boolean): String = ""
+fun autoWaypointName(designation: WaypointDesignation, epochMillis: Long, zone: NSTimeZone, is24HourClock: Boolean): String {
+    val label = when (designation) {
+        WaypointDesignation.ORIGIN -> "Start"
+        WaypointDesignation.END -> "End"
+    }
+    val formatter = NSDateFormatter()
+    formatter.locale = NSLocale(localeIdentifier = "en_US_POSIX")
+    formatter.timeZone = zone
+    formatter.dateFormat = if (is24HourClock) AUTO_WAYPOINT_TIME_FORMAT_24 else AUTO_WAYPOINT_TIME_FORMAT_12
+    val time = formatter.stringFromDate(NSDate.dateWithTimeIntervalSince1970(epochMillis / 1_000.0))
+    return "$label · $time"
+}
+
+private const val AUTO_WAYPOINT_TIME_FORMAT_12 = "MMM d, yyyy, h:mm a"
+private const val AUTO_WAYPOINT_TIME_FORMAT_24 = "MMM d, yyyy, HH:mm"
 
 /**
  * Whether the phone shows 24-hour time: the hour symbol the locale's "j" template gives, as the Journal's

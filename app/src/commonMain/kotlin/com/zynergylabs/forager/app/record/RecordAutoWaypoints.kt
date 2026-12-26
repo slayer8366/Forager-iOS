@@ -101,13 +101,88 @@ internal class RecordAutoWaypoints(
     @Volatile private var pointerRead = false
 
     /** The Start of [id], once saved or found; `null` before, and for any other track. */
-    fun originFor(id: String): Waypoint? = null
+    fun originFor(id: String): Waypoint? = origin?.takeIf { trackId == id }
 
-    /** A fix of recording [id] that passed the gate ([WayBackTicks.onFix]). */
-    fun onGatedFix(id: String, fix: TrackPoint) = Unit
+    /**
+     * A fix of recording [id] that passed the gate ([WayBackTicks.onFix]): the Start is made from it if the recording has
+     * none and none is being saved (Android's `uiState().originWaypoint == null && !originCreationInFlight()`,
+     * `TrackRecordingLocationFixes.kt:119`).
+     */
+    fun onGatedFix(id: String, fix: TrackPoint) {
+        if (trackId != id) {
+            trackId = id
+            origin = null
+            originInFlight = false
+            pointerRead = false
+        }
+        if (origin != null || originInFlight) return
+        originInFlight = true
+        scope.launch { settleOrigin(id, fix) }
+    }
 
-    /** Stop was confirmed for [id]; [lastGatedFix] is the recording's last gated fix, read before the stop. */
-    fun onStopped(id: String, lastGatedFix: TrackPoint?) = Unit
+    private suspend fun settleOrigin(id: String, fix: TrackPoint) {
+        try {
+            if (!pointerRead) {
+                val found = store.originOf(id).getOrElse { error ->
+                    log("Couldn't read the start marker of track '$id'; none is made until it can be read. ($error)")
+                    originInFlight = false
+                    return
+                }
+                pointerRead = true
+                if (found != null) {
+                    if (trackId == id) {
+                        origin = found
+                        onOrigin(id, found)
+                    }
+                    return
+                }
+            }
+            val name = store.name(WaypointDesignation.ORIGIN, store.now())
+            store.create(fix.lat, fix.lng, fix.altitude, name, id, WaypointDesignation.ORIGIN)
+                .onSuccess { waypoint ->
+                    seen?.saved(waypoint)
+                    // The pointer is what survives the process; a failed write is logged and the recording still measures
+                    // to its Start (Android's `TrackRecordingAutoWaypoints.kt:78-82`).
+                    store.setOrigin(id, waypoint.id).onFailure { error ->
+                        log("Couldn't point track '$id' at its origin waypoint. ($error)")
+                    }
+                    if (trackId == id) {
+                        origin = waypoint
+                        onOrigin(id, waypoint)
+                    }
+                }
+                .onFailure { error ->
+                    log("Couldn't save the track's origin waypoint. ($error)")
+                    // Cleared so the next gated fix tries again (`:89-94`).
+                    originInFlight = false
+                }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            log("Couldn't save the track's origin waypoint. ($e)")
+            originInFlight = false
+        }
+    }
+
+    /**
+     * Stop was confirmed for [id]; [lastGatedFix] is the recording's last gated fix, read before the stop. The End is saved
+     * from it, in [scope], so the stop is not held up; none when no fix passed (`TrackRecordingViewModel.kt:663-675`).
+     */
+    fun onStopped(id: String, lastGatedFix: TrackPoint?) {
+        val endFix = lastGatedFix ?: return
+        scope.launch {
+            try {
+                val name = store.name(WaypointDesignation.END, store.now())
+                store.create(endFix.lat, endFix.lng, endFix.altitude, name, id, WaypointDesignation.END)
+                    .onSuccess { seen?.saved(it) }
+                    .onFailure { error -> log("Couldn't save the track's end waypoint. ($error)") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                log("Couldn't save the track's end waypoint. ($e)")
+            }
+        }
+    }
 }
 
 /** Android's `Waypoint.asStartPoint` (`ui/track/TrackRecordingAutoWaypoints.kt:140-146`), word for word. */

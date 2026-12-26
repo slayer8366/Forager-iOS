@@ -39,7 +39,7 @@ class WayBackTracker {
     private var version = 0L
 
     fun next(track: Track, current: LatLng, origin: Waypoint?): WayBackView {
-        val home = routeHome(track, current, origin = null, previousHopBand = hop)
+        val home = routeHome(track, current, origin = origin, previousHopBand = hop)
         hop = when (home) {
             is RouteHome.Ahead -> home.hopBand
             is RouteHome.Withheld -> home.hopBand ?: hop
