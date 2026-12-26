@@ -2046,6 +2046,11 @@ jobs:
             MapFrameClusterUITests/testADragStopsAtTheStripAndAtTheTabBar \
             MapFrameClusterUITests/testMinimiseAndRestore \
             MapFrameClusterUITests/testResetToNorthTurnsTheMapBackToNorth \
+            MapFrameWaypointSeamsUITests/testWithNothingInstalledTheBarKeepsItsRowsAndHeightInPortrait \
+            MapFrameWaypointSeamsUITests/testWithNothingInstalledTheLKeepsItsRowsAndHeight \
+            MapFrameWaypointSeamsUITests/testTheAddRowIsTheBarsLastRowAndItsBoundsReachTheProbeAndTheOverlay \
+            MapFrameWaypointSeamsUITests/testInTheLTheAddRowIsTheLastRowAndItsBoundsReachTheProbeAndTheOverlay \
+            MapFrameWaypointSeamsUITests/testAnEmptyMapTapReachesTheListenerAndATapOnTheBarDoesNot \
             MapFramePositionUITests/testTheDotFollowsAnInjectedLocation \
             MapFramePositionUITests/testTheMapTakesDragsBesideTheChrome \
             NightModeUITests/testSystemDefaultIsTheDefaultAndFollowsTheLightAppearance \
