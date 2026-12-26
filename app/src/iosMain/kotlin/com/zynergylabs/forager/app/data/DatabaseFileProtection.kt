@@ -94,10 +94,38 @@ internal fun fileExists(path: String): Boolean = NSFileManager.defaultManager.fi
 /**
  * Sets both on every file in the database's folder now (the companions exist only while the database is open). The
  * protection record is written only by [DatabaseFileCalls.protect].
+ *
+ * SQLite's `-journal`, `-wal` and `-shm` files come and go, so one listed a moment ago can be gone when its call is made
+ * (app run 51904904747: "could not exclude ... from backup: The file "....db-journal" doesn't exist."). A file other than
+ * the database whose call fails and which [DatabaseFileCalls.exists] then says is gone is skipped, with one logged line: it
+ * cannot be backed up or read, and the folder's own exclusion key and class, set before the database is first opened, cover
+ * any file created later (the owner, RECORD -295). Everything else throws as before: a failed call on a file that is still
+ * there, any failed call on the database file itself, and a folder that cannot be listed. Never a silent fallback.
  */
 internal fun protectDatabaseFiles(databasePath: String, calls: DatabaseFileCalls, protectionSetOn: MutableSet<String>) {
-    filesInDatabaseFolder(databasePath, calls.listFolder).forEach {
-        calls.protect(it, protectionSetOn)
-        calls.excludeFile(it)
+    filesInDatabaseFolder(databasePath, calls.listFolder).forEach { path ->
+        val stillThere = madeUnlessGone(databasePath, path, calls, "protection") { calls.protect(path, protectionSetOn) }
+        if (stillThere) madeUnlessGone(databasePath, path, calls, "backup exclusion") { calls.excludeFile(path) }
     }
+}
+
+/**
+ * Makes [call] on [path]. True when it returned; false when it threw and the file, not the database itself, is gone now
+ * (asked of the file manager after the failure, never read from the error's text). Any other failure is rethrown unchanged.
+ */
+private inline fun madeUnlessGone(databasePath: String, path: String, calls: DatabaseFileCalls, what: String, call: () -> Unit): Boolean =
+    try {
+        call()
+        true
+    } catch (e: Exception) {
+        if (path == databasePath || calls.exists(path)) throw e
+        calls.log("skipped the $what call on a file gone since the folder was listed: ${suffixOf(databasePath, path)}")
+        false
+    }
+
+/** What [path]'s name adds to the database's (`-journal`, `-wal`, `.lck`), or its extension alone: never the name or the folder. */
+private fun suffixOf(databasePath: String, path: String): String {
+    val name = path.substringAfterLast('/')
+    val database = databasePath.substringAfterLast('/')
+    return if (name.startsWith(database) && name != database) name.removePrefix(database) else "." + name.substringAfterLast('.', "")
 }
