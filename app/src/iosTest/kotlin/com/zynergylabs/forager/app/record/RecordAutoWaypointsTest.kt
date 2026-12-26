@@ -177,8 +177,12 @@ class RecordAutoWaypointsTest {
             assertEquals(start.id, rig.screen.state.value.wayBack?.originId, "the way back worked out to the Start")
             waitFor("the probe told of the way back's origin") { rig.waypointsSeen.text.value.contains("wayBackOrigin=${start.id}") }
             waitFor("the probe read the pointer back") { rig.waypointsSeen.text.value.contains("pointer=${start.id}") }
-            // Arrival is the watch's, at its start: at the Start, not at the first point a fix south of it.
-            rig.sendAt(start.lat, start.lng, 7)
+            // Arrival is the watch's, at its start: at the Start, not at the first point a fix south of it. The watch ends a
+            // return on arrival only once a GPS fix has put the walker outside the arrival circle since Return ("Must leave
+            // first", `ReturnWatch.kt:311-325`, RECORD -844, -845): fix 7, about 556 m north of the Start, first (app 51902414166
+            // timed out here, with no fix after Return before the one at the Start).
+            rig.send(7)
+            rig.sendAt(start.lat, start.lng, 8)
             waitFor("Arrived at the Start") { rig.screen.state.value.arrivedHeld }
             assertEquals(LatLng(start.lat, start.lng), rig.screen.state.value.arrivedAt, "the ring at the Start")
         } finally {
