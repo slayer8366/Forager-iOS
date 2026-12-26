@@ -11,15 +11,16 @@ import com.zynergylabs.forager.app.record.UserDefaultsOnceFlags
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.runBlocking
 import platform.CoreGraphics.CGRectMake
-import platform.Foundation.NSOperationQueue
+import platform.Foundation.setValue
+import platform.darwin.DISPATCH_TIME_NOW
+import platform.darwin.dispatch_after
+import platform.darwin.dispatch_get_main_queue
+import platform.darwin.dispatch_time
 import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIApplication
 import platform.UIKit.UILabel
-import platform.UIKit.UIAccessibilityIdentificationProtocol
 import platform.UIKit.accessibilityLabel
 import platform.UIKit.isAccessibilityElement
-import platform.UIKit.UIWindow
-import platform.UIKit.UIWindowScene
 
 /** The UI tests' argument (debug only): the settings file removed and the old store given [PLANTED_OLD_VALUES], before the store opens. */
 const val SETTINGS_TEST_PLANT_OLD_ARGUMENT = "settings-test-plant-old"
@@ -96,33 +97,47 @@ internal fun settingsProbeText(origins: Map<String, SettingOrigin>, carried: Int
     return parts.joinToString(";") { "${it.first}=${it.second}" } + ";carried=$carried;from=$from;oldLeft=${oldKeysPresent(defaults).size}"
 }
 
-private var probeWindow: UIWindow? = null
-
 /**
- * Under [SETTINGS_TEST_PROBE_ARGUMENT] in a debug build: a second window, 1 by 1 point at the top left, taking no touch, with
- * one label `settings.probe` (the night tests' later window is the precedent, `night/NightProbe.kt:61-74`). Made after the
- * frame's controller, on the main queue, so the scene exists; read once (the store's open is what it reports).
+ * Under [SETTINGS_TEST_PROBE_ARGUMENT] in a debug build: one label, `settings.probe`, 1 by 1 point at the top left of the
+ * app's own window, taking no touch, its accessibility label the probe's text (read once: the store's open is what it
+ * reports). Added once the frame's window is the key window, checked every half second from two seconds after launch (the
+ * night tests' later window waits two seconds too, `night/NightProbe.kt:32-36`).
+ *
+ * App run 51897065431 on 0f672ed: with a second window made on the main queue at once, the launch never showed the frame
+ * (no `frame.probe` in 60 s, "Unable to monitor event loop", in both of the test's launches and in no other test's), so no
+ * second window is made and nothing is made before the frame's window is key. The identifier is set by key-value coding,
+ * not by a protocol cast. Any failure is logged, never thrown.
  */
-@OptIn(ExperimentalForeignApi::class)
 fun installSettingsProbeIfAsked(arguments: List<String>) {
     if (!frameTestArgumentsAllowed() || SETTINGS_TEST_PROBE_ARGUMENT !in arguments) return
-    NSOperationQueue.mainQueue.addOperationWithBlock {
-        val scene = UIApplication.sharedApplication.connectedScenes.firstOrNull { it is UIWindowScene } as? UIWindowScene
-        if (scene == null) {
-            println("SETTINGS: no scene for the probe")
-            return@addOperationWithBlock
+    println("SETTINGS PROBE: asked")
+    attachProbeLater(attempt = 0)
+}
+
+private const val PROBE_FIRST_DELAY_NS = 2_000_000_000L
+private const val PROBE_RETRY_NS = 500_000_000L
+private const val PROBE_ATTEMPTS = 120
+
+@OptIn(ExperimentalForeignApi::class)
+private fun attachProbeLater(attempt: Int) {
+    val delay = if (attempt == 0) PROBE_FIRST_DELAY_NS else PROBE_RETRY_NS
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay), dispatch_get_main_queue()) {
+        val window = UIApplication.sharedApplication.keyWindow
+        if (window == null || window.rootViewController == null) {
+            if (attempt + 1 < PROBE_ATTEMPTS) attachProbeLater(attempt + 1) else println("SETTINGS PROBE: no key window after ${PROBE_ATTEMPTS} tries")
+            return@dispatch_after
         }
-        val text = settingsProbeText(IosSettings.origins(), IosSettings.carriedCount, NSUserDefaults.standardUserDefaults)
-        val label = UILabel(CGRectMake(0.0, 0.0, 1.0, 1.0))
-        (label as UIAccessibilityIdentificationProtocol).accessibilityIdentifier = "settings.probe"
-        label.accessibilityLabel = text
-        label.isAccessibilityElement = true
-        val window = UIWindow(windowScene = scene)
-        window.setFrame(CGRectMake(0.0, 0.0, 1.0, 1.0))
-        window.userInteractionEnabled = false
-        window.addSubview(label)
-        window.setHidden(false)
-        probeWindow = window
-        println("SETTINGS PROBE: $text")
+        try {
+            val text = settingsProbeText(IosSettings.origins(), IosSettings.carriedCount, NSUserDefaults.standardUserDefaults)
+            val label = UILabel(CGRectMake(0.0, 0.0, 1.0, 1.0))
+            label.setValue("settings.probe", forKey = "accessibilityIdentifier")
+            label.accessibilityLabel = text
+            label.isAccessibilityElement = true
+            label.userInteractionEnabled = false
+            window.addSubview(label)
+            println("SETTINGS PROBE: $text")
+        } catch (e: Throwable) {
+            println("SETTINGS PROBE: WARN could not show the probe ($e)")
+        }
     }
 }
