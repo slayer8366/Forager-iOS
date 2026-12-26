@@ -24,6 +24,11 @@ Serves a synthetic map at 0,0 and nothing else, generated in memory (no fixture 
                            raster:topo and raster:street): each distinct value with its count
                            (JSON); this route is not itself counted. The header's value is all that is kept of a request.
   /guard-control/...       P6b: a 404, tallied apart as guard-control (the guard's control must never reach it)
+  /slowcount               the pause test's firm evidence: "arrivals=<n>", the requests that have ARRIVED on /slowtiles/
+                           (counted as each one comes in, before its 1.5 s hold, whether or not it is then served); this
+                           route is not itself counted. The same number is written to <counts-file>-slowarrivals (0 at
+                           start), which the UI test reads: the network tripwire refuses any networking API in iosApp's
+                           sources, the tests' among them, so the test reads the file the server writes, not the route.
 Anything else is a 404 (the probe's "wrong" style among them).
 
 The bound port is written to <port-file> once listening. <counts-file> is rewritten after every request with counts by route
@@ -42,6 +47,8 @@ import sys
 import threading
 import time
 import socket
+import tempfile
+import urllib.error
 import urllib.request
 import zlib
 
@@ -116,6 +123,24 @@ class Counts:
         self.agents = {}
         # P6b's diagnosis: the X-Forager-Probe header's values -> count, over every request (test launches only send it).
         self.probe = {}
+        # The pause test: requests arrived on /slowtiles/, counted on arrival (before the hold).
+        self.slow_arrivals = 0
+        self.write_slow_arrivals()
+
+    def write_slow_arrivals(self):
+        if self.path:
+            with open(self.path + "-slowarrivals.tmp", "w") as f:
+                f.write(f"{self.slow_arrivals}\n")
+            os.replace(self.path + "-slowarrivals.tmp", self.path + "-slowarrivals")
+
+    def slow_arrived(self):
+        with self.lock:
+            self.slow_arrivals += 1
+            self.write_slow_arrivals()
+
+    def slow_count(self):
+        with self.lock:
+            return self.slow_arrivals
 
     def agents_json(self):
         with self.lock:
@@ -159,6 +184,14 @@ def handler(counts):
         def do_GET(self):
             own = f"http://{HOST}:{self.server.server_address[1]}"
             parts = self.path.split("?")[0].strip("/").split("/")
+            if parts == ["slowcount"]:
+                body = f"arrivals={counts.slow_count()}".encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if parts == ["agents"]:
                 body = counts.agents_json()
                 self.send_response(200)
@@ -181,6 +214,7 @@ def handler(counts):
                 body = json.dumps(doc).encode()
                 return self.send(200, body, "application/json", "style" if parts[1] == "style.json" else "tilejson")
             if len(parts) == 4 and parts[0] == "slowtiles" and parts[3].endswith(".png"):
+                counts.slow_arrived()
                 try:
                     z, x, y = int(parts[1]), int(parts[2]), int(parts[3][:-4])
                 except ValueError:
@@ -303,11 +337,40 @@ def selftest():
     doc = json.loads(body) if code == 200 else {}
     if code != 200 or doc.get("tiles") != [own + "/slowtiles/{z}/{x}/{y}.png"]:
         fails.append("slow tilejson")
+    if get("/slowcount") != (200, b"arrivals=0"):
+        fails.append(f"the slow arrivals before any slow tile: {get('/slowcount')}")
     began = time.monotonic()
     code, _ = get(f"/slowtiles/15/{tile_x(0.0, 15)}/{tile_y(0.0, 15)}.png")
     held = time.monotonic() - began
     if code != 200 or held < SLOW_TILE_DELAY_S:
         fails.append(f"slow tile answered {code} after {held:.2f} s")
+    if get("/slowcount") != (200, b"arrivals=1"):
+        fails.append(f"the slow arrivals after one slow tile (and a read of the count, not counted): {get('/slowcount')}")
+    # Counted on ARRIVAL: a slow tile still held reads as arrived before it is answered.
+    held_tile = threading.Thread(target=get, args=(f"/slowtiles/15/{tile_x(0.0, 15)}/{tile_y(0.0, 15)}.png",))
+    held_tile.start()
+    time.sleep(0.5)
+    mid = get("/slowcount")
+    held_tile.join()
+    if mid != (200, b"arrivals=2"):
+        fails.append(f"a held slow tile was not counted on arrival: {mid}")
+    # An ordinary tile is not a slow arrival.
+    get(f"/tiles/15/{tile_x(0.0, 15)}/{tile_y(0.0, 15)}.png")
+    if get("/slowcount") != (200, b"arrivals=2"):
+        fails.append(f"an ordinary tile counted as a slow arrival: {get('/slowcount')}")
+    # The file the UI test reads: 0 at start, then each arrival.
+    with tempfile.TemporaryDirectory() as tmp:
+        filed = start(os.path.join(tmp, "counts"))
+        try:
+            path = os.path.join(tmp, "counts-slowarrivals")
+            first = open(path).read() if os.path.exists(path) else "absent"
+            fport = filed.server_address[1]
+            urllib.request.urlopen(f"http://{HOST}:{fport}/slowtiles/0/0/0.png", timeout=5).read()
+            after = open(path).read() if os.path.exists(path) else "absent"
+            if first != "0\n" or after != "1\n":
+                fails.append(f"the slow arrivals file: {first!r} at start, {after!r} after one")
+        finally:
+            filed.shutdown()
     began = time.monotonic()
     code, _ = get(f"/tiles/15/{tile_x(0.0, 15)}/{tile_y(0.0, 15)}.png")
     if code != 200 or time.monotonic() - began >= SLOW_TILE_DELAY_S:
