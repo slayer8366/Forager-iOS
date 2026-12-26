@@ -148,9 +148,15 @@ internal class FileSettingsStore private constructor(
             return
         }
         checkpoint("written")
-        val back = (io.read() as? FileRead.Bytes)?.let { decodeSettings(it.data) }
+        val readBack = io.read()
+        val back = (readBack as? FileRead.Bytes)?.let { decodeSettings(it.data) }
         if (back !is DecodedSettings.Read || back.values != values) {
-            log("WARN the settings file did not read back as written; removed, the old values kept for the next launch")
+            val why = when {
+                back == null -> "read: $readBack"
+                back is DecodedSettings.Corrupt -> back.reason
+                else -> "differs at ${((back as DecodedSettings.Read).values.keys + values.keys).filter { back.values[it] != values[it] }.sorted()}"
+            }
+            log("WARN the settings file did not read back as written ($why); removed, the old values kept for the next launch")
             runCatching { io.remove() }.onFailure { log("WARN could not remove the settings file that did not read back ($it)") }
             mode = StoreMode.FILE
             return
@@ -178,7 +184,7 @@ internal class FileSettingsStore private constructor(
         try {
             io.write(encodeSettings(values))
         } catch (e: Throwable) {
-            log("WARN could not write the settings file for $why ($e); held in memory")
+            log("WARN could not write the settings file for $why ($e); held in memory, the next put tries again")
         }
     }
 

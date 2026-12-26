@@ -6,13 +6,19 @@ import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.value
 import platform.Foundation.NSData
 import platform.Foundation.NSDictionary
 import platform.Foundation.NSError
 import platform.Foundation.NSNumber
-import platform.Foundation.NSPropertyListBinaryFormat_v1_0
+import platform.Foundation.NSMutableDictionary
+import platform.Foundation.NSPropertyListXMLFormat_v1_0
+import platform.Foundation.NSString
+import platform.Foundation.create
+import platform.Foundation.getBytes
 import platform.Foundation.NSPropertyListImmutable
 import platform.Foundation.NSPropertyListSerialization
 import platform.Foundation.allKeys
@@ -39,24 +45,29 @@ internal sealed interface DecodedSettings {
 }
 
 /**
- * The values as a binary property list: one flat dictionary, key to string, boolean, integer or real, built from explicit
- * `NSNumber`s so each type is written as itself (`<true/>`, `<integer>`, `<real>`), plus [SETTINGS_FORMAT_KEY]. Throws with
- * Foundation's error if the list cannot be made.
+ * The values as an XML property list: one flat dictionary, key to string, boolean, integer or real, plus
+ * [SETTINGS_FORMAT_KEY]. Built from Foundation's own objects, an `NSMutableDictionary` with `NSString` keys and values and
+ * explicit `NSNumber`s, so each type is written as itself (`<true/>`, `<integer>`, `<real>`). App run 51897065431 on 0f672ed:
+ * a Kotlin `Map` handed to `dataWithPropertyList` as a binary list gave bytes Foundation's own reader refused ("isn't in the
+ * correct format") on the simulator, while an XML list decoded; so neither the Kotlin map nor the binary writer is used.
+ * Throws with Foundation's error if the list cannot be made.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal fun encodeSettings(values: Map<String, SettingValue>): NSData = memScoped {
-    val plist = mutableMapOf<Any?, Any?>(SETTINGS_FORMAT_KEY to NSNumber(longLong = SETTINGS_FORMAT_VERSION))
+    val plist = NSMutableDictionary()
+    plist.setObject(NSNumber(longLong = SETTINGS_FORMAT_VERSION), forKey = NSString.create(string = SETTINGS_FORMAT_KEY))
     values.forEach { (key, value) ->
         require(key != SETTINGS_FORMAT_KEY) { "'$SETTINGS_FORMAT_KEY' is the file's own key, not a setting" }
-        plist[key] = when (value) {
-            is SettingValue.Text -> value.value
+        val item: Any = when (value) {
+            is SettingValue.Text -> NSString.create(string = value.value)
             is SettingValue.Flag -> NSNumber(bool = value.value)
             is SettingValue.Whole -> NSNumber(longLong = value.value)
             is SettingValue.Real -> NSNumber(double = value.value)
         }
+        plist.setObject(item, forKey = NSString.create(string = key))
     }
     val error = alloc<ObjCObjectVar<NSError?>>()
-    NSPropertyListSerialization.dataWithPropertyList(plist, NSPropertyListBinaryFormat_v1_0, 0u, error.ptr)
+    NSPropertyListSerialization.dataWithPropertyList(plist, NSPropertyListXMLFormat_v1_0, 0u, error.ptr)
         ?: throw IllegalStateException("could not make the settings list: ${error.value?.localizedDescription}")
 }
 
@@ -65,7 +76,7 @@ internal fun encodeSettings(values: Map<String, SettingValue>): NSData = memScop
 internal fun decodeSettings(data: NSData): DecodedSettings = memScoped {
     val error = alloc<ObjCObjectVar<NSError?>>()
     val parsed = NSPropertyListSerialization.propertyListWithData(data, NSPropertyListImmutable, null, error.ptr)
-        ?: return DecodedSettings.Corrupt("not a property list: ${error.value?.localizedDescription}")
+        ?: return DecodedSettings.Corrupt("not a property list: ${error.value?.localizedDescription} (${data.length} bytes, starting '${leadingText(data)}')")
     val entries: List<Pair<Any?, Any?>> = when (parsed) {
         is Map<*, *> -> parsed.entries.map { it.key to it.value }
         is NSDictionary -> parsed.allKeys.map { it to parsed.objectForKey(it) }
@@ -96,4 +107,14 @@ private fun settingValueOf(v: Any?): SettingValue? = when (v) {
     is Int -> SettingValue.Whole(v.toLong())
     is Double -> SettingValue.Real(v)
     else -> null
+}
+
+/** The first bytes of [data] as printable text, for the log of a file that would not read ("bplist00", "<?xml ver"). */
+@OptIn(ExperimentalForeignApi::class)
+private fun leadingText(data: NSData): String {
+    val n = minOf(data.length.toInt(), 16)
+    if (n == 0) return ""
+    val bytes = ByteArray(n)
+    bytes.usePinned { data.getBytes(it.addressOf(0), n.toULong()) }
+    return bytes.joinToString("") { b -> val c = b.toInt() and 0xFF; if (c in 0x20..0x7E) c.toChar().toString() else "\\x" + c.toString(16).padStart(2, '0') }
 }
