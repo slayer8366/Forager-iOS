@@ -92,9 +92,41 @@ internal class FileSettingsStore private constructor(
         }
     }
 
-    // Tests first: a stub. Nothing is read from the file, nothing carried out of the old store, nothing removed.
     private fun load() {
-        mode = StoreMode.FILE
+        if (!protectedDataAvailable()) {
+            log("protected data is not available yet: nothing read, carried or removed; held in memory until it is")
+            mode = StoreMode.HELD
+            return
+        }
+        try {
+            io.prepareFolder()
+        } catch (e: Throwable) {
+            log("WARN could not prepare the settings folder ($e): held in memory, nothing carried or removed")
+            mode = StoreMode.HELD
+            return
+        }
+        when (val read = io.read()) {
+            FileRead.Missing -> carryOver()
+            is FileRead.Unreadable -> {
+                log("WARN the settings file '$SETTINGS_FILE_NAME' is there and could not be read (${read.error}); held in memory, the file left as it is")
+                mode = StoreMode.HELD
+            }
+            is FileRead.Bytes -> when (val decoded = decodeSettings(read.data)) {
+                is DecodedSettings.Read -> {
+                    decoded.skipped.forEach { log("WARN the stored '$it' is of no setting's type; read as its default") }
+                    decoded.values.forEach { (k, v) -> values[k] = v; originOf[k] = SettingOrigin.FILE }
+                    mode = StoreMode.FILE
+                    removeLeftovers()
+                }
+                is DecodedSettings.Corrupt -> {
+                    log("WARN The settings file '$SETTINGS_FILE_NAME' could not be read; reset to its defaults. (${decoded.reason})")
+                    mode = StoreMode.FILE
+                    writeAll("the reset")
+                    resets.trySend(Unit)
+                    removeLeftovers()
+                }
+            }
+        }
     }
 
     private fun carryOver() {
@@ -142,8 +174,13 @@ internal class FileSettingsStore private constructor(
     }
 
     /** Writes every value; on failure logs and keeps them in memory (the next put tries again). */
-    // Tests first: a stub. Nothing is written.
-    private fun writeAll(@Suppress("UNUSED_PARAMETER") why: String) {}
+    private fun writeAll(why: String) {
+        try {
+            io.write(encodeSettings(values))
+        } catch (e: Throwable) {
+            log("WARN could not write the settings file for $why ($e); held in memory")
+        }
+    }
 
     /**
      * Reads the file again after [StoreMode.HELD] (the phone unlocked, or a read that failed): the file's values, with every

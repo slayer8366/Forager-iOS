@@ -10,6 +10,7 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSDataWritingAtomic
 import platform.Foundation.NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication
@@ -133,10 +134,15 @@ internal fun defaultSettingsPath(): String = memScoped {
 
 /**
  * Whether the phone's protected data can be read now (false before the first unlock after a restart). UIKit's answer is a
- * main-thread one: off the main thread it is not asked, and the store's open says so in its log (the store is first opened
- * at launch, on the main thread: Night Mode reads it before the first frame).
+ * main-thread one and needs the app's `UIApplication`: off the main thread, or in a process that is no app (the Kotlin
+ * test executable, not an `.app` bundle), it is not asked and the log says so (the app first opens the store at launch, on
+ * the main thread: Night Mode reads it before the first frame).
  */
 internal fun protectedDataAvailableNow(log: (String) -> Unit): Boolean {
+    if (!NSBundle.mainBundle.bundlePath.endsWith(".app")) {
+        log("not an app bundle (${NSBundle.mainBundle.bundlePath.substringAfterLast('/')}): protected data taken as available")
+        return true
+    }
     if (!NSThread.isMainThread) {
         log("opened off the main thread: protected data taken as available (UIKit is asked on the main thread only)")
         return true
