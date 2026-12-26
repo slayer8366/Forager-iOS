@@ -10954,3 +10954,17 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **A lapse (the planner's):** after pushing the branch the planner cancelled its push-triggered runs to free runners; two of them, shared and brouter, were the runs full.yml reuses for the commit, so full 51818034012 rightly failed ("job shared-ios concluded cancelled", "job jvm concluded cancelled"); the planner had also told the owner that the check started no shared or brouter runs, which was wrong, and corrected it. Both rerun and green before the merge. From now: on a branch whose full check is wanted, only the push-triggered app run is cancelled (full dispatches its own), never shared or brouter.
 **Next:** `app`'s own check at 9873677. With it the queue of built work is empty: what remains needs the owner (the tile address and its allowance, Q7; A2-3; the phone checks; the release items) or a ruling (a time limit on a store that never answers, on both phones).
 **Notes:** Written by the planner session by hand. Next free ID -408.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-408
+**Timestamp:** 2026-12-26T02:18:34Z
+**Continues:** 2026-10-28-244, 2026-10-28-390, 2026-10-28-407
+**Title:** The first release is a finished port, everything Android has except the camera (the owner); `app` green at 9873677
+**`app` at 9873677 (-407's merge):** every job green (app 51855347537, offline-store on a rerun after GitHub left it unplaced; shared 51855347581; brouter 51855496849; the verdict by hand).
+**The owner's words, 2026-12-26, verbatim:** asked what is left of the port, and told that of -244's "Safe outing set" only settings and credits were unbuilt: **"First release will be a finished port, so let's keep on with the features"**. Asked, before anything was recorded, whether that takes in the camera (out since -153) and what -390 left out of offline maps: **"Everything except the camera"** (rejected: "Everything Android has (Recommended)", "I'll list what's in"); the option as asked: "As above, but finds on iPhone still carry imported photos only; the in-app camera stays out, as you ruled before.", "above" being: "The first release matches Android feature for feature: the camera and photos, finds, backup both ways, waypoint navigation, the way back along trails, trail routes per area, and the rest of Android's screens. Zoom 15 and the drop-off copy are ported as Android has them."
+**What this changes:** -244's "Safe outing set" is no longer the first release's limit; -390's "Map tiles only" is lifted for the first release (trail routes per area and the drop-off copy are ported as Android has them; -404's "port everything as it is" stands for zoom 15). **What stands:** the camera out (-153); -244's order for what it named (settings and credits next; then navigating to a waypoint; then the way back along trails); every other ruling.
+**Not yet known, and not decided by this entry:** the full list of Android's features the iPhone lacks, and their order after the three named. A read-only gap survey against Forager `pre-main` is dispatched; the order comes back to the owner with it.
+**Dispatched:** the gap survey; the designer's proposal for settings and credits (step 5), as the earlier steps began.
+**Notes:** Written by the planner session by hand. Next free ID -409.
