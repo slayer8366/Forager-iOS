@@ -70,6 +70,8 @@ fun MainViewController(): UIViewController {
         // Step 4's Journal in the frame's Journal slot (RECORD -345, -348), over the process's one frame holder.
         val frame = frameProcess(args, processStartEpochMillis)
         installJournal(args, frame.state, frame.slots)
+        // Step 5, piece A: the UI tests' settings probe (`settings-test-probe`, a debug binary only).
+        com.zynergylabs.forager.app.settings.installSettingsProbeIfAsked(args)
         return controller
     }
     println("A2: launched with $A2_LOCAL_ARGUMENT")

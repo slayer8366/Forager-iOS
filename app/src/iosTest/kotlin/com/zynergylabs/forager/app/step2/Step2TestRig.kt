@@ -13,8 +13,6 @@ import com.zynergylabs.forager.app.domain.SundownPreferencesRepository
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import platform.Foundation.NSUUID
-import platform.Foundation.NSUserDefaults
 
 /** Step 2's screen model on the real `IosAlerts` and shared watches, with its stores and notification facts in memory. */
 internal class MemoryPreferences : SundownPreferencesRepository {
@@ -42,7 +40,9 @@ internal class Facts(var permission: NotificationPermission) : NotificationAutho
 internal class Step2Rig(scope: CoroutineScope, permission: NotificationPermission = NotificationPermission.ALLOWED) {
     val center = RecordingNotificationCenter()
     val preferences = MemoryPreferences()
-    val reminder = IosOffTrackReminder(checkNotNull(NSUserDefaults(suiteName = "forager.test.${NSUUID().UUIDString}")))
+    /** The off-track reminder on a settings file of its own, in a temporary folder (step 5). */
+    val settingsRig = com.zynergylabs.forager.app.settings.SettingsRig()
+    val reminder = IosOffTrackReminder(settingsRig.open())
     val alerts = IosAlerts(center, clock = CurrentTimeProvider { RIG_NOW }, preferences = preferences, offTrackReminder = reminder)
     val facts = Facts(permission)
     /** The record screen's navigation display, as J reports it (the return and the arrival hold). */

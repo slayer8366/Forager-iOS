@@ -2,20 +2,24 @@ package com.zynergylabs.forager.app.night
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import platform.Foundation.NSUUID
-import platform.Foundation.NSUserDefaults
+import com.zynergylabs.forager.app.settings.SettingsRig
+import kotlin.test.AfterTest
 
 /**
  * Night Mode's store (pre-build section 6, test 1): never written reads System Default, Android's new-install default;
  * each mode is read back, by a second store over the same defaults too (a restart); a stored value that is no mode's name
- * reads System Default and is logged, asserted through a recording log.
+ * reads System Default and is logged, asserted through a recording log. Since step 5 on the settings file (RECORD -409 Q7).
  */
 class UserDefaultsAppThemePreferencesTest {
     private val logged = mutableListOf<String>()
+    private val rig = SettingsRig()
 
-    private fun fresh(): Pair<UserDefaultsAppThemePreferences, NSUserDefaults> {
-        val defaults = checkNotNull(NSUserDefaults(suiteName = "forager.test.${NSUUID().UUIDString}"))
-        return UserDefaultsAppThemePreferences(defaults) { logged += it } to defaults
+    @AfterTest
+    fun dispose() = rig.dispose()
+
+    private fun fresh(): Pair<UserDefaultsAppThemePreferences, com.zynergylabs.forager.app.settings.SettingsStore> {
+        val store = rig.open()
+        return UserDefaultsAppThemePreferences(store) { logged += it } to store
     }
 
     @Test
@@ -27,29 +31,29 @@ class UserDefaultsAppThemePreferencesTest {
 
     @Test
     fun eachModeIsReadBackAcrossARestart() {
-        val (store, defaults) = fresh()
+        val (store, _) = fresh()
         AppThemeMode.entries.forEach { mode ->
             store.write(mode)
             assertEquals(mode, store.read(), "read back")
-            assertEquals(mode, UserDefaultsAppThemePreferences(defaults) { logged += it }.read(), "read back by a new store")
+            assertEquals(mode, UserDefaultsAppThemePreferences(rig.open()) { logged += it }.read(), "read back by a new store on the file")
         }
         assertEquals(emptyList(), logged)
     }
 
     @Test
     fun anUnknownNameReadsSystemDefaultAndIsLogged() {
-        val (store, defaults) = fresh()
-        defaults.setObject("SEPIA", UserDefaultsAppThemePreferences.KEY)
+        val (store, settings) = fresh()
+        settings.putString(UserDefaultsAppThemePreferences.KEY, "SEPIA")
         assertEquals(AppThemeMode.SYSTEM_DEFAULT, store.read())
         assertEquals(listOf("Couldn't read the stored night mode (SEPIA); System Default used."), logged)
     }
 
     @Test
-    fun aValueOfAnotherTypeReadsSystemDefaultAndIsLogged() {
-        val (store, defaults) = fresh()
-        defaults.setBool(true, UserDefaultsAppThemePreferences.KEY)
+    fun aValueOfAnotherTypeReadsSystemDefaultAndIsLoggedByTheStore() {
+        val (store, settings) = fresh()
+        settings.putBoolean(UserDefaultsAppThemePreferences.KEY, true)
         assertEquals(AppThemeMode.SYSTEM_DEFAULT, store.read())
-        assertEquals(1, logged.size, "logged: $logged")
+        assertEquals(1, rig.logged.count { it.contains("'app_theme.mode' is not text") }, "logged: ${rig.logged}")
     }
 
     @Test

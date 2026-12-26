@@ -8,7 +8,8 @@ import com.zynergylabs.forager.app.journal.OfflineMapsSlots
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import platform.Foundation.NSUserDefaults
+import com.zynergylabs.forager.app.settings.IosSettings
+import com.zynergylabs.forager.app.settings.SettingsStore
 
 /*
  * P5 (RECORD -390): the process's picker and its one download, over P3's repository on the app's database. Made once, where
@@ -16,23 +17,27 @@ import platform.Foundation.NSUserDefaults
  * again on downloadsEnded.
  */
 
-/** The last area picked, in the app's defaults (Android keeps it in its preferences): the person's own choice, never logged. */
+/**
+ * The last area picked, in the app's settings file under Android's keys (`data/repository/DataStoreMapPreferencesRepository.kt:214`
+ * to `:216`, pre-main 88cea1aa5; step 5, RECORD -409 Q7, `settings/IosSettings.kt`): the person's own choice, never logged.
+ */
 object IosLastPick : LastPickStore {
-    private const val LAT = "offlinePicker.lastLat"
-    private const val LNG = "offlinePicker.lastLng"
-    private const val RADIUS = "offlinePicker.lastRadiusKm"
-    private val defaults get() = NSUserDefaults.standardUserDefaults
+    private const val LAT = "offline_map.last_picked_lat"
+    private const val LNG = "offline_map.last_picked_lng"
+    private const val RADIUS = "offline_map.last_picked_radius_km"
+    private val store: SettingsStore get() = IosSettings
 
     override fun load(): Region? {
-        if (defaults.objectForKey(LAT) == null || defaults.objectForKey(LNG) == null) return null
-        val radius = defaults.integerForKey(RADIUS).toInt()
-        return Region(defaults.doubleForKey(LAT), defaults.doubleForKey(LNG), OfflineMapRepository.clampRadiusKm(radius))
+        val lat = store.double(LAT) ?: return null
+        val lng = store.double(LNG) ?: return null
+        val radius = store.long(RADIUS)?.toInt() ?: 0
+        return Region(lat, lng, OfflineMapRepository.clampRadiusKm(radius))
     }
 
     override fun save(region: Region) {
-        defaults.setDouble(region.lat, LAT)
-        defaults.setDouble(region.lng, LNG)
-        defaults.setInteger(region.radiusKm.toLong(), RADIUS)
+        store.putDouble(LAT, region.lat)
+        store.putDouble(LNG, region.lng)
+        store.putLong(RADIUS, region.radiusKm.toLong())
     }
 }
 

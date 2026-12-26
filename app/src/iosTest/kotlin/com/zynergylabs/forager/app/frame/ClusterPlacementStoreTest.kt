@@ -1,6 +1,6 @@
 package com.zynergylabs.forager.app.frame
 
-import platform.Foundation.NSUserDefaults
+import com.zynergylabs.forager.app.settings.SettingsRig
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -8,11 +8,11 @@ import kotlin.test.assertNull
 
 /** The cluster's side and height kept across restarts, portrait and landscape apart (Android's RECORD -711 rule). */
 class ClusterPlacementStoreTest {
-    private val suite = "frame-placement-test"
-    private val defaults = NSUserDefaults(suiteName = suite)
+    private val rig = SettingsRig()
+    private val defaults = rig.open()
 
     @AfterTest
-    fun clear() = NSUserDefaults.standardUserDefaults.removePersistentDomainForName(suite)
+    fun clear() = rig.dispose()
 
     @Test
     fun nothingStoredReadsAsNothing() {
@@ -27,7 +27,7 @@ class ClusterPlacementStoreTest {
         val store = UserDefaultsClusterPlacementStore(defaults)
         store.clear()
         store.write(landscape = false, ClusterPlacement(onLeft = true, offsetDp = 81.5f))
-        assertEquals(ClusterPlacement(onLeft = true, offsetDp = 81.5f), UserDefaultsClusterPlacementStore(defaults).read(landscape = false))
+        assertEquals(ClusterPlacement(onLeft = true, offsetDp = 81.5f), UserDefaultsClusterPlacementStore(rig.open()).read(landscape = false), "across a restart")
         assertNull(store.read(landscape = true))
         store.write(landscape = true, ClusterPlacement(onLeft = false, offsetDp = -20f))
         assertEquals(ClusterPlacement(onLeft = false, offsetDp = -20f), store.read(landscape = true))

@@ -2055,6 +2055,7 @@ jobs:
             NightModeUITests/testAWindowMadeAfterLaunchTakesTheChosenStyle \
             NightModeUITests/testStep2sPanelFollowsDarkChosenOnALightPhone \
             NightModeUITests/testNightModeInADarkAppearance \
+            SettingsStoreUITests/testOldValuesArriveThenPersistFromTheFileAndTheOldStoreIsEmpty \
             MapFrameSeamsUITests/testTheThreeDotButtonIs36PointsInTheStripAndOpensItsPanelAtEveryPoint \
             MapFrameSeamsUITests/testAnEveningLineSitsUnderThePositionInTheStrip \
             MapFrameSeamsUITests/testTheJournalsContentSitsUnderItsTitleAndAboveTheTabBar \

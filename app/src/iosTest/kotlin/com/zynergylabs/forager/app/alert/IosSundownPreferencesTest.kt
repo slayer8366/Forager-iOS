@@ -3,17 +3,17 @@ package com.zynergylabs.forager.app.alert
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
-import platform.Foundation.NSUUID
-import platform.Foundation.NSUserDefaults
+import com.zynergylabs.forager.app.settings.SettingsRig
+import kotlin.test.AfterTest
 
-/** The sundown settings on `NSUserDefaults` (report 1.3): Android's defaults when unset, and what was set read back. */
+/** The sundown settings on the settings file (report 1.3; step 5): Android's defaults when unset, and what was set read back. */
 class IosSundownPreferencesTest {
+    private val rig = SettingsRig()
 
-    private fun fresh(): Pair<IosSundownPreferences, NSUserDefaults> {
-        val suite = "forager.test.${NSUUID().UUIDString}"
-        val defaults = checkNotNull(NSUserDefaults(suiteName = suite))
-        return IosSundownPreferences(defaults) to defaults
-    }
+    @AfterTest
+    fun dispose() = rig.dispose()
+
+    private fun fresh(): Pair<IosSundownPreferences, Unit> = IosSundownPreferences(rig.open()) to Unit
 
     @Test
     fun unsetTheAlertsAreOnAndTheMarginIsAnHour() = runTest {
@@ -29,5 +29,8 @@ class IosSundownPreferencesTest {
         preferences.setDarknessMarginMinutes(0).getOrThrow()
         assertEquals(false, preferences.getAlertsEnabled().getOrThrow())
         assertEquals(0, preferences.getDarknessMarginMinutes().getOrThrow(), "zero is a value, not unset")
+        val again = IosSundownPreferences(rig.open())
+        assertEquals(false, again.getAlertsEnabled().getOrThrow(), "across a restart")
+        assertEquals(0, again.getDarknessMarginMinutes().getOrThrow(), "across a restart")
     }
 }
