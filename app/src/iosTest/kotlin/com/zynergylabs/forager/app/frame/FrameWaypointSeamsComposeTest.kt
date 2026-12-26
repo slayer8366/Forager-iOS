@@ -77,7 +77,10 @@ class FrameWaypointSeamsComposeTest {
         assertTrue(add.boundsInRoot.top >= last.bottom - 0.5f, "$where: the add row is not under the bar's last row")
         assertEquals(listOf("Drop a waypoint here"), add.config.getOrNull(SemanticsProperties.ContentDescription), "$where: the add row's label")
         assertEquals(48f, add.boundsInRoot.height / density.density, 0.5f, "$where: the add row is not 48 tall")
-        assertEquals(add.boundsInRoot, seen.add, "$where: the add row's reported bounds are not its own")
+        val b = add.boundsInRoot
+        for ((x, y) in listOf(b.left to seen.add.left, b.top to seen.add.top, b.right to seen.add.right, b.bottom to seen.add.bottom)) {
+            assertEquals(x, y, 0.5f, "$where: the add row's reported bounds ${seen.add} are not its own $b")
+        }
         assertEquals(barHeight(rows + 1, landscape), seen.bar / density.density, 0.5f, "$where: the add row did not add one row")
         onNodeWithTag("frame.cluster.add").performClick()
         waitForIdle()

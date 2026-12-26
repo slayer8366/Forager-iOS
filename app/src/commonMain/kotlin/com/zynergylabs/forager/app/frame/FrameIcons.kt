@@ -15,10 +15,10 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The frame's icons, drawn on a 24-unit grid after the Material icons Android uses (`Fullscreen`, `FullscreenExit`,
- * `Navigation`, `MyLocation`, `Layers`, `Map`, `MenuBook`, `Settings`). The app has no icon library (no Material on iOS), so each is
+ * `Navigation`, `MyLocation`, `Layers`, `Map`, `MenuBook`, `Settings`, `Add`). The app has no icon library (no Material on iOS), so each is
  * a few strokes; the shapes are close, not exact copies.
  */
-enum class FrameIcon { FULLSCREEN, FULLSCREEN_EXIT, NORTH, LOCATE, LAYERS, MAP, JOURNAL, TOOLS }
+enum class FrameIcon { FULLSCREEN, FULLSCREEN_EXIT, NORTH, LOCATE, LAYERS, MAP, JOURNAL, TOOLS, ADD }
 
 @Composable
 fun FrameIconGlyph(icon: FrameIcon, color: Color, modifier: Modifier = Modifier) {
@@ -64,6 +64,10 @@ fun FrameIconGlyph(icon: FrameIcon, color: Color, modifier: Modifier = Modifier)
                 line(12f to 6f, 17f to 4.5f, 21f to 5f, 21f to 19f, 17f to 18.5f, 12f to 20f)
             }
             FrameIcon.TOOLS -> gear(u, color, stroke)
+            // Material's Add (step 6's "+" row): two strokes crossing at the centre.
+            FrameIcon.ADD -> {
+                line(12f to 5f, 12f to 19f); line(5f to 12f, 19f to 12f)
+            }
         }
     }
 }

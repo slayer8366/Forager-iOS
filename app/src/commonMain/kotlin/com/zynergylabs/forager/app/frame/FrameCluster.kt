@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -84,6 +87,12 @@ internal class ClusterInputs(
     val fixedLeft: Boolean = false,
     /** P6b: the Layers row (Android's 4th row, `MapIconBar.kt:202-210`), or null when it is not shown (the placeholder base). */
     val layers: ClusterLayers? = null,
+    /** Step 6 (F-W 1): the "+" row, the bar's last ([MapFrameSlots.clusterAdd]), or null: no row. */
+    val add: FrameClusterAdd? = null,
+    /** Where the "+" row was laid out (window px); [Rect.Zero] once it is gone. */
+    val onAddBoundsMeasured: (Rect) -> Unit = {},
+    /** The bar's own height as laid out (px; its rows, not the pill): the UI tests' probe reads it. */
+    val onBarMeasured: (Float) -> Unit = {},
 )
 
 /** P6b: the Layers row's VoiceOver label ([layersButtonDescription]), its tap, and where it was laid out (window px). */
@@ -181,6 +190,7 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
                     Column(
                         Modifier
                             .onGloballyPositioned {
+                                inputs.onBarMeasured(it.size.height.toFloat())
                                 val rootHeight = clusterHeightPx + 2 * EDGE_INSET.value * density.density
                                 val centre = EDGE_INSET.value * density.density + it.positionInParent().y + it.size.height / 2f
                                 barCentreShiftPx = centre - rootHeight / 2f
@@ -209,7 +219,10 @@ internal fun BoxScope.FrameCluster(state: MapScreenState, slots: MapFrameSlots, 
     }
 }
 
-/** The bar's rows, Android's words (`MapIconBar.kt`): three, and Layers fourth once the map types are on (P6b). */
+/**
+ * The bar's rows, Android's words (`MapIconBar.kt`): three, Layers fourth once the map types are on (P6b), and the "+" last
+ * while installed (step 6).
+ */
 @Composable
 private fun ClusterRows(state: MapScreenState, colors: FrameColors, inputs: ClusterInputs) {
     val full = state.isFullscreen
@@ -225,6 +238,40 @@ private fun ClusterRows(state: MapScreenState, colors: FrameColors, inputs: Clus
             "frame.cluster.layers", layers.label, FrameIcon.LAYERS, colors, layers.onClick,
             Modifier.onGloballyPositioned { layers.onBoundsMeasured(it.boundsInRoot()) },
         )
+    }
+    inputs.add?.let { ClusterAddButton(it, colors, inputs.onAddBoundsMeasured) }
+}
+
+/** Android's add accent (`MapIconBarAccent.ADD_LIGHT`, `ADD_DARK`): Lichen with ForestDeep by day, ForestGreen with NearWhite at night. */
+private val ADD_FILL_LIGHT = Color(0xFFA8CBA0)
+private val ADD_ON_FILL_LIGHT = Color(0xFF16301D)
+private val ADD_FILL_DARK = Color(0xFF2E5339)
+private val ADD_ON_FILL_DARK = Color(0xFFFAF8F3)
+
+/** Android's filled badge on a bar row (`MAP_ICON_BAR_FILL_DIAMETER`). */
+private val ADD_FILL_DIAMETER = 36.dp
+
+/**
+ * The "+" row (Android's `MapBarIconButton(filled = true)` with the add accent): a 48 square taking touches across it, the
+ * 36 badge in the accent at its centre. Its bounds go back to the frame while it is drawn, and [Rect.Zero] when it goes.
+ */
+@Composable
+private fun ClusterAddButton(add: FrameClusterAdd, colors: FrameColors, onBounds: (Rect) -> Unit) {
+    val currentOnBounds by rememberUpdatedState(onBounds)
+    DisposableEffect(Unit) { onDispose { currentOnBounds(Rect.Zero) } }
+    Box(
+        Modifier
+            .size(MIN_TOUCH)
+            .onGloballyPositioned { currentOnBounds(it.boundsInRoot()) }
+            .clickable(role = Role.Button) { add.onClick() }
+            .semantics { contentDescription = add.label() }
+            .testTag("frame.cluster.add"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(ADD_FILL_DIAMETER).background(if (colors.dark) ADD_FILL_DARK else ADD_FILL_LIGHT, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { FrameIconGlyph(FrameIcon.ADD, if (colors.dark) ADD_ON_FILL_DARK else ADD_ON_FILL_LIGHT) }
     }
 }
 
@@ -262,6 +309,7 @@ private fun LandscapeL(
         Column(
             Modifier
                 .onGloballyPositioned {
+                    inputs.onBarMeasured(it.size.height.toFloat())
                     val rootHeight = heightPx + 2 * EDGE_INSET.value * density
                     val centre = EDGE_INSET.value * density + it.positionInParent().y + it.size.height / 2f
                     onBarCentreShift(centre - rootHeight / 2f)

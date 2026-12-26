@@ -132,6 +132,9 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
         var cardTopPx by remember { mutableFloatStateOf(-1f) }
         var tabBarTopPx by remember { mutableFloatStateOf(0f) }
         var clusterBounds by remember { mutableStateOf(Rect.Zero) }
+        // Step 6 (F-W): the "+" row's bounds and the bar's height, for the overlay's scope and the probe.
+        var addRowBounds by remember { mutableStateOf(Rect.Zero) }
+        var barHeightPx by remember { mutableFloatStateOf(0f) }
         val clusterTopPx = if (clusterBounds == Rect.Zero) -1f else clusterBounds.top
         val clusterBottomPx = if (clusterBounds == Rect.Zero) -1f else clusterBounds.bottom
         // J's card as one movable composition: the portrait strip and the landscape card place the same one, so a turn keeps
@@ -157,7 +160,10 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
             Box(Modifier.fillMaxSize().semantics { contentDescription = "Map" }.testTag("frame.map")) {
                 // P6b: each map type's zoom limit (Android's `operatingMaxZoom`), with the server's styles only.
                 val mapConstraints = if (slots.baseStyleFromServer) CameraConstraints { maxZoom = types.drawn.maxZoom.toDouble() } else CameraConstraints.Standard
-                MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, cameraConstraints = mapConstraints, overlay = {})
+                // Step 6 (F-W 3): empty taps reach the slots' listeners; with none, the map's interactions are Standard, as before.
+                val listening = slots.hasMapTapListeners
+                val interactions = remember(slots, listening) { frameMapInteractions(slots, listening) }
+                MaplibreMap(modifier = Modifier.fillMaxSize(), state = mapState, cameraConstraints = mapConstraints, interactions = interactions, overlay = {})
                 // P6a: the credit, bottom-start above the tab bar, on the Maps tab, for what the map draws.
                 if (onMaps) {
                     // P6b: for the type drawn (the stand-in and the downloads included), kept shown while Street's tiles are drawn.
@@ -170,6 +176,19 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                         trace = state.readout.creditTrace.takeIf { state.readout.probing },
                     )
                 }
+            }
+            // Step 6 (F-W 2): the overlay's slot, over the map and under every piece of chrome drawn after it.
+            if (onMaps) {
+                FrameMapOverlayHost(
+                    slots,
+                    FrameMapOverlayScopeImpl(
+                        mapState, density,
+                        safeArea = FrameInsets(safeTop, safeLeft, safeBottom, safeRight),
+                        clearArea = FrameInsets(safeTop, safeLeft, aboveBottomBar, controlsRight),
+                        landscape = landscape,
+                        strip = { stripBounds }, cluster = { clusterBounds }, addRow = { addRowBounds },
+                    ),
+                )
             }
             if (onMaps) {
                 val stripMargin = CONTROLS_MARGIN
@@ -216,6 +235,9 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                         } else {
                             null
                         },
+                        add = slots.clusterAdd,
+                        onAddBoundsMeasured = { addRowBounds = it },
+                        onBarMeasured = { barHeightPx = it },
                     ),
                 )
             } else if (state.tab == FrameTab.TOOLS && slots.toolsPage != null) {
@@ -280,8 +302,13 @@ fun MapFrame(state: MapScreenState, slots: MapFrameSlots, platform: FramePlatfor
                 ";noSignalLog=${slots.noSignalLog.replace(';', ',').replace('=', '-')}" +
                 ";drawsFromDownloads=${if (types.fromDownloads) 1 else 0};signal=${fakeSignal?.let { if (it) 1 else 0 } ?: "real"}" +
                 ";outsideHostsRefused=${outsideHostsRefused.size};$agentDiag" +
+                ";clusterAdd=${if (addRowBounds == Rect.Zero) "none" else with(addRowBounds) { "${left / d},${top / d},${right / d},${bottom / d}" }}" +
+                ";barHeight=${barHeightPx / d}" +
                 ";touches=${touchLog?.text() ?: "none"}:uikit=${r.uikitTouches.ifEmpty { "none" }};sheetTouch=${sheetTouchLog?.value ?: "none"}"
-            FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") { probe() + ";" + layout }
+            // Step 6 (F-W 4): the pieces' own keyed fields after the frame's.
+            FrameProbe(state, mapState, colors, "${maxWidth.value}x${maxHeight.value}/$safeTop/$safeLeft/$safeBottom/$safeRight") {
+                probe() + ";" + layout + slots.probeExtrasText().let { if (it.isEmpty()) "" else ";$it" }
+            }
         }
     }
 }

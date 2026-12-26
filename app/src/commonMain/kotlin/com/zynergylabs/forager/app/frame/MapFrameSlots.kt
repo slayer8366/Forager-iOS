@@ -13,8 +13,9 @@ import kotlinx.coroutines.flow.StateFlow
  * What later pieces plug into the frame (pre-builds: the map frame's section 5; part 2's section 1). Every slot draws nothing
  * until it is filled; each can be set after launch, on the main thread: the process has one, `mapFrameSlots()` on iOS.
  *
- * **One installer per slot, except two** (the review's S1). [quickSettings] and [mapLayers] hold keyed sections in a stable
- * order, so several pieces fill them side by side ([addQuickSettings], [addMapLayers]). Every other slot takes one installer:
+ * **One installer per slot, except the keyed ones** (the review's S1). [quickSettings] and [mapLayers] hold keyed sections in a
+ * stable order, so several pieces fill them side by side ([addQuickSettings], [addMapLayers], [addMapContent]); so do the
+ * map's tap listeners ([addMapTapListener]) and the probe's extras ([addProbeExtra]). Every other slot takes one installer:
  * a second, different install is refused, said in the log ("FRAME SLOT: ...") and kept in [refusals], and the first stays.
  * Setting a slot to null empties it, so its installer can take it back out.
  */
@@ -56,6 +57,8 @@ class MapFrameSlots(
     private val journalSlot = Single("journal", journal)
     private val landscapePill = Single("landscapeClusterPill", landscapeClusterPill)
     private val tools = Single("toolsPage", toolsPage)
+    private val add = Single<FrameClusterAdd>("clusterAdd", null)
+    private val overlay = Single<@Composable FrameMapOverlayScope.() -> Unit>("mapOverlay", null)
 
     /** Under the cluster's buttons, inside its container (-305 Q1, "In the cluster"): Record above Return. One installer. */
     var clusterPill: (@Composable (onLeftSide: Boolean) -> Unit)?
@@ -157,7 +160,24 @@ class MapFrameSlots(
         get() = tools.value
         set(v) = tools.install(v)
 
-    // The two keyed slots.
+    /**
+     * Step 6 (F-W 1): the map bar's "+" row, its last row after Layers (Android's `MapIconBar.kt:156-166, 212`), in portrait
+     * and in the landscape L, filled with Android's add accent. No row while empty. One installer.
+     */
+    var clusterAdd: FrameClusterAdd?
+        get() = add.value
+        set(v) = add.install(v)
+
+    /**
+     * Step 6 (F-W 2): content over the map and under the chrome (the strip, the cluster, the message bar, the tab bar or
+     * rail, the panels and the sheet), on the Maps tab only, given [FrameMapOverlayScope]: the tile, the centre pin, the
+     * bubble. It takes only the touches its own controls take; the rest reach the map. One installer.
+     */
+    var mapOverlay: (@Composable FrameMapOverlayScope.() -> Unit)?
+        get() = overlay.value
+        set(v) = overlay.install(v)
+
+    // The keyed slots.
 
     private val quickSections = mutableStateListOf<KeyedSection<FrameQuickSettings>>()
     private val layerSections = mutableStateListOf<KeyedSection<@Composable () -> Unit>>()
@@ -190,6 +210,50 @@ class MapFrameSlots(
 
     /** Every piece's map layers, in their order. */
     val mapLayerSections: List<@Composable () -> Unit> get() = layerSections.map { it.value }
+
+    /**
+     * Step 6 (F-W 3): [content] (sources and layers; a layer's own `onClick` and `hitPadding` give per-layer taps) drawn in
+     * [band]'s place in the map's fixed order ([MapContentBand]); replaces [key]'s own. Taken out with [removeMapLayers].
+     */
+    fun addMapContent(key: String, band: MapContentBand, content: @Composable () -> Unit) = addMapLayers(key, band.order, content)
+
+    private val tapListeners = mutableStateListOf<KeyedSection<(FrameMapTap) -> Boolean>>()
+
+    /**
+     * Step 6 (F-W 3): [listener] hears every tap on the map that no layer took (an empty tap: a bubble closes on it, Android's
+     * `MapTapHandler.kt` `onPlainTap`), and returns whether it took it; replaces [key]'s own. With no listener the map's taps
+     * are left exactly as they are ([frameMapInteractions]).
+     */
+    fun addMapTapListener(key: String, listener: (FrameMapTap) -> Boolean) = tapListeners.put(key, 0, listener)
+
+    fun removeMapTapListener(key: String) {
+        tapListeners.removeAll { it.key == key }
+    }
+
+    val hasMapTapListeners: Boolean get() = tapListeners.isNotEmpty()
+
+    /** An empty tap, told to every listener in key order (each may close its own); whether any took it. */
+    fun mapTapped(tap: FrameMapTap): Boolean {
+        var taken = false
+        for (l in tapListeners.toList()) if (l.value(tap)) taken = true
+        return taken
+    }
+
+    private val probeExtras = mutableStateListOf<KeyedSection<() -> String>>()
+
+    /**
+     * Step 6 (F-W 4): [text] ("name=value" pairs, ';' between them, none of either inside a value) appended to the UI tests'
+     * `frame.probe` label, by key; replaces [key]'s own. Read only while the probe is drawn (test mode), so a piece may add it
+     * at any time; it costs nothing outside the tests.
+     */
+    fun addProbeExtra(key: String, text: () -> String) = probeExtras.put(key, 0, text)
+
+    fun removeProbeExtra(key: String) {
+        probeExtras.removeAll { it.key == key }
+    }
+
+    /** Every probe extra's text in key order, ';' between them; "" with none. */
+    fun probeExtrasText(): String = probeExtras.joinToString(";") { it.value() }
 
     /**
      * The three-dot button and its panel as one piece installing one section (part 2's first seam). Kept so a caller that

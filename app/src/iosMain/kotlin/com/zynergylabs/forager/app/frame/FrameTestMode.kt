@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +44,7 @@ private const val SHARE_FILE_ARGUMENT = "frame-share-file"
 private const val TOP_CARD_ARGUMENT = "frame-test-top-card"
 private const val NO_FIX_ARGUMENT = "frame-no-fix"
 private const val TALL_TOP_CARD_ARGUMENT = "frame-test-tall-top-card"
+private const val WAYPOINT_SEAMS_ARGUMENT = "frame-test-waypoint-seams"
 
 /**
  * Under `frame-ui-test` only: what the tests' arguments ask for (messages, sheets, test content in the slots, a share of a
@@ -109,6 +112,7 @@ internal fun frameTestMode(arguments: List<String>, state: MapScreenState, slots
             }
         }
     }
+    if (WAYPOINT_SEAMS_ARGUMENT in arguments) installWaypointSeamsTest(slots)
     // No fix at all: the frame's fixes come from a flow that never gives one (the strip's no-fix statement).
     if (NO_FIX_ARGUMENT in arguments) {
         state.usePositionFixes(kotlinx.coroutines.flow.emptyFlow())
@@ -129,4 +133,35 @@ internal fun frameTestMode(arguments: List<String>, state: MapScreenState, slots
         safeAreaText() + ";sheetDismissed=$sheetDismissals" +
             ";shareShown=${if (shareShown) 1 else 0};shareResult=${shareResult ?: "none"}"
     }
+}
+
+/**
+ * Step 6's frame seams under test (MapFrameWaypointSeamsUITests), test words only: a "+" row counting its taps, an empty-map
+ * tap listener counting its taps, and an overlay that marks the "+" row's bounds with a mark of its own that counts taps (it
+ * is under the chrome, so a tap on the row must not reach it) and reports the scope's add row, camera centre and that
+ * centre's screen point; all through the probe's extras.
+ */
+private fun installWaypointSeamsTest(slots: MapFrameSlots) {
+    var addTaps by mutableIntStateOf(0)
+    var mapTaps by mutableIntStateOf(0)
+    var overlayTaps by mutableIntStateOf(0)
+    var overlayText by mutableStateOf("testOverlayAdd=none")
+    slots.clusterAdd = FrameClusterAdd(label = { "UI test: add" }, onClick = { addTaps++ })
+    slots.addMapTapListener("ui-test") { mapTaps++; true }
+    slots.mapOverlay = {
+        val add = addRowBounds
+        if (add != null) {
+            Box(
+                Modifier.offset(add.left, add.top).size(add.right - add.left, add.bottom - add.top)
+                    .clickable(role = Role.Button) { overlayTaps++ }
+                    .testTag("frame.test.overlayMark"),
+            )
+        }
+        val centre = cameraCentre
+        val point = screenLocationOf(centre)
+        val text = "testOverlayAdd=" + (add?.let { "${it.left.value},${it.top.value},${it.right.value},${it.bottom.value}" } ?: "none") +
+            ";testCentre=${centre.lat},${centre.lng}" + (point?.let { ";testCentrePoint=${it.x.value},${it.y.value}" } ?: "")
+        SideEffect { overlayText = text }
+    }
+    slots.addProbeExtra("ui-test") { "testAddTaps=$addTaps;testMapTaps=$mapTaps;testOverlayTaps=$overlayTaps;$overlayText" }
 }
