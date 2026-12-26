@@ -74,6 +74,18 @@ final class ToolsNavigationUITests: FrameUITestCase {
         push(app, "sources.opensource", "SETTINGS>SOURCES_AND_CREDITS>OPEN_SOURCE")
     }
 
+    /// The back buttons in the accessibility tree (what VoiceOver can reach): only the top page's, [top]; a page under it has
+    /// none (PushedPage clears its semantics; Compose on iOS builds the tree from `replacedChildren`, which leaves them out).
+    private func expectOneBackButton(_ app: XCUIApplication, _ top: String, file: StaticString = #filePath, line: UInt = #line) {
+        let backs = app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH '.back'"))
+        var seen: [String] = []
+        let one = waitUntil(5) {
+            seen = backs.allElementsBoundByIndex.map { $0.identifier }
+            return seen == [top]
+        }
+        XCTAssertTrue(one, "the accessibility tree's back buttons are \(seen), not only \(top)", file: file, line: line)
+    }
+
     /// The pages and their back words, as VoiceOver reads them (a button labelled with the page below's title) and as drawn;
     /// each back button pops one page.
     func testThePagesPushThreeDeepEachBackSayingThePageBelow() {
@@ -86,10 +98,12 @@ final class ToolsNavigationUITests: FrameUITestCase {
         XCTAssertEqual(labelOf(element(app, "settings.sources")), "Sources & credits")
         push(app, "settings.sources", "SETTINGS>SOURCES_AND_CREDITS")
         XCTAssertEqual(labelOf(element(app, "sources.back")), "Settings")
+        expectOneBackButton(app, "sources.back")
         XCTAssertTrue(app.staticTexts["Sources & credits"].exists, "no title Sources & credits")
         XCTAssertEqual(labelOf(element(app, "sources.opensource")), "Open-source software")
         push(app, "sources.opensource", "SETTINGS>SOURCES_AND_CREDITS>OPEN_SOURCE")
         XCTAssertEqual(labelOf(element(app, "opensource.back")), "Sources & credits")
+        expectOneBackButton(app, "opensource.back")
         XCTAssertTrue(app.staticTexts["Open-source software"].exists, "no title Open-source software")
         tapCentre(app, "opensource.back")
         expectStack(app, "SETTINGS>SOURCES_AND_CREDITS")

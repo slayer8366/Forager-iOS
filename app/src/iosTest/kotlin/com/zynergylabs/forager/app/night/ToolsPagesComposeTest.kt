@@ -37,10 +37,16 @@ class ToolsPagesComposeTest {
         onNodeWithTag("settings.sources").performClick()
         waitForIdle()
         assertEquals(listOf("Settings"), backLabel("sources.back"))
-        onNodeWithTag("settings.back", useUnmergedTree = true).assertDoesNotExist()
+        // A page under the top one is out of VoiceOver's reach: its back button is gone from the merged tree, the one
+        // accessibility reads (Compose on iOS walks `replacedChildren`, which stops at a `clearAndSetSemantics` node). The
+        // unmerged tree keeps a cleared node's children by design (`SemanticsNode.getChildren`, `includeReplacedSemantics =
+        // !mergingEnabled`), so it is not the one to ask (app 51888321610).
+        onNodeWithTag("settings.back").assertDoesNotExist()
         onNodeWithTag("sources.opensource").performClick()
         waitForIdle()
         assertEquals(listOf("Sources & credits"), backLabel("opensource.back"))
+        onNodeWithTag("settings.back").assertDoesNotExist()
+        onNodeWithTag("sources.back").assertDoesNotExist()
         assertEquals(listOf(ToolsPageId.SETTINGS, ToolsPageId.SOURCES_AND_CREDITS, ToolsPageId.OPEN_SOURCE), tools.stack)
         onNodeWithTag("opensource.back").performClick()
         waitForIdle()
