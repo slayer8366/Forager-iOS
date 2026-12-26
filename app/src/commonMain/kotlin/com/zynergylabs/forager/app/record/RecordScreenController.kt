@@ -8,6 +8,7 @@ import com.zynergylabs.forager.app.domain.ReturnWatchState
 import com.zynergylabs.forager.app.domain.model.Track
 import com.zynergylabs.forager.app.domain.model.TrackPoint
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
+import com.zynergylabs.forager.app.domain.model.Waypoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -75,6 +76,10 @@ class RecordScreenController(
     private val arrivalHoldMillis: Long = ARRIVAL_HOLD_MILLIS,
     /** Test mode only (the UI tests' record probe): the hold's start, stamped where it begins. None in the product. */
     private val arrivalStamp: ArrivalStamp? = null,
+    /** Where the recording's Start and End waypoints are saved (step 6 piece (a1)); none, and none are made. */
+    waypointStore: AutoWaypointStore? = null,
+    /** Test mode only (the UI tests' waypoint probe): what the automatic waypoints did. None in the product. */
+    private val waypointsSeen: AutoWaypointsSeen? = null,
     pollMillis: Long = TRACK_POLL_MILLIS,
     tickMillis: Long = ROUTE_TICK_MILLIS,
     /** How long a start waits, after Forager becomes active again, for a permission answer before it is dropped (F2). */
@@ -87,13 +92,21 @@ class RecordScreenController(
     val state: StateFlow<RecordScreenState> = mutableState.asStateFlow()
 
     private val computeReturnToStart = ComputeReturnToStartUseCase()
+    private val autoWaypoints = waypointStore?.let { RecordAutoWaypoints(it, scope, log, waypointsSeen, ::originKnown) }
     private val ticks = WayBackTicks(
         readTrack = readTrack,
         scope = scope,
         pollMillis = pollMillis,
         tickMillis = tickMillis,
-        onTrack = { track -> startOf(track.id, track) },
-        onRoute = { view -> mutableState.update { if (it.returning) it.copy(wayBack = view) else it } },
+        onTrack = { track ->
+            waypointsSeen?.pointer(track.id, track.originWaypointId)
+            startOf(track.id, track)
+        },
+        onRoute = { view ->
+            mutableState.update { if (it.returning) it.copy(wayBack = view) else it }
+            state.value.recordingTrackId?.let { waypointsSeen?.wayBackOrigin(it, view.originId) }
+        },
+        origin = { id -> autoWaypoints?.originFor(id) },
         onReads = { reads -> mutableState.update { it.copy(trackNotRead = reads.routeUnavailable) } },
         log = log,
     )
@@ -274,9 +287,13 @@ class RecordScreenController(
         mutableState.update { it.copy(stopSheetShown = false) }
         val ending = state.value.recordingTrackId ?: recording.recordingTrackId.value ?: return
         endReturnOf(ending)
+        // Step 6 piece (a1): the End's fix, the last gated one, read before the stop clears it (WayBackTicks.endRecording).
+        val endFix = ticks.lastGatedFix
         // The recording stops whatever the end write does; an end not written is tried again and kept from W5 (review S2).
         val stoppedAt = now()
         recording.stop().onFailure { endRetries.endFailed(ending, stoppedAt, it) }
+        // After the stop, as Android's (`TrackRecordingViewModel.kt:668-675`): the stop is never held up by the save.
+        autoWaypoints?.onStopped(ending, endFix)
     }
 
     /** "Keep recording", or the sheet swiped away. */
@@ -420,7 +437,8 @@ class RecordScreenController(
     private fun onFix(fix: LocationFix.Update) {
         val trackId = state.value.recordingTrackId ?: return
         lastFix = trackId to fix
-        ticks.onFix(fix, RECORDING_MODE)
+        // Step 6 piece (a1): the first gated fix is the Start's (Android's `TrackRecordingLocationFixes.kt:109-121`).
+        if (ticks.onFix(fix, RECORDING_MODE)) autoWaypoints?.onGatedFix(trackId, fix.toTrackPoint())
         labelFrom(trackId, fix)
     }
 
@@ -432,16 +450,33 @@ class RecordScreenController(
     }
 
     /**
-     * The track's first stored point, given to the watch once, as Android's ViewModel gives its start point. When it first
-     * becomes known (the 15 s poll, S8), Return's label is worked out at once from the newest fix, not left for the next one.
+     * The track's start (its Start waypoint, or its first stored point), given to the watch, as Android's ViewModel gives its
+     * start point. When it first becomes known (the 15 s poll, S8), Return's label is worked out at once from the newest fix,
+     * not left for the next one.
      */
     private fun startOf(trackId: String, track: Track): TrackPoint? {
         startPoint?.takeIf { it.first == trackId }?.let { return it.second }
-        val first = track.points.firstOrNull() ?: return null
-        startPoint = trackId to first
-        returnWatch.setStartPoint(trackId, first)
-        lastFix?.takeIf { it.first == trackId }?.let { labelFrom(trackId, it.second) }
+        // Step 6 piece (a1): the Start waypoint once it exists, the first breadcrumb before that, as Android's `startPoint`
+        // (`TrackRecordingAutoWaypoints.kt:45-47`).
+        val first = autoWaypoints?.originFor(trackId)?.asStartPoint() ?: track.points.firstOrNull() ?: return null
+        handStart(trackId, first)
         return first
+    }
+
+    /**
+     * The recording's Start is known (saved, or found on the track): it becomes the start the label, the watch and "Arrived"
+     * measure to, in place of the first point, as Android hands its start point to the watch after the save
+     * (`TrackRecordingAutoWaypoints.kt:83-86`, `handStartPointToWatch`, `:54-58`).
+     */
+    private fun originKnown(trackId: String, origin: Waypoint) {
+        if (state.value.recordingTrackId != trackId) return
+        handStart(trackId, origin.asStartPoint())
+    }
+
+    private fun handStart(trackId: String, start: TrackPoint) {
+        startPoint = trackId to start
+        returnWatch.setStartPoint(trackId, start)
+        lastFix?.takeIf { it.first == trackId }?.let { labelFrom(trackId, it.second) }
     }
 
     companion object {

@@ -540,6 +540,77 @@ final class RecordScreenUITests: FrameUITestCase {
         }
     }
 
+    /// Step 6 piece (a1): the recording's Start and End waypoints, as Android's (Forager pre-main 88cea1aa5,
+    /// `TrackRecordingAutoWaypoints.kt:66-115`). Recorded with injected places; read through the waypoint probe beside the
+    /// pill (test mode only), one label read whole each time, so every field compared comes from one snapshot, and the label
+    /// read only when the element exists in that same poll (the Arrived test's lessons, RECORD -383 to -385). Start: made at
+    /// the first gated fix, named "Start · <Mon d, yyyy>, <time>", the track row pointing at it (read back from the
+    /// database by the screen's poll), and the way back worked out to it. End: made at the Stop, named "End · …", on the
+    /// same track.
+    func testTheStartAndEndWaypointsAreMadeAndTheWayBackGoesToTheStart() {
+        inject(place(0))
+        let app = launchFrame()
+        XCTAssertTrue(element(app, "record.record").waitForExistence(timeout: 30))
+        func probe() -> [String: String]? {
+            let e = element(app, "record.waypoints")
+            guard e.exists else { return nil }
+            var fields: [String: String] = [:]
+            for pair in e.label.split(separator: ";") {
+                let kv = pair.split(separator: "=", maxSplits: 1)
+                if kv.count == 2 { fields[String(kv[0])] = String(kv[1]) }
+            }
+            return fields.isEmpty ? nil : fields
+        }
+        // "<id>|<name>|<track>"
+        func parts(_ value: String?) -> [String]? {
+            guard let value, value != "none" else { return nil }
+            let p = value.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+            return p.count == 3 ? p : nil
+        }
+        let time = #"(\d{1,2}:\d{2} (AM|PM)|\d{2}:\d{2})"#
+        let startName = try! NSRegularExpression(pattern: "^Start \u{00B7} [A-Z][a-z]{2} \\d{1,2}, \\d{4}, \(time)$")
+        let endName = try! NSRegularExpression(pattern: "^End \u{00B7} [A-Z][a-z]{2} \\d{1,2}, \\d{4}, \(time)$")
+        func matches(_ re: NSRegularExpression, _ s: String) -> Bool {
+            re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil
+        }
+        startRecording(app)
+        // A walk north, 6 s apart (a point kept at most every 5 s), then past the 30 s write and a 15 s poll.
+        for i in 1...4 {
+            RunLoop.current.run(until: Date().addingTimeInterval(6))
+            inject(place(i))
+        }
+        var startSeen: [String]?
+        XCTAssertTrue(waitUntil(20) { startSeen = parts(probe()?["start"]); return startSeen != nil },
+                      "no Start after the walk's gated fixes (probe \(probe() ?? [:]))")
+        guard let start = startSeen else { return }
+        print("RECORD-SCREEN the Start: \(start)")
+        XCTAssertTrue(matches(startName, start[1]), "the Start's name is not Android's form: \(start[1])")
+        RunLoop.current.run(until: Date().addingTimeInterval(32))
+        var seen: [String: String] = [:]
+        XCTAssertTrue(waitUntil(30) { seen = probe() ?? [:]; return seen["pointer"] == start[0] },
+                      "the track row does not point at the Start (probe \(seen))")
+        tapCentre(app, "record.return")
+        XCTAssertTrue(element(app, "record.nav.card").waitForExistence(timeout: 5))
+        inject(place(4, east: 0.00002))
+        XCTAssertTrue(waitUntil(30) { seen = probe() ?? [:]; return seen["wayBackOrigin"] == start[0] },
+                      "the way back was not worked out to the Start (probe \(seen))")
+        print("RECORD-SCREEN the way back's origin: \(seen["wayBackOrigin"] ?? "none")")
+        tapCentre(app, "record.nav.exit")
+        XCTAssertTrue(element(app, "record.exit.confirm").waitForExistence(timeout: 5))
+        tapCentre(app, "record.exit.confirm")
+        XCTAssertTrue(waitUntil(5) { !element(app, "record.nav.card").exists }, "Exit did not end navigation")
+        stopRecording(app)
+        var endSeen: [String]?
+        XCTAssertTrue(waitUntil(10) { seen = probe() ?? [:]; endSeen = parts(seen["end"]); return endSeen != nil },
+                      "no End after the Stop (probe \(seen))")
+        guard let end = endSeen else { return }
+        print("RECORD-SCREEN the End: \(end)")
+        XCTAssertTrue(matches(endName, end[1]), "the End's name is not Android's form: \(end[1])")
+        XCTAssertEqual(end[2], start[2], "the End is not on the Start's track")
+        XCTAssertNotEqual(end[0], start[0])
+        XCTAssertEqual(parts(seen["start"])?[0], start[0], "a second Start was made (probe \(seen))")
+    }
+
     /// W5: Forager closed during a recording; at the next launch the bar says so (RECORD -306, -313).
     func testW5AfterForagerIsClosedDuringARecording() {
         inject(place(0))

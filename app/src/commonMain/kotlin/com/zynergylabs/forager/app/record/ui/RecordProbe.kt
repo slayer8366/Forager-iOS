@@ -20,6 +20,9 @@ class RecordProbe {
     private val out = MutableStateFlow(recordProbeText(wayBack, heldAtMs))
     val text: StateFlow<String> get() = out
 
+    /** The recording's automatic waypoints (step 6 piece (a1)), shown beside the cluster's pill, not under the card. */
+    val waypoints = RecordWaypointsProbe()
+
     fun wayBack(reading: WayBackProbe) {
         wayBack = reading
         publish()

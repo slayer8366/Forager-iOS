@@ -14,6 +14,11 @@ import com.zynergylabs.forager.app.location.IosLocationTracker
 import com.zynergylabs.forager.app.location.LocationAuthorization
 import com.zynergylabs.forager.app.recording.IosRecording
 import com.zynergylabs.forager.app.recording.systemUptimeClock
+import com.zynergylabs.forager.app.domain.CurrentTimeProvider
+import com.zynergylabs.forager.app.waypoint.autoWaypointName
+import com.zynergylabs.forager.app.waypoint.newWaypointId
+import platform.Foundation.NSTimeZone
+import platform.Foundation.timeZoneWithName
 import androidx.room3.useWriterConnection
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CompletableDeferred
@@ -60,6 +65,12 @@ class RecordScreenRig(private val name: String) {
 
     /** The UI tests' stamp of the hold's start (test mode only, review 2026-12-14 item 2); none unless a test sets it. */
     var arrivalStamp: ArrivalStamp? = null
+
+    /** The automatic waypoints' clock (step 6 piece (a1)): their created time and their names' time. */
+    var waypointNow = WAYPOINT_NOW
+
+    /** What the automatic waypoints did, as the UI tests' probe hears it. */
+    val waypointsSeen = com.zynergylabs.forager.app.record.ui.RecordWaypointsProbe()
 
     /** Track reads that fail before the real one is read (review S4). */
     var readFailures = 0
@@ -177,6 +188,15 @@ class RecordScreenRig(private val name: String) {
         scope = scope,
         arrivalHoldMillis = arrivalHoldMillis,
         arrivalStamp = arrivalStamp,
+        // As the app's (RecordScreenProcess): the database's repositories, Android's lowercase ids; the names in UTC, 12-hour.
+        waypointStore = RepositoryAutoWaypointStore(
+            tracks = repositories.tracks,
+            waypoints = repositories.waypoints,
+            clock = CurrentTimeProvider { waypointNow },
+            idGenerator = ::newWaypointId,
+            names = { designation, at -> autoWaypointName(designation, at, checkNotNull(NSTimeZone.timeZoneWithName("UTC")), is24HourClock = false) },
+        ),
+        waypointsSeen = waypointsSeen,
         pollMillis = TEST_POLL_MILLIS,
         tickMillis = TEST_TICK_MILLIS,
         promptGraceMillis = promptGraceMillis,
@@ -258,6 +278,14 @@ class RecordScreenRig(private val name: String) {
 
     suspend fun allowEnds() = execute("DROP TRIGGER IF EXISTS record_test_end_refused")
 
+    /** From now until [allowWaypointSaves], the database refuses every waypoint write, as a failed save. */
+    suspend fun refuseWaypointSaves() = execute(
+        "CREATE TRIGGER IF NOT EXISTS record_test_waypoint_refused BEFORE INSERT ON waypoints " +
+            "BEGIN SELECT RAISE(ABORT, 'the waypoint could not be saved (test)'); END",
+    )
+
+    suspend fun allowWaypointSaves() = execute("DROP TRIGGER IF EXISTS record_test_waypoint_refused")
+
     private suspend fun execute(sql: String) {
         repositories.database.useWriterConnection { connection ->
             connection.usePrepared(sql) { statement -> statement.step() }
@@ -278,6 +306,9 @@ class RecordScreenRig(private val name: String) {
 
     companion object {
         const val T0 = 1_790_000_000_000L
+
+        /** 2026-09-05T09:41:00Z, Android's own name test's time (`AutoWaypointNameTest.kt:17`): "Start · Sep 5, 2026, 9:41 AM". */
+        const val WAYPOINT_NOW = 1_788_601_260_000L
 
         /** The way back's cadence in the tests: Android's 15 s poll and 5 s tick, scaled down (the same order of events). */
         const val TEST_POLL_MILLIS = 150L

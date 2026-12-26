@@ -6,6 +6,7 @@ import com.zynergylabs.forager.app.domain.RouteLine
 import com.zynergylabs.forager.app.domain.nextRouteLine
 import com.zynergylabs.forager.app.domain.model.LatLng
 import com.zynergylabs.forager.app.domain.model.Track
+import com.zynergylabs.forager.app.domain.model.Waypoint
 import com.zynergylabs.forager.app.domain.routeHome
 
 /**
@@ -20,28 +21,31 @@ data class WayBackView(
     val distanceHomeMeters: Double?,
     /** Counts the routes worked out on this return: the map's layers are made again only when it changes (review S8). */
     val version: Long = 0,
+    /** The Start waypoint this way back was worked out to, or `null` for the track's first point (step 6 piece (a1)). */
+    val originId: String? = null,
 ) {
     val isWithheld: Boolean get() = distanceHomeMeters == null
 }
 
 /**
  * One return's way back, as Android's ViewModel works it out on its route tick: the shared [routeHome] along the walked
- * track (no origin waypoint on iOS yet), its hop band carried to the next call, and the shared [nextRouteLine] for what
- * the map keeps. One instance per return; [clear] at the return's end.
+ * track and on to the track's Start waypoint when it has one (step 6 piece (a1); Android's `origin`, the first point for a
+ * track with none), its hop band carried to the next call, and the shared [nextRouteLine] for what the map keeps. One
+ * instance per return; [clear] at the return's end.
  */
 class WayBackTracker {
     private var line: RouteLine? = null
     private var hop: HopBand = HopBand.NONE
     private var version = 0L
 
-    fun next(track: Track, current: LatLng): WayBackView {
+    fun next(track: Track, current: LatLng, origin: Waypoint?): WayBackView {
         val home = routeHome(track, current, origin = null, previousHopBand = hop)
         hop = when (home) {
             is RouteHome.Ahead -> home.hopBand
             is RouteHome.Withheld -> home.hopBand ?: hop
         }
         line = nextRouteLine(line, home)
-        val next = WayBackView(line = line, dot = current, distanceHomeMeters = (home as? RouteHome.Ahead)?.routeMeters, version = version + 1)
+        val next = WayBackView(line = line, dot = current, distanceHomeMeters = (home as? RouteHome.Ahead)?.routeMeters, version = version + 1, originId = origin?.id)
         version = next.version
         return next
     }

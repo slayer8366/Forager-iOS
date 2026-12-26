@@ -6,6 +6,7 @@ import com.zynergylabs.forager.app.domain.mayAct
 import com.zynergylabs.forager.app.domain.model.LatLng
 import com.zynergylabs.forager.app.domain.model.Track
 import com.zynergylabs.forager.app.domain.model.TrackPoint
+import com.zynergylabs.forager.app.domain.model.Waypoint
 import com.zynergylabs.forager.app.domain.model.TrackRecordingMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +50,8 @@ internal class WayBackTicks(
     private val onTrack: (Track) -> Unit,
     /** A route was worked out while returning. */
     private val onRoute: (WayBackView) -> Unit,
+    /** The track's Start waypoint, once known (step 6 piece (a1)); `null` measures to the track's first point. */
+    private val origin: (trackId: String) -> Waypoint? = { null },
     /** The reads of this recording's track so far (review S4). */
     private val onReads: (TrackReadStatus) -> Unit = {},
     private val log: (String) -> Unit = { println("RecordScreen: $it") },
@@ -127,9 +130,12 @@ internal class WayBackTicks(
     }
 
     /** A fix from the recording: kept as the route's fix only if it passes Android's gate for [mode]. */
-    fun onFix(fix: LocationFix.Update, mode: TrackRecordingMode) {
+    /** Keeps [fix] as the newest gated fix when it passes Android's gate; true when it did (the Start's fix, step 6 (a1)). */
+    fun onFix(fix: LocationFix.Update, mode: TrackRecordingMode): Boolean {
         val point = fix.toTrackPoint()
-        if (fix.provider.mayAct && LocationSampler(mode).shouldAccept(lastAccepted = null, candidate = point)) lastGatedFix = point
+        val gated = fix.provider.mayAct && LocationSampler(mode).shouldAccept(lastAccepted = null, candidate = point)
+        if (gated) lastGatedFix = point
+        return gated
     }
 
     /** A return began: the route at once and then every [tickMillis]; the track read again now. */
@@ -148,7 +154,7 @@ internal class WayBackTicks(
     private fun tick() {
         val track = lastPolledTrack ?: return
         val fix = lastGatedFix ?: return
-        onRoute(tracker.next(track, LatLng(fix.lat, fix.lng)))
+        onRoute(tracker.next(track, LatLng(fix.lat, fix.lng), origin(track.id)))
     }
 
     fun endReturn() {

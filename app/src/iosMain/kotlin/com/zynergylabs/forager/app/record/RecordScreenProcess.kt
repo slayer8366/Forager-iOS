@@ -9,6 +9,14 @@ import com.zynergylabs.forager.app.frame.frameColors
 import com.zynergylabs.forager.app.record.ui.ExitNavigationContent
 import com.zynergylabs.forager.app.record.ui.StopSheetContent
 import com.zynergylabs.forager.app.record.ui.RecordProbe
+import com.zynergylabs.forager.app.domain.CurrentTimeProvider
+import com.zynergylabs.forager.app.waypoint.autoWaypointName
+import com.zynergylabs.forager.app.waypoint.newWaypointId
+import com.zynergylabs.forager.app.waypoint.phoneUses24HourClock
+import platform.Foundation.NSDate
+import platform.Foundation.NSTimeZone
+import platform.Foundation.localTimeZone
+import platform.Foundation.timeIntervalSince1970
 import com.zynergylabs.forager.app.record.ui.installRecordScreenSlots
 import com.zynergylabs.forager.app.recording.IosRecording
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +78,16 @@ internal class RecordScreenProcess(private val frame: MapScreenState) {
                 readTrack = { id -> repositories.tracks.getById(id) },
                 scope = work,
                 arrivalStamp = probe?.let { holdStamp(it) },
+                // Step 6 piece (a1): the recording's Start and End, in the process's one database; ids Android's lowercase
+                // UUIDs; names in the phone's time zone and 12/24-hour setting.
+                waypointStore = RepositoryAutoWaypointStore(
+                    tracks = repositories.tracks,
+                    waypoints = repositories.waypoints,
+                    clock = CurrentTimeProvider { epochMillisNowForWaypoints() },
+                    idGenerator = ::newWaypointId,
+                    names = { designation, at -> autoWaypointName(designation, at, NSTimeZone.localTimeZone, phoneUses24HourClock()) },
+                ),
+                waypointsSeen = probe?.waypoints,
             )
             // Forager back in front: an end that failed after a Stop is tried again (review S2, the owner's 2026-12-10
             // ruling). Kept for the process, as this object is.
@@ -197,3 +215,6 @@ private const val UI_TEST_ARGUMENT = "frame-ui-test"
 
 /** The Journal's test argument under which J installs nothing (the Journal owns that launch's database and its one sweep). */
 private val OTHER_PIECES_TEST_ARGUMENTS = setOf("journal-test")
+
+/** The wall clock in ms, a waypoint's created time (Android's `SystemCurrentTimeProvider`). */
+private fun epochMillisNowForWaypoints(): Long = (NSDate().timeIntervalSince1970 * 1_000.0).toLong()

@@ -1,6 +1,8 @@
 package com.zynergylabs.forager.app.record.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -8,6 +10,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 import com.zynergylabs.forager.app.frame.MapFrameSlots
@@ -65,11 +70,14 @@ fun installRecordSlots(
     slots.clusterPill = { _ ->
         val (c, state) = screenState(controller)
         if (c != null) {
-            RecordPill(
-                state.value, frameColors(), horizontal = false,
-                onRecord = { scope.launch { c.tapRecord() } },
-                onReturn = { c.tapReturn() },
-            )
+            Box {
+                RecordPill(
+                    state.value, frameColors(), horizontal = false,
+                    onRecord = { scope.launch { c.tapRecord() } },
+                    onReturn = { c.tapReturn() },
+                )
+                if (probe != null) WaypointsProbe(probe)
+            }
         }
     }
     val card: @Composable () -> Unit = {
@@ -102,6 +110,16 @@ fun syncTopCard(slots: MapFrameSlots, card: @Composable () -> Unit, navigationSh
     } else if (slots.topCard === card) {
         slots.topCard = null
     }
+}
+
+/**
+ * The waypoint probe (step 6 piece (a1); under the UI tests' argument only): a 1 pt element over the portrait pill, so the
+ * pill's size is unchanged, whose label is [RecordWaypointsProbe]'s text, readable after the Stop when the card is gone.
+ */
+@Composable
+private fun WaypointsProbe(probe: RecordProbe) {
+    val text by probe.waypoints.text.collectAsState()
+    Box(Modifier.size(1.dp).semantics { contentDescription = text }.testTag(WAYPOINTS_PROBE_TAG))
 }
 
 /** The UI tests' readout of the way back's layers (under `frame-ui-test` only). */

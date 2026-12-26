@@ -496,7 +496,11 @@ jobs:
             com.zynergylabs.forager.app.record.RecordScreenDatabaseTest \
             com.zynergylabs.forager.app.record.AlertsNotificationAccessTest \
             com.zynergylabs.forager.app.record.WayBackLayersTest \
-            com.zynergylabs.forager.app.record.RecordFrameSlotsTest
+            com.zynergylabs.forager.app.record.RecordFrameSlotsTest \
+            com.zynergylabs.forager.app.record.RecordAutoWaypointsTest \
+            com.zynergylabs.forager.app.record.WayBackOriginTest \
+            com.zynergylabs.forager.app.waypoint.IosAutoWaypointNameTest \
+            com.zynergylabs.forager.app.waypoint.WaypointUseCaseCopiesTest
       # RECORD -328 (the owner: "Strip it from tests too (Recommended)"): the app's test executable carries no SQLite of its
       # own and binds every _sqlite3_ name from libsqlite3, as the app does, so the tests above ran iOS's SQLite. Fails unless
       # the stripped klib's OK line and the strip script's OK line are in the test run's log, nm shows no _sqlite3_ symbol
@@ -2105,6 +2109,7 @@ jobs:
             RecordScreenUITests/testRecordStartsAndTheStopSheetStopsOrKeeps \
             RecordScreenUITests/testDuringAReturnTheLitReturnAndTheXAskBeforeExiting \
             RecordScreenUITests/testTheWayBackLineAndTheDistanceAreDrawn \
+            RecordScreenUITests/testTheStartAndEndWaypointsAreMadeAndTheWayBackGoesToTheStart \
             RecordScreenUITests/testW5AfterForagerIsClosedDuringARecording \
             RecordScreenUITests/testRecordStartsAndStopsInLandscape \
             RecordScreenUITests/testTheNavigationCardInLandscape \
