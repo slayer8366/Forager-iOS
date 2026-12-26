@@ -11047,3 +11047,21 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **A lapse (the planner's):** the brief to the new Forager coder told it not to push and to name the model in its commit trailer; Forager's rules (dispatch 2026-12-03-01: exactly "Co-Authored-By: Claude <noreply@anthropic.com>", commit and push after every step, no amend) say otherwise, and the coder flagged it. Corrected to both Forager coders; one report commit keeps the wrong trailer (no amend). The planner's own commits on `records-after-173` since -2329 also name the model; left as they are.
 **Dispatched:** step 5's pieces A (the settings coder) and B (the frame coder); the waypoints pre-build (the record coder); routing's move 1 and the journal move's piece A on Forager.
 **Notes:** Written by the planner session by hand. Next free ID -413.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-413
+**Timestamp:** 2026-12-26T03:03:52Z
+**Continues:** 2026-10-28-412
+**Title:** Directions: the maps apps, Apple Maps last, the words (the owner); avoid Apple Maps as a standing preference
+**The owner's words, 2026-12-26, verbatim:** after -412's "A choice of installed maps apps": **"Avoid using Apple Maps as much as possible. A lot of people prefer to not use them"**. A standing preference for the port: Apple Maps is never the default or the first choice for directions or any outbound map link.
+**The designer's addendum:** `design-s6`, 851d1b55 (pushed). Android sends `ACTION_VIEW` with a `geo:` place link carrying the waypoint's name, no travel mode, and "No maps app is installed to show directions." when nothing can open it (`ui/availability/AvailabilityPureFunctions.kt:142-186`). Proposed for the iPhone: each app checked with `canOpenURL` (its scheme under `LSApplicationQueriesSchemes`); one installed opens at once, several show a sheet in alphabetical order; no travel mode forced, as Android; no "Always". Every link form in the addendum is from the designer's memory, none checked.
+**The owner's verbatim choices:**
+- Apple Maps: **"Last in the list"** (rejected: "Only when nothing else is installed (Recommended)", "Not at all"): shown at the bottom of the sheet when installed, below the others.
+- The apps offered when installed (a multiple choice, all four taken): **"Google Maps", "Organic Maps", "MAPS.ME", "Waze"**. OsmAnd, Gaia GPS, onX and CalTopo are left out for now, no directions link being known for them. Each app needs its own tripwire allowance and Info.plist scheme: his by this answer once each link form is checked.
+- The words: **"Approve as written (Recommended)"** (rejected: "I want changes"): the sheet's title "Directions to <name>" (Android's words, `AvailabilityTripsWaypointsUi.kt:185`), each button the app's name, "Cancel"; VoiceOver for the "+" while Waypoint is its only chip, "Drop a waypoint here"; for a map pin, "<name>, waypoint".
+**The planner's reading, to be confirmed in the build's pre-build:** with Apple Maps "last in the list" and always installed unless removed, one app "opening at once" can only happen where Apple Maps was removed; otherwise the sheet shows. Alphabetical order holds among the four; Apple Maps sits below them whatever its name's place.
+**Not built until checked:** a researcher is checking each app's link form and scheme against its maker's documentation (Labs/notes/ios-prebuild/2026-12-26-directions-links.md); the exact allowed lines go in the record with that.
+**The journal storage move, piece A:** Kotlin 2.4.21 refused the typealias match as ruled in two places (`compareTo`'s parameter type; `ZoneId`'s modality), recorded on the branch (b2b4388be). The planner's ruling: the coder's variant (no `Comparable` on the common `LocalDate`, sorting by `toEpochDay()`; `ZoneId` an `expect sealed class`), with a common `IsoDate` checked against `java.time` by an `:app` test in CI.
+**Notes:** Written by the planner session by hand. Next free ID -414.
