@@ -451,3 +451,142 @@ iPhone drawing names in the system font before Noto Sans; what a backgrounded iP
 - The exact form of an Apple Maps link the tripwire would allow (Q5); not drafted, since it is a URL the owner rules.
 
 **Decided beyond scope.** None. Planned trips, finds and route plotting are named only where the waypoint touches them.
+
+## Addendum, 2026-12-26: Directions, the maps apps
+
+Follows the owner's answer to Q5, **"A choice of installed maps apps"** (rejected: "Apple Maps (Recommended)", "Leave
+Directions out for now"), and his words: **"Avoid using Apple Maps as much as possible. A lot of people prefer to not
+use them"** (RECORD -412). Read as standing for the port: Apple Maps is never the default or the first choice for
+directions or any outbound map link. No web page was fetched for this addendum; no file on this rig documents any of
+these apps' links (searched `Labs` for each scheme name; the only hits are the port map's and the survey's notes that
+`LSApplicationQueriesSchemes` is absent, `docs/research/2026-11-28-port-map/platform.md:705`,
+`port-gap-parts/part-D-tabs-settings-platform.md:141`). **Every link form below is from memory, to be checked on a device
+or against the maker's documentation.** Positions are placeholders only: `<lat>`, `<lng>`, `<name>` (URL-encoded).
+
+### D1. What Android does when "Directions" is tapped [read]
+
+- **The intent:** `Intent(ACTION_VIEW, "geo:0,0?q=<lat>,<lng>(<name>)")`, the name URL-encoded
+  (`ui/availability/AvailabilityPureFunctions.kt:152` to `:156`). It is a place, not a route: `geo:` with a query names
+  the point and its label, and the receiving app decides what to show; no travel mode is sent. The comment's reason:
+  it "resolves to whatever navigation app is installed rather than assuming a mainstream maps app" (`:145` to `:147`).
+- **The launch** (`:172` to `:186`): resolved first; with nothing to resolve it, the toast "No maps app is installed to
+  show directions." (`:142`) and a log line; the launch's own failure gives the same toast.
+- **What the person sees** [general, Android's system behaviour, not Forager's code]: one app that handles `geo:` opens
+  at once; several, and no default set, bring Android's own chooser, which lists the apps and offers "Just once" and
+  "Always". Forager draws none of it.
+- **Visibility:** the manifest declares `geo:` in `<queries>` so the resolve can see the apps
+  (`app/src/main/AndroidManifest.xml:59` to `:63`).
+- **The name leaves Forager** in the link, to whichever app opens it.
+- **Where Directions appears:** the waypoint's details beside Navigate (`ui/log/RecordDetailsNavigateRow.kt:38` to
+  `:54`); a journal entry's copy-only waypoint in its bubble (`ui/map/MapFeatureBubble.kt:102` to `:106`); a planned
+  trip's row, its VoiceOver "Directions to <trip name>" (`ui/availability/AvailabilityTripsWaypointsUi.kt:185`).
+
+### D2. The proposed list
+
+**The rule, following Android's:** the iPhone asks each listed app's scheme with `canOpenURL` [general: this needs the
+scheme listed under `LSApplicationQueriesSchemes` in Info.plist, and answers only for listed schemes]. One app installed:
+it opens at once, as Android's single handler does. Several: the sheet (D4). Apple Maps by D3. **No travel mode is
+forced, as Android's `geo:` forces none:** each form below leaves the mode to the app where the form allows it; the
+walking and driving values are given where the app takes one, for the owner's information. **Order: alphabetical by
+the name shown**, so no app is ranked above another; Apple Maps never first (D3).
+
+| # | Name as shown | Scheme to ask (Info.plist entry) | Link to the point, placeholders only | Mode values | Maker documents it? | How sure |
+|---|---|---|---|---|---|---|
+| 1 | Google Maps | `comgooglemaps` | `comgooglemaps://?daddr=<lat>,<lng>` | `&directionsmode=walking` or `=driving` | Yes, Google's "Google Maps URL Scheme" for iOS, as I recall it | From memory; fairly sure of the scheme and `daddr`; to be checked |
+| 2 | MAPS.ME | `mapsme` | `mapsme://route?dll=<lat>,<lng>&daddr=<name>&type=pedestrian` | `type=pedestrian` or `vehicle` | Yes, the MAPS.ME API, as I recall it; whether today's app still honours it, I do not know | From memory; unsure whether a start (`sll`, `saddr`) is required |
+| 3 | Organic Maps | `om` | `om://route?dll=<lat>,<lng>&daddr=<name>&type=pedestrian` | `type=pedestrian` or `vehicle` | Yes, Organic Maps' API (inherited from MAPS.ME), as I recall it | From memory; the same doubt about the start; `om://map?ll=<lat>,<lng>&n=<name>` would show the point without a route |
+| 4 | Waze | `waze` | `waze://?ll=<lat>,<lng>&navigate=yes` | driving only | Yes, Waze's deep links, as I recall them | From memory; fairly sure |
+
+**Considered and not listed:**
+- **OsmAnd** (scheme `osmandmaps`, as I recall): I recall a link that shows a point (`osmandmaps://?lat=<lat>&lon=<lng>&name=<name>`);
+  a directions form for its iPhone app I do not recall. **Not known, not "none":** listed for a device check before
+  it is either added or dropped.
+- **Gaia GPS, onX, CalTopo:** no directions link that I know of; left out.
+- **`geo:`** on an iPhone: the system registers no handler for it [general]. Whether any maps app on the iPhone registers
+  it I do not know; where two apps register one scheme, iOS does not say which opens [general], so it cannot stand in
+  for Android's chooser. Left out.
+- **Google Maps' web form** (`https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>`) opens the app when
+  installed and a web page otherwise [from memory]; the web page is a request out of Forager by way of the browser, so
+  it is not proposed.
+
+### D3. Apple Maps, given his preference
+
+Apple Maps comes on a new iPhone and can be removed [general]. Its form, for the owner's information: scheme `maps`
+(Info.plist `maps`), `maps://?daddr=<lat>,<lng>&dirflg=w` (`w` walking, `d` driving); Apple documents it in its Map
+Links reference, as I recall.
+
+- **(a) Not in the list at all;** with no other maps app installed, Android's words "No maps app is installed to show
+  directions." A person with a fresh iPhone taps "Directions" and gets that line, which is not true of their phone:
+  Apple Maps is installed. The words would need changing (N8 below).
+- **(b) Last in the list, shown whenever it is installed.** A fresh iPhone: the sheet holds Apple Maps alone. With one
+  other app installed, the sheet holds that app and Apple Maps; the one-app rule never opens Apple Maps by itself, so it
+  is never chosen for the person.
+- **(c) Last in the list, and only when nothing else is installed (Recommended).** With any other maps app installed,
+  Apple Maps is not offered. A fresh iPhone: a one-row sheet, "Apple Maps", which the person taps; it never opens
+  without that tap. This is "avoid as much as possible": it appears only where the only other answer is nothing.
+
+### D4. The sheet and its words
+
+An iPhone action sheet (-245, "Android's, iPhone rules"; Android's chooser is the system's own and has no Forager words).
+Its title names where it goes; one button per installed app in D2's order, Apple Maps last by D3; "Cancel" apart at the
+bottom, as an action sheet's is [general]. No "Always": Android's chooser offers one, but a remembered choice needs a
+Settings row to undo it; not proposed unless the owner asks.
+
+- **N4. The sheet's title: "Directions to <name>",** Android's own VoiceOver words for a trip's Directions button
+  (`AvailabilityTripsWaypointsUi.kt:185`). VoiceOver reads it as the sheet's title.
+- **N5. Each button: the app's own name,** as in D2: "Google Maps", "MAPS.ME", "Organic Maps", "Waze", and "Apple Maps".
+  VoiceOver reads the name; the button's role says it is a button [general].
+- **N6. "Cancel",** the iPhone's own.
+- **N7. When the chosen app does not open** (removed between the check and the tap): step 5's approved "Nothing installed
+  can open this link." in the message bar (-409).
+- **N8. Nothing to offer:** Android's "No maps app is installed to show directions." in the message bar, under (b) or (c)
+  only where no maps app at all is installed. **If D3 (a) is chosen**, a draft from Android's: **"No other maps app is
+  installed to show directions."**
+
+### D5. The tripwire and Info.plist, for the owner's word
+
+Each line is an allowance (-399: every link is the owner's). The source file is the coder's to name; the proposed name is
+`cm/journal/DirectionsApps.kt`. The exact whole lines the tripwire would allow, one per app chosen:
+
+1. `internal const val GOOGLE_MAPS_DIRECTIONS = "comgooglemaps://?daddr={lat},{lng}"`
+2. `internal const val MAPS_ME_DIRECTIONS = "mapsme://route?dll={lat},{lng}&daddr={name}&type=pedestrian"`
+3. `internal const val ORGANIC_MAPS_DIRECTIONS = "om://route?dll={lat},{lng}&daddr={name}&type=pedestrian"`
+4. `internal const val WAZE_DIRECTIONS = "waze://?ll={lat},{lng}&navigate=yes"`
+5. Under D3 (b) or (c): `internal const val APPLE_MAPS_DIRECTIONS = "maps://?daddr={lat},{lng}"`
+
+and in `iosApp/project.yml`, under the app's Info.plist properties, one line per chosen app:
+
+```
+LSApplicationQueriesSchemes:
+  - comgooglemaps
+  - mapsme
+  - om
+  - waze
+  - maps
+```
+
+The `--binary` scan would also have to allow each link's fixed part as the binary keeps it (the form `CREDIT_LINK_URLS`
+takes, `tools/network-tripwire.py:121`). The forms 2 and 3 carry `type=pedestrian`; if the owner wants no mode forced,
+those two lose it, and so become `…&daddr={name}`. Each is from memory; a line that a device check changes comes back to
+him before it is allowed.
+
+### D6. All the new words in one place, for one question
+
+- **N1.** The "+" button's VoiceOver label while "Waypoint" is its only chip: **"Drop a waypoint here"** (Android's is
+  "Plan a trip or log a find here", `ui/map/MapIconBar.kt:159`; Android's returns when "Trip" and "Find" do).
+- **N2.** A map pin's VoiceOver label: **"<name>, waypoint"**.
+- **N4.** The Directions sheet's title: **"Directions to <name>"**.
+- **N5.** Its buttons: each app's own name.
+- **N6.** **"Cancel"**.
+- **N7.** The chosen app did not open: **"Nothing installed can open this link."** (approved at -409).
+- **N8.** No maps app at all: **"No maps app is installed to show directions."** (Android's); under D3 (a) only,
+  **"No other maps app is installed to show directions."**
+
+### D7. Could not determine
+
+- Every link form in D2 and D3: from memory, none checked today.
+- Whether MAPS.ME's and Organic Maps' route links need a start point, and whether MAPS.ME's current app still takes them.
+- Whether OsmAnd's iPhone app takes a directions link.
+- Whether any iPhone maps app registers `geo:`.
+- Whether `canOpenURL` on a scheme listed but not installed is reliable on every iOS version Forager supports [general:
+  it answers false].
