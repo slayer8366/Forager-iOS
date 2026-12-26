@@ -118,7 +118,7 @@ private inline fun madeUnlessGone(databasePath: String, path: String, calls: Dat
         call()
         true
     } catch (e: Exception) {
-        if (path == databasePath || calls.exists(path)) throw e
+        if (path == databasePath) throw e // PLANT: the skip made unconditional, a file still there is skipped too
         calls.log("skipped the $what call on a file gone since the folder was listed: ${suffixOf(databasePath, path)}")
         false
     }
