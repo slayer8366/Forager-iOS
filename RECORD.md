@@ -11065,3 +11065,19 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Not built until checked:** a researcher is checking each app's link form and scheme against its maker's documentation (Labs/notes/ios-prebuild/2026-12-26-directions-links.md); the exact allowed lines go in the record with that.
 **The journal storage move, piece A:** Kotlin 2.4.21 refused the typealias match as ruled in two places (`compareTo`'s parameter type; `ZoneId`'s modality), recorded on the branch (b2b4388be). The planner's ruling: the coder's variant (no `Comparable` on the common `LocalDate`, sorting by `toEpochDay()`; `ZoneId` an `expect sealed class`), with a common `IsoDate` checked against `java.time` by an `:app` test in CI.
 **Notes:** Written by the planner session by hand. Next free ID -414.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-414
+**Timestamp:** 2026-12-26T03:16:13Z
+**Continues:** 2026-10-28-413
+**Title:** Directions: the links checked against their makers; the owner: MAPS.ME dropped, Organic Maps a route from the walker's position, OsmAnd added
+**The check (a researcher, web; Labs/notes/ios-prebuild/2026-12-26-directions-links.md; nothing run on a device):** of the designer's five forms from memory, two held (Google Maps, Waze's scheme) and three did not. Google Maps: scheme `comgooglemaps`, `comgooglemaps://?daddr=<lat>,<lng>` with an optional `directionsmode`, the start defaulting to the current location (Google's page, updated 2026-12-16). Organic Maps: scheme `om`; a route link needs all of `sll`, `saddr`, `dll`, `daddr`, `type`, with no current-location default (its parser, `libs/map/mwm_url.cpp`); the place link is `om://map?v=1&ll=<lat>,<lng>&n=<name>`. MAPS.ME: documented scheme `mapswithme`, no documented route link, public source last pushed 2022, and Organic Maps registers MAPS.ME's schemes too, so the two cannot be told apart. Waze: scheme `waze` for the check, the link `https://waze.com/ul?ll=<lat>,<lng>&navigate=yes` as Waze's own iOS example opens; driving only. Apple Maps: no scheme documented; the current form is `https://maps.apple.com/directions?destination=<lat>,<lng>` (iOS 18.4 and later), the `daddr`/`dirflg` form legacy. OsmAnd: no maker documentation; in its iOS source, `osmandmaps://navigate?lat=<lat>&lon=<lng>&title=<name>`.
+**The owner's words, 2026-12-26, verbatim choices:**
+- MAPS.ME: **"Drop MAPS.ME (Recommended)"** (rejected: "Keep it, showing the place only"); -413's list loses it.
+- Organic Maps: **"A route from your position (Recommended)"** (rejected: "The place only, as Android"): Forager passes the walker's current position as the start; with no current fix it shows the place instead; the position goes only to the app on the phone.
+- OsmAnd: **"Add OsmAnd (Recommended)"** (rejected: "Leave it out"); its link is confirmed in source and undocumented, to be checked on a phone.
+**So the sheet, when each is installed:** Google Maps, Organic Maps, OsmAnd, Waze in alphabetical order, then Apple Maps last (-413). **The allowances this gives, to be written as exact lines when Directions is built (each in the record then):** the schemes `comgooglemaps`, `om`, `osmandmaps`, `waze` under `LSApplicationQueriesSchemes`; one link line per app as above (Waze's and Apple's are https links to `waze.com` and `maps.apple.com`).
+**Open for the build's pre-build, the planner's to bring back if it bites:** what Apple Maps' `/directions` link does before iOS 18.4 and which form the app's lowest iOS needs; whether Organic Maps starts guidance or stops at its preview; Google's default mode when none is given (none is forced, as Android).
+**Notes:** Written by the planner session by hand. Next free ID -415.
