@@ -83,7 +83,13 @@ internal class DatabaseFileCalls(
     val excludeFolder: (path: String) -> Unit = ::excludeFromBackup,
     val excludeFile: (path: String) -> Unit = ::excludeFromBackup,
     val listFolder: (folder: String) -> List<String>? = ::namesInFolder,
+    /** Asked only after a file's call failed: is the file still there? */
+    val exists: (path: String) -> Boolean = ::fileExists,
+    val log: (line: String) -> Unit = { println("DATABASE: $it") },
 )
+
+/** Whether Foundation's file manager finds anything at [path] now. */
+internal fun fileExists(path: String): Boolean = NSFileManager.defaultManager.fileExistsAtPath(path)
 
 /**
  * Sets both on every file in the database's folder now (the companions exist only while the database is open). The
