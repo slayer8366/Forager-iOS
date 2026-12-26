@@ -29,8 +29,14 @@ class ToolsPagesComposeTest {
         val tools = ToolsState()
         setContent { ToolsPage(tools, NightModeState(Memory()), reduceMotion = true) }
         // Each page's back button read while its page is on top (a page under the top one is out of VoiceOver's reach).
-        fun backLabel(tag: String): List<String>? =
-            onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription)
+        // The label VoiceOver reads is the merged node's descriptions and texts together (Compose UI 1.12.2,
+        // Accessibility.ios.kt makeAccessibilityAttributedLabel): the button's own description only, its drawn words not
+        // merged in again (app 51888321610, app-ui: "Tools, Tools").
+        fun backLabel(tag: String): List<String>? {
+            val merged = onNodeWithTag(tag).fetchSemanticsNode().config
+            assertEquals(null, merged.getOrNull(SemanticsProperties.Text), "$tag: the drawn words are merged into the label")
+            return merged.getOrNull(SemanticsProperties.ContentDescription)
+        }
         onNodeWithTag("tools.settings").performClick()
         waitForIdle()
         assertEquals(listOf("Tools"), backLabel("settings.back"))
