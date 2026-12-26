@@ -188,7 +188,7 @@ class IosOfflineMapRepository(
                             if (giveUpAtMs != null) giveUpAtMs = nowMs() + pauseLimitMs
                         } else if (!event.inFront && !away) {
                             away = true
-                            store.pause(pack)
+                            // PLANT P1: the download not paused when the app leaves.
                         }
                     }
                     Event.GiveUp -> throw IOException(
