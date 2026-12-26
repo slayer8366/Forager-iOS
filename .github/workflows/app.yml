@@ -2261,7 +2261,7 @@ jobs:
       - name: Start the loopback tile server, tiles delayed 300 ms, and take a dead port (the bases go to the tests' environment, never to the log)
         run: |
           cd build/offline-store
-          rm -f port dead counts
+          rm -f port dead counts counts-slowarrivals
           nohup python3 -I ../../tools/offline-test-server.py serve port counts 300 > server.log 2>&1 &
           echo $! > server.pid
           for i in $(seq 1 20); do [ -s port ] && break; sleep 0.5; done
@@ -2270,6 +2270,10 @@ jobs:
           if curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$(cat dead)/"; then echo "FAIL: the dead port answers"; exit 1; fi
           echo "TEST_RUNNER_OFFLINE_TEST_BASE=http://127.0.0.1:$(cat port)" >> "$GITHUB_ENV"
           echo "TEST_RUNNER_OFFLINE_TEST_DEAD_BASE=http://127.0.0.1:$(cat dead)" >> "$GITHUB_ENV"
+          # The pause test's firm evidence: the server's count of requests arrived on D's slow route, as a file the UI test
+          # reads (the simulator's test runner reads the host's disk; the tripwire keeps networking APIs out of iosApp).
+          [ "$(cat counts-slowarrivals 2>/dev/null)" = 0 ] || { echo "FAIL: the server wrote no slow-arrivals count of 0"; exit 1; }
+          echo "TEST_RUNNER_OFFLINE_TEST_ARRIVALS=$PWD/counts-slowarrivals" >> "$GITHUB_ENV"
           echo "OK: the server is listening (pid $(cat server.pid)), and the dead port refuses"
       - name: Pass 1, the server up - downloads, a listing during one, a half-done area, leaving and coming back (gating)
         timeout-minutes: 30
@@ -2282,7 +2286,9 @@ jobs:
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/offline-store/pass1.log
       - name: The server's request counts after pass 1 (recorded)
         if: ${{ !cancelled() }}
-        run: cat build/offline-store/counts 2>/dev/null || echo "no counts file"
+        run: |
+          cat build/offline-store/counts 2>/dev/null || echo "no counts file"
+          echo "slow-route arrivals: $(cat build/offline-store/counts-slowarrivals 2>/dev/null || echo "no file")"
       - name: Stop the server, and fail unless its port now refuses
         if: ${{ !cancelled() }}
         run: |
