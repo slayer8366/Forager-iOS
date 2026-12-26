@@ -1971,6 +1971,7 @@ jobs:
             -skip-testing:ForagerAppUITests/NightModeUITests/testNightModeInADarkAppearance \
             -skip-testing:ForagerAppUITests/JournalUITests/testJournalScreenshotsInDark \
             -skip-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
+            -skip-testing:ForagerAppUITests/ToolsNavigationUITests/testThePagesAtTheLargestTextSize \
             -skip-testing:ForagerAppUITests/Step2ScreenUITests/testStep2ScreenshotsInDark \
             -skip-testing:ForagerAppUITests/RecordScreenUITests/testRecordScreenshotsInDark \
             -skip-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
@@ -2009,6 +2010,7 @@ jobs:
           xcodebuild -project iosApp/ForagerApp.xcodeproj -scheme ForagerApp -configuration Debug \
             -destination "id=$UDID" -derivedDataPath build/xcode-ui -resultBundlePath build/ui/frame-large.xcresult \
             -only-testing:ForagerAppUITests/JournalUITests/testLargestTextKeepsTheControlAndTheTilesWhole \
+            -only-testing:ForagerAppUITests/ToolsNavigationUITests/testThePagesAtTheLargestTextSize \
             -only-testing:ForagerAppUITests/RecordScreenUITests/testTheNavigationCardAtTheLargestTextSize \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test-without-building 2>&1 | tee build/ui/test-large.log
           xcrun simctl ui "$UDID" content_size large
@@ -2055,6 +2057,12 @@ jobs:
             NightModeUITests/testAWindowMadeAfterLaunchTakesTheChosenStyle \
             NightModeUITests/testStep2sPanelFollowsDarkChosenOnALightPhone \
             NightModeUITests/testNightModeInADarkAppearance \
+            ToolsNavigationUITests/testThePagesPushThreeDeepEachBackSayingThePageBelow \
+            ToolsNavigationUITests/testAnEdgeSwipeGoesBackOnePage \
+            ToolsNavigationUITests/testARetapOfTheToolsTabGoesBackToTheToolsPage \
+            ToolsNavigationUITests/testOfflineMapsJumpsToTheJournalsOfflineMapsAndToolsIsKept \
+            ToolsNavigationUITests/testInLandscapeTheRailsRetapGoesBackToTheToolsPage \
+            ToolsNavigationUITests/testThePagesAtTheLargestTextSize \
             MapFrameSeamsUITests/testTheThreeDotButtonIs36PointsInTheStripAndOpensItsPanelAtEveryPoint \
             MapFrameSeamsUITests/testAnEveningLineSitsUnderThePositionInTheStrip \
             MapFrameSeamsUITests/testTheJournalsContentSitsUnderItsTitleAndAboveTheTabBar \
