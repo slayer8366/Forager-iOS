@@ -10,6 +10,13 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.value
+import kotlinx.cinterop.interpretObjCPointer
+import platform.CoreFoundation.CFBooleanGetTypeID
+import platform.CoreFoundation.CFGetTypeID
+import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.kCFBooleanFalse
+import platform.CoreFoundation.kCFBooleanTrue
+import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSData
 import platform.Foundation.NSDictionary
 import platform.Foundation.NSError
@@ -60,7 +67,7 @@ internal fun encodeSettings(values: Map<String, SettingValue>): NSData = memScop
         require(key != SETTINGS_FORMAT_KEY) { "'$SETTINGS_FORMAT_KEY' is the file's own key, not a setting" }
         val item: Any = when (value) {
             is SettingValue.Text -> NSString.create(string = value.value)
-            is SettingValue.Flag -> NSNumber(bool = value.value)
+            is SettingValue.Flag -> if (value.value) PLIST_TRUE else PLIST_FALSE
             is SettingValue.Whole -> NSNumber(longLong = value.value)
             is SettingValue.Real -> NSNumber(double = value.value)
         }
@@ -93,13 +100,19 @@ internal fun decodeSettings(data: NSData): DecodedSettings = memScoped {
     DecodedSettings.Read(values, skipped)
 }
 
-/** A list value as a setting: an `NSNumber` by its own type code (`c`/`B` boolean, `d`/`f` real, else integer). */
+/**
+ * A list value as a setting. A boolean is told by its Core Foundation type, `CFGetTypeID == CFBooleanGetTypeID()`: exact for
+ * a value Foundation's property list reader made, since it gives `<true/>` and `<false/>` as the `kCFBooleanTrue` and
+ * `kCFBooleanFalse` singletons and `<integer>` and `<real>` as `CFNumber`s, whose type is not the boolean's. The type code
+ * (`objCType`) cannot tell them apart: a `CFNumber` of a char type reports `c` as a boolean does. Then a real by its type
+ * code (`d`, `f`), and any other number as whole.
+ */
 @OptIn(ExperimentalForeignApi::class)
 private fun settingValueOf(v: Any?): SettingValue? = when (v) {
     is String -> SettingValue.Text(v)
-    is NSNumber -> when (v.objCType?.toKString()) {
-        "c", "B" -> SettingValue.Flag(v.boolValue)
-        "d", "f" -> SettingValue.Real(v.doubleValue)
+    is NSNumber -> when {
+        isCfBoolean(v) -> SettingValue.Flag(v.boolValue)
+        v.objCType?.toKString() in setOf("d", "f") -> SettingValue.Real(v.doubleValue)
         else -> SettingValue.Whole(v.longLongValue)
     }
     is Boolean -> SettingValue.Flag(v)
@@ -117,4 +130,26 @@ private fun leadingText(data: NSData): String {
     val bytes = ByteArray(n)
     bytes.usePinned { data.getBytes(it.addressOf(0), n.toULong()) }
     return bytes.joinToString("") { b -> val c = b.toInt() and 0xFF; if (c in 0x20..0x7E) c.toChar().toString() else "\\x" + c.toString(16).padStart(2, '0') }
+}
+
+/**
+ * The property list's booleans, Core Foundation's own singletons, so the writer gives `<true/>` and `<false/>`. App run
+ * 51904904747 on f5cc678: with `NSNumber(bool = ...)` every boolean came back a whole number (the writer took it for a
+ * number; `SettingsBooleanTest` prints the text), so the singletons are used, by identity.
+ */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+private val PLIST_TRUE: NSNumber = interpretObjCPointer(checkNotNull(kCFBooleanTrue).rawValue)
+
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+private val PLIST_FALSE: NSNumber = interpretObjCPointer(checkNotNull(kCFBooleanFalse).rawValue)
+
+/** Whether [n] is a Core Foundation boolean (`CFBooleanGetTypeID`). */
+@OptIn(ExperimentalForeignApi::class)
+internal fun isCfBoolean(n: NSNumber): Boolean {
+    val ref = CFBridgingRetain(n) ?: return false
+    try {
+        return CFGetTypeID(ref) == CFBooleanGetTypeID()
+    } finally {
+        CFRelease(ref)
+    }
 }
