@@ -10968,3 +10968,25 @@ The owner's "update it" answered a question that named `main` only. Changing `br
 **Not yet known, and not decided by this entry:** the full list of Android's features the iPhone lacks, and their order after the three named. A read-only gap survey against Forager `pre-main` is dispatched; the order comes back to the owner with it.
 **Dispatched:** the gap survey; the designer's proposal for settings and credits (step 5), as the earlier steps began.
 **Notes:** Written by the planner session by hand. Next free ID -409.
+
+---
+
+**Kind:** decision
+**ID:** 2026-10-28-409
+**Timestamp:** 2026-12-26T02:33:42Z
+**Continues:** 2026-10-28-245, 2026-10-28-408
+**Title:** Step 5, settings and credits: the designer's proposal and the owner's seven answers
+**The proposal:** `docs/design/2026-12-26-ios-step5-settings-credits.md` on `design-s5`, 4006acdb, local (Yarrow Legend; Android at pre-main 88cea1aa5, the iPhone at 9873677). Android's Settings, in order: "Units" (Metric, Imperial (US); Imperial the default), "Night Mode" (Light, Dark, System Default), "Night Maps", "Map" ("Crowded icons", "Waypoint names"), "Backup", "Sources & credits", and the footer "Build N · <version name>". Step 5 builds Units, Sources & credits and Open-source software (NGA's three entries word for word, owed since -361), a re-tap of the Tools tab going back to the Tools page, pages three deep with the edge swipe. Waiting for their features: Night Maps (-336), Crowded icons and Waypoint names, Trip Planner and Map Layers. Left out: Battery saver (-321), the camera's settings. No row is shown disabled.
+**The owner's words, 2026-12-26, verbatim choices:**
+- Q1, Units before a choice: **"Follow the region (Recommended)"** (rejected: "Imperial, as Android", "Three rows"); -348 stands; two rows, Metric and Imperial (US).
+- Q2, the links on Sources & credits: **"All nine, as Android (Recommended)"** (rejected: "Only the five needed now", "No links, words only"): each allowed in the tripwire by its exact line when its row arrives. The nine, from Android's `ui/credits/DataSourceCredits.kt` and `OpenMeteoCredit.kt:27`: `https://www.openstreetmap.org/copyright`, `https://opendatacommons.org/licenses/odbl/1-0/`, `https://opentopomap.org/about`, `https://github.com/protomaps/basemaps` (already allowed, -399), `https://creativecommons.org/licenses/by/4.0/`, `https://open.canada.ca/en/open-government-licence-canada`, `https://open-meteo.com/en/licence`, `https://www.inaturalist.org/`, `https://open-meteo.com/`. Five belong to data the iPhone draws now (OpenStreetMap, OpenTopoMap, Protomaps, CC BY 4.0, Canada's licence); the other four come with their rows.
+- Q3, web addresses printed inside licence texts: **"Whole, word for word (Recommended)"** (rejected: "Strip the addresses"): the tripwire records them as text nothing fetches.
+- Q4, the mark on a row that opens the browser: **"An outward arrow ↗ (Recommended)"** (rejected: "› as Android").
+- Q5, the "Offline Maps" row on Tools: **"Jump to Journal's Offline maps (Recommended)"** (rejected: "As Android, with a back button", "Leave the row out"); the way back is the Tools tab, left as it was.
+- Q6, Backup: **"Its own step (Recommended)"** (rejected: "Inside this step").
+- Q7, settings and the iPhone's backups: **"As Android: out of backups (Recommended)"** (rejected: "Only places kept out", "Leave as now"): all settings move to a file excluded from iCloud and device backups, existing values carried over.
+**Words:** none new to approve beyond the pages' own titles; VoiceOver for a link row "<label>, opens in the browser", the form the map credits already use (-399); Android's "Nothing installed can open this link." in the message bar.
+**The designer's surprises, carried:** on the iPhone, the navigation card and the Return control's label are fixed to miles while the rest follows the region (to be mended with Units); the map's credit links fail silently when nothing can open them; no Noto Sans file in the tree against -245; two `DistanceUnit` types; stored key names in two schemes; the version fixed at 0.0.1 / 1, so the footer needs a real build number. On Android (reported, not changed): a comment at `ScreenToolsDrawer.kt:119-121` its code does not do; two addresses for OpenStreetMap's copyright page; a staleness setter nothing calls; the theme Light before it loads.
+**Not determined by the designer:** the iPhone's full shipped software list and licences; whether the tripwire reads bundled text resources; whether `NSUserDefaults` can be kept out of a device backup (believed not).
+**Next:** the coder's pre-build report for step 5, then the build.
+**Notes:** Written by the planner session by hand. Next free ID -410.
